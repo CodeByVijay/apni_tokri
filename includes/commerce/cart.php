@@ -207,10 +207,38 @@ final class CartService
             return CustomerService::address($addressId, CustomerAuth::id());
         }
         if (CustomerAuth::check()) {
+            // A deliberately selected address outranks the customer's default address.
+            $sessionAddr = DeliverySessionAddress::current();
+            if ($sessionAddr !== null && ($sessionAddr['kind'] ?? '') === 'saved') {
+                $selRef = DeliverySessionAddress::selectedAddressRef();
+                if ($selRef !== null && ctype_digit($selRef)) {
+                    $sel = CustomerService::address((int) $selRef, CustomerAuth::id());
+                    if ($sel !== null) {
+                        return $sel;
+                    }
+                }
+                // Session-demo backend (string ids) or an address row that can no
+                // longer be loaded: the snapshot itself carries pincode/coordinates
+                // and is what the header shows — quote against it so all UIs agree.
+                return $sessionAddr;
+            }
+            // A guest-style session selection (manual entry or a guest pick that could not
+            // migrate yet) is the customer's current explicit choice — same precedence the
+            // header label and resolveDeliveryPin already give it.
+            if ($sessionAddr !== null && ($sessionAddr['kind'] ?? '') === 'guest') {
+                return $sessionAddr;
+            }
             $addrs = CustomerService::addresses();
             if ($addrs !== []) {
                 return $addrs[0];
             }
+        }
+
+        // Guests quote against the selected session address — it carries
+        // pincode/latitude/longitude for both guest and saved selections.
+        $sessionAddr = DeliverySessionAddress::current();
+        if ($sessionAddr !== null) {
+            return $sessionAddr;
         }
 
         return null;
@@ -219,6 +247,11 @@ final class CartService
     private static function resolveDeliveryPin(): ?string
     {
         if (CustomerAuth::check()) {
+            $sel = DeliverySessionAddress::current();
+            $selPin = $sel !== null ? trim((string) ($sel['pincode'] ?? '')) : '';
+            if ($selPin !== '') {
+                return $selPin;
+            }
             $addrs = CustomerService::addresses();
             if ($addrs !== []) {
                 return (string) ($addrs[0]['pincode'] ?? '');

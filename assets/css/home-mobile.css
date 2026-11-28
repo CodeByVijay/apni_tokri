@@ -1,4 +1,4 @@
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
     .at-home-location {
         display: none;
     }
@@ -15,8 +15,8 @@
     }
 
     .at-home-hero__grid {
-        grid-template-columns: minmax(0, 1.15fr) minmax(6.75rem, 0.75fr);
-        gap: 1.15rem;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
         align-items: stretch;
         /* Inset the hero card to the shared 1rem page grid (same as sections). */
         width: auto;
@@ -37,6 +37,7 @@
 
     .at-home-hero__content {
         display: flex;
+        order: 1;
         min-height: 100%;
         flex-direction: column;
         justify-content: center;
@@ -75,11 +76,6 @@
         line-height: 1.5;
     }
 
-    .at-home-checker,
-    .at-home-hero .at-pin-result {
-        display: none !important;
-    }
-
     .at-home-hero__ctas.at-home-hero__ctas {
         display: flex;
         gap: 0.5rem;
@@ -110,11 +106,14 @@
     }
 
     .at-home-hero__media {
+        order: 2;
         width: 100%;
         max-width: 100%;
-        min-height: 11.4rem;
+        min-height: 0;
+        max-height: 11.5rem;
+        margin-top: 0.35rem;
         overflow: hidden;
-        aspect-ratio: 4 / 5;
+        aspect-ratio: 16 / 10;
         border: 1px solid rgba(255, 248, 233, 0.28);
         border-radius: 1.1rem;
         box-shadow: 0 0.75rem 1.6rem rgba(9, 26, 16, 0.22);
@@ -124,6 +123,7 @@
         width: 100%;
         height: 100%;
         object-fit: cover;
+        object-position: 80% center;
     }
 
     .at-home-hero__media .at-hero__chip {
@@ -870,7 +870,7 @@
 
 @media (max-width: 359.98px) {
     .at-home-hero__grid {
-        grid-template-columns: minmax(0, 1.2fr) minmax(5.6rem, 0.65fr);
+        grid-template-columns: minmax(0, 1fr);
         gap: 0.8rem;
         padding: 0.9rem;
     }
@@ -889,7 +889,7 @@
     }
 
     .at-home-hero__media {
-        min-height: 10rem;
+        max-height: 10rem;
     }
 
     .at-home-cats .at-category-tile {
@@ -1039,42 +1039,9 @@
         line-height: 1.5;
     }
 
-    /* Pincode checker */
-    .at-home-checker {
-        gap: 0.75rem;
-        max-width: min(44rem, 100%);
-        min-height: 8.25rem;
-        padding: 0.75rem;
-        border-radius: 4rem;
-    }
 
-    .at-home-checker > span svg {
-        width: 2.4rem;
-        height: 2.4rem;
-    }
 
-    .at-home-checker input {
-        padding: 0 1rem;
-        font-size: 1.75rem;
-    }
 
-    .at-home-checker .at-btn {
-        min-height: 6.5rem;
-        padding-inline: 2.25rem;
-        border-radius: 3rem;
-        font-size: 1.6rem;
-    }
-
-    .at-pin-result {
-        max-width: 40rem;
-        padding: 1.1rem 1.25rem;
-        font-size: 1.45rem;
-    }
-
-    .at-pin-result .at-btn {
-        min-height: 5rem;
-        font-size: 1.4rem;
-    }
 
     /* Hero CTAs */
     .at-home-hero__ctas .at-btn {

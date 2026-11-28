@@ -724,7 +724,6 @@
     initQtySteppers();
     initSearchSuggest();
     initStickyBuy();
-    initDeliveryPinCheck();
     initPaymentPage();
     initMobileLogin();
     initOtpVerify();
