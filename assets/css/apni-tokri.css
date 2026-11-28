@@ -8869,6 +8869,80 @@ body.at-gallery-lightbox-open {
   display: none !important;
 }
 
+/* Checkout — mobile sticky payment bar (single CTA; section 4 button hidden <768px) */
+.at-checkout-sticky-pay {
+  display: none;
+}
+@media (max-width: 767.98px) {
+  .at-checkout-sticky-pay {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+    background: #fff;
+    border-top: 1px solid var(--at-line);
+    box-shadow: 0 -4px 24px rgba(10, 12, 10, 0.08);
+  }
+  .at-checkout-sticky-pay__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    max-width: 80rem;
+    margin: 0 auto;
+    padding: 0.65rem 1rem calc(0.65rem + env(safe-area-inset-bottom, 0));
+  }
+  .at-checkout-sticky-pay__total {
+    display: grid;
+    gap: 0.1rem;
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+  .at-checkout-sticky-pay__label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--at-ink-2);
+    line-height: 1.2;
+  }
+  .at-checkout-sticky-pay__amt {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--at-ink);
+    line-height: 1.15;
+  }
+  .at-checkout-sticky-pay__btn {
+    flex: 1 1 58%;
+    max-width: 14.5rem;
+    min-height: 2.75rem;
+    padding-inline: 0.85rem;
+    font-size: 0.9375rem;
+    white-space: nowrap;
+    justify-content: center;
+  }
+  .at-checkout-sticky-pay__btn svg {
+    flex-shrink: 0;
+  }
+  .at-checkout-grid {
+    padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0));
+  }
+  .at-checkout-pay [data-checkout-pay-allowed] > .flex.flex-col {
+    display: none !important;
+  }
+  main:has(.at-checkout-sticky-pay) + .at-footer {
+    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0));
+  }
+}
+@media (min-width: 768px) {
+  .at-checkout-sticky-pay {
+    display: none !important;
+  }
+}
+
 /* Touch targets on small screens: blocked-payment action, coupon remove and
    the "Have another coupon?" expander all sit below the ~44px comfort range. */
 @media (max-width: 767.98px) {

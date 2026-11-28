@@ -664,6 +664,20 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
         <p class="text-xs at-muted flex gap-2"><?= at_icon('shield', 'w-4 h-4 flex-shrink-0') ?>Delivery charge depends on your address and eligible items.</p>
     </aside>
 </div>
+<?php if (CommerceGateway::useDatabase()): ?>
+<div class="at-checkout-sticky-pay<?= $checkoutMinOrderMet ? '' : ' hidden' ?>" data-checkout-pay-allowed role="region" aria-label="Payment total and pay button">
+    <div class="at-checkout-sticky-pay__inner">
+        <div class="at-checkout-sticky-pay__total">
+            <span class="at-checkout-sticky-pay__label">Total to pay</span>
+            <span class="at-checkout-sticky-pay__amt tabular-nums" data-checkout-sticky-total><?= Security::escape(catalogue_format_price((float) $totals['total'])) ?></span>
+        </div>
+        <button type="button" id="checkout-sticky-pay" class="at-btn at-btn--primary at-focusable at-checkout-sticky-pay__btn" data-at-checkout-sticky-submit
+            <?= ($canPay && $slotsOk && $paymentGatewayReady && $checkoutQuoteReady) ? '' : 'disabled' ?>>
+            <?= at_icon('lock', 'w-5 h-5') ?> Pay securely <span data-checkout-pay-amount><?= Security::escape(catalogue_format_price((float) $totals['total'])) ?></span>
+        </button>
+    </div>
+</div>
+<?php endif; ?>
 <?php if (($dbAddressMode && $addresses !== []) || ($checkoutSelectedSlot ?? null) !== null): ?>
 <script defer src="<?= Security::escape(asset_url('assets/js/checkout-collapsible.js')) ?>"></script>
 <?php endif; ?>
@@ -726,7 +740,22 @@ window.AT_CHECKOUT = {
 (function () {
   var form = document.getElementById('checkout-form');
   var btn = document.getElementById('checkout-proceed-pay');
+  var stickyBtn = document.getElementById('checkout-sticky-pay');
   var terms = form ? form.querySelector('input[name="terms"]') : null;
+
+  function setPayBusy(submitting) {
+    [btn, stickyBtn].forEach(function (b) {
+      if (!b) return;
+      if (submitting) {
+        b.disabled = true;
+        b.setAttribute('aria-busy', 'true');
+        b.classList.add('is-loading');
+        if (!b.dataset.origText) b.dataset.origText = b.textContent.trim();
+        b.textContent = 'Starting payment…';
+      }
+    });
+  }
+
   function syncPayButton() {
     if (typeof window.AT_CHECKOUT_SYNC_PAY === 'function') {
       window.AT_CHECKOUT_SYNC_PAY();
@@ -736,8 +765,11 @@ window.AT_CHECKOUT = {
     var gatewayOk = btn.getAttribute('data-at-gateway-ready') === '1';
     var quoteOk = btn.getAttribute('data-at-quote-ready') !== '0';
     var termsOk = !terms || terms.checked;
-    btn.disabled = !(gatewayOk && quoteOk && termsOk);
+    var quoteReady = gatewayOk && quoteOk;
+    btn.disabled = !(quoteReady && termsOk);
+    if (stickyBtn) stickyBtn.disabled = !quoteReady;
   }
+
   if (btn) {
     btn.setAttribute('data-at-gateway-ready', <?= ($paymentGatewayReady && $loggedIn && $addresses !== [] && $slotsOk) ? "'1'" : "'0'" ?>);
     if (!<?= ($loggedIn && $addresses !== [] && $slotsOk && $paymentGatewayReady) ? 'true' : 'false' ?>) {
@@ -748,14 +780,25 @@ window.AT_CHECKOUT = {
     terms.addEventListener('change', syncPayButton);
     syncPayButton();
   }
-  if (!form || !btn || btn.disabled) return;
+  if (stickyBtn && btn && form) {
+    stickyBtn.addEventListener('click', function () {
+      if (terms && !terms.checked) {
+        terms.focus();
+        if (terms.scrollIntoView) terms.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (terms.reportValidity) terms.reportValidity();
+        return;
+      }
+      if (btn.disabled) return;
+      if (typeof form.requestSubmit === 'function') {
+        form.requestSubmit(btn);
+      } else {
+        btn.click();
+      }
+    });
+  }
+  if (!form || !btn) return;
   form.addEventListener('submit', function () {
-    btn.disabled = true;
-    btn.setAttribute('aria-busy', 'true');
-    btn.classList.add('is-loading');
-    var label = btn.querySelector('.at-btn__label') || btn;
-    if (!btn.dataset.origText) btn.dataset.origText = btn.textContent.trim();
-    btn.textContent = 'Starting payment…';
+    setPayBusy(true);
   });
 })();
 </script>

@@ -490,6 +490,7 @@
     var amt = formatMoney(totals.total);
     $('[data-checkout-pay-amount]').text(amt);
     $('[data-checkout-pay-card-amount]').text(amt);
+    $('[data-checkout-sticky-total]').text(amt);
   }
 
   function syncMinOrderBlocked(totals) {
@@ -855,12 +856,23 @@
 
       function syncCheckoutPayState() {
         var $btn = $('#checkout-proceed-pay');
-        if (!$btn.length || $btn.attr('data-at-checkout-hard-disabled') === '1') return;
+        var $sticky = $('#checkout-sticky-pay');
+        if (!$btn.length || $btn.attr('data-at-checkout-hard-disabled') === '1') {
+          if ($sticky.length) $sticky.prop('disabled', true);
+          return;
+        }
         var gatewayOk = $btn.attr('data-at-gateway-ready') === '1';
         var quoteOk = $btn.attr('data-at-quote-ready') === '1';
         var $terms = $('#checkout-form input[name="terms"]');
         var termsOk = !$terms.length || $terms.prop('checked');
-        $btn.prop('disabled', !(gatewayOk && quoteOk && termsOk && !quoteBusy));
+        var quoteReady = gatewayOk && quoteOk && !quoteBusy;
+        $btn.prop('disabled', !(quoteReady && termsOk));
+        if ($sticky.length) {
+          // Sticky stays tappable when only terms are missing so we can scroll to the checkbox.
+          $sticky.prop('disabled', !quoteReady);
+          $sticky.toggleClass('is-loading', quoteBusy);
+          $sticky.attr('aria-busy', quoteBusy ? 'true' : 'false');
+        }
       }
 
       function setQuoteLoading(loading) {
