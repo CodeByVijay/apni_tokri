@@ -46,27 +46,14 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
     ?>
 <?php else:
     $deliveryBanner = CartDeliveryBanner::fromTotals($totals);
+    $deliveryProgressCompact = false;
     $cartQtyBlocking = false;
     $cartMinOrderBlocking = !empty($totals['min_order_enabled']) && empty($totals['min_order_met']);
     $cartCheckoutBlocked = $cartQtyBlocking || $cartMinOrderBlocking;
     ?>
     <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_24rem] gap-6 lg:gap-10 items-start">
         <div class="min-w-0">
-            <div class="at-card at-card--flat mb-4" data-cart-delivery-banner>
-                <div class="at-card__body !py-4">
-                    <?php
-                    $bannerIcon = $deliveryBanner['tone'] === 'success' ? 'check' : 'truck';
-                    $bannerClass = $deliveryBanner['tone'] === 'success' ? 'text-[var(--at-success)]' : '';
-                    ?>
-                    <p class="text-sm font-semibold flex items-center gap-2 <?= Security::escape($bannerClass) ?>" data-cart-delivery-banner-text><?= at_icon($bannerIcon, 'w-5 h-5 ' . ($deliveryBanner['tone'] === 'success' ? '' : 'text-[var(--at-green)]')) ?><?= Security::escape((string) $deliveryBanner['message']) ?></p>
-                    <?php if (!empty($deliveryBanner['cta_href'])): ?>
-                    <a href="<?= Security::escape((string) $deliveryBanner['cta_href']) ?>" class="at-btn at-btn--secondary at-btn--sm at-focusable mt-2" data-cart-delivery-banner-cta><?= Security::escape((string) ($deliveryBanner['cta_label'] ?? 'Select delivery address')) ?></a>
-                    <?php else: ?>
-                    <a href="<?= Security::escape(url_base()) ?>/checkout" class="at-btn at-btn--secondary at-btn--sm at-focusable mt-2 hidden" data-cart-delivery-banner-cta>Select delivery address</a>
-                    <?php endif; ?>
-                    <div class="at-progress mt-3 <?= $deliveryBanner['show_progress'] ? '' : 'hidden' ?>" data-cart-delivery-progress role="progressbar" aria-valuenow="<?= (int) $deliveryBanner['progress'] ?>" aria-valuemin="0" aria-valuemax="100"><div class="at-progress__bar" data-cart-delivery-progress-bar style="width:<?= (int) $deliveryBanner['progress'] ?>%"></div></div>
-                </div>
-            </div>
+            <?php require APNI_TOKRI_ROOT . '/includes/partials/cart-delivery-progress.php'; ?>
 
             <ul class="grid gap-3">
                 <?php foreach ($items as $item):

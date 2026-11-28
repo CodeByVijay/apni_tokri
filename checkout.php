@@ -171,6 +171,43 @@ if (!in_array($selectedAddressId, $validIds, true)) {
     }
 }
 $defaultAddressId = $loggedIn && $selectedAddressId !== '' ? (int) $selectedAddressId : null;
+$selectedAddressRow = null;
+foreach ($addressRows as $addrRow) {
+    if ((string) $addrRow['id'] === $selectedAddressId) {
+        $selectedAddressRow = $addrRow;
+        break;
+    }
+}
+$checkoutAddressPickCount = count($addressRows);
+$checkoutAddressPickOpen = $addrFormOpenMode !== '' || ($dbAddressMode && isset($_GET['edit_address']));
+$checkoutSelectedSlot = null;
+$checkoutSlotOptionCount = 0;
+if ($canShowDeliverySlots) {
+    foreach ($slotWindow['dates'] ?? [] as $grpPick) {
+        $checkoutSlotOptionCount += count($grpPick['slots'] ?? []);
+        foreach (($grpPick['slots'] ?? []) as $sPick) {
+            if (empty($sPick['available'])) {
+                continue;
+            }
+            if ($defaultSlotSlug !== null
+                && (string) ($sPick['slug'] ?? '') === (string) $defaultSlotSlug
+                && (string) ($sPick['delivery_date'] ?? '') === (string) $defaultSlotDate) {
+                $winText = trim((string) ($sPick['time_range'] ?? $sPick['window'] ?? ''));
+                $rawLabel = trim((string) ($sPick['label'] ?? ''));
+                $hasWin = $winText !== '' && $winText !== '—';
+                $primaryText = $hasWin ? $winText : ($rawLabel !== '' ? $rawLabel : 'Standard delivery');
+                $showSlotName = $hasWin && $rawLabel !== '' && !in_array(strtolower($rawLabel), ['today', 'tomorrow'], true);
+                $checkoutSelectedSlot = [
+                    'day' => (string) ($grpPick['title'] ?? ''),
+                    'date' => (string) ($grpPick['sub'] ?? ''),
+                    'window' => $primaryText,
+                    'label' => $showSlotName ? $rawLabel : '',
+                ];
+                break 2;
+            }
+        }
+    }
+}
 $totals = CartService::totals($defaultAddressId, $defaultSlotSlug, $defaultSlotDate);
 // Meta InitiateCheckout — only the initial page entry counts as starting
 // checkout; POST re-renders (failed place_order, address saves) must not refire.
@@ -258,11 +295,16 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
         </section>
 
         <section class="at-checkout-block">
-            <div class="at-checkout-block__head justify-between flex-wrap">
+            <div class="at-checkout-block__head justify-between flex-wrap gap-2">
                 <span class="flex items-center gap-3"><span class="at-checkout-block__num">2</span><h2 class="at-h3">Delivery address</h2></span>
-                <?php if ($loggedIn && $persistedCheckout): ?>
-                    <a href="<?= Security::escape(url_base()) ?>/my-addresses" class="text-xs font-semibold text-[var(--at-green)] hover:underline at-focusable">Add or manage addresses</a>
-                <?php endif; ?>
+                <span class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <?php if ($dbAddressMode && $addresses !== []): ?>
+                        <button type="button" class="at-checkout-pick__change at-focusable" data-checkout-pick-target="address" aria-controls="checkout-address-panel" aria-expanded="<?= $checkoutAddressPickOpen ? 'true' : 'false' ?>">Change</button>
+                    <?php endif; ?>
+                    <?php if ($loggedIn && $persistedCheckout): ?>
+                        <a href="<?= Security::escape(url_base()) ?>/my-addresses" class="text-xs font-semibold text-[var(--at-green)] hover:underline at-focusable">Add or manage addresses</a>
+                    <?php endif; ?>
+                </span>
             </div>
             <?php if ($persistedCheckout && !$loggedIn): ?>
                 <p class="text-sm at-muted">Log in with your mobile OTP to add and choose a delivery address.</p>
@@ -270,20 +312,50 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
                 <p class="text-sm at-muted">Add a delivery address below to continue.</p>
             <?php endif; ?>
             <?php if ($dbAddressMode): require_once APNI_TOKRI_ROOT . '/includes/partials/address-summary.php'; ?>
-                <?php if ($addresses !== []): ?>
-                    <div class="grid gap-3" role="radiogroup" aria-label="Saved delivery addresses">
-                        <?php foreach ($addressRows as $addr): $isSel = (string) $addr['id'] === $selectedAddressId; $pinOk = AddressInput::hasPin($addr); ?>
-                            <label class="at-addr-card">
-                                <input type="radio" name="address_id" value="<?= (int) $addr['id'] ?>" class="mt-1" form="checkout-form" <?= $isSel ? 'checked' : '' ?>>
-                                <span class="at-addr-card__body">
-                                    <?= at_address_summary_html($addr) ?>
-                                    <?php if (!empty($addr['delivery_instructions'])): ?><span class="at-addr-card__meta block text-xs">Instructions: <?= Security::escape((string) $addr['delivery_instructions']) ?></span><?php endif; ?>
-                                </span>
-                            </label>
-                        <?php endforeach; ?>
-                    </div>
-                    <div class="at-addr-card__actions">
-                        <a class="at-btn at-btn--secondary at-btn--sm at-focusable" data-checkout-edit href="<?= Security::escape(url_base()) ?>/checkout?edit_address=<?= (int) $selectedAddressId ?>#checkout-address-form">Edit address</a>
+                <?php if ($addresses !== [] && $selectedAddressRow !== null): ?>
+                    <div class="at-checkout-pick<?= $checkoutAddressPickOpen ? ' is-expanded' : '' ?>" data-checkout-pick="address" data-collapsed="<?= $checkoutAddressPickOpen ? 'false' : 'true' ?>" data-checkout-pick-open="<?= $checkoutAddressPickOpen ? '1' : '0' ?>">
+                        <div class="at-checkout-pick__summary" data-checkout-address-summary>
+                            <div class="at-checkout-pick__summary-card at-addr-card--static is-selected">
+                                <div class="at-checkout-pick__summary-title" data-checkout-pick-summary-title>
+                                    <span class="at-addr-card__title"><?= Security::escape((string) ($selectedAddressRow['label'] ?? '')) ?><?php if ((int) ($selectedAddressRow['is_default'] ?? 0) === 1): ?> <span class="at-badge at-badge--success">Default</span><?php endif; ?> <span class="at-badge at-badge--success">Selected</span></span>
+                                </div>
+                                <div class="at-checkout-pick__summary-body" data-checkout-pick-summary-body>
+                                    <?php
+                                    $summaryInner = at_address_summary_html($selectedAddressRow);
+                                    $summaryInner = preg_replace('/<span class="at-addr-card__title">.*?<\/span>/s', '', $summaryInner) ?? $summaryInner;
+                                    echo $summaryInner;
+                                    ?>
+                                    <?php if (!empty($selectedAddressRow['delivery_instructions'])): ?><span class="at-addr-card__meta block text-xs">Instructions: <?= Security::escape((string) $selectedAddressRow['delivery_instructions']) ?></span><?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                        <?php if ($checkoutAddressPickCount > 1): ?>
+                            <div class="at-checkout-pick__more" data-checkout-pick-expand<?= $checkoutAddressPickOpen ? ' hidden' : '' ?>>
+                                <button type="button" class="at-checkout-pick__more-btn at-focusable" data-checkout-pick-toggle aria-expanded="<?= $checkoutAddressPickOpen ? 'true' : 'false' ?>" aria-controls="checkout-address-panel">
+                                    View all addresses (<?= (int) $checkoutAddressPickCount ?>)
+                                    <span class="at-checkout-pick__chev" aria-hidden="true"><?= at_icon('chevron-down', 'w-4 h-4') ?></span>
+                                </button>
+                            </div>
+                        <?php endif; ?>
+                        <div class="at-checkout-pick__panel" id="checkout-address-panel" data-checkout-pick-panel<?= $checkoutAddressPickOpen ? '' : ' hidden' ?>>
+                            <div class="grid gap-3" role="radiogroup" aria-label="Saved delivery addresses">
+                                <?php foreach ($addressRows as $addr): $isSel = (string) $addr['id'] === $selectedAddressId; ?>
+                                    <label class="at-addr-card">
+                                        <input type="radio" name="address_id" value="<?= (int) $addr['id'] ?>" class="mt-1" form="checkout-form" <?= $isSel ? 'checked' : '' ?>>
+                                        <span class="at-addr-card__body">
+                                            <?= at_address_summary_html($addr) ?>
+                                            <?php if (!empty($addr['delivery_instructions'])): ?><span class="at-addr-card__meta block text-xs">Instructions: <?= Security::escape((string) $addr['delivery_instructions']) ?></span><?php endif; ?>
+                                        </span>
+                                    </label>
+                                <?php endforeach; ?>
+                            </div>
+                            <div class="at-addr-card__actions">
+                                <a class="at-btn at-btn--secondary at-btn--sm at-focusable" data-checkout-edit href="<?= Security::escape(url_base()) ?>/checkout?edit_address=<?= (int) $selectedAddressId ?>#checkout-address-form">Edit address</a>
+                            </div>
+                            <div class="at-checkout-pick__less-wrap">
+                                <button type="button" class="at-checkout-pick__less at-focusable" data-checkout-pick-close>Show less</button>
+                            </div>
+                        </div>
                     </div>
                 <?php endif; ?>
                 <?php if ($loggedIn): ?>
@@ -330,7 +402,12 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
         </section>
 
         <section class="at-checkout-block">
-            <div class="at-checkout-block__head"><span class="at-checkout-block__num">3</span><h2 class="at-h3">Choose your delivery slot</h2></div>
+            <div class="at-checkout-block__head justify-between flex-wrap gap-2">
+                <span class="flex items-center gap-3"><span class="at-checkout-block__num">3</span><h2 class="at-h3">Choose your delivery slot</h2></span>
+                <?php if ($canShowDeliverySlots && $checkoutSelectedSlot !== null && $checkoutSlotOptionCount > 0): ?>
+                    <button type="button" class="at-checkout-pick__change at-focusable" data-checkout-pick-target="slot" aria-controls="checkout-slot-panel" aria-expanded="false">Change</button>
+                <?php endif; ?>
+            </div>
             <?php if ($persistedCheckout && !$loggedIn): ?>
                 <p class="text-sm at-muted">Log in and choose a delivery address to see available slots.</p>
             <?php elseif (DeliveryConfig::slotsEnabled()): ?>
@@ -340,6 +417,31 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
                     <p class="at-alert at-alert--warning text-sm">No delivery slots are available right now. Please check back later.</p>
                 <?php elseif ($canShowDeliverySlots): ?>
                     <?php $initialSlotDate = $defaultSlotDate; ?>
+                    <?php if ($checkoutSelectedSlot !== null): ?>
+                    <div class="at-checkout-pick" data-checkout-pick="slot" data-collapsed="true" data-checkout-pick-open="0">
+                        <div class="at-checkout-pick__summary" data-checkout-slot-summary>
+                            <div class="at-checkout-pick__summary-card is-selected">
+                                <p class="at-checkout-pick__slot-day" data-checkout-slot-day>
+                                    <?= Security::escape($checkoutSelectedSlot['day']) ?><?php if ($checkoutSelectedSlot['date'] !== ''): ?> · <?= Security::escape($checkoutSelectedSlot['date']) ?><?php endif; ?>
+                                </p>
+                                <p class="at-checkout-pick__slot-window" data-checkout-slot-window><?= Security::escape($checkoutSelectedSlot['window']) ?></p>
+                                <?php if ($checkoutSelectedSlot['label'] !== ''): ?>
+                                    <p class="at-checkout-pick__slot-name" data-checkout-slot-name><?= Security::escape($checkoutSelectedSlot['label']) ?></p>
+                                <?php else: ?>
+                                    <p class="at-checkout-pick__slot-name" data-checkout-slot-name hidden></p>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <?php if ($checkoutSlotOptionCount > 1): ?>
+                            <div class="at-checkout-pick__more" data-checkout-pick-expand>
+                                <button type="button" class="at-checkout-pick__more-btn at-focusable" data-checkout-pick-toggle aria-expanded="false" aria-controls="checkout-slot-panel">
+                                    Change delivery slot
+                                    <span class="at-checkout-pick__chev" aria-hidden="true"><?= at_icon('chevron-down', 'w-4 h-4') ?></span>
+                                </button>
+                            </div>
+                        <?php endif; ?>
+                        <div class="at-checkout-pick__panel" id="checkout-slot-panel" data-checkout-pick-panel hidden>
+                    <?php endif; ?>
                     <div class="at-slot-groups" data-checkout-slot-grid>
                         <?php foreach (($slotWindow['dates'] ?? []) as $grp):
                             $grpSlots = $grp['slots'] ?? [];
@@ -397,6 +499,13 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
                             </div>
                         <?php endforeach; ?>
                     </div>
+                    <?php if ($checkoutSelectedSlot !== null): ?>
+                            <div class="at-checkout-pick__less-wrap">
+                                <button type="button" class="at-checkout-pick__less at-focusable" data-checkout-pick-close>Show less</button>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
                     <p class="text-xs at-muted mt-3">Delivery slot availability is checked when you place your order.</p>
                 <?php endif; ?>
             <?php else: ?>
@@ -537,11 +646,15 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
         </div>
         <?php
         $suppressSummaryMinOrder = true;
+        $showDeliveryProgressInSummary = DemoCart::items() !== [];
         require APNI_TOKRI_ROOT . '/includes/partials/cart-summary.php';
         ?>
         <p class="text-xs at-muted flex gap-2"><?= at_icon('shield', 'w-4 h-4 flex-shrink-0') ?>Delivery charge depends on your address and eligible items.</p>
     </aside>
 </div>
+<?php if (($dbAddressMode && $addresses !== []) || ($checkoutSelectedSlot ?? null) !== null): ?>
+<script defer src="<?= Security::escape(asset_url('assets/js/checkout-collapsible.js')) ?>"></script>
+<?php endif; ?>
 <?php if ($dbAddressMode): ?>
 <script <?= Security::cspNonceAttr() ?>>
 (function () {

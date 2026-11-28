@@ -11,6 +11,7 @@ $summaryQuoteReady = !empty($totals['delivery_quote_accurate'])
     && !empty($totals['delivery_serviceable'])
     && trim((string) ($totals['delivery_quote_message'] ?? '')) === '';
 $summaryPendingMsg = $summaryQuoteReady ? '' : CartDeliveryBanner::summaryPendingMessage($totals);
+$showDeliveryProgressInSummary = !empty($showDeliveryProgressInSummary);
 ?>
 <div class="at-cart-summary <?= $compact ? '' : 'at-card' ?>">
     <div class="<?= $compact ? '' : 'at-card__body' ?>">
@@ -47,6 +48,13 @@ $summaryPendingMsg = $summaryQuoteReady ? '' : CartDeliveryBanner::summaryPendin
                 <dd data-cart-total><?= Security::escape(catalogue_format_price((float) $totals['total'])) ?></dd>
             </div>
         </dl>
+        <?php if ($showDeliveryProgressInSummary): ?>
+            <?php
+            $deliveryBanner = CartDeliveryBanner::fromTotals($totals);
+            $deliveryProgressCompact = true;
+            require APNI_TOKRI_ROOT . '/includes/partials/cart-delivery-progress.php';
+            ?>
+        <?php endif; ?>
         <?php if ($summaryPendingMsg !== ''): ?>
             <p class="text-xs mt-3 px-3 py-2 rounded-lg bg-[var(--at-cream-2)] at-muted" data-cart-quote-message role="status"><?= Security::escape($summaryPendingMsg) ?></p>
         <?php else: ?>
@@ -73,7 +81,7 @@ $summaryPendingMsg = $summaryQuoteReady ? '' : CartDeliveryBanner::summaryPendin
                 </div>
             <?php endif; ?>
         <?php endif; ?>
-        <?php if ($summaryQuoteReady && !empty($totals['free_delivery_eligible']) && (float) ($totals['amount_to_free_delivery'] ?? 0) > 0): ?>
+        <?php if (!$showDeliveryProgressInSummary && $summaryQuoteReady && !empty($totals['free_delivery_eligible']) && (float) ($totals['amount_to_free_delivery'] ?? 0) > 0): ?>
             <p data-cart-free-delivery class="text-xs mt-3 px-3 py-2 rounded-lg bg-[var(--at-yellow-100)] text-[var(--at-yellow-ink)] font-semibold">
                 Add <?= Security::escape(catalogue_format_price((float) $totals['amount_to_free_delivery'])) ?> more for free delivery.
             </p>
