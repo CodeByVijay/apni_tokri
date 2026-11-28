@@ -9544,15 +9544,12 @@ body.at-map-viewer-open { overflow: hidden; }
     padding-bottom: 0.65rem;
     scroll-snap-type: x mandatory;
   }
-  .at-pdp-related .at-rail > .at-product-card {
-    flex: 0 0 10.75rem;
-    width: 10.75rem;
-    max-width: min(10.75rem, calc(100vw - 5.5rem));
-  }
+  /* Rail sizing only — do not override .at-product-card--home internals (home-mobile.css). */
   .at-pdp-related .at-rail > .at-product-card--home {
-    flex: 0 0 11.5rem;
-    width: 11.5rem;
-    max-width: min(11.5rem, calc(100vw - 4.75rem));
+    flex: 0 0 min(11rem, calc(50vw - 1.35rem));
+    width: min(11rem, calc(50vw - 1.35rem));
+    max-width: min(11rem, calc(50vw - 1.35rem));
+    scroll-snap-align: start;
   }
   main:has(#at-sticky-buy) {
     padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0));

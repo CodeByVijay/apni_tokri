@@ -47,6 +47,8 @@ layout_public_start([
     'seo' => $seoProduct,
     'jsonLd' => SeoStructuredData::forProductPage($product, $cat ?: null, $rating, $reviews, $seoProduct),
     'activeNav' => 'categories',
+    // Homepage product-card chrome (--home) lives in home-mobile.css; required for “Pairs well with”.
+    'loadHomeMobileCss' => $related !== [],
 ]);
 require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
 
