@@ -768,6 +768,8 @@
     if (!data) return;
     if (data.header) updateHeader(data.header.title, data.header.subtitle);
     updateSavedSelection(data);
+    // Popup "Saved/Current" card must track the same session as the header strip.
+    updateCurrentBanner(data);
     notifyCartQuote(data.cart, data.cart_error);
     if (!options.skipCheckoutSync) {
       syncCheckoutSelection(data);
@@ -811,10 +813,8 @@
       // Address kept — be honest that we cannot confirm delivery there yet.
       showMsg((data.service_message || 'We do not deliver to this location yet.') + ' Your address is saved and still selected.', 'warn');
       showStep('choose');
-      updateCurrentBanner(data);
       return;
     }
-    updateCurrentBanner(data);
     var uiToast = (window.VeggieTokri && window.VeggieTokri.toast) ? window.VeggieTokri : window.ApniTokri;
     var msg = data.service_message || 'Delivery address updated.';
     if (uiToast && uiToast.toast && msg) uiToast.toast(msg, 'success');
