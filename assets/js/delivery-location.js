@@ -43,6 +43,65 @@
 
   var $steps = $modal.find('[data-at-dl-step]');
   var $msg = $modal.find('[data-at-dl-msg]');
+  var $savedList = $modal.find('.at-dl__saved-list');
+  var pageScrollY = 0;
+  var touchGuardBound = false;
+
+  function nativePullToRefresh(enable) {
+    try {
+      if (window.VeggieTokriAndroid && typeof window.VeggieTokriAndroid.setPullToRefreshEnabled === 'function') {
+        window.VeggieTokriAndroid.setPullToRefreshEnabled(!!enable);
+      }
+    } catch (e1) { /* native wrapper unavailable */ }
+    try {
+      window.dispatchEvent(new CustomEvent('veggietokri:pull-to-refresh', { detail: { enabled: !!enable } }));
+    } catch (e2) { /* */ }
+  }
+
+  function bindTouchScrollGuard() {
+    if (touchGuardBound) return;
+    touchGuardBound = true;
+    document.addEventListener('touchmove', onDocTouchMove, { passive: false, capture: true });
+  }
+
+  function unbindTouchScrollGuard() {
+    if (!touchGuardBound) return;
+    touchGuardBound = false;
+    document.removeEventListener('touchmove', onDocTouchMove, { capture: true });
+  }
+
+  function onDocTouchMove(e) {
+    if (!document.body.classList.contains('at-dl-scroll-lock')) return;
+    var root = $modal[0];
+    if (root && root.classList.contains('is-open') && e.target && root.contains(e.target)) {
+      return;
+    }
+    e.preventDefault();
+  }
+
+  function lockPageScroll() {
+    if (document.body.classList.contains('at-dl-scroll-lock')) {
+      return;
+    }
+    pageScrollY = window.scrollY || window.pageYOffset || 0;
+    $('html').addClass('at-dl-scroll-lock');
+    $('body').addClass('at-modal-open at-dl-scroll-lock').css('top', '-' + pageScrollY + 'px');
+    bindTouchScrollGuard();
+    nativePullToRefresh(false);
+  }
+
+  function unlockPageScroll() {
+    if (!document.body.classList.contains('at-dl-scroll-lock')) return;
+    var y = pageScrollY;
+    $('html').removeClass('at-dl-scroll-lock');
+    $('body').removeClass('at-dl-scroll-lock').css('top', '');
+    if (!$('.at-modal-backdrop.is-open').length) {
+      $('body').removeClass('at-modal-open');
+    }
+    unbindTouchScrollGuard();
+    nativePullToRefresh(true);
+    window.scrollTo(0, y);
+  }
 
   function newSessionToken() {
     if (!window.crypto || !window.crypto.getRandomValues) return String(Date.now()) + '-' + Math.random();
@@ -68,12 +127,9 @@
       var on = this.getAttribute('data-at-dl-step') === name;
       $(this).prop('hidden', !on).toggleClass('is-active', on);
     });
-    // The modal is the scroll container (header stays sticky); reset both so a
-    // stale body scroll position can never linger if CSS is cached.
-    var modalEl = $modal.find('.at-modal')[0];
-    if (modalEl) modalEl.scrollTop = 0;
-    var bodyEl = $modal.find('.at-modal__body')[0];
-    if (bodyEl) bodyEl.scrollTop = 0;
+    var active = $modal.find('.at-dl__step.is-active')[0];
+    if (active) active.scrollTop = 0;
+    $savedList.each(function () { this.scrollTop = 0; });
     if (name === 'map') {
       ensureMap();
     }
@@ -858,9 +914,7 @@
     var $backdrop = $('#at-delivery-modal');
     $backdrop.removeClass('is-open').attr('aria-hidden', 'true');
     $backdrop.find('.at-modal').off('keydown.atTrap');
-    if (!$('.at-modal-backdrop.is-open').length) {
-      $('body').removeClass('at-modal-open');
-    }
+    unlockPageScroll();
   }
 
   var saveSeq = 0;
@@ -928,8 +982,22 @@
 
   /* ------------------------------------------------------------- open */
 
+  $modal.on('click', '[data-at-modal-close]', function () {
+    window.requestAnimationFrame(unlockPageScroll);
+  });
+  $modal.on('click', function (e) {
+    if (e.target === $modal[0]) {
+      window.requestAnimationFrame(unlockPageScroll);
+    }
+  });
+  $(document).on('keydown', function (e) {
+    if (e.key === 'Escape' && $modal.hasClass('is-open')) {
+      window.requestAnimationFrame(unlockPageScroll);
+    }
+  });
+
   $(document).on('click', '[data-at-open-modal="#at-delivery-modal"], [data-pin-change]', function () {
-    $('body').addClass('at-modal-open');
+    lockPageScroll();
     beginSelection();
     selectedPlaceId = null;
     showMsg('', null);
