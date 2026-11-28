@@ -5473,10 +5473,26 @@ body.at-gallery-lightbox-open {
 }
 
 /* ------------------------------------------------------ 15 ADMIN SHELL */
+/* Desktop: lock the shell to the viewport so sidebar + main scroll independently. */
+@media (min-width: 1024px) {
+  body:has(.at-admin-layout) {
+    height: 100%;
+    overflow: hidden;
+  }
+}
 .at-admin-layout {
   display: flex;
   min-height: 100vh;
+  min-height: 100dvh;
   background: #f3f5f2;
+}
+@media (min-width: 1024px) {
+  .at-admin-layout {
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
 }
 .at-admin-sidebar {
   width: 16.5rem;
@@ -5484,15 +5500,39 @@ body.at-gallery-lightbox-open {
   background: var(--at-green-deep);
   color: #fff;
   display: none;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  overflow-y: auto;
+  overflow: hidden;
 }
 @media (min-width: 1024px) {
   .at-admin-sidebar {
     display: flex;
     flex-direction: column;
+    align-self: stretch;
+    min-height: 0;
+    max-height: 100dvh;
+  }
+  .at-admin-sidebar > nav {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+  }
+  .at-admin-sidebar > nav::-webkit-scrollbar {
+    width: 6px;
+  }
+  .at-admin-sidebar > nav::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.32);
+    border-radius: 999px;
+  }
+  .at-admin-sidebar > nav::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .at-admin-sidebar__brand,
+  .at-admin-sidebar > .border-t {
+    flex-shrink: 0;
   }
 }
 .at-admin-sidebar__brand {
@@ -5560,11 +5600,21 @@ body.at-gallery-lightbox-open {
 .at-admin-main {
   flex: 1;
   min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+@media (min-width: 1024px) {
+  .at-admin-main {
+    overflow: hidden;
+    max-height: 100dvh;
+  }
 }
 .at-admin-topbar {
   position: sticky;
   top: 0;
   z-index: 30;
+  flex-shrink: 0;
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid #e3e8e2;
@@ -5738,10 +5788,22 @@ body.at-gallery-lightbox-open {
 .at-admin-content {
   padding: 1rem;
   max-width: 90rem;
+  width: 100%;
+  box-sizing: border-box;
 }
 @media (min-width: 768px) {
   .at-admin-content {
     padding: 1.5rem;
+  }
+}
+@media (min-width: 1024px) {
+  .at-admin-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
   }
 }
 .at-admin-mobile-nav.hidden {
@@ -5759,6 +5821,7 @@ body.at-gallery-lightbox-open {
   padding: 0.5rem 1rem;
   background: #fff;
   border-bottom: 1px solid #e3e8e2;
+  flex-shrink: 0;
 }
 
 /* ------------------------------------------------ 16 ADMIN COMPONENTS */

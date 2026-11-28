@@ -38,14 +38,29 @@ final class App
         return rtrim((string) (self::config()['app']['base_url'] ?? ''), '/');
     }
 
-    /** Web path prefix for internal links (URL-encoded segments). */
-    public static function urlPath(): string
+  /**
+   * First path segment of public routes — never a subdirectory install prefix.
+   *
+   * @var list<string>
+   */
+    private const APP_ROUTE_PREFIXES = [
+        'admin', 'ajax', 'assets', 'cart', 'category', 'checkout', 'cron', 'health-check',
+        'install', 'login', 'page', 'payment', 'product', 'search', 'subscriptions', 'uploads',
+    ];
+
+    private static function isApplicationRoutePrefix(string $path): bool
     {
-        $path = (string) (self::config()['app']['url_path'] ?? '');
-        if ($path === '') {
-            $parsed = parse_url(self::baseUrl(), PHP_URL_PATH);
-            $path = is_string($parsed) ? $parsed : '';
+        $norm = trim($path, '/');
+        if ($norm === '') {
+            return false;
         }
+        $first = strtolower(explode('/', $norm)[0]);
+
+        return in_array($first, self::APP_ROUTE_PREFIXES, true);
+    }
+
+    private static function encodeUrlPath(string $path): string
+    {
         $path = '/' . trim($path, '/');
         if ($path === '/') {
             return '';
@@ -54,6 +69,27 @@ final class App
         $encoded = implode('/', array_map('rawurlencode', $segments));
 
         return '/' . $encoded;
+    }
+
+    /** Web path prefix for internal links (URL-encoded segments). */
+    public static function urlPath(): string
+    {
+        $path = (string) (self::config()['app']['url_path'] ?? '');
+        if ($path !== '' && self::isApplicationRoutePrefix($path)) {
+            $path = '';
+        }
+        if ($path === '') {
+            $path = InstallWizardService::filesystemWebPathPrefix();
+        }
+        if ($path === '') {
+            $parsed = parse_url(self::baseUrl(), PHP_URL_PATH);
+            $path = is_string($parsed) ? $parsed : '';
+            if ($path !== '' && self::isApplicationRoutePrefix($path)) {
+                $path = '';
+            }
+        }
+
+        return self::encodeUrlPath($path);
     }
 }
 

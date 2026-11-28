@@ -496,18 +496,38 @@ final class InstallWizardService
     }
 
     /**
-     * Web path prefix from the current HTTP request (no config.local.php required).
-     * Used by the install wizard and by bootstrap before the first config is written.
+     * Web path prefix from document root → project root (not the current script directory).
+     * Using dirname(SCRIPT_NAME) on /admin/*.php incorrectly yields /admin and breaks admin links.
      */
     public static function requestDerivedUrlPath(): string
     {
-        $script = (string) ($_SERVER['SCRIPT_NAME'] ?? '/');
-        $dir = str_replace('\\', '/', dirname($script));
-        if ($dir === '/' || $dir === '.') {
+        return self::filesystemWebPathPrefix();
+    }
+
+    /** App install folder relative to DOCUMENT_ROOT (e.g. /veggie_tokri), or '' at web root. */
+    public static function filesystemWebPathPrefix(): string
+    {
+        if (!defined('APNI_TOKRI_ROOT')) {
             return '';
         }
+        $docRoot = InstallHostingPaths::documentRoot();
+        $appRoot = realpath(APNI_TOKRI_ROOT);
+        if ($appRoot === false || $docRoot === '') {
+            return '';
+        }
+        $docNorm = rtrim(str_replace('\\', '/', $docRoot), '/');
+        $appNorm = rtrim(str_replace('\\', '/', $appRoot), '/');
+        if ($docNorm === '' || !str_starts_with($appNorm, $docNorm)) {
+            return '';
+        }
+        $rel = substr($appNorm, strlen($docNorm));
+        $rel = trim(str_replace('\\', '/', $rel), '/');
+        if ($rel === '') {
+            return '';
+        }
+        $segments = array_filter(explode('/', $rel), static fn (string $s): bool => $s !== '');
 
-        return rtrim(rawurldecode($dir), '/');
+        return '/' . implode('/', array_map('rawurlencode', $segments));
     }
 
     /** Absolute site base URL for the current HTTP request (scheme + host + url path). */
