@@ -11267,9 +11267,10 @@ body.at-map-viewer-open { overflow: hidden; }
 .at-dl__map {
   width: 100%;
   height: clamp(14rem, 42vh, 19rem);
+  min-height: 14rem;
   max-width: 100%;
   /* Google Maps manages its own touch gestures (pan/zoom/marker drag). */
-  touch-action: none;
+  touch-action: manipulation;
 }
 .at-dl__map img {
   max-width: none;

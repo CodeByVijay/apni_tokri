@@ -50,6 +50,9 @@
   var dlgTouchBound = false;
   var DL_DEBUG = /(?:^|[?&])at_dl_debug=1(?:&|$)/.test(window.location.search);
   var touchTrack = { lastY: 0, carrier: null, mode: 'none' };
+  var userEdited = {};
+  var autoFilled = {};
+  var origValues = {};
 
   function dlLog() {
     if (!DL_DEBUG) return;
@@ -85,9 +88,13 @@
     if (!target || !$modal.hasClass('is-open')) {
       return { el: null, mode: 'none' };
     }
+    var $t = $(target);
     if ($modal.find('.at-dl__step.is-active[data-at-dl-step="map"]').length &&
-        $(target).closest('.leaflet-container, .at-dl__map-el, .at-dl__mapwrap').length) {
+        $t.closest('.at-dl__mapwrap, .at-dl__map, [data-at-dl-map-el], .gm-style, .gm-style-moc').length) {
       return { el: null, mode: 'map' };
+    }
+    if ($t.closest('button, a, input, textarea, select, label, .at-dl__action, .at-dl__saved-item').length) {
+      return { el: null, mode: 'interactive' };
     }
     var resultsEl = $(target).closest('.at-dl__results')[0];
     if (resultsEl && canScrollY(resultsEl)) {
@@ -131,7 +138,7 @@
   function onDialogTouchMove(e) {
     if (!document.body.classList.contains('at-dl-scroll-lock')) return;
     if (!e.touches || !e.touches.length) return;
-    if (touchTrack.mode === 'map') return;
+    if (touchTrack.mode === 'map' || touchTrack.mode === 'interactive') return;
 
     var y = e.touches[0].clientY;
     var dy = y - touchTrack.lastY;
@@ -232,6 +239,9 @@
      response can never overwrite the customer's newer choice. */
   var locSeq = 0;
   function beginSelection() {
+    userEdited = {};
+    autoFilled = {};
+    origValues = {};
     return ++locSeq;
   }
 
@@ -245,6 +255,11 @@
     $savedList.each(function () { this.scrollTop = 0; });
     if (name === 'map') {
       ensureMap();
+      window.requestAnimationFrame(function () {
+        if (map && window.google && window.google.maps) {
+          window.google.maps.event.trigger(map, 'resize');
+        }
+      });
     }
   }
 
@@ -571,6 +586,7 @@
       map.setZoom(17);
     }
     window.setTimeout(function () { window.google.maps.event.trigger(map, 'resize'); }, 60);
+    window.setTimeout(function () { window.google.maps.event.trigger(map, 'resize'); }, 280);
   }
 
   function mapUnavailableMessage(err) {
@@ -662,15 +678,17 @@
           reset();
           return;
         }
-        setCoords(lat, lng, true, 'Location detected. Please verify your address details before saving.');
+        setCoords(lat, lng, true, null, { showNote: false });
         $gpsSub.text('Fetching address…');
         reverseFill(lat, lng, seq, function (filled, errMsg) {
           reset();
           if (seq !== locSeq) return;
-          if (!filled) {
-            showMsg(errMsg || 'We could not fetch the address details for this location — please fill them in below.', 'warn');
-          } else {
+          if (filled) {
+            setCoords(lat, lng, true, 'Location detected. Please verify your address details before saving.');
             showMsg('', null);
+          } else {
+            setCoords(lat, lng, true, null, { showNote: false });
+            showMsg(errMsg || 'We could not fetch the address details for this location — please fill them in below.', 'warn');
           }
           showStep('form');
         });
@@ -750,14 +768,18 @@
 
   var DEFAULT_PINNOTE = 'Location confirmed on map. Please verify your address details before saving.';
 
-  function setCoords(lat, lng, confirmed, noteText) {
+  function setCoords(lat, lng, confirmed, noteText, opt) {
+    opt = opt || {};
     var ok = confirmed && validCoord(lat, lng);
     field('latitude').val(ok ? String(lat) : '');
     field('longitude').val(ok ? String(lng) : '');
     field('location_confirmed').val(ok ? '1' : '0');
     var $note = $modal.find('[data-at-dl-pinnote]');
-    $note.find('[data-at-dl-pinnote-text]').text(noteText || DEFAULT_PINNOTE);
-    $note.prop('hidden', !ok);
+    var showNote = ok && opt.showNote !== false && noteText !== null && noteText !== '';
+    if (showNote) {
+      $note.find('[data-at-dl-pinnote-text]').text(noteText || DEFAULT_PINNOTE);
+    }
+    $note.prop('hidden', !showNote);
   }
 
   function clearCoords() {
@@ -769,9 +791,6 @@
   // values. autoFilled/origValues track what the pipeline wrote so a later
   // selection can refresh it — or restore the pre-fill value when the new
   // location does not provide that component (no stale text left behind).
-  var userEdited = {};
-  var autoFilled = {};
-  var origValues = {};
   $form.on('input change', 'input[name], textarea[name], select[name]', function () {
     userEdited[this.name] = true;
     delete autoFilled[this.name];
@@ -852,16 +871,18 @@
     var lat = mapCoords.lat, lng = mapCoords.lng;
     var seq = beginSelection();
     selectedPlaceId = null;
-    setCoords(lat, lng, true);
+    setCoords(lat, lng, true, null, { showNote: false });
     var $btn = $(this);
     $btn.prop('disabled', true).text('Checking address…');
     reverseFill(lat, lng, seq, function (filled, errMsg) {
       $btn.prop('disabled', false).text('Confirm location');
       if (seq !== locSeq) return;
-      if (!filled) {
-        showMsg(errMsg || 'We could not fetch the address details for this location — please fill them in below.', 'warn');
-      } else {
+      if (filled) {
+        setCoords(lat, lng, true, DEFAULT_PINNOTE);
         showMsg('', null);
+      } else {
+        setCoords(lat, lng, true, null, { showNote: false });
+        showMsg(errMsg || 'We could not fetch the address details for this location — please fill them in below.', 'warn');
       }
       showStep('form');
     });
@@ -1108,6 +1129,14 @@
       window.requestAnimationFrame(unlockPageScroll);
     }
   });
+
+  if (typeof MutationObserver !== 'undefined' && $modal.length) {
+    new MutationObserver(function () {
+      if ($modal.hasClass('is-open') && !document.body.classList.contains('at-dl-scroll-lock')) {
+        lockPageScroll();
+      }
+    }).observe($modal[0], { attributes: true, attributeFilter: ['class'] });
+  }
 
   $(document).on('click', '[data-at-open-modal="#at-delivery-modal"], [data-pin-change]', function () {
     lockPageScroll();
