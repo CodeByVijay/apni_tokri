@@ -10,8 +10,10 @@ declare(strict_types=1);
 /** @var string|null $sectionLayout */
 $sectionLayout = $sectionLayout ?? 'rail';
 $homeGridLayout = $sectionLayout === 'home-grid';
+$homeRailCards = $sectionLayout === 'home-rail';
+$homeProductCards = $homeGridLayout || $homeRailCards;
 ?>
-<section class="at-section<?= $homeGridLayout ? ' at-home-products' : '' ?>">
+<section class="at-section<?= $homeGridLayout ? ' at-home-products' : ($homeProductCards ? ' at-home-product-cards' : '') ?>">
     <div class="at-container">
         <div class="at-section-head">
             <div>
@@ -41,7 +43,7 @@ $homeGridLayout = $sectionLayout === 'home-grid';
             <div class="at-rail at-rail--5<?= $homeGridLayout ? ' at-home-grid' : '' ?>">
                 <?php foreach ($products as $product): ?>
                     <?php
-                    $homeProductCard = $homeGridLayout;
+                    $homeProductCard = $homeProductCards;
                     require APNI_TOKRI_ROOT . '/includes/partials/product-card.php';
                     ?>
                 <?php endforeach; ?>

@@ -9549,18 +9549,10 @@ body.at-map-viewer-open { overflow: hidden; }
     width: 10.75rem;
     max-width: min(10.75rem, calc(100vw - 5.5rem));
   }
-  .at-pdp-related .at-product-card__foot {
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem 0.25rem;
-  }
-  .at-pdp-related .at-product-card__add {
-    max-width: 100%;
-    padding-inline: 0.55rem;
-    font-size: 0.75rem;
-  }
-  .at-pdp-related .at-price__now {
-    font-size: 1rem;
+  .at-pdp-related .at-rail > .at-product-card--home {
+    flex: 0 0 11.5rem;
+    width: 11.5rem;
+    max-width: min(11.5rem, calc(100vw - 4.75rem));
   }
   main:has(#at-sticky-buy) {
     padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0));

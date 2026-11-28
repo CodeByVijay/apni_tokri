@@ -289,6 +289,8 @@ $pdpCartUrl = url_base() . '/cart';
         $sectionHref = null;
         $sectionLinkLabel = null;
         $products = $related;
+        // Same variant dropdown + ADD cards as homepage; keep horizontal rail (not home 2-col grid).
+        $sectionLayout = 'home-rail';
         require APNI_TOKRI_ROOT . '/includes/partials/home-section.php';
         ?>
     </div>
