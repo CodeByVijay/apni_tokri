@@ -1637,10 +1637,12 @@ body.at-dl-scroll-lock {
 }
 #at-delivery-modal.at-modal-backdrop.is-open {
   overflow: hidden;
-  touch-action: none;
 }
-#at-delivery-modal.at-modal-backdrop.is-open .at-modal.at-dl {
-  touch-action: auto;
+.at-modal.at-dl,
+.at-dl__saved-list,
+.at-dl__step[data-at-dl-step="map"].is-active,
+.at-dl__step[data-at-dl-step="form"].is-active {
+  touch-action: pan-y;
 }
 .at-product-delete-modal__footer {
   flex-direction: column-reverse;
@@ -11007,10 +11009,12 @@ body.at-map-viewer-open { overflow: hidden; }
   border-radius: var(--at-radius);
   background: var(--at-surface);
   box-shadow: var(--at-shadow);
-  overflow: hidden;
+  overflow-x: hidden;
   max-height: 14rem;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
 }
 .at-dl__results li + li {
   border-top: 1px solid var(--at-line);

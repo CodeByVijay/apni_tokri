@@ -44,39 +44,149 @@
   var $steps = $modal.find('[data-at-dl-step]');
   var $msg = $modal.find('[data-at-dl-msg]');
   var $savedList = $modal.find('.at-dl__saved-list');
+  var $dlg = $modal.find('.at-modal.at-dl');
   var pageScrollY = 0;
-  var touchGuardBound = false;
+  var docTouchBound = false;
+  var dlgTouchBound = false;
+  var DL_DEBUG = /(?:^|[?&])at_dl_debug=1(?:&|$)/.test(window.location.search);
+  var touchTrack = { lastY: 0, carrier: null, mode: 'none' };
+
+  function dlLog() {
+    if (!DL_DEBUG) return;
+    if (window.console && console.log) {
+      var args = ['[at-dl]'];
+      for (var i = 0; i < arguments.length; i++) args.push(arguments[i]);
+      console.log.apply(console, args);
+    }
+  }
 
   function nativePullToRefresh(enable) {
+    var on = !!enable;
     try {
       if (window.VeggieTokriAndroid && typeof window.VeggieTokriAndroid.setPullToRefreshEnabled === 'function') {
-        window.VeggieTokriAndroid.setPullToRefreshEnabled(!!enable);
+        window.VeggieTokriAndroid.setPullToRefreshEnabled(on);
+        dlLog('native setPullToRefreshEnabled', on);
+      } else {
+        dlLog('native bridge unavailable');
       }
-    } catch (e1) { /* native wrapper unavailable */ }
+    } catch (e1) { dlLog('native bridge error', e1); }
     try {
-      window.dispatchEvent(new CustomEvent('veggietokri:pull-to-refresh', { detail: { enabled: !!enable } }));
+      window.dispatchEvent(new CustomEvent('veggietokri:pull-to-refresh', { detail: { enabled: on } }));
     } catch (e2) { /* */ }
   }
 
-  function bindTouchScrollGuard() {
-    if (touchGuardBound) return;
-    touchGuardBound = true;
-    document.addEventListener('touchmove', onDocTouchMove, { passive: false, capture: true });
+  function canScrollY(el) {
+    if (!el) return false;
+    return el.scrollHeight > el.clientHeight + 2;
   }
 
-  function unbindTouchScrollGuard() {
-    if (!touchGuardBound) return;
-    touchGuardBound = false;
-    document.removeEventListener('touchmove', onDocTouchMove, { capture: true });
+  /** Active vertical scroll surface for a touch target (one scroller per step). */
+  function scrollSurfaceForTarget(target) {
+    if (!target || !$modal.hasClass('is-open')) {
+      return { el: null, mode: 'none' };
+    }
+    if ($modal.find('.at-dl__step.is-active[data-at-dl-step="map"]').length &&
+        $(target).closest('.leaflet-container, .at-dl__map-el, .at-dl__mapwrap').length) {
+      return { el: null, mode: 'map' };
+    }
+    var resultsEl = $(target).closest('.at-dl__results')[0];
+    if (resultsEl && canScrollY(resultsEl)) {
+      return { el: resultsEl, mode: 'results' };
+    }
+    var listEl = $(target).closest('[data-at-dl-scroll-saved]')[0];
+    if (listEl && canScrollY(listEl)) {
+      return { el: listEl, mode: 'saved' };
+    }
+    var step = $modal.find('.at-dl__step.is-active')[0];
+    if (!step) return { el: null, mode: 'static' };
+    var stepName = step.getAttribute('data-at-dl-step') || '';
+    if (stepName === 'map' || stepName === 'form') {
+      if (canScrollY(step)) return { el: step, mode: 'step' };
+      return { el: null, mode: 'static' };
+    }
+    var primaryList = $modal.find('[data-at-dl-scroll-saved]')[0];
+    if (primaryList && canScrollY(primaryList) && $(target).closest('.at-dl__saved').length) {
+      return { el: primaryList, mode: 'saved' };
+    }
+    return { el: null, mode: 'static' };
   }
 
-  function onDocTouchMove(e) {
+  function scrollEdges(el) {
+    var top = el.scrollTop <= 0;
+    var max = el.scrollHeight - el.clientHeight;
+    var bottom = el.scrollTop >= max - 1;
+    return { top: top, bottom: bottom, scrollTop: el.scrollTop, max: max };
+  }
+
+  function onDialogTouchStart(e) {
     if (!document.body.classList.contains('at-dl-scroll-lock')) return;
-    var root = $modal[0];
-    if (root && root.classList.contains('is-open') && e.target && root.contains(e.target)) {
+    if (!e.touches || !e.touches.length) return;
+    touchTrack.lastY = e.touches[0].clientY;
+    var surf = scrollSurfaceForTarget(e.target);
+    touchTrack.carrier = surf.el;
+    touchTrack.mode = surf.mode;
+    dlLog('touchstart', surf.mode, surf.el && surf.el.className);
+  }
+
+  function onDialogTouchMove(e) {
+    if (!document.body.classList.contains('at-dl-scroll-lock')) return;
+    if (!e.touches || !e.touches.length) return;
+    if (touchTrack.mode === 'map') return;
+
+    var y = e.touches[0].clientY;
+    var dy = y - touchTrack.lastY;
+    touchTrack.lastY = y;
+
+    if (touchTrack.mode === 'static') {
+      if (Math.abs(dy) > 0.5) {
+        e.preventDefault();
+        dlLog('prevent static overscroll', dy);
+      }
       return;
     }
+
+    var el = touchTrack.carrier;
+    if (!el) {
+      e.preventDefault();
+      return;
+    }
+
+    var edge = scrollEdges(el);
+    var prevent = (dy > 0 && edge.top) || (dy < 0 && edge.bottom);
+    if (prevent) {
+      e.preventDefault();
+      dlLog('prevent boundary', touchTrack.mode, { dy: dy, edge: edge });
+    }
+  }
+
+  function onDialogTouchEnd() {
+    touchTrack.carrier = null;
+    touchTrack.mode = 'none';
+  }
+
+  function onDocTouchMoveOutside(e) {
+    if (!document.body.classList.contains('at-dl-scroll-lock')) return;
+    if ($modal[0] && e.target && $modal[0].contains(e.target)) return;
     e.preventDefault();
+  }
+
+  function bindTouchIsolation() {
+    if (!dlgTouchBound && $dlg.length) {
+      dlgTouchBound = true;
+      var d = $dlg[0];
+      d.addEventListener('touchstart', onDialogTouchStart, { passive: true });
+      d.addEventListener('touchmove', onDialogTouchMove, { passive: false });
+      d.addEventListener('touchend', onDialogTouchEnd, { passive: true });
+      d.addEventListener('touchcancel', onDialogTouchEnd, { passive: true });
+    }
+    if (!docTouchBound) {
+      docTouchBound = true;
+      document.addEventListener('touchmove', onDocTouchMoveOutside, { passive: false, capture: true });
+    }
+  }
+
+  function unbindTouchIsolation() {
+    /* Listeners stay attached; handlers no-op when lock class removed. */
   }
 
   function lockPageScroll() {
@@ -86,8 +196,9 @@
     pageScrollY = window.scrollY || window.pageYOffset || 0;
     $('html').addClass('at-dl-scroll-lock');
     $('body').addClass('at-modal-open at-dl-scroll-lock').css('top', '-' + pageScrollY + 'px');
-    bindTouchScrollGuard();
+    bindTouchIsolation();
     nativePullToRefresh(false);
+    dlLog('modal open lock', { scrollY: pageScrollY });
   }
 
   function unlockPageScroll() {
@@ -98,9 +209,11 @@
     if (!$('.at-modal-backdrop.is-open').length) {
       $('body').removeClass('at-modal-open');
     }
-    unbindTouchScrollGuard();
+    touchTrack.carrier = null;
+    touchTrack.mode = 'none';
     nativePullToRefresh(true);
     window.scrollTo(0, y);
+    dlLog('modal closed unlock', { restoreY: y });
   }
 
   function newSessionToken() {

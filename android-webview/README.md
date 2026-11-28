@@ -24,3 +24,5 @@ fun setPullToRefreshEnabled(enabled: Boolean) { /* toggle SwipeRefreshLayout */ 
 ```
 
 Register it as `window.VeggieTokriAndroid` on the WebView. The site calls `setPullToRefreshEnabled(false)` when the delivery modal opens and `true` when it closes.
+
+See `app/src/main/java/com/veggietokri/app/DeliveryModalWebBridge.kt` for the Kotlin stub. **Without this bridge, SwipeRefreshLayout in the production APK can still reload the page on modal overscroll** — the web boundary handler cannot fully replace native PTR.

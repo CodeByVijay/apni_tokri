@@ -256,7 +256,7 @@ if ($selAddr !== null) {
                 <?php if (!empty($selSavedAddresses)): ?>
                 <div class="at-dl__saved">
                     <p class="at-eyebrow at-dl__saved-title">Your saved addresses</p>
-                    <ul class="at-dl__saved-list">
+                    <ul class="at-dl__saved-list" data-at-dl-scroll-saved>
                         <?php foreach ($selSavedAddresses as $sa):
                             $selAddrRef = $selAddr !== null
                                 ? (string) ($selAddr['source_address_ref'] ?? ($selAddr['source_address_id'] ?? ''))
