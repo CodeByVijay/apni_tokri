@@ -178,6 +178,18 @@ foreach ($addressRows as $addrRow) {
         break;
     }
 }
+// Keep DeliverySessionAddress in sync when checkout resolves a different saved id
+// (e.g. ?address= after add/edit) so the header matches without an extra click.
+if ($dbAddressMode
+    && $selectedAddressRow !== null
+    && $_SERVER['REQUEST_METHOD'] === 'GET'
+    && $addrFormOpenMode === '') {
+    $sessionRef = DeliverySessionAddress::selectedAddressRef();
+    if ($sessionRef === null || (string) $sessionRef !== $selectedAddressId) {
+        $snapshot = DeliverySessionAddress::snapshotFromSavedRow($selectedAddressRow);
+        DeliverySessionAddress::store(DeliverySessionAddress::refreshServiceability($snapshot));
+    }
+}
 $checkoutAddressPickCount = count($addressRows);
 $checkoutAddressPickOpen = $addrFormOpenMode !== '' || ($dbAddressMode && isset($_GET['edit_address']));
 $checkoutSelectedSlot = null;

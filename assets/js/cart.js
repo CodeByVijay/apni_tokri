@@ -961,7 +961,20 @@
           });
       }
 
-      $(document).on('change', 'input[name="address_id"][form="checkout-form"]', fetchQuote);
+      var addressPersistSeq = 0;
+      $(document).on('change', 'input[name="address_id"][form="checkout-form"]', function () {
+        var addressId = String($(this).val() || '');
+        var seq = ++addressPersistSeq;
+        function runQuote() {
+          if (seq !== addressPersistSeq) return;
+          fetchQuote();
+        }
+        if (typeof window.AT_persistSavedAddress === 'function' && addressId !== '') {
+          window.AT_persistSavedAddress(addressId, runQuote);
+        } else {
+          runQuote();
+        }
+      });
       $(document).on('change', 'input[name="delivery_slot"][form="checkout-form"]', fetchQuote);
       window.AT_CHECKOUT_REFRESH_QUOTE = fetchQuote;
       syncCheckoutPayState();

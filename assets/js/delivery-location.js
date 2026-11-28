@@ -748,12 +748,14 @@
       ? $('input[name="address_id"][form="checkout-form"][value="' + selId.replace(/"/g, '') + '"]')
       : $();
     if ($radio.length) {
+      var wasChecked = $radio.prop('checked');
       $radio.prop('checked', true);
-      // .prop('checked') does not emit change, so card selection styling and
-      // quote refresh listeners would go stale. Dispatch a bubbling change.
+      // .prop('checked') does not emit change; only dispatch when we actually
+      // switched radios so checkout listeners persist + quote once.
       var radioEl = $radio[0];
-      if (radioEl && radioEl.dispatchEvent) {
+      if (!wasChecked && radioEl && radioEl.dispatchEvent) {
         radioEl.dispatchEvent(new Event('change', { bubbles: true }));
+        return;
       }
     }
     if (typeof window.AT_CHECKOUT_REFRESH_QUOTE === 'function') {
@@ -761,12 +763,49 @@
     }
   }
 
-  function handleSaved(res) {
-    var data = res && res.data ? res.data : {};
+  function applyDeliverySelectionResponse(data, options) {
+    options = options || {};
+    if (!data) return;
     if (data.header) updateHeader(data.header.title, data.header.subtitle);
     updateSavedSelection(data);
     notifyCartQuote(data.cart, data.cart_error);
-    syncCheckoutSelection(data);
+    if (!options.skipCheckoutSync) {
+      syncCheckoutSelection(data);
+    }
+  }
+
+  var checkoutPersistSeq = 0;
+
+  /**
+   * Persist a saved-address id as the session delivery selection (same endpoint
+   * as the header modal). Used from checkout address radios.
+   */
+  window.AT_persistSavedAddress = function (savedId, callback) {
+    if (!CFG.saveUrl || !savedId) {
+      if (callback) callback(null);
+      return;
+    }
+    var seq = ++checkoutPersistSeq;
+    $.ajax({
+      url: CFG.saveUrl,
+      method: 'POST',
+      dataType: 'json',
+      data: { _csrf_token: csrf(), saved_address_id: String(savedId) }
+    }).done(function (res) {
+      if (seq !== checkoutPersistSeq) return;
+      if (res && res.success && res.data) {
+        applyDeliverySelectionResponse(res.data, { skipCheckoutSync: true });
+      }
+      if (callback) callback(res);
+    }).fail(function (xhr) {
+      if (seq !== checkoutPersistSeq) return;
+      if (callback) callback(xhr && xhr.responseJSON ? xhr.responseJSON : null);
+    });
+  };
+
+  function handleSaved(res) {
+    var data = res && res.data ? res.data : {};
+    applyDeliverySelectionResponse(data);
     var svc = data.serviceable;
     if (svc === false) {
       // Address kept — be honest that we cannot confirm delivery there yet.

@@ -46,9 +46,8 @@
 
     # Capture the app's URL-path prefix (empty at docroot, /subdir for subdir installs)
     # so redirect targets stay correct in both layouts.
-    RewriteCond %{REQUEST_URI} ^(.*?)/?(product|category|page)(\.php)?$ [NC]
-    RewriteRule ^ - [E=AT_URL_PREFIX:%1]
-    RewriteCond %{REQUEST_URI} ^(.*?)/?(.+?)\.php$ [NC]
+    # /veggie_tokri/cart.php → prefix /veggie_tokri (the old (.*?)/?(.+?)\.php pattern left prefix empty).
+    RewriteCond %{REQUEST_URI} ^(/(?:[^/]+)+)/.+$ [NC]
     RewriteRule ^ - [E=AT_URL_PREFIX:%1]
 
     # Legacy slug routes → pretty path URLs in a single 301 hop (GET/HEAD only).
