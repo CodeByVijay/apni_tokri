@@ -2887,17 +2887,27 @@ body.at-modal-open {
   align-items: stretch;
   gap: 0.75rem;
   overflow-x: auto;
-  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
   margin-inline: -1rem;
   padding: 0.25rem 1rem 0.75rem;
   scrollbar-width: none;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  touch-action: pan-x pan-y;
 }
 .at-rail::-webkit-scrollbar {
   display: none;
 }
 .at-rail > .at-product-card {
-  flex: 0 0 min(46%, 11.5rem);
+  flex: 0 0 11.25rem;
+  width: 11.25rem;
+  max-width: calc(100vw - 4.25rem);
+  min-width: 0;
   scroll-snap-align: start;
+  scroll-snap-stop: always;
   height: auto;
   align-self: stretch;
 }
@@ -9474,10 +9484,11 @@ body.at-map-viewer-open { overflow: hidden; }
 @media (min-width: 768px) { .at-offers__all--narrow { display: none; } }
 
 /* Mobile: swipeable carousel with a peek of the next card; vertical scroll stays native. */
-.at-offers__track { display: flex; gap: 0.625rem; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; padding: 0.125rem 0.125rem 0.375rem; margin: 0 -0.125rem; touch-action: pan-x pan-y; scrollbar-width: none; }
+.at-offers__track { display: flex; flex-wrap: nowrap; gap: 0.625rem; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; padding: 0.125rem 0 0.375rem; margin: 0; width: 100%; max-width: 100%; min-width: 0; touch-action: pan-x pan-y; scrollbar-width: none; }
 .at-offers__track::-webkit-scrollbar { display: none; }
-.at-offers__cell { flex: 0 0 84%; min-width: 0; scroll-snap-align: start; display: flex; }
-.at-offers__cell:only-child { flex-basis: 100%; }
+.at-offers__cell { flex: 0 0 86%; width: 86%; max-width: 18.5rem; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; display: flex; align-items: stretch; }
+.at-offers__cell:only-child { flex: 0 0 100%; width: 100%; max-width: 100%; }
+.at-offers__cell > .at-coffer { width: 100%; max-width: 100%; }
 .at-coffer--wide-only { display: none; }
 .at-offers__cell:has(.at-coffer--wide-only) { display: none; }
 @media (min-width: 768px) {
@@ -9515,11 +9526,49 @@ body.at-map-viewer-open { overflow: hidden; }
 /* Mobile: sticky checkout bar above the bottom nav */
 .at-cart-sticky { position: fixed; left: 0; right: 0; bottom: 0; z-index: 36; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom, 0)); background: rgba(255, 253, 248, 0.98); border-top: 1px solid var(--at-line); box-shadow: 0 -8px 24px -12px rgba(41, 45, 41, 0.2); }
 .at-cart-sticky__cta { min-height: 44px; flex: 0 1 12rem; justify-content: center; }
-@media (max-width: 767px) { .at-cart-sticky { bottom: 3.7rem; padding-bottom: 0.6rem; } .at-cart-page--sticky { padding-bottom: 5.5rem; } }
+@media (max-width: 767px) { .at-cart-sticky { bottom: 3.7rem; padding-bottom: 0.6rem; } .at-cart-page--sticky { padding-bottom: calc(7.25rem + env(safe-area-inset-bottom, 0)); } }
 @media (min-width: 1024px) { .at-cart-sticky { display: none; } }
 @media (min-width: 768px) and (max-width: 1023px) { .at-cart-page--sticky { padding-bottom: 5rem; } }
 .at-offers-sheet .at-close { width: 44px; height: 44px; }
 .at-offers-sheet .at-modal { max-height: 85vh; }
+
+/* Product detail — “Pairs well with” rail (mobile / WebView) */
+@media (max-width: 1023.98px) {
+  .at-pdp-related .at-container {
+    overflow-x: clip;
+    min-width: 0;
+  }
+  .at-pdp-related .at-rail {
+    margin-inline: 0;
+    padding-inline: 0;
+    padding-bottom: 0.65rem;
+    scroll-snap-type: x mandatory;
+  }
+  .at-pdp-related .at-rail > .at-product-card {
+    flex: 0 0 10.75rem;
+    width: 10.75rem;
+    max-width: min(10.75rem, calc(100vw - 5.5rem));
+  }
+  .at-pdp-related .at-product-card__foot {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.25rem;
+  }
+  .at-pdp-related .at-product-card__add {
+    max-width: 100%;
+    padding-inline: 0.55rem;
+    font-size: 0.75rem;
+  }
+  .at-pdp-related .at-price__now {
+    font-size: 1rem;
+  }
+  main:has(#at-sticky-buy) {
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0));
+  }
+  main:has(#at-sticky-buy) + .at-footer.at-footer--with-bottom-nav {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0));
+  }
+}
 
 /* ---------------------------------------------- Mobile Account Hub (<768px) */
 .at-hub { display: none; }

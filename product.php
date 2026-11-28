@@ -282,7 +282,7 @@ $pdpCartUrl = url_base() . '/cart';
 </section>
 
 <?php if ($related !== []): ?>
-    <div class="at-section--white">
+    <div class="at-section--white at-pdp-related">
         <?php
         $sectionTitle = 'Pairs well with';
         $sectionSubtitle = 'Add anything you like — nothing is added to your cart automatically.';
