@@ -4,6 +4,9 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # Heal bookmarked or browser-cached /admin/admin/* URLs from the old AT_URL_PREFIX bug.
+    RewriteRule ^admin/admin/(.*)$ /admin/$1 [R=301,L,NE]
+
     # Canonical host per environment. Only known public hosts are normalized —
     # local/dev hosts (localhost, 127.0.0.1, LAN IPs) are never redirected and
     # staging is never sent to production.
