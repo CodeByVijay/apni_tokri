@@ -75,7 +75,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'delivery_slot' => $_POST['delivery_slot'] ?? '',
             'delivery_date' => $_POST['delivery_date'] ?? '',
             'payment_sim' => $_POST['payment_sim'] ?? 'success',
-            'terms' => $_POST['terms'] ?? null,
             'customer_name' => $_POST['customer_name'] ?? '',
             'customer_email' => $_POST['customer_email'] ?? '',
         ]);
@@ -553,17 +552,10 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
                 </div>
             <?php endif; ?>
             <?php
-            $checkoutSubTermsUrl = CmsPageService::publicPageUrl('subscription-terms');
+            $checkoutTermsUrl = CmsPageService::publicPageUrl('terms');
             $checkoutRefundUrl = CmsPageService::publicPageUrl('refund-policy');
             $checkoutShippingUrl = CmsPageService::publicPageUrl('shipping-policy');
             ?>
-            <label class="flex items-start gap-3 mt-4 text-sm<?= $checkoutMinOrderMet ? '' : ' hidden' ?>" data-checkout-pay-allowed>
-                <input type="checkbox" form="checkout-form" name="terms" value="1" required class="mt-0.5" <?= $checkoutMinOrderMet ? '' : 'disabled' ?>>
-                <span>I agree to the
-                    <?php if ($checkoutRefundUrl !== null): ?><a class="underline font-semibold" href="<?= Security::escape($checkoutRefundUrl) ?>">refund</a><?php else: ?>refund<?php endif; ?>,
-                    <?php if ($checkoutShippingUrl !== null): ?><a class="underline font-semibold" href="<?= Security::escape($checkoutShippingUrl) ?>">delivery</a><?php else: ?>delivery<?php endif; ?>
-                    and <?php if ($checkoutSubTermsUrl !== null): ?><a class="underline font-semibold" href="<?= Security::escape($checkoutSubTermsUrl) ?>">subscription</a><?php else: ?>subscription<?php endif; ?> terms.</span>
-            </label>
 
             <form id="checkout-form" method="post" class="mt-4">
                 <?= Csrf::field() ?>
@@ -597,6 +589,9 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
                         <button type="submit" name="payment_sim" value="success" class="at-btn at-btn--primary at-btn--lg at-focusable flex-1" <?= $canPay ? '' : 'disabled' ?>><?= at_icon('lock', 'w-5 h-5') ?> Pay <?= Security::escape(catalogue_format_price((float) $totals['total'])) ?> (demo success)</button>
                         <button type="submit" name="payment_sim" value="fail" class="at-btn at-btn--secondary at-btn--lg at-focusable" <?= $canPay ? '' : 'disabled' ?>>Simulate payment failure</button>
                     <?php endif; ?>
+                </div>
+                <div class="<?= $checkoutMinOrderMet ? '' : ' hidden' ?>" data-checkout-pay-allowed>
+                    <?php require APNI_TOKRI_ROOT . '/includes/partials/checkout-policy-ack.php'; ?>
                 </div>
             </form>
         </section>
@@ -676,6 +671,11 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
             <?= at_icon('lock', 'w-5 h-5') ?> Pay securely <span data-checkout-pay-amount><?= Security::escape(catalogue_format_price((float) $totals['total'])) ?></span>
         </button>
     </div>
+    <?php
+    $checkoutPolicyAckClass = 'at-checkout-policy-note--sticky';
+    require APNI_TOKRI_ROOT . '/includes/partials/checkout-policy-ack.php';
+    unset($checkoutPolicyAckClass);
+    ?>
 </div>
 <?php endif; ?>
 <?php if (($dbAddressMode && $addresses !== []) || ($checkoutSelectedSlot ?? null) !== null): ?>
@@ -741,7 +741,6 @@ window.AT_CHECKOUT = {
   var form = document.getElementById('checkout-form');
   var btn = document.getElementById('checkout-proceed-pay');
   var stickyBtn = document.getElementById('checkout-sticky-pay');
-  var terms = form ? form.querySelector('input[name="terms"]') : null;
 
   function setPayBusy(submitting) {
     [btn, stickyBtn].forEach(function (b) {
@@ -764,9 +763,8 @@ window.AT_CHECKOUT = {
     if (!btn || btn.hasAttribute('data-at-checkout-hard-disabled')) return;
     var gatewayOk = btn.getAttribute('data-at-gateway-ready') === '1';
     var quoteOk = btn.getAttribute('data-at-quote-ready') !== '0';
-    var termsOk = !terms || terms.checked;
     var quoteReady = gatewayOk && quoteOk;
-    btn.disabled = !(quoteReady && termsOk);
+    btn.disabled = !quoteReady;
     if (stickyBtn) stickyBtn.disabled = !quoteReady;
   }
 
@@ -775,19 +773,10 @@ window.AT_CHECKOUT = {
     if (!<?= ($loggedIn && $addresses !== [] && $slotsOk && $paymentGatewayReady) ? 'true' : 'false' ?>) {
       btn.setAttribute('data-at-checkout-hard-disabled', '1');
     }
-  }
-  if (terms) {
-    terms.addEventListener('change', syncPayButton);
     syncPayButton();
   }
   if (stickyBtn && btn && form) {
     stickyBtn.addEventListener('click', function () {
-      if (terms && !terms.checked) {
-        terms.focus();
-        if (terms.scrollIntoView) terms.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        if (terms.reportValidity) terms.reportValidity();
-        return;
-      }
       if (btn.disabled) return;
       if (typeof form.requestSubmit === 'function') {
         form.requestSubmit(btn);

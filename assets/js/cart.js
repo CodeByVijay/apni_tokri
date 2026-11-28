@@ -514,10 +514,6 @@
     }
     $blocked.toggleClass('hidden', !blocked);
     $('[data-checkout-pay-allowed]').toggleClass('hidden', blocked);
-    var $terms = $('#checkout-form input[name="terms"]');
-    if ($terms.length) {
-      $terms.prop('disabled', blocked);
-    }
   }
 
   function parseAjaxError(xhr, fallback) {
@@ -863,12 +859,9 @@
         }
         var gatewayOk = $btn.attr('data-at-gateway-ready') === '1';
         var quoteOk = $btn.attr('data-at-quote-ready') === '1';
-        var $terms = $('#checkout-form input[name="terms"]');
-        var termsOk = !$terms.length || $terms.prop('checked');
         var quoteReady = gatewayOk && quoteOk && !quoteBusy;
-        $btn.prop('disabled', !(quoteReady && termsOk));
+        $btn.prop('disabled', !quoteReady);
         if ($sticky.length) {
-          // Sticky stays tappable when only terms are missing so we can scroll to the checkbox.
           $sticky.prop('disabled', !quoteReady);
           $sticky.toggleClass('is-loading', quoteBusy);
           $sticky.attr('aria-busy', quoteBusy ? 'true' : 'false');

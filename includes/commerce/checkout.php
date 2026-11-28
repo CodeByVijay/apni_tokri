@@ -467,11 +467,6 @@ final class CheckoutService
         $deliveryDate = isset($input['delivery_date']) && is_string($input['delivery_date'])
             ? trim($input['delivery_date']) : '';
         $paySim = (string) ($input['payment_sim'] ?? 'success');
-        $terms = !empty($input['terms']);
-
-        if (!$terms) {
-            return ['ok' => false, 'message' => 'Please accept the terms to continue.'];
-        }
 
         $contactName = isset($input['customer_name']) && is_string($input['customer_name'])
             ? $input['customer_name'] : '';

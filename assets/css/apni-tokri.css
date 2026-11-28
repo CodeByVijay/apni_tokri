@@ -8928,19 +8928,54 @@ body.at-gallery-lightbox-open {
     flex-shrink: 0;
   }
   .at-checkout-grid {
-    padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0));
+    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0));
   }
   .at-checkout-pay [data-checkout-pay-allowed] > .flex.flex-col {
     display: none !important;
   }
   main:has(.at-checkout-sticky-pay) + .at-footer {
-    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0));
+    padding-bottom: calc(6.25rem + env(safe-area-inset-bottom, 0));
+  }
+  #checkout-form > [data-checkout-pay-allowed] .at-checkout-policy-note:not(.at-checkout-policy-note--sticky) {
+    display: none;
+  }
+  .at-checkout-sticky-pay .at-checkout-policy-note--sticky {
+    display: block;
+    margin: 0;
+    padding: 0.35rem 1rem 0.5rem;
+    text-align: center;
+    max-width: 80rem;
+    margin-inline: auto;
   }
 }
 @media (min-width: 768px) {
   .at-checkout-sticky-pay {
     display: none !important;
   }
+  .at-checkout-policy-note--sticky {
+    display: none !important;
+  }
+}
+.at-checkout-policy-note {
+  margin: 0.75rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--at-ink-2);
+  text-align: left;
+}
+@media (max-width: 767.98px) {
+  .at-checkout-policy-note:not(.at-checkout-policy-note--sticky) {
+    text-align: center;
+  }
+}
+.at-checkout-policy-note__link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 600;
+}
+.at-checkout-policy-note__link:hover {
+  color: var(--at-ink);
 }
 
 /* Touch targets on small screens: blocked-payment action, coupon remove and
