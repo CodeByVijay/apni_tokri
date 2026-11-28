@@ -111,7 +111,9 @@ foreach ($cmsFooterLinks as $cmsFooterLink) {
                        aria-label="<?= Security::escape($storeBadge['badge_alt']) ?>">
                         <img src="<?= Security::escape($storeBadge['badge_src']) ?>"
                              alt="<?= Security::escape($storeBadge['badge_alt']) ?>"
-                             width="155" height="60" loading="lazy" decoding="async"
+                             width="<?= $storeBadge['id'] === 'google_play' ? '646' : '155' ?>"
+                             height="<?= $storeBadge['id'] === 'google_play' ? '250' : '60' ?>"
+                             loading="lazy" decoding="async"
                              class="at-footer-apps__badge-img">
                     </a>
                     <?php endforeach; ?>

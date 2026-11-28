@@ -5458,12 +5458,14 @@ body.at-gallery-lightbox-open {
 .at-footer-apps__badge-img {
   display: block;
   width: auto;
-  max-width: 100%;
+  max-width: min(100%, 10.5rem);
   height: 48px;
+  object-fit: contain;
 }
 @media (min-width: 640px) {
   .at-footer-apps__badge-img {
     height: 52px;
+    max-width: min(100%, 11.5rem);
   }
 }
 .at-footer__news {

@@ -12,7 +12,8 @@ final class BrandingAppStores
     public const KEY_APPLE_ENABLED = 'branding.app.apple_enabled';
     public const KEY_APPLE_URL = 'branding.app.apple_app_store_url';
 
-    public const BADGE_GOOGLE = 'assets/images/badges/google-play-badge.svg';
+    /** Official Google Play marketing badge (en_badge_web_generic). See assets/images/badges/README.md */
+    public const BADGE_GOOGLE = 'assets/images/badges/google-play-badge.png';
     public const BADGE_APPLE = 'assets/images/badges/apple-app-store-badge.svg';
 
     /** @var list<string> */

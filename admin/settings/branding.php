@@ -177,6 +177,12 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/settings-nav.php';
                                placeholder="https://play.google.com/store/apps/details?id=com.example.app"
                                value="<?= Security::escape((string) ($form['app_google_play_url'] ?? '')) ?>">
                         <?php if (isset($errors['app_google_play_url'])): ?><p class="text-xs text-red-600 mt-1"><?= Security::escape($errors['app_google_play_url']) ?></p><?php endif; ?>
+                        <?php if (($form['app_google_enabled'] ?? '0') === '1'): ?>
+                        <p class="text-xs at-muted mt-2">Footer preview</p>
+                        <img src="<?= Security::escape(asset_url(BrandingAppStores::BADGE_GOOGLE)) ?>"
+                             alt="Get it on Google Play" width="646" height="250" loading="lazy" decoding="async"
+                             style="height:52px;width:auto;max-width:100%;object-fit:contain;display:block">
+                        <?php endif; ?>
                     </div>
                 </div>
                 <div class="space-y-3">

@@ -263,7 +263,8 @@ function asset_url(string $relativePath): string
     }
     $base = url_base();
     $url = ($base === '' ? '' : $base) . '/' . $rel;
-    if (preg_match('#^assets/(css|js)/.+\.(css|js)$#', $rel) === 1) {
+    if (preg_match('#^assets/(css|js)/.+\.(css|js)$#', $rel) === 1
+        || preg_match('#^assets/images/.+\.(png|svg|webp|jpg|jpeg|gif|ico)$#i', $rel) === 1) {
         $file = APNI_TOKRI_ROOT . '/' . $rel;
         if (is_file($file)) {
             $mtime = filemtime($file);
