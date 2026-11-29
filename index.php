@@ -19,6 +19,7 @@ layout_public_start([
     'activeNav' => 'home',
     'preloadLcpImage' => $heroImageUrl,
     'loadHomeMobileCss' => true,
+    'loadHomeFeaturedNewCss' => true,
     'homeMobileChrome' => true,
 ]);
 require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
@@ -95,6 +96,7 @@ $categoryHints = [
 <?php if (!storefront_catalogue_coming_soon()): ?>
 <?php
 $sectionLayout = 'home-grid';
+$sectionModifier = null;
 $sectionTitle = 'Best sellers';
 $sectionSubtitle = storefront_uses_demo_catalogue()
     ? 'Our most-picked items (demo flags until real sales data exists)'
@@ -107,6 +109,7 @@ if ($products !== []) {
 }
 
 // Featured products (existing is_featured flag). No dedicated browse route exists, so no link is rendered.
+$sectionModifier = 'featured';
 $sectionTitle = 'Featured products';
 $sectionSubtitle = 'Hand-picked for your tokri';
 $sectionHref = null;
@@ -117,6 +120,7 @@ if ($products !== []) {
 }
 
 // New arrivals (existing is_new_arrival flag; newest first by created_at when DB-backed).
+$sectionModifier = 'new-arrivals';
 $sectionTitle = 'New arrivals';
 $sectionSubtitle = 'Just added to the store';
 $products = catalogue_home_eligible_products($catalogue->productsWithFlag('new', PHP_INT_MAX), 5);
@@ -141,6 +145,7 @@ $rails = [
     ['Ready-cut & pantry', 'Save prep time; stock up on favourites', ['cut', 'pickles']],
 ];
 foreach ($rails as $rail) {
+    $sectionModifier = null;
     $sectionTitle = $rail[0];
     $sectionSubtitle = $rail[1];
     $railSlugs = $rail[2];

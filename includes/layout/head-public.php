@@ -78,6 +78,9 @@ $locale = Lang::locale();
     <?php if (!empty($loadHomeMobileCss)): ?>
     <link rel="stylesheet" href="<?= Security::escape(asset_url('assets/css/home-mobile.css')) ?>">
     <?php endif; ?>
+    <?php if (!empty($loadHomeFeaturedNewCss)): ?>
+    <link rel="stylesheet" href="<?= Security::escape(asset_url('assets/css/home-featured-new-arrivals.css')) ?>">
+    <?php endif; ?>
     <?php if (!empty($loadCategoryMobileCss)): ?>
     <link rel="stylesheet" href="<?= Security::escape(asset_url('assets/css/category-mobile.css')) ?>">
     <?php endif; ?>

@@ -8,12 +8,20 @@ declare(strict_types=1);
 /** @var string|null $sectionLinkLabel */
 /** @var list<array<string, mixed>> $products */
 /** @var string|null $sectionLayout */
+/** @var string|null $sectionModifier homepage-only BEM suffix (e.g. featured, new-arrivals) */
 $sectionLayout = $sectionLayout ?? 'rail';
 $homeGridLayout = $sectionLayout === 'home-grid';
 $homeRailCards = $sectionLayout === 'home-rail';
 $homeProductCards = $homeGridLayout || $homeRailCards;
+$sectionModClass = '';
+if (!empty($sectionModifier) && is_string($sectionModifier)) {
+    $safe = preg_replace('/[^a-z0-9-]/', '', $sectionModifier) ?? '';
+    if ($safe !== '') {
+        $sectionModClass = ' at-home-products--' . $safe;
+    }
+}
 ?>
-<section class="at-section<?= $homeGridLayout ? ' at-home-products' : ($homeProductCards ? ' at-home-product-cards' : '') ?>">
+<section class="at-section<?= $homeGridLayout ? ' at-home-products' . $sectionModClass : ($homeProductCards ? ' at-home-product-cards' : '') ?>">
     <div class="at-container">
         <div class="at-section-head">
             <div>
