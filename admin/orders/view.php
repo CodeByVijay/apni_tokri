@@ -421,7 +421,8 @@ $labelJsV = max(
     @filemtime($labelJsRoot . 'admin-label-print-cpcl.js') ?: 0,
     @filemtime($labelJsRoot . 'admin-label-print-ble.js') ?: 0,
     @filemtime($labelJsRoot . 'admin-label-print-queue.js') ?: 0,
-    @filemtime($labelJsRoot . 'admin-label-print.js') ?: 0
+    @filemtime($labelJsRoot . 'admin-label-print.js') ?: 0,
+    @filemtime($labelJsRoot . 'admin-label-print-diagnostics.js') ?: 0
 );
 $labelPrintConfig = [
     'orderId' => $orderId,
@@ -437,5 +438,6 @@ $labelPrintConfig = [
 <script defer src="<?= Security::escape(asset_url('assets/js/admin-label-print-ble.js')) ?>?v=<?= (int) $labelJsV ?>" <?= Security::cspNonceAttr() ?>></script>
 <script defer src="<?= Security::escape(asset_url('assets/js/admin-label-print-queue.js')) ?>?v=<?= (int) $labelJsV ?>" <?= Security::cspNonceAttr() ?>></script>
 <script defer src="<?= Security::escape(asset_url('assets/js/admin-label-print.js')) ?>?v=<?= (int) $labelJsV ?>" <?= Security::cspNonceAttr() ?>></script>
+<script defer src="<?= Security::escape(asset_url('assets/js/admin-label-print-diagnostics.js')) ?>?v=<?= (int) $labelJsV ?>" <?= Security::cspNonceAttr() ?>></script>
 </div>
 <?php admin_layout_end(); ?>

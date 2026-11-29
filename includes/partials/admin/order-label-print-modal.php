@@ -60,6 +60,39 @@ if ($orderId <= 0) {
                     <button type="button" class="at-btn at-btn--secondary" data-at-label-pdf>Open PDF / print sheet</button>
                 </div>
             </div>
+            <details class="at-label-print__panel at-label-diag mt-3" data-at-label-diag-panel open>
+                <summary class="at-label-diag__summary">
+                    <span class="at-label-print__section-title">Bluetooth diagnostic panel</span>
+                    <span class="text-xs at-muted">Temporary · no printer connection</span>
+                </summary>
+                <p class="text-xs at-muted mt-2">
+                    Run checks for Web Bluetooth prerequisites on this page. Does not call <code>requestDevice</code> or connect to a printer.
+                </p>
+                <div class="at-label-print__actions mt-2">
+                    <button type="button" class="at-btn at-btn--secondary at-btn--sm" data-at-label-diag-run>Run diagnostics</button>
+                    <button type="button" class="at-btn at-btn--ghost at-btn--sm" data-at-label-diag-copy disabled>Copy diagnostics</button>
+                    <span class="text-xs at-muted" data-at-label-diag-copy-status aria-live="polite"></span>
+                </div>
+                <div class="at-admin-table-wrap mt-2">
+                    <table class="at-admin-table at-admin-table--dense at-label-diag__table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Check</th>
+                                <th scope="col">Value</th>
+                                <th scope="col">Result</th>
+                            </tr>
+                        </thead>
+                        <tbody data-at-label-diag-tbody>
+                            <tr>
+                                <td colspan="3" class="text-sm at-muted">Click <strong>Run diagnostics</strong> to populate results.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <label class="text-xs block mt-2 at-muted" for="at-label-diag-report">Full report (for support)</label>
+                <textarea id="at-label-diag-report" class="at-input w-full mt-1 font-mono text-xs" rows="6" readonly
+                          data-at-label-diag-report placeholder="Report appears after Run diagnostics…"></textarea>
+            </details>
             <p class="text-xs at-muted mt-2" data-at-label-footnote>
                 “Print submitted” means data was handed to the Bluetooth stack, not that the printer physically finished.
             </p>
