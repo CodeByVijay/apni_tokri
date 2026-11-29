@@ -58,7 +58,7 @@ if ($orderId <= 0) {
 
                 <div class="at-label-print__col at-label-print__col--preview">
                     <div class="at-label-print__preview-panel at-label-print__card-surface">
-                        <p class="at-label-print__preview-caption text-xs at-muted">Live label preview</p>
+                        <p class="at-label-print__preview-caption text-xs at-muted">50 × 30 mm • Live Preview</p>
                         <div class="at-label-preview-wrap">
                             <div class="at-label-preview" data-at-label-preview aria-label="Label preview"></div>
                         </div>

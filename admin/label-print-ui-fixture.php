@@ -23,7 +23,7 @@ $cssV = (int) (@filemtime(APNI_TOKRI_ROOT . '/assets/css/apni-tokri.css') ?: 0);
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Label print modal UI fixture</title>
-    <link rel="stylesheet" href="<?= htmlspecialchars(asset_url('assets/css/apni-tokri.css') . ($cssV ? '?v=' . $cssV : ''), ENT_QUOTES, 'UTF-8') ?>">
+    <link rel="stylesheet" href="<?= htmlspecialchars(asset_url('assets/css/apni-tokri.css') . (strpos(asset_url('assets/css/apni-tokri.css'), '?') === false ? '?' : '&') . 't=' . time(), ENT_QUOTES, 'UTF-8') ?>">
     <style>
         body { margin: 0; min-height: 100vh; background: #e8efe9; }
         .at-label-print-ui-fixture-banner {
