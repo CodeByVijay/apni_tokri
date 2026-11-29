@@ -36,7 +36,7 @@ Scripts load in order: `admin-label-print-bootstrap.js` (sync, registers init er
 3. If GATT fails with Chrome’s “Unknown error when connecting to the device”, open **Connection trace**, copy the trace, and check: another app (e.g. OpenLabel) holding the printer, stale pairing, or a concurrent connect attempt (`connectInFlight`).
 3. Use **Retry GATT** (same device, no picker) after closing other Bluetooth apps or **Disconnect** then connect again.
 4. Expand **BLE write channel** — select the characteristic that produces output on **Test print** (safe `VT TEST` CPCL only).
-3. Adjust **DPI** if scale is wrong (default 203).
+3. Adjust **DPI** if scale is wrong (default **203** — matches `cpcl_dpi_default` and 50 mm → ~400 dots width).
 4. Use **Test print** before production labels.
 5. **Send to printer** runs the queue sequentially.
 
@@ -55,5 +55,6 @@ Scripts load in order: `admin-label-print-bootstrap.js` (sync, registers init er
 ## Known limitations
 
 - CPCL uses ASCII-safe text (Unicode product names may transliterate or drop glyphs).
-- Logo on thermal output is text-first; preview/sheet includes the brand image.
+- Preview and CPCL share `AtLabelCpcl.buildLabelPlan` (tabular rows, font 0, fixed row heights).
+- Thermal output is text/table only; brand is a single header line when it fits.
 - No automatic retry after uncertain failure — use explicit **Retry** on failed queue jobs only.

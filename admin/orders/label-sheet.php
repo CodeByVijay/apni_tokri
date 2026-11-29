@@ -31,7 +31,19 @@ if ($labels === []) {
 }
 
 $brand = Security::escape(BrandingSettings::siteName());
-$logo = Security::escape(BrandingSettings::logoUrl());
+
+function vt_label_compact_date(string $ymd, string $display = ''): string
+{
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $ymd)) {
+        try {
+            $dt = new DateTimeImmutable($ymd);
+            return $dt->format('d/m/Y');
+        } catch (Throwable $e) {
+        }
+    }
+
+    return $display !== '' ? $display : $ymd;
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -44,29 +56,39 @@ $logo = Security::escape(BrandingSettings::logoUrl());
         body { margin: 0; font-family: system-ui, sans-serif; background: #e8efe9; }
         .sheet { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px; }
         .label {
-            width: 50mm; height: 30mm; padding: 2mm 2.5mm;
-            background: #fff; border: 0.2mm solid #2d7048;
-            display: grid; grid-template-columns: 9mm 1fr auto; grid-template-rows: auto auto 1fr auto;
-            gap: 0.5mm 1.5mm; font-size: 7pt; line-height: 1.15; color: #1a2e1f;
+            width: 50mm; height: 30mm; padding: 0.8mm 1mm 0.6mm;
+            background: #fff; border: 0.25mm solid #1a2e1f; border-radius: 0.6mm;
+            display: flex; flex-direction: column; gap: 0.4mm;
+            font-size: 5.25pt; line-height: 1.12; color: #1a2e1f;
             page-break-after: always; break-after: page;
+            overflow: hidden;
         }
-        .label__logo { grid-row: 1 / 3; width: 8mm; height: 8mm; object-fit: contain; }
-        .label__brand { font-weight: 800; font-size: 7.5pt; color: #2d7048; grid-column: 2 / 4; }
-        .label__veg {
-            width: 5.5mm; height: 5.5mm; border: 0.35mm solid #2d7048; border-radius: 0.5mm;
-            display: grid; place-items: center; font-size: 4.5pt; font-weight: 800; color: #2d7048;
+        .label__brand {
+            font-weight: 700; font-size: 4.75pt; text-align: center;
+            letter-spacing: 0.06em; text-transform: uppercase;
+            color: #2d7048; border-bottom: 0.15mm solid #1a2e1f; padding-bottom: 0.35mm;
         }
-        .label__product { grid-column: 1 / 4; font-weight: 700; font-size: 7.5pt; overflow: hidden; max-height: 2.6em; }
-        .label__meta { grid-column: 1 / 4; font-size: 6pt; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5mm 2mm; }
-        .label__meta dt { font-weight: 600; color: #4a6352; }
-        .label__meta dd { margin: 0; }
-        .label__batch { grid-column: 1 / 3; font-size: 5.5pt; color: #4a6352; align-self: end; }
-        .label__mrp { grid-column: 3; font-weight: 800; font-size: 8pt; align-self: end; text-align: right; }
+        .label__table { width: 100%; border-collapse: collapse; table-layout: fixed; flex: 1 1 auto; }
+        .label__table tr { border-top: 0.12mm solid #1a2e1f; }
+        .label__table tr:first-child { border-top: 0; }
+        .label__table th, .label__table td {
+            vertical-align: middle; padding: 0.35mm 0.6mm;
+            border-left: 0.12mm solid #1a2e1f; font-weight: 500;
+        }
+        .label__table th {
+            width: 38%; font-weight: 600; text-align: left; border-left: 0;
+        }
+        .label__batch {
+            display: grid; grid-template-columns: 38% 1fr; font-size: 4.75pt;
+            border-top: 0.12mm solid #1a2e1f; padding-top: 0.3mm; margin-top: auto;
+        }
+        .label__batch dt { font-weight: 600; margin: 0; padding-right: 0.6mm; }
+        .label__batch dd { margin: 0; padding-left: 0.6mm; border-left: 0.12mm solid #1a2e1f; }
         @media print {
             body { background: #fff; }
             .sheet { padding: 0; gap: 0; }
             .no-print { display: none !important; }
-            .label { border: none; }
+            .label { border: 0.2mm solid #1a2e1f; }
         }
     </style>
 </head>
@@ -78,18 +100,37 @@ $logo = Security::escape(BrandingSettings::logoUrl());
 <div class="sheet">
 <?php foreach ($labels as $lb): ?>
     <article class="label">
-        <img class="label__logo" src="<?= $logo ?>" alt="">
         <div class="label__brand"><?= $brand ?></div>
-        <span class="label__veg" title="Vegetarian">VEG</span>
-        <h1 class="label__product"><?= Security::escape((string) ($lb['product_name'] ?? '')) ?></h1>
-        <dl class="label__meta">
-            <div><dt>Net wt</dt><dd><?= Security::escape((string) ($lb['net_weight'] ?? '')) ?></dd></div>
-            <div><dt>MRP</dt><dd><?= Security::escape((string) ($lb['mrp_display'] ?? '')) ?></dd></div>
-            <div><dt>Packed</dt><dd><?= Security::escape((string) ($lb['packed_date_display'] ?? '')) ?></dd></div>
-            <div><dt>Best before</dt><dd><?= Security::escape((string) ($lb['best_before_display'] ?? '')) ?></dd></div>
+        <table class="label__table">
+            <tbody>
+            <tr>
+                <th scope="row">Product Name</th>
+                <td><?= Security::escape((string) ($lb['product_name'] ?? '')) ?></td>
+            </tr>
+            <tr>
+                <th scope="row">Net Weight</th>
+                <td><?= Security::escape((string) ($lb['net_weight'] ?? '')) ?></td>
+            </tr>
+            <tr>
+                <th scope="row">MRP (₹)</th>
+                <td><?= Security::escape((string) ($lb['mrp_display'] ?? '')) ?></td>
+            </tr>
+            <tr>
+                <th scope="row">Packed On</th>
+                <td><?= Security::escape(vt_label_compact_date((string) ($lb['packed_date'] ?? ''), (string) ($lb['packed_date_display'] ?? ''))) ?></td>
+            </tr>
+            <tr>
+                <th scope="row">Use By</th>
+                <td><?= Security::escape(vt_label_compact_date((string) ($lb['best_before'] ?? ''), (string) ($lb['best_before_display'] ?? ''))) ?></td>
+            </tr>
+            </tbody>
+        </table>
+        <?php if (trim((string) ($lb['batch_number'] ?? '')) !== ''): ?>
+        <dl class="label__batch">
+            <dt>Batch</dt>
+            <dd><?= Security::escape((string) $lb['batch_number']) ?></dd>
         </dl>
-        <span class="label__batch"><?= Security::escape((string) ($lb['batch_number'] ?? '')) ?></span>
-        <span class="label__mrp"><?= Security::escape((string) ($lb['mrp_display'] ?? '')) ?></span>
+        <?php endif; ?>
     </article>
 <?php endforeach; ?>
 </div>

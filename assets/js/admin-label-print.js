@@ -234,19 +234,35 @@
             if (els.preview) els.preview.innerHTML = '<p class="text-sm at-muted">No preview</p>';
             return;
         }
+        var model = global.AtLabelCpcl && global.AtLabelCpcl.buildPreviewModel
+            ? global.AtLabelCpcl.buildPreviewModel(label, { dpi: getDpi() })
+            : null;
+        var brand = model ? model.brand : (label.brand_name || '');
+        var rows = model ? model.rows : [];
+        var batch = model ? model.batch : (label.batch_number || '');
+        var rowHtml = rows.map(function (row) {
+            var val = (row.valueLines && row.valueLines.length)
+                ? row.valueLines.map(function (ln) { return escapeHtml(ln); }).join('<br>')
+                : escapeHtml(row.value || '');
+            return '<tr class="at-label-preview__row">'
+                + '<th scope="row" class="at-label-preview__cell at-label-preview__cell--label">' + escapeHtml(row.label) + '</th>'
+                + '<td class="at-label-preview__cell at-label-preview__cell--value">' + val + '</td>'
+                + '</tr>';
+        }).join('');
+        var brandHtml = brand
+            ? '<div class="at-label-preview__brand">' + escapeHtml(brand) + '</div>'
+            : '';
+        var batchHtml = batch
+            ? '<div class="at-label-preview__batch"><span class="at-label-preview__batch-label">Batch</span>'
+                + '<span class="at-label-preview__batch-value">' + escapeHtml(batch) + '</span></div>'
+            : '';
         els.preview.innerHTML =
             '<article class="at-label-preview__card">'
-            + '<img class="at-label-preview__logo" src="' + escapeHtml(label.logo_url || '') + '" alt="">'
-            + '<div class="at-label-preview__brand">' + escapeHtml(label.brand_name || '') + '</div>'
-            + '<span class="at-label-preview__veg">VEG</span>'
-            + '<h3 class="at-label-preview__product">' + escapeHtml(label.product_name || '') + '</h3>'
-            + '<dl class="at-label-preview__meta">'
-            + '<div><dt>Net wt</dt><dd>' + escapeHtml(label.net_weight || '') + '</dd></div>'
-            + '<div><dt>MRP</dt><dd>' + escapeHtml(label.mrp_display || '') + '</dd></div>'
-            + '<div><dt>Packed</dt><dd>' + escapeHtml(label.packed_date_display || '') + '</dd></div>'
-            + '<div><dt>Best before</dt><dd>' + escapeHtml(label.best_before_display || '') + '</dd></div>'
-            + '</dl>'
-            + '<p class="at-label-preview__batch">' + escapeHtml(label.batch_number || '') + '</p>'
+            + brandHtml
+            + '<table class="at-label-preview__table" role="presentation"><tbody>'
+            + rowHtml
+            + '</tbody></table>'
+            + batchHtml
             + '</article>';
     }
 
