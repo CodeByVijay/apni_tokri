@@ -192,22 +192,84 @@ if ($slotSlugRow !== false && $slotSlugRow !== null && $slotSlugRow !== '') {
 } else {
     echo "SKIP: no active slot rows for fee-equality check" . PHP_EOL;
 }
+// Address-based mode, real totals: banner must show progress (or unlocked), never the plain fee card.
+$bnHybrid = CartDeliveryBanner::fromTotals($totals);
+feeOk(in_array($bnHybrid['state'] ?? '', ['progress', 'almost', 'unlocked'], true)
+    && !empty($bnHybrid['show_progress']),
+    'non-legacy: banner shows progress component (state=' . ($bnHybrid['state'] ?? '?') . ')');
+feeOk(abs((float) ($totals['free_delivery_threshold'] ?? 0) - (float) ($bnHybrid['threshold'] ?? -1)) < 0.01,
+    'non-legacy: banner threshold equals totals threshold (single source)');
+// Outside coverage in address-based mode: coverage message, no FREE claim, fee 0.
+guestSelect(['pincode' => '700001', 'latitude' => '22.5726', 'longitude' => '88.3639']);
+$totalsOut = DemoCart::totals();
+$bnOut = CartDeliveryBanner::fromTotals($totalsOut);
+feeOk(empty($totalsOut['delivery_serviceable']) && (float) ($totalsOut['delivery_fee'] ?? 1) === 0.0,
+    'non-legacy outside coverage: not serviceable, fee 0');
+feeOk(($bnOut['state'] ?? '') === 'expansion' && stripos((string) $bnOut['message'], 'free delivery') === false,
+    'non-legacy outside coverage: expansion banner, no FREE claim (state=' . ($bnOut['state'] ?? '?') . ')');
 AppSettings::set('delivery.zone_resolution_mode', $prevMode);
 
 // Regression: base totals may say "not free-eligible" (pincode path) while the address quote
 // is authoritative; the banner must still show progress, not a plain fee card.
 $m = new ReflectionMethod(PricingService::class, 'mergeQuoteIntoTotals');
 $m->setAccessible(true);
-$merged = $m->invoke(null, [
+$staleBase = static fn (array $over = []): array => array_merge([
     'subtotal_after_discounts' => 252.0, 'delivery_fee' => 0.0, 'free_delivery_eligible' => false,
+    'free_delivery_threshold' => 0.0, 'amount_to_free_delivery' => 0.0,
     'delivery_discount' => 0.0, 'grand_total' => 252.0,
-], [
-    'delivery_fee' => 40.0, 'eligible_subtotal' => 252.0, 'free_delivery_threshold' => 499.0,
-    'free_delivery_eligible' => true, 'subtotal_after_discounts' => 252.0, 'grand_total' => 292.0,
-]);
+    'delivery_quote_accurate' => true, 'delivery_serviceable' => true,
+], $over);
+$mkQuote = static fn (float $fee, float $elig, float $thr, float $grand): array => [
+    'delivery_fee' => $fee, 'eligible_subtotal' => $elig, 'free_delivery_threshold' => $thr,
+    'free_delivery_eligible' => true, 'subtotal_after_discounts' => $elig, 'grand_total' => $grand,
+    'zone_name' => 'Z', 'zone' => null,
+];
+
+// (a) stale false flag + valid quote → progress, all fields from the quote
+$merged = $m->invoke(null, $staleBase(), $mkQuote(40.0, 252.0, 499.0, 292.0));
 $bn = CartDeliveryBanner::fromTotals($merged);
 feeOk(($bn['state'] ?? '') === 'progress' && (int) round((float) $bn['remaining']) === 247,
-    'quote overrides stale free_delivery_eligible: progress state, remaining 247 (got ' . ($bn['state'] ?? '?') . '/' . ($bn['remaining'] ?? '?') . ')');
+    'stale flag + quote: progress, remaining 247 (got ' . ($bn['state'] ?? '?') . '/' . ($bn['remaining'] ?? '?') . ')');
+feeOk(!empty($merged['free_delivery_eligible'])
+    && abs((float) $merged['delivery_eligible_subtotal'] - 252.0) < 0.01
+    && abs((float) $merged['free_delivery_threshold'] - 499.0) < 0.01
+    && abs((float) $merged['delivery_fee'] - 40.0) < 0.01
+    && abs((float) $merged['amount_to_free_delivery'] - 247.0) < 0.01,
+    'stale flag + quote: flag, eligible, threshold, fee, remaining all from the quote');
+feeOk(abs((float) ($bn['progress'] ?? 0) - 50.5) <= 0.6, 'stale flag + quote: progress ~50.5%, banner rounds to whole % (got ' . ($bn['progress'] ?? '?') . ')');
+
+// (b) threshold reached → fee 0, unlocked, FREE claim allowed
+$mergedFree = $m->invoke(null, $staleBase(), $mkQuote(0.0, 520.0, 499.0, 520.0));
+$bnFree = CartDeliveryBanner::fromTotals($mergedFree);
+feeOk(($bnFree['state'] ?? '') === 'unlocked' && (float) $mergedFree['delivery_fee'] === 0.0,
+    'threshold reached: unlocked, fee 0 (state=' . ($bnFree['state'] ?? '?') . ')');
+// just below threshold must NOT claim free
+$mergedJust = $m->invoke(null, $staleBase(), $mkQuote(40.0, 498.0, 499.0, 538.0));
+$bnJust = CartDeliveryBanner::fromTotals($mergedJust);
+feeOk(in_array($bnJust['state'] ?? '', ['progress', 'almost'], true) && stripos((string) $bnJust['message'], 'unlocked') === false,
+    'threshold-1: no FREE/unlocked claim (state=' . ($bnJust['state'] ?? '?') . ')');
+
+// (c) coupon applied then removed: eligibility comes from line subtotal, so progress is unchanged
+//     while the payable total moves; removing the coupon restores the original totals.
+$withCoupon = $m->invoke(null, $staleBase(['coupon_discount' => 20.0]), $mkQuote(40.0, 252.0, 499.0, 272.0));
+$noCoupon = $m->invoke(null, $staleBase(['coupon_discount' => 0.0]), $mkQuote(40.0, 252.0, 499.0, 292.0));
+$bnC1 = CartDeliveryBanner::fromTotals($withCoupon);
+$bnC2 = CartDeliveryBanner::fromTotals($noCoupon);
+feeOk(($bnC1['state'] ?? '') === 'progress' && ($bnC2['state'] ?? '') === 'progress'
+    && (float) $bnC1['remaining'] === (float) $bnC2['remaining']
+    && (float) $withCoupon['total'] === 272.0 && (float) $noCoupon['total'] === 292.0,
+    'coupon applied/removed: progress stays, total moves 272 <-> 292, no stale state');
+
+// (d) address changed between two zones (threshold 499 → 299): all fields follow the new quote
+$zoneA = $m->invoke(null, $staleBase(), $mkQuote(40.0, 252.0, 499.0, 292.0));
+$zoneB = $m->invoke(null, $zoneA, $mkQuote(25.0, 252.0, 299.0, 277.0));
+$bnB = CartDeliveryBanner::fromTotals($zoneB);
+feeOk((float) $zoneB['free_delivery_threshold'] === 299.0 && (float) $zoneB['delivery_fee'] === 25.0
+    && (int) round((float) $bnB['remaining']) === 47 && (int) round((float) $bnB['threshold']) === 299,
+    'zone A→B: threshold 299, fee 25, remaining 47 (got ' . ($bnB['threshold'] ?? '?') . '/' . ($bnB['remaining'] ?? '?') . ')');
+// ...and into a zone where the fee is waived
+$zoneC = $m->invoke(null, $zoneB, $mkQuote(0.0, 252.0, 199.0, 252.0));
+feeOk((CartDeliveryBanner::fromTotals($zoneC)['state'] ?? '') === 'unlocked', 'zone B→C (threshold 199): unlocked');
 
 echo ($fail === 0 ? 'ALL OK' : "FAILURES: $fail") . PHP_EOL;
 exit($fail === 0 ? 0 : 1);
