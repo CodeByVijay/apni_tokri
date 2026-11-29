@@ -12,6 +12,8 @@ AdminLabelPrintService::denyUnlessCanPrint();
 $orderId = isset($_GET['order_id']) ? (int) $_GET['order_id'] : 0;
 $orderItemId = isset($_GET['order_item_id']) ? (int) $_GET['order_item_id'] : 0;
 $showOrderNumber = isset($_GET['show_order_number']) && (string) $_GET['show_order_number'] === '1';
+$packedOverride = trim((string) ($_GET['packed_on'] ?? ''));
+$useByOverride = trim((string) ($_GET['use_by'] ?? ''));
 
 if ($orderId <= 0) {
     http_response_code(400);
@@ -63,6 +65,22 @@ function vt_label_public_order_number(array $lb): ?string
     }
 
     return $pub;
+}
+
+/**
+ * @param array<string, mixed> $lb
+ * @return array<string, mixed>
+ */
+function vt_label_apply_session_dates(array $lb, string $packedYmd, string $useByYmd): array
+{
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $packedYmd)) {
+        $lb['packed_date'] = $packedYmd;
+    }
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $useByYmd)) {
+        $lb['best_before'] = $useByYmd;
+    }
+
+    return $lb;
 }
 
 $orderNumberError = '';
@@ -132,6 +150,7 @@ if ($showOrderNumber) {
 </div>
 <div class="sheet">
 <?php foreach ($labels as $lb): ?>
+    <?php $lb = vt_label_apply_session_dates($lb, $packedOverride, $useByOverride); ?>
     <article class="label">
         <table class="label__table">
             <tbody>

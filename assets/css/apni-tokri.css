@@ -11508,6 +11508,22 @@ body.at-label-print-open { overflow: hidden; }
   padding: 1rem 1.25rem; border-bottom: 1px solid var(--at-line);
 }
 .at-label-print__body { padding: 1rem 1.25rem 1.25rem; }
+.at-label-print__simple { display: flex; flex-direction: column; gap: 0.85rem; max-width: 22rem; margin: 0 auto; }
+.at-label-print__status-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.at-label-print__device { color: var(--at-muted); }
+.at-label-print__status-msg { margin: 0; font-size: 0.88rem; }
+.at-label-print__status-msg--error { color: #b42318; font-weight: 600; }
+.at-label-print__fields {
+  border: 0; margin: 0; padding: 0; display: grid; gap: 0.55rem;
+}
+.at-label-print__field { display: grid; gap: 0.25rem; }
+.at-label-print__field span { font-weight: 600; color: var(--at-muted); font-size: 0.72rem; text-transform: uppercase; }
+.at-label-print__actions--simple .at-btn { width: 100%; }
+.at-label-print__actions--print { flex-direction: column; }
+.at-label-print__actions--print .at-btn { width: 100%; text-align: center; justify-content: center; }
+.at-label-print__advanced-toggle { cursor: pointer; font-weight: 600; color: var(--at-muted); }
+.at-label-print__advanced-wrap > summary { list-style: none; }
+.at-label-print__advanced-wrap > summary::-webkit-details-marker { display: none; }
 .at-label-print__grid {
   display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;
 }

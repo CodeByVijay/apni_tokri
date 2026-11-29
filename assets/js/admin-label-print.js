@@ -44,11 +44,16 @@
         preview: root.querySelector('[data-at-label-preview]'),
         previewNote: root.querySelector('[data-at-label-preview-note]'),
         showOrderNumber: root.querySelector('[data-at-label-show-order-number]'),
+        packedOn: root.querySelector('[data-at-label-packed-on]'),
+        useBy: root.querySelector('[data-at-label-use-by]'),
+        dateHint: root.querySelector('[data-at-label-date-hint]'),
+        printStatus: root.querySelector('[data-at-label-print-status]'),
         queue: root.querySelector('[data-at-label-queue]'),
         queueSummary: root.querySelector('[data-at-label-queue-summary]'),
     };
 
-    var STORAGE_SHOW_ORDER = 'vt_label_show_order_number_v1';
+    var useByManuallyEdited = false;
+    var USE_BY_OFFSET_DAYS = 2;
 
     function resolveBleApi() {
         if (global.AtLabelPrintNative && typeof global.AtLabelPrintNative.isActive === 'function'
@@ -122,43 +127,21 @@
             var stOnly = api.getState();
             if (!stOnly.lastErrorDetail || !stOnly.lastErrorDetail.error) {
                 els.bleError.classList.add('hidden');
-                els.bleError.innerHTML = '';
+                els.bleError.textContent = '';
                 return;
             }
         }
         var view = resolveBleErrorView(err, phase);
         if (!view) {
             els.bleError.classList.add('hidden');
-            els.bleError.innerHTML = '';
+            els.bleError.textContent = '';
             return;
         }
         var ser = view.ser;
         var hint = view.err && api.connectionHintForError ? api.connectionHintForError(view.err) : '';
-        var title = view.phase + (ser.name ? ' — ' + ser.name : '');
-        var html = '<strong>' + escapeHtml(title) + '</strong>'
-            + '<p class="mt-1 mb-0"><code>message:</code> ' + escapeHtml(ser.message || '(empty message)') + '</p>';
-        if (ser.name) {
-            html += '<p class="text-xs mt-1 mb-0"><code>DOMException.name:</code> ' + escapeHtml(ser.name) + '</p>';
-        }
-        if (ser.code !== null && ser.code !== undefined && ser.code !== '') {
-            html += '<p class="text-xs mt-1 mb-0"><code>code:</code> ' + escapeHtml(String(ser.code)) + '</p>';
-        }
-        if (ser.cause) {
-            html += '<p class="text-xs mt-1 mb-0"><code>cause:</code> '
-                + escapeHtml((ser.cause.name || 'Error') + ': ' + (ser.cause.message || '')) + '</p>';
-        }
-        if (ser.raw && ser.raw !== ser.message) {
-            html += '<p class="text-xs mt-1 mb-0"><code>toString():</code> ' + escapeHtml(ser.raw) + '</p>';
-        }
-        if (ser.stack) {
-            html += '<pre class="text-xs mt-1 mb-0 at-label-ble-log" style="max-height:6rem">'
-                + escapeHtml(ser.stack) + '</pre>';
-        }
-        html += '<p class="text-xs at-muted mt-1 mb-0">Also logged in DevTools console as <code>[vt-ble]</code> (not Network/XHR).</p>';
-        if (hint) {
-            html += '<p class="text-xs mt-1 mb-0">' + escapeHtml(hint) + '</p>';
-        }
-        els.bleError.innerHTML = html;
+        var simpleMsg = ser.message || '(empty message)';
+        if (hint) simpleMsg += ' ' + hint;
+        els.bleError.textContent = simpleMsg;
         els.bleError.classList.remove('hidden');
     }
 
@@ -179,8 +162,15 @@
         var api = resolveBleApi();
         if (!api) return;
         var st = api.getState();
+        var connected = st.gattConnected || st.hasCharacteristic;
         if (els.deviceName) {
-            els.deviceName.textContent = st.deviceName ? 'Device: ' + st.deviceName : '';
+            if (connected && st.deviceName) {
+                els.deviceName.textContent = 'Connected: ' + st.deviceName;
+            } else if (connected) {
+                els.deviceName.textContent = 'Connected';
+            } else {
+                els.deviceName.textContent = '';
+            }
         }
         if (els.deviceMeta) {
             var parts = [];
@@ -199,6 +189,10 @@
     function closeModal() {
         root.hidden = true;
         document.body.classList.remove('at-label-print-open');
+        resetModalFormState();
+        currentLabels = [];
+        currentItemFilter = null;
+        queue.setJobs([]);
     }
 
     function getDpi() {
@@ -214,20 +208,143 @@
         };
     }
 
-    function initShowOrderCheckbox() {
-        if (!els.showOrderNumber) return;
-        try {
-            els.showOrderNumber.checked = localStorage.getItem(STORAGE_SHOW_ORDER) === '1';
-        } catch (e) {
-            els.showOrderNumber.checked = false;
-        }
+    function parseYmd(ymd) {
+        if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return null;
+        var p = ymd.split('-');
+        return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
     }
 
-    function persistShowOrderCheckbox() {
-        if (!els.showOrderNumber) return;
-        try {
-            localStorage.setItem(STORAGE_SHOW_ORDER, els.showOrderNumber.checked ? '1' : '0');
-        } catch (e) { /* ignore */ }
+    function formatYmdLocal(d) {
+        var y = d.getFullYear();
+        var m = String(d.getMonth() + 1).padStart(2, '0');
+        var day = String(d.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + day;
+    }
+
+    function addCalendarDaysYmd(ymd, days) {
+        var d = parseYmd(ymd);
+        if (!d) return ymd;
+        d.setDate(d.getDate() + days);
+        return formatYmdLocal(d);
+    }
+
+    function readSessionDates() {
+        var packed = els.packedOn ? els.packedOn.value : '';
+        var useBy = els.useBy ? els.useBy.value : '';
+        return { packed: packed, useBy: useBy };
+    }
+
+    function validateSessionDates() {
+        var dates = readSessionDates();
+        if (!dates.packed || !dates.useBy) {
+            return { ok: false, message: 'Packed On and Use By are required.' };
+        }
+        var p = parseYmd(dates.packed);
+        var u = parseYmd(dates.useBy);
+        if (!p || !u) {
+            return { ok: false, message: 'Invalid date.' };
+        }
+        if (u.getTime() < p.getTime()) {
+            return { ok: false, message: 'Use By cannot be earlier than Packed On.' };
+        }
+        return { ok: true, dates: dates };
+    }
+
+    function materializeLabel(base) {
+        if (!base) return base;
+        var v = validateSessionDates();
+        var packed = v.ok ? v.dates.packed : (base.packed_date || '');
+        var useBy = v.ok ? v.dates.useBy : (base.best_before || '');
+        return Object.assign({}, base, {
+            packed_date: packed,
+            best_before: useBy,
+        });
+    }
+
+    function labelsForPrint() {
+        return currentLabels.map(function (lb) {
+            return materializeLabel(lb);
+        });
+    }
+
+    function resetModalFormState() {
+        useByManuallyEdited = false;
+        if (els.showOrderNumber) els.showOrderNumber.checked = false;
+        if (els.dateHint) {
+            els.dateHint.hidden = true;
+            els.dateHint.textContent = '';
+        }
+        setPrintStatus('', false);
+    }
+
+    function setPrintStatus(msg, isError) {
+        if (!els.printStatus) return;
+        els.printStatus.textContent = msg || '';
+        els.printStatus.classList.toggle('at-label-print__status-msg--error', !!isError);
+    }
+
+    function syncDateFieldsFromLabel(label) {
+        if (!label || !els.packedOn || !els.useBy) return;
+        var packed = String(label.packed_date || '').trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(packed)) {
+            packed = formatYmdLocal(new Date());
+        }
+        els.packedOn.value = packed;
+        var defaultUse = addCalendarDaysYmd(packed, USE_BY_OFFSET_DAYS);
+        els.useBy.value = defaultUse;
+        useByManuallyEdited = false;
+        clearDateHint();
+        refreshPreviewAndQueue();
+    }
+
+    function clearDateHint() {
+        if (!els.dateHint) return;
+        els.dateHint.hidden = true;
+        els.dateHint.textContent = '';
+        els.dateHint.classList.remove('at-label-preview__note--error');
+    }
+
+    function showDateHint(msg, isError) {
+        if (!els.dateHint) return;
+        els.dateHint.hidden = !msg;
+        els.dateHint.textContent = msg || '';
+        els.dateHint.classList.toggle('at-label-preview__note--error', !!isError);
+    }
+
+    function onPackedOnChange() {
+        if (!els.packedOn || !els.useBy) return;
+        var packed = els.packedOn.value;
+        if (!useByManuallyEdited) {
+            els.useBy.value = addCalendarDaysYmd(packed, USE_BY_OFFSET_DAYS);
+        }
+        var v = validateSessionDates();
+        if (!v.ok) {
+            showDateHint(v.message, true);
+        } else {
+            clearDateHint();
+        }
+        refreshPreviewAndQueue();
+    }
+
+    function onUseByChange() {
+        useByManuallyEdited = true;
+        var v = validateSessionDates();
+        if (!v.ok) {
+            showDateHint(v.message, true);
+        } else {
+            clearDateHint();
+        }
+        refreshPreviewAndQueue();
+    }
+
+    function refreshPreviewAndQueue() {
+        if (!currentLabels.length) return;
+        var merged = labelsForPrint();
+        queue.setJobs(merged.map(function (lb, i) {
+            return { id: 'l-' + i, label: lb };
+        }));
+        renderPreview(merged[0]);
+        updateActionButtons();
     }
 
     function renderBleSupport() {
@@ -257,6 +374,7 @@
     }
 
     function renderPreview(label) {
+        label = materializeLabel(label);
         if (!els.preview || !label) {
             if (els.preview) els.preview.innerHTML = '<p class="text-sm at-muted">No preview</p>';
             if (els.previewNote) els.previewNote.textContent = '';
@@ -350,12 +468,13 @@
         var planOpts = getLabelPlanOptions();
         var planBlocked = false;
         if (planOpts.showOrderNumber && currentLabels.length && global.AtLabelCpcl) {
-            var chk = global.AtLabelCpcl.resolvePublicOrderNumber(currentLabels[0]);
+            var chk = global.AtLabelCpcl.resolvePublicOrderNumber(materializeLabel(currentLabels[0]));
             planBlocked = !chk.ok;
         }
+        var datesOk = validateSessionDates().ok;
         if (els.start) {
             els.start.disabled = printBusy || !canBle || queue.isRunning() || currentLabels.length === 0
-                || planBlocked;
+                || planBlocked || !datesOk;
         }
         var showDisconnect = ble && phase !== 'disconnected' && phase !== 'discovering' && (ble.deviceId || ble.gattConnected);
         if (els.disconnect) els.disconnect.hidden = !showDisconnect;
@@ -363,6 +482,9 @@
         if (els.connect) {
             var bleApi = resolveBleApi();
             var bleReady = !!bleApi && typeof bleApi.connect === 'function';
+            var connected = ble && (ble.gattConnected || ble.hasCharacteristic)
+                && phase !== 'disconnected' && phase !== 'failed';
+            els.connect.hidden = !!connected;
             els.connect.disabled = !bleReady || printBusy || queue.isRunning() || (ble && ble.connectInFlight);
             els.connect.setAttribute('aria-disabled', els.connect.disabled ? 'true' : 'false');
             els.connect.textContent = phase === 'failed' && ble && ble.deviceId ? 'Choose device again' : 'Connect printer';
@@ -425,14 +547,12 @@
         currentItemFilter = orderItemId || null;
         fetchLabels(orderItemId)
             .then(function (labels) {
+                resetModalFormState();
                 currentLabels = labels;
                 if (!labels.length) {
                     throw new Error('No labels to print.');
                 }
-                renderPreview(labels[0]);
-                queue.setJobs(labels.map(function (lb, i) {
-                    return { id: 'l-' + i, label: lb };
-                }));
+                syncDateFieldsFromLabel(labels[0]);
                 openModal();
             })
             .catch(function (err) {
@@ -549,19 +669,35 @@
     function onSendQueue() {
         var api = resolveBleApi();
         if (queue.isRunning() || !window.AtLabelCpcl || !api) return;
+        var dateCheck = validateSessionDates();
+        if (!dateCheck.ok) {
+            showDateHint(dateCheck.message, true);
+            return;
+        }
         var dpi = getDpi();
         if (api.saveDpi) api.saveDpi(dpi);
-        var planOpts = getLabelPlanOptions();
+        var merged = labelsForPrint();
+        queue.setJobs(merged.map(function (lb, i) {
+            return { id: 'l-' + i, label: lb };
+        }));
+        queue.prepareForReprint();
+        setPrintStatus('Sending to printer…', false);
         queue.start(function (index, job) {
-            var cpcl = window.AtLabelCpcl.buildCpcl(job.label, planOpts);
+            var opts = getLabelPlanOptions();
+            var label = materializeLabel(job.label);
+            job.label = label;
+            var cpcl = window.AtLabelCpcl.buildCpcl(label, opts);
             var bytes = window.AtLabelCpcl.encodeCpcl(cpcl);
             return api.writeCpcl(bytes).then(function () {
-                if (index < currentLabels.length - 1) {
+                if (index < merged.length - 1) {
                     return new Promise(function (resolve) { setTimeout(resolve, 400); });
                 }
             });
         }).then(function () {
             setConnBadge('Print submitted');
+            setPrintStatus('Print submitted to printer.', false);
+        }).catch(function (err) {
+            setPrintStatus(err && err.message ? err.message : 'Print failed', true);
         }).finally(updateActionButtons);
     }
 
@@ -573,6 +709,9 @@
         if (els.showOrderNumber && els.showOrderNumber.checked) {
             url += '&show_order_number=1';
         }
+        var dates = readSessionDates();
+        if (dates.packed) url += '&packed_on=' + encodeURIComponent(dates.packed);
+        if (dates.useBy) url += '&use_by=' + encodeURIComponent(dates.useBy);
         window.open(url, '_blank', 'noopener');
     }
 
@@ -647,12 +786,12 @@
     }
     if (els.showOrderNumber) {
         els.showOrderNumber.addEventListener('change', function () {
-            persistShowOrderCheckbox();
-            if (currentLabels.length) renderPreview(currentLabels[0]);
+            refreshPreviewAndQueue();
         });
     }
+    if (els.packedOn) els.packedOn.addEventListener('change', onPackedOnChange);
+    if (els.useBy) els.useBy.addEventListener('change', onUseByChange);
 
-    initShowOrderCheckbox();
     renderBleSupport();
     setConnBadge('disconnected');
     renderBleTrace();

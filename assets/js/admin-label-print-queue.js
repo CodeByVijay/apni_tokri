@@ -126,12 +126,36 @@
             emit();
         }
 
+        /** Mark every non-cancelled job pending so the next Send builds fresh CPCL. */
+        function prepareForReprint() {
+            jobs.forEach(function (j) {
+                if (j.status === 'cancelled') {
+                    return;
+                }
+                j.status = 'pending';
+                j.error = '';
+            });
+            running = false;
+            cancelled = false;
+            activeIndex = -1;
+            emit();
+        }
+
+        function updateJobLabel(index, label) {
+            if (!jobs[index]) {
+                return;
+            }
+            jobs[index].label = label;
+        }
+
         return {
             setJobs: setJobs,
             start: start,
             cancelPending: cancelPending,
             canStart: canStart,
             retryJob: retryJob,
+            prepareForReprint: prepareForReprint,
+            updateJobLabel: updateJobLabel,
             isRunning: function () { return running; },
             getJobs: function () { return jobs.slice(); },
         };
