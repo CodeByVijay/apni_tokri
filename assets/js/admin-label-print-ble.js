@@ -864,33 +864,43 @@
         onStateChangeHook = typeof fn === 'function' ? fn : null;
     }
 
-    global.AtLabelBle = {
-        isSupported: isSupported,
-        isSecureContextOk: isSecureContextOk,
-        connect: connect,
-        reconnect: reconnect,
-        disconnect: disconnect,
-        discoverWriteCharacteristics: discoverWriteCharacteristics,
-        listCandidates: listCandidates,
-        selectCharacteristicByKey: selectCharacteristicByKey,
-        writeCpcl: writeCpcl,
-        getState: getState,
-        getConnectionLog: getConnectionLog,
-        formatConnectionReport: formatConnectionReport,
-        connectionHintForError: connectionHintForError,
-        serializeError: serializeError,
-        onStateChange: onStateChange,
-        saveDpi: saveDpi,
-        loadSavedDpi: loadSavedDpi,
-        STATE: {
-            DISCONNECTED: STATE_DISCONNECTED,
-            DISCOVERING: STATE_DISCOVERING,
-            SELECTED: STATE_SELECTED,
-            CONNECTING: STATE_CONNECTING,
-            CONNECTED: STATE_CONNECTED,
-            FAILED: STATE_FAILED,
-            PRINTING: STATE_PRINTING,
-            SUBMITTED: STATE_SUBMITTED,
-        },
-    };
+    try {
+        global.AtLabelBle = {
+            isSupported: isSupported,
+            isSecureContextOk: isSecureContextOk,
+            connect: connect,
+            reconnect: reconnect,
+            disconnect: disconnect,
+            discoverWriteCharacteristics: discoverWriteCharacteristics,
+            listCandidates: listCandidates,
+            selectCharacteristicByKey: selectCharacteristicByKey,
+            writeCpcl: writeCpcl,
+            getState: getState,
+            getConnectionLog: getConnectionLog,
+            formatConnectionReport: formatConnectionReport,
+            connectionHintForError: connectionHintForError,
+            serializeError: serializeError,
+            onStateChange: onStateChange,
+            saveDpi: saveDpi,
+            loadSavedDpi: loadSavedDpi,
+            STATE: {
+                DISCONNECTED: STATE_DISCONNECTED,
+                DISCOVERING: STATE_DISCOVERING,
+                SELECTED: STATE_SELECTED,
+                CONNECTING: STATE_CONNECTING,
+                CONNECTED: STATE_CONNECTED,
+                FAILED: STATE_FAILED,
+                PRINTING: STATE_PRINTING,
+                SUBMITTED: STATE_SUBMITTED,
+            },
+        };
+        if (typeof console !== 'undefined' && console.info) {
+            console.info('[vt-ble-init] AtLabelBle exported from admin-label-print-ble.js');
+        }
+    } catch (exportErr) {
+        if (typeof console !== 'undefined' && console.error) {
+            console.error('[vt-ble-init] AtLabelBle export failed', exportErr);
+        }
+        throw exportErr;
+    }
 })(typeof window !== 'undefined' ? window : globalThis);

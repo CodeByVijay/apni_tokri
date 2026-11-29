@@ -418,6 +418,7 @@ $canRefreshCashfree = $hasCashfreeAttempt
 require APNI_TOKRI_ROOT . '/includes/partials/admin/order-label-print-modal.php';
 $labelJsRoot = APNI_TOKRI_ROOT . '/assets/js/';
 $labelJsV = max(
+    @filemtime($labelJsRoot . 'admin-label-print-bootstrap.js') ?: 0,
     @filemtime($labelJsRoot . 'admin-label-print-cpcl.js') ?: 0,
     @filemtime($labelJsRoot . 'admin-label-print-ble.js') ?: 0,
     @filemtime($labelJsRoot . 'admin-label-print-queue.js') ?: 0,
@@ -434,10 +435,21 @@ $labelPrintConfig = [
 ];
 ?>
 <script type="application/json" id="at-label-print-config" <?= Security::cspNonceAttr() ?>><?= json_encode($labelPrintConfig, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) ?></script>
-<script defer src="<?= Security::escape(asset_url('assets/js/admin-label-print-cpcl.js')) ?>?v=<?= (int) $labelJsV ?>" <?= Security::cspNonceAttr() ?>></script>
-<script defer src="<?= Security::escape(asset_url('assets/js/admin-label-print-ble.js')) ?>?v=<?= (int) $labelJsV ?>" <?= Security::cspNonceAttr() ?>></script>
-<script defer src="<?= Security::escape(asset_url('assets/js/admin-label-print-queue.js')) ?>?v=<?= (int) $labelJsV ?>" <?= Security::cspNonceAttr() ?>></script>
-<script defer src="<?= Security::escape(asset_url('assets/js/admin-label-print.js')) ?>?v=<?= (int) $labelJsV ?>" <?= Security::cspNonceAttr() ?>></script>
-<script defer src="<?= Security::escape(asset_url('assets/js/admin-label-print-diagnostics.js')) ?>?v=<?= (int) $labelJsV ?>" <?= Security::cspNonceAttr() ?>></script>
+<?php
+$labelJsVQuery = $labelJsV > 0 ? '?v=' . (int) $labelJsV : '';
+$labelScript = static function (string $file) use ($labelJsVQuery): string {
+    $url = asset_url('assets/js/' . $file);
+  if ($labelJsVQuery !== '' && strpos($url, '?') === false) {
+        $url .= $labelJsVQuery;
+    }
+    return Security::escape($url);
+};
+?>
+<script src="<?= $labelScript('admin-label-print-bootstrap.js') ?>" <?= Security::cspNonceAttr() ?>></script>
+<script defer src="<?= $labelScript('admin-label-print-cpcl.js') ?>" <?= Security::cspNonceAttr() ?>></script>
+<script defer src="<?= $labelScript('admin-label-print-ble.js') ?>" <?= Security::cspNonceAttr() ?>></script>
+<script defer src="<?= $labelScript('admin-label-print-queue.js') ?>" <?= Security::cspNonceAttr() ?>></script>
+<script defer src="<?= $labelScript('admin-label-print.js') ?>" <?= Security::cspNonceAttr() ?>></script>
+<script defer src="<?= $labelScript('admin-label-print-diagnostics.js') ?>" <?= Security::cspNonceAttr() ?>></script>
 </div>
 <?php admin_layout_end(); ?>

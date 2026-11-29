@@ -1,11 +1,14 @@
 /**
  * Admin order detail — label print modal, preview, queue, BLE / PDF.
  */
-(function () {
+(function (global) {
     'use strict';
 
+    function initAdminLabelPrint() {
     var root = document.getElementById('at-label-print-root');
-    if (!root) return;
+    if (!root) {
+        throw new Error('Label print modal root (#at-label-print-root) not found in DOM.');
+    }
 
     var configEl = document.getElementById('at-label-print-config');
   /** @type {{ orderId: number, apiData: string, apiLog: string, sheetUrl: string, csrf: string, csrfName: string }} */
@@ -46,7 +49,10 @@
     var currentLabels = [];
     var currentItemFilter = null;
     var printBusy = false;
-    var queue = window.AtLabelQueue.create({
+    if (!global.AtLabelQueue || typeof global.AtLabelQueue.create !== 'function') {
+        throw new Error('AtLabelQueue module not loaded (admin-label-print-queue.js).');
+    }
+    var queue = global.AtLabelQueue.create({
         onUpdate: renderQueue,
         onJobStart: function (job, idx, total) {
             setConnBadge('Printing (' + (idx + 1) + '/' + total + ')');
@@ -143,8 +149,15 @@
     }
 
     function renderBleTrace() {
-        if (!els.bleLog || !window.AtLabelBle) return;
-        els.bleLog.textContent = window.AtLabelBle.formatConnectionReport() || '(no connection attempts yet)';
+        if (!els.bleLog) return;
+        var parts = [];
+        if (global.AtLabelPrintInit && typeof global.AtLabelPrintInit.formatInitReport === 'function') {
+            parts.push(global.AtLabelPrintInit.formatInitReport());
+        }
+        if (global.AtLabelBle && typeof global.AtLabelBle.formatConnectionReport === 'function') {
+            parts.push(global.AtLabelBle.formatConnectionReport());
+        }
+        els.bleLog.textContent = parts.join('\n\n') || '(no connection attempts yet)';
     }
 
     function renderDeviceMeta() {
@@ -180,8 +193,12 @@
 
     function renderBleSupport() {
         if (!els.bleSupport) return;
-        if (!window.AtLabelBle) {
-            els.bleSupport.textContent = 'Bluetooth module failed to load.';
+        if (!global.AtLabelBle) {
+            var init = global.AtLabelPrintInit;
+            var detail = init && init.modules && init.modules.ble && init.modules.ble.message
+                ? init.modules.ble.message
+                : 'See Connection trace for initialization errors.';
+            els.bleSupport.textContent = 'Bluetooth module failed to load. ' + detail;
             return;
         }
         if (!window.AtLabelBle.isSecureContextOk()) {
@@ -265,8 +282,10 @@
         if (els.disconnect) els.disconnect.hidden = !showDisconnect;
         if (els.test) els.test.hidden = !ble || !ble.hasCharacteristic;
         if (els.connect) {
-            els.connect.disabled = printBusy || queue.isRunning() || (ble && ble.connectInFlight);
-            els.connect.textContent = phase === 'failed' && ble.deviceId ? 'Choose device again' : 'Connect printer';
+            var bleReady = !!global.AtLabelBle && typeof global.AtLabelBle.connect === 'function';
+            els.connect.disabled = !bleReady || printBusy || queue.isRunning() || (ble && ble.connectInFlight);
+            els.connect.setAttribute('aria-disabled', els.connect.disabled ? 'true' : 'false');
+            els.connect.textContent = phase === 'failed' && ble && ble.deviceId ? 'Choose device again' : 'Connect printer';
         }
         if (els.reconnect) {
             els.reconnect.hidden = !(ble && ble.deviceId && !ble.gattConnected
@@ -535,4 +554,7 @@
     setConnBadge('disconnected');
     renderBleTrace();
     updateActionButtons();
-})();
+    }
+
+    global.AtLabelPrintUi = { init: initAdminLabelPrint };
+})(typeof window !== 'undefined' ? window : this);

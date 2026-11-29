@@ -2,6 +2,8 @@
 
 Integrated on **Admin → Orders → Order detail** in the **Order items & pricing** section.
 
+Scripts load in order: `admin-label-print-bootstrap.js` (sync, registers init errors), then deferred `cpcl` → `ble` → `queue` → `ui` → `diagnostics`. **Connect printer** stays disabled until `AtLabelBle` loads; init failures appear in **Connection trace** (`AtLabelPrintInit`).
+
 ## Features
 
 - Per-line **Print** (one physical label per unit of quantity).
