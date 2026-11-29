@@ -5,6 +5,7 @@ declare(strict_types=1);
 /**
  * Persistent admin label-printer status (Web Bluetooth session).
  * Rendered directly below the admin topbar (inside .at-admin-main) so it follows the sidebar width.
+ * Only on /admin/orders/view.php and /admin/invoices/view.php (see admin_label_print_ui_enabled()).
  * Scripts: admin_label_print_render_session_scripts() in layout footer.
  * Hooks used by admin-label-print-session.js: data-at-session-* attributes + #at-admin-printer-bar.
  */
