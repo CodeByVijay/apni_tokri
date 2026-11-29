@@ -29,6 +29,12 @@
         pdf: root.querySelector('[data-at-label-pdf]'),
         state: root.querySelector('[data-at-label-state]'),
         deviceName: root.querySelector('[data-at-label-device-name]'),
+        deviceMeta: root.querySelector('[data-at-label-device-meta]'),
+        bleError: root.querySelector('[data-at-label-ble-error]'),
+        reconnect: root.querySelector('[data-at-label-reconnect]'),
+        bleLog: root.querySelector('[data-at-label-ble-log]'),
+        bleLogCopy: root.querySelector('[data-at-label-ble-log-copy]'),
+        bleLogCopyStatus: root.querySelector('[data-at-label-ble-log-copy-status]'),
         bleSupport: root.querySelector('[data-at-label-ble-support]'),
         charSelect: root.querySelector('[data-at-label-char-select]'),
         dpi: root.querySelector('[data-at-label-dpi]'),
@@ -54,8 +60,71 @@
         },
     });
 
-    function setConnBadge(text) {
-        if (els.state) els.state.textContent = text;
+    var STATE_LABELS = {
+        disconnected: 'Not connected',
+        discovering: 'Discovering devices…',
+        selected: 'Device selected',
+        connecting: 'Connecting GATT…',
+        connected: 'Connected',
+        failed: 'Connection failed',
+        printing: 'Printing',
+        submitted: 'Print submitted',
+    };
+
+    function setConnBadge(textOrKey) {
+        if (!els.state) return;
+        var label = STATE_LABELS[textOrKey] || textOrKey;
+        els.state.textContent = label;
+        var stKey = textOrKey;
+        if (STATE_LABELS[textOrKey]) {
+            els.state.setAttribute('data-at-ble-phase', textOrKey);
+        }
+        els.state.classList.toggle('is-failed', stKey === 'failed' || stKey === 'Connection failed' || textOrKey === 'failed');
+    }
+
+    function renderBleError(err, phase) {
+        if (!els.bleError || !window.AtLabelBle) return;
+        if (!err) {
+            els.bleError.classList.add('hidden');
+            els.bleError.innerHTML = '';
+            return;
+        }
+        var ser = window.AtLabelBle.serializeError(err);
+        var hint = window.AtLabelBle.connectionHintForError(err);
+        var html = '<strong>' + escapeHtml(phase || ser.name || 'Error') + '</strong>'
+            + '<p class="mt-1 mb-0">' + escapeHtml(ser.message) + '</p>';
+        if (ser.name && ser.name !== 'Error') {
+            html += '<p class="text-xs mt-1 mb-0"><code>name:</code> ' + escapeHtml(ser.name) + '</p>';
+        }
+        if (ser.stack) {
+            html += '<pre class="text-xs mt-1 mb-0" style="white-space:pre-wrap;max-height:4.5rem;overflow:auto">'
+                + escapeHtml(ser.stack.split('\n').slice(0, 6).join('\n')) + '</pre>';
+        }
+        if (hint) {
+            html += '<p class="text-xs mt-1 mb-0">' + escapeHtml(hint) + '</p>';
+        }
+        els.bleError.innerHTML = html;
+        els.bleError.classList.remove('hidden');
+    }
+
+    function renderBleTrace() {
+        if (!els.bleLog || !window.AtLabelBle) return;
+        els.bleLog.textContent = window.AtLabelBle.formatConnectionReport() || '(no connection attempts yet)';
+    }
+
+    function renderDeviceMeta() {
+        if (!window.AtLabelBle) return;
+        var st = window.AtLabelBle.getState();
+        if (els.deviceName) {
+            els.deviceName.textContent = st.deviceName ? 'Device: ' + st.deviceName : '';
+        }
+        if (els.deviceMeta) {
+            var parts = [];
+            if (st.deviceId) parts.push('id: ' + st.deviceId);
+            parts.push('gatt.connected: ' + (st.gattConnected ? 'true' : 'false'));
+            if (st.writableCandidates != null) parts.push('writable chars: ' + st.writableCandidates);
+            els.deviceMeta.textContent = parts.length ? parts.join(' · ') : '';
+        }
     }
 
     function openModal() {
@@ -153,14 +222,24 @@
     function updateActionButtons() {
         var ble = window.AtLabelBle && window.AtLabelBle.getState();
         var canBle = ble && ble.hasCharacteristic && currentLabels.length > 0;
+        var phase = ble ? ble.connectionState : 'disconnected';
         if (els.start) {
             els.start.disabled = printBusy || !canBle || queue.isRunning() || currentLabels.length === 0;
         }
-        if (els.disconnect) els.disconnect.hidden = !ble || ble.connectionState === 'disconnected';
+        var showDisconnect = ble && phase !== 'disconnected' && phase !== 'discovering' && (ble.deviceId || ble.gattConnected);
+        if (els.disconnect) els.disconnect.hidden = !showDisconnect;
         if (els.test) els.test.hidden = !ble || !ble.hasCharacteristic;
-        if (els.connect) els.connect.disabled = printBusy || queue.isRunning();
-        if (ble && ble.deviceName && els.deviceName) {
-            els.deviceName.textContent = 'Device: ' + ble.deviceName;
+        if (els.connect) {
+            els.connect.disabled = printBusy || queue.isRunning() || (ble && ble.connectInFlight);
+            els.connect.textContent = phase === 'failed' && ble.deviceId ? 'Choose device again' : 'Connect printer';
+        }
+        if (els.reconnect) {
+            els.reconnect.hidden = !(ble && ble.deviceId && !ble.gattConnected
+                && (phase === 'failed' || phase === 'selected'));
+        }
+        renderDeviceMeta();
+        if (ble && STATE_LABELS[phase]) {
+            setConnBadge(phase);
         }
     }
 
@@ -256,25 +335,54 @@
         }
     }
 
+    function afterBleSuccess() {
+        renderBleError(null);
+        populateCharSelect();
+        renderBleTrace();
+        updateActionButtons();
+    }
+
+    function afterBleFailure(err, fallbackPhase) {
+        var st = window.AtLabelBle.getState();
+        var phase = (st.lastErrorDetail && st.lastErrorDetail.phase) || fallbackPhase || 'connect';
+        if (err && err.name === 'NotFoundError') {
+            renderBleError(null);
+            setConnBadge('disconnected');
+        } else {
+            setConnBadge('failed');
+            renderBleError(err || { message: st.lastError || 'Connection failed' }, phase);
+        }
+        renderBleTrace();
+        updateActionButtons();
+    }
+
     function onConnect() {
         if (!window.AtLabelBle) return;
+        renderBleError(null);
         window.AtLabelBle.connect()
-            .then(function () {
-                setConnBadge('Connected');
-                populateCharSelect();
-                updateActionButtons();
-            })
+            .then(afterBleSuccess)
             .catch(function (err) {
-                setConnBadge('Error');
-                window.alert(err && err.message ? err.message : 'Connection failed');
-                updateActionButtons();
+                afterBleFailure(err, 'requestDevice');
+            });
+    }
+
+    function onReconnect() {
+        if (!window.AtLabelBle) return;
+        renderBleError(null);
+        window.AtLabelBle.reconnect()
+            .then(afterBleSuccess)
+            .catch(function (err) {
+                afterBleFailure(err, 'gatt.connect');
             });
     }
 
     function onDisconnect() {
         if (window.AtLabelBle) window.AtLabelBle.disconnect();
-        setConnBadge('Not connected');
+        setConnBadge('disconnected');
+        renderBleError(null);
         if (els.deviceName) els.deviceName.textContent = '';
+        if (els.deviceMeta) els.deviceMeta.textContent = '';
+        renderBleTrace();
         updateActionButtons();
     }
 
@@ -338,7 +446,27 @@
         node.addEventListener('click', closeModal);
     });
     if (els.connect) els.connect.addEventListener('click', onConnect);
+    if (els.reconnect) els.reconnect.addEventListener('click', onReconnect);
     if (els.disconnect) els.disconnect.addEventListener('click', onDisconnect);
+    if (els.bleLogCopy) {
+        els.bleLogCopy.addEventListener('click', function () {
+            if (!window.AtLabelBle || !navigator.clipboard) return;
+            var text = window.AtLabelBle.formatConnectionReport();
+            navigator.clipboard.writeText(text).then(function () {
+                if (els.bleLogCopyStatus) els.bleLogCopyStatus.textContent = 'Trace copied.';
+            }).catch(function () {
+                if (els.bleLogCopyStatus) els.bleLogCopyStatus.textContent = 'Copy from the trace panel below.';
+            });
+        });
+    }
+    if (window.AtLabelBle) {
+        window.AtLabelBle.onStateChange(function (phase) {
+            if (STATE_LABELS[phase]) setConnBadge(phase);
+            renderDeviceMeta();
+            renderBleTrace();
+            updateActionButtons();
+        });
+    }
     if (els.test) els.test.addEventListener('click', onTestPrint);
     if (els.start) els.start.addEventListener('click', onSendQueue);
     if (els.cancelQ) els.cancelQ.addEventListener('click', function () { queue.cancelPending(); });
@@ -348,9 +476,14 @@
             var key = els.charSelect.value;
             if (!key || !window.AtLabelBle) return;
             window.AtLabelBle.selectCharacteristicByKey(key)
-                .then(updateActionButtons)
+                .then(function () {
+                    renderBleTrace();
+                    updateActionButtons();
+                })
                 .catch(function (err) {
-                    window.alert(err && err.message ? err.message : 'Could not select channel');
+                    renderBleError(err, 'selectCharacteristic');
+                    renderBleTrace();
+                    updateActionButtons();
                 });
         });
     }
@@ -361,6 +494,7 @@
     }
 
     renderBleSupport();
-    setConnBadge('Not connected');
+    setConnBadge('disconnected');
+    renderBleTrace();
     updateActionButtons();
 })();

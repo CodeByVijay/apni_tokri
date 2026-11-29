@@ -11577,3 +11577,15 @@ body.at-label-print-open { overflow: hidden; }
 .at-label-diag__status.is-fail { color: #b42318; }
 .at-label-diag__status.is-unknown { color: var(--at-muted); }
 .at-label-diag textarea[data-at-label-diag-report] { min-height: 6rem; resize: vertical; }
+.at-label-ble-log {
+  max-height: 10rem;
+  overflow: auto;
+  padding: 0.5rem 0.65rem;
+  margin: 0;
+  background: var(--at-green-50);
+  border: 1px solid var(--at-line);
+  border-radius: var(--at-radius);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+[data-at-label-ble-error].hidden { display: none !important; }

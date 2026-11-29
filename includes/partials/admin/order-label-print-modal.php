@@ -27,11 +27,23 @@ if ($orderId <= 0) {
                         <span class="at-badge" data-at-label-state>Not connected</span>
                     </div>
                     <p class="text-sm mt-2" data-at-label-device-name></p>
+                    <p class="text-xs at-muted" data-at-label-device-meta></p>
+                    <div class="at-alert at-alert--error text-sm mt-2 hidden" data-at-label-ble-error role="alert"></div>
                     <div class="at-label-print__actions mt-3">
                         <button type="button" class="at-btn at-btn--primary at-btn--sm" data-at-label-connect>Connect printer</button>
+                        <button type="button" class="at-btn at-btn--secondary at-btn--sm" data-at-label-reconnect hidden>Retry GATT</button>
                         <button type="button" class="at-btn at-btn--secondary at-btn--sm" data-at-label-disconnect hidden>Disconnect</button>
                         <button type="button" class="at-btn at-btn--secondary at-btn--sm" data-at-label-test hidden>Test print</button>
                     </div>
+                    <details class="at-label-print__advanced mt-2">
+                        <summary class="text-sm">Connection trace</summary>
+                        <p class="text-xs at-muted">Captured phases: requestDevice, gatt.connect, getPrimaryServices, getCharacteristics.</p>
+                        <div class="at-label-print__actions mt-1">
+                            <button type="button" class="at-btn at-btn--ghost at-btn--sm" data-at-label-ble-log-copy>Copy trace</button>
+                            <span class="text-xs at-muted" data-at-label-ble-log-copy-status aria-live="polite"></span>
+                        </div>
+                        <pre class="at-label-ble-log text-xs mt-1" data-at-label-ble-log></pre>
+                    </details>
                     <details class="at-label-print__advanced mt-3">
                         <summary class="text-sm">BLE write channel</summary>
                         <p class="text-xs at-muted">Pick the characteristic that accepts CPCL after discovery. Preference is saved in this browser only.</p>
