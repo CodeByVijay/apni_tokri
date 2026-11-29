@@ -8,11 +8,14 @@ declare(strict_types=1);
 /** @var string|null $sectionLinkLabel */
 /** @var list<array<string, mixed>> $products */
 /** @var string|null $sectionLayout */
-/** @var string|null $sectionModifier homepage-only BEM suffix (e.g. featured, new-arrivals) */
+/** @var string|null $sectionModifier optional BEM suffix (debug / analytics) */
+/** @var bool|null $sectionShowcase Best sellers, Featured, New arrivals — homepage card deck */
 $sectionLayout = $sectionLayout ?? 'rail';
 $homeGridLayout = $sectionLayout === 'home-grid';
 $homeRailCards = $sectionLayout === 'home-rail';
 $homeProductCards = $homeGridLayout || $homeRailCards;
+$sectionShowcase = !empty($sectionShowcase);
+$showcaseClass = $sectionShowcase ? ' at-home-products--showcase' : '';
 $sectionModClass = '';
 if (!empty($sectionModifier) && is_string($sectionModifier)) {
     $safe = preg_replace('/[^a-z0-9-]/', '', $sectionModifier) ?? '';
@@ -21,7 +24,7 @@ if (!empty($sectionModifier) && is_string($sectionModifier)) {
     }
 }
 ?>
-<section class="at-section<?= $homeGridLayout ? ' at-home-products' . $sectionModClass : ($homeProductCards ? ' at-home-product-cards' : '') ?>">
+<section class="at-section<?= $homeGridLayout ? ' at-home-products' . $showcaseClass . $sectionModClass : ($homeProductCards ? ' at-home-product-cards' : '') ?>">
     <div class="at-container">
         <div class="at-section-head">
             <div>

@@ -1,22 +1,20 @@
 /**
- * Homepage only — Featured products & New arrivals card proportions.
- * Scoped to .at-home-products--featured | .at-home-products--new-arrivals
- * (does not alter global .at-product-card or other homepage shelves).
+ * Homepage showcase shelves only: Best sellers, Featured products, New arrivals.
+ * Selector: .at-home-products--showcase (homepage category rails excluded).
  */
 
-.at-home-products--featured .at-product-card--home,
-.at-home-products--new-arrivals .at-product-card--home {
+.at-home-products--showcase .at-product-card--home {
   height: 100%;
+  width: 100%;
+  max-width: none;
 }
 
-.at-home-products--featured .at-product-card--home .at-product-card__media,
-.at-home-products--new-arrivals .at-product-card--home .at-product-card__media {
+.at-home-products--showcase .at-product-card--home .at-product-card__media {
   aspect-ratio: 5 / 4;
   background: linear-gradient(180deg, #fff 0%, var(--at-green-50, #eef6f0) 100%);
 }
 
-.at-home-products--featured .at-product-card--home .at-product-card__media img,
-.at-home-products--new-arrivals .at-product-card--home .at-product-card__media img {
+.at-home-products--showcase .at-product-card--home .at-product-card__media img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -24,15 +22,13 @@
   padding: 0;
 }
 
-.at-home-products--featured .at-product-card--home .at-product-card__flags,
-.at-home-products--new-arrivals .at-product-card--home .at-product-card__flags {
+.at-home-products--showcase .at-product-card--home .at-product-card__flags {
   top: 0.45rem;
   left: 0.45rem;
   right: 0.45rem;
 }
 
-.at-home-products--featured .at-product-card--home .at-product-card__body,
-.at-home-products--new-arrivals .at-product-card--home .at-product-card__body {
+.at-home-products--showcase .at-product-card--home .at-product-card__body {
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -40,8 +36,7 @@
   gap: 0;
 }
 
-.at-home-products--featured .at-product-card--home .at-product-card__main,
-.at-home-products--new-arrivals .at-product-card--home .at-product-card__main {
+.at-home-products--showcase .at-product-card--home .at-product-card__main {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
@@ -49,14 +44,12 @@
   min-height: 0;
 }
 
-.at-home-products--featured .at-product-card--home .at-product-card__extras,
-.at-home-products--new-arrivals .at-product-card--home .at-product-card__extras {
+.at-home-products--showcase .at-product-card--home .at-product-card__extras {
   min-height: 1.1rem;
   margin-top: 0.15rem;
 }
 
-.at-home-products--featured .at-product-card--home .at-product-card__foot,
-.at-home-products--new-arrivals .at-product-card--home .at-product-card__foot {
+.at-home-products--showcase .at-product-card--home .at-product-card__foot {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
@@ -65,10 +58,8 @@
   padding-top: 0.35rem;
 }
 
-/* Tablet landscape + desktop: grid instead of horizontal rail */
 @media (min-width: 768px) {
-  .at-home-products--featured .at-rail.at-home-grid,
-  .at-home-products--new-arrivals .at-rail.at-home-grid {
+  .at-home-products--showcase .at-rail.at-home-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1rem;
@@ -78,15 +69,13 @@
     scroll-snap-type: none;
   }
 
-  .at-home-products--featured .at-home-grid > .at-product-card,
-  .at-home-products--new-arrivals .at-home-grid > .at-product-card {
+  .at-home-products--showcase .at-home-grid > .at-product-card {
     flex: initial;
     width: auto;
     max-width: none;
   }
 
-  .at-home-products--featured .at-product-card--home .at-product-card__title,
-  .at-home-products--new-arrivals .at-product-card--home .at-product-card__title {
+  .at-home-products--showcase .at-product-card--home .at-product-card__title {
     min-height: calc(2 * 1.28 * 0.88rem);
     font-size: 0.88rem;
     font-weight: 800;
@@ -95,19 +84,16 @@
     overflow-wrap: anywhere;
   }
 
-  .at-home-products--featured .at-product-card--home .at-product-card__unit,
-  .at-home-products--new-arrivals .at-product-card--home .at-product-card__unit {
+  .at-home-products--showcase .at-product-card--home .at-product-card__unit {
     min-height: 1.05rem;
     font-size: 0.72rem;
   }
 
-  .at-home-products--featured .at-product-card--home .at-product-card__body,
-  .at-home-products--new-arrivals .at-product-card--home .at-product-card__body {
+  .at-home-products--showcase .at-product-card--home .at-product-card__body {
     padding: 0.65rem 0.75rem 0.8rem;
   }
 
-  .at-home-products--featured .at-product-card--home .at-product-card__add,
-  .at-home-products--new-arrivals .at-product-card--home .at-product-card__add {
+  .at-home-products--showcase .at-product-card--home .at-product-card__add {
     min-height: 2.5rem;
     min-width: 4.5rem;
     padding: 0.45rem 0.75rem;
@@ -116,19 +102,16 @@
 }
 
 @media (min-width: 1024px) {
-  .at-home-products--featured > .at-container,
-  .at-home-products--new-arrivals > .at-container {
+  .at-home-products--showcase > .at-container {
     max-width: 86rem;
   }
 
-  .at-home-products--featured .at-rail.at-home-grid,
-  .at-home-products--new-arrivals .at-rail.at-home-grid {
+  .at-home-products--showcase .at-rail.at-home-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: clamp(0.95rem, 1.2vw, 1.25rem);
   }
 
-  .at-home-products--featured .at-product-card--home .at-product-card__title,
-  .at-home-products--new-arrivals .at-product-card--home .at-product-card__title {
+  .at-home-products--showcase .at-product-card--home .at-product-card__title {
     min-height: calc(2 * 1.3 * 0.92rem);
     font-size: 0.92rem;
     line-height: 1.3;
@@ -136,70 +119,58 @@
 }
 
 @media (min-width: 1280px) {
-  .at-home-products--featured > .at-container,
-  .at-home-products--new-arrivals > .at-container {
+  .at-home-products--showcase > .at-container {
     max-width: 88rem;
   }
 
-  .at-home-products--featured .at-rail.at-home-grid,
-  .at-home-products--new-arrivals .at-rail.at-home-grid {
+  .at-home-products--showcase .at-rail.at-home-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: clamp(1rem, 1.15vw, 1.35rem);
   }
 
-  .at-home-products--featured .at-product-card--home .at-product-card__title,
-  .at-home-products--new-arrivals .at-product-card--home .at-product-card__title {
+  .at-home-products--showcase .at-product-card--home .at-product-card__title {
     font-size: 0.94rem;
     min-height: calc(2 * 1.3 * 0.94rem);
   }
 }
 
 @media (min-width: 1536px) {
-  .at-home-products--featured > .at-container,
-  .at-home-products--new-arrivals > .at-container {
+  .at-home-products--showcase > .at-container {
     max-width: 90rem;
   }
 }
 
-/* Mobile: tuned 2-column grid (inherits .at-home-products mobile grid from home-mobile.css) */
 @media (max-width: 767.98px) {
-  .at-home-products--featured .at-rail.at-home-grid,
-  .at-home-products--new-arrivals .at-rail.at-home-grid {
+  .at-home-products--showcase .at-rail.at-home-grid {
     gap: 0.7rem;
   }
 
-  .at-home-products--featured .at-product-card--home .at-product-card__media,
-  .at-home-products--new-arrivals .at-product-card--home .at-product-card__media {
+  .at-home-products--showcase .at-product-card--home .at-product-card__media {
     aspect-ratio: 4 / 3;
   }
 
-  .at-home-products--featured .at-product-card--home .at-product-card__title,
-  .at-home-products--new-arrivals .at-product-card--home .at-product-card__title {
+  .at-home-products--showcase .at-product-card--home .at-product-card__title {
     min-height: calc(2 * 1.22 * 0.76rem);
     font-size: 0.76rem;
     line-height: 1.22;
   }
 
-  .at-home-products--featured .at-product-card--home .at-product-card__extras,
-  .at-home-products--new-arrivals .at-product-card--home .at-product-card__extras {
+  .at-home-products--showcase .at-product-card--home .at-product-card__extras {
     min-height: 0.95rem;
   }
 
-  .at-home-products--featured .at-product-card--home .at-product-card__foot,
-  .at-home-products--new-arrivals .at-product-card--home .at-product-card__foot {
+  .at-home-products--showcase .at-product-card--home .at-product-card__foot {
     padding-top: 0.3rem;
     margin-top: 0.25rem;
   }
 }
 
 @media (max-width: 359.98px) {
-  .at-home-products--featured .at-rail.at-home-grid,
-  .at-home-products--new-arrivals .at-rail.at-home-grid {
+  .at-home-products--showcase .at-rail.at-home-grid {
     gap: 0.5rem;
   }
 
-  .at-home-products--featured .at-product-card--home .at-product-card__body,
-  .at-home-products--new-arrivals .at-product-card--home .at-product-card__body {
+  .at-home-products--showcase .at-product-card--home .at-product-card__body {
     padding-inline: 0.5rem;
   }
 }

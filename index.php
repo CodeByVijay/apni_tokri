@@ -96,6 +96,7 @@ $categoryHints = [
 <?php if (!storefront_catalogue_coming_soon()): ?>
 <?php
 $sectionLayout = 'home-grid';
+$sectionShowcase = true;
 $sectionModifier = null;
 $sectionTitle = 'Best sellers';
 $sectionSubtitle = storefront_uses_demo_catalogue()
@@ -109,6 +110,7 @@ if ($products !== []) {
 }
 
 // Featured products (existing is_featured flag). No dedicated browse route exists, so no link is rendered.
+$sectionShowcase = true;
 $sectionModifier = 'featured';
 $sectionTitle = 'Featured products';
 $sectionSubtitle = 'Hand-picked for your tokri';
@@ -120,6 +122,7 @@ if ($products !== []) {
 }
 
 // New arrivals (existing is_new_arrival flag; newest first by created_at when DB-backed).
+$sectionShowcase = true;
 $sectionModifier = 'new-arrivals';
 $sectionTitle = 'New arrivals';
 $sectionSubtitle = 'Just added to the store';
@@ -145,6 +148,7 @@ $rails = [
     ['Ready-cut & pantry', 'Save prep time; stock up on favourites', ['cut', 'pickles']],
 ];
 foreach ($rails as $rail) {
+    $sectionShowcase = false;
     $sectionModifier = null;
     $sectionTitle = $rail[0];
     $sectionSubtitle = $rail[1];
