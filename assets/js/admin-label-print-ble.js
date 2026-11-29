@@ -800,7 +800,7 @@
                     lines.push('  error.cause: ' + JSON.stringify(entry.error.cause));
                 }
                 if (entry.error.stack) {
-                    lines.push('  stack: ' + entry.error.stack.split('\n').slice(0, 8).join('\n  ');
+                    lines.push('  stack: ' + entry.error.stack.split('\n').slice(0, 8).join('\n  '));
                 }
             }
             lines.push('');
