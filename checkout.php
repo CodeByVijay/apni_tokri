@@ -645,21 +645,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
                         require APNI_TOKRI_ROOT . '/includes/partials/cart-offers.php';
                         ?>
                     </div>
-                    <form id="at-coupon-form" class="mt-3"<?= $coCouponApplied ? ' data-applied-code="' . Security::escape($coAppliedCode) . '"' : '' ?>>
-                        <?= Csrf::field() ?>
-                        <div class="at-coupon-form__head">
-                            <label class="at-label" for="coupon_code"><?= at_icon('tag', 'w-4 h-4 text-[var(--at-green)]') ?><span data-at-coupon-head-label><?= $coCouponApplied ? Security::escape($coAppliedCode) . ' applied' : 'Have a coupon?' ?></span></label>
-                            <button type="button" id="at-coupon-remove" class="at-btn at-btn--ghost at-focusable<?= $coCouponApplied ? '' : ' hidden' ?>" data-at-coupon-remove>Remove</button>
-                        </div>
-                        <details class="at-coupon-another" data-at-coupon-another<?= $coCouponApplied ? '' : ' open' ?>>
-                            <summary class="at-coupon-another__summary text-sm font-semibold text-[var(--at-green)] cursor-pointer at-focusable<?= $coCouponApplied ? '' : ' hidden' ?>" data-at-coupon-another-summary>Have another coupon?</summary>
-                            <div class="at-coupon-form__row mt-2">
-                                <input id="coupon_code" name="coupon_code" class="at-input at-focusable flex-1 min-w-[10rem]" placeholder="Enter coupon code" value="<?= $coCouponApplied ? '' : Security::escape((string) ($totals['coupon_code'] ?? '')) ?>" autocomplete="off">
-                                <button type="submit" id="at-coupon-apply" class="at-btn at-btn--secondary at-focusable" data-at-coupon-apply>Apply</button>
-                            </div>
-                            <p id="at-coupon-feedback" class="text-sm mt-2 hidden" data-at-coupon-feedback role="alert"></p>
-                        </details>
-                    </form>
+                    <?php require APNI_TOKRI_ROOT . '/includes/partials/cart-coupon-entry.php'; ?>
                 </div>
             </details>
         </div>

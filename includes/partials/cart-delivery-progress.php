@@ -3,37 +3,65 @@
 declare(strict_types=1);
 
 /**
- * Free-delivery progress banner (cart page + checkout order summary).
+ * Free-delivery progress component — shared by the cart page and the checkout order summary.
+ * All values come from CartDeliveryBanner::fromTotals() (server totals); the cart AJAX
+ * endpoints return this same markup so it refreshes after every cart / coupon / address change.
  *
- * @var array{message: string, heading?: string, tone: string, show_progress: bool, progress: int, cta_href?: string, cta_label?: string} $deliveryBanner
- * @var bool $deliveryProgressCompact In summary card (checkout) — no duplicate card chrome.
+ * @var array<string, mixed> $deliveryBanner
+ * @var bool $deliveryProgressCompact In summary card (checkout) — slimmer chrome.
  */
 $deliveryBanner = $deliveryBanner ?? CartDeliveryBanner::fromTotals($totals ?? DemoCart::totals());
 $deliveryProgressCompact = !empty($deliveryProgressCompact);
 $bannerTone = (string) ($deliveryBanner['tone'] ?? 'muted');
+$bannerState = (string) ($deliveryBanner['state'] ?? 'neutral');
 $isExpansion = $bannerTone === 'expansion';
-$bannerIcon = $bannerTone === 'success' ? 'check' : ($isExpansion ? 'info' : 'truck');
-$bannerClass = $bannerTone === 'success' ? 'text-[var(--at-success)]' : '';
-$wrapClass = $deliveryProgressCompact ? 'at-checkout-delivery-progress' : 'at-card at-card--flat mb-4';
-if ($isExpansion) {
-    $wrapClass .= ' at-delivery-coverage';
-}
+$showProgress = !empty($deliveryBanner['show_progress']);
+$progressPct = (int) ($deliveryBanner['progress'] ?? 0);
+$isUnlocked = $bannerState === 'unlocked';
+$threshold = (float) ($deliveryBanner['threshold'] ?? 0);
+$current = (float) ($deliveryBanner['current'] ?? 0);
+$wrapClass = $isExpansion
+    ? ($deliveryProgressCompact ? 'at-checkout-delivery-progress' : 'at-card at-card--flat mb-4') . ' at-delivery-coverage'
+    : 'at-dlvp' . ($deliveryProgressCompact ? ' at-dlvp--compact' : '');
+$ctaClass = 'at-btn at-btn--secondary at-btn--sm at-focusable at-dlvp__cta';
 ?>
-<div class="<?= $wrapClass ?>" data-cart-delivery-banner data-delivery-banner-tone="<?= Security::escape($bannerTone) ?>">
+<div class="<?= $wrapClass ?>" data-cart-delivery-banner data-delivery-banner-tone="<?= Security::escape($bannerTone) ?>" data-delivery-banner-state="<?= Security::escape($bannerState) ?>"<?= $isUnlocked ? ' data-delivery-unlocked="1"' : '' ?>>
+<?php if ($isExpansion): ?>
     <div class="<?= $deliveryProgressCompact ? 'at-checkout-delivery-progress__inner' : 'at-card__body !py-4' ?>">
-        <?php if ($isExpansion && !empty($deliveryBanner['heading'])): ?>
+        <?php if (!empty($deliveryBanner['heading'])): ?>
             <p class="at-delivery-coverage__heading" data-cart-delivery-banner-heading><?= Security::escape((string) $deliveryBanner['heading']) ?></p>
-            <p class="at-delivery-coverage__text" data-cart-delivery-banner-text><?= Security::escape((string) $deliveryBanner['message']) ?></p>
-        <?php else: ?>
-            <p class="text-sm font-semibold flex items-center gap-2 <?= Security::escape($bannerClass) ?>" data-cart-delivery-banner-text><?= at_icon($bannerIcon, 'w-5 h-5 ' . ($bannerTone === 'success' ? '' : 'text-[var(--at-green)]')) ?><?= Security::escape((string) $deliveryBanner['message']) ?></p>
         <?php endif; ?>
+        <p class="at-delivery-coverage__text" data-cart-delivery-banner-text><?= Security::escape((string) $deliveryBanner['message']) ?></p>
         <?php if (!$deliveryProgressCompact && !empty($deliveryBanner['cta_href'])): ?>
-            <a href="<?= Security::escape((string) $deliveryBanner['cta_href']) ?>" class="at-btn at-btn--secondary at-btn--sm at-focusable mt-2" data-cart-delivery-banner-cta><?= Security::escape((string) ($deliveryBanner['cta_label'] ?? 'Select delivery address')) ?></a>
-        <?php elseif (!$deliveryProgressCompact): ?>
-            <a href="<?= Security::escape(url_base()) ?>/checkout" class="at-btn at-btn--secondary at-btn--sm at-focusable mt-2 hidden" data-cart-delivery-banner-cta>Select delivery address</a>
-        <?php else: ?>
-            <a href="<?= Security::escape(url_base()) ?>/checkout" class="at-btn at-btn--secondary at-btn--sm at-focusable mt-2 hidden" data-cart-delivery-banner-cta aria-hidden="true" tabindex="-1">Select delivery address</a>
+            <a href="<?= Security::escape((string) $deliveryBanner['cta_href']) ?>" class="<?= $ctaClass ?> mt-2" data-cart-delivery-banner-cta><?= Security::escape((string) ($deliveryBanner['cta_label'] ?? 'Change address')) ?></a>
         <?php endif; ?>
-        <div class="at-progress mt-3 <?= $deliveryBanner['show_progress'] ? '' : 'hidden' ?>" data-cart-delivery-progress role="progressbar" aria-valuenow="<?= (int) $deliveryBanner['progress'] ?>" aria-valuemin="0" aria-valuemax="100"><div class="at-progress__bar" data-cart-delivery-progress-bar style="width:<?= (int) $deliveryBanner['progress'] ?>%"></div></div>
     </div>
+<?php else: ?>
+    <div class="at-dlvp__row">
+        <span class="at-dlvp__icon<?= $isUnlocked ? ' is-done' : '' ?>" aria-hidden="true"><?= at_icon($isUnlocked ? 'check' : 'truck', 'w-5 h-5') ?></span>
+        <div class="at-dlvp__body">
+            <p class="at-dlvp__msg" data-cart-delivery-banner-text><?= Security::escape((string) $deliveryBanner['message']) ?></p>
+            <?php if (!empty($deliveryBanner['caption'])): ?>
+                <p class="at-dlvp__caption" data-cart-delivery-banner-caption><?= Security::escape((string) $deliveryBanner['caption']) ?></p>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php if ($showProgress): ?>
+        <div class="at-dlvp__meter">
+            <div class="at-dlvp__track" data-cart-delivery-progress role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= $progressPct ?>" aria-label="Progress towards free delivery"<?= $threshold > 0 ? ' aria-valuetext="' . Security::escape(catalogue_format_price($current) . ' of ' . catalogue_format_price($threshold)) . '"' : '' ?>>
+                <div class="at-dlvp__bar" data-cart-delivery-progress-bar style="width:<?= $progressPct ?>%"></div>
+            </div>
+            <span class="at-dlvp__truck<?= $isUnlocked ? ' is-done' : '' ?>" style="left:<?= $progressPct ?>%" aria-hidden="true"><?= at_icon($isUnlocked ? 'check' : 'truck', 'w-3.5 h-3.5') ?></span>
+        </div>
+        <?php if ($threshold > 0): ?>
+            <div class="at-dlvp__scale">
+                <span><?= Security::escape(catalogue_format_price($current)) ?> eligible</span>
+                <span>FREE delivery at <?= Security::escape(catalogue_format_price($threshold)) ?></span>
+            </div>
+        <?php endif; ?>
+    <?php endif; ?>
+    <?php if (!$deliveryProgressCompact && !empty($deliveryBanner['cta_href'])): ?>
+        <a href="<?= Security::escape((string) $deliveryBanner['cta_href']) ?>" class="<?= $ctaClass ?>" data-cart-delivery-banner-cta><?= Security::escape((string) ($deliveryBanner['cta_label'] ?? 'Select delivery address')) ?></a>
+    <?php endif; ?>
+<?php endif; ?>
 </div>

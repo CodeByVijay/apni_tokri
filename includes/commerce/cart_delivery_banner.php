@@ -2,19 +2,29 @@
 
 declare(strict_types=1);
 
-/** Cart page free-delivery / delivery preview copy from server totals only. */
+/**
+ * Cart / checkout free-delivery progress + delivery preview copy.
+ *
+ * Every number comes from server totals (the same threshold and eligible amount the delivery
+ * quote uses). Nothing is recalculated on the client; the cart AJAX endpoints return this
+ * component pre-rendered so every surface shows the same state.
+ */
 final class CartDeliveryBanner
 {
     public const MSG_SELECT_ADDRESS = 'Select your delivery address to see your delivery charge.';
     public const MSG_UPDATE_ADDRESS = 'Update your saved delivery address to see your delivery charge.';
     public const MSG_SUMMARY_NO_ADDRESS = 'Select an address to calculate delivery charge.';
+    public const MSG_UNLOCKED = 'Congratulations! You\'ve unlocked FREE delivery.';
+    public const CAPTION_PREVIEW = 'Your final delivery charge is confirmed once you choose your address.';
     private const CTA_HREF = '/checkout';
     private const CTA_LABEL = 'Select delivery address';
     private const CTA_CHANGE_LABEL = 'Change address';
+    /** Within this share of the threshold the copy switches to "almost there". */
+    private const ALMOST_RATIO = 0.25;
 
     /**
      * @param array<string, mixed> $totals
-     * @return array{message: string, heading?: string, tone: string, show_progress: bool, progress: int, cta_href?: string, cta_label?: string}
+     * @return array<string, mixed> message, heading?, tone, show_progress, progress, state, threshold, current, remaining, caption?, cta_href?, cta_label?
      */
     public static function fromTotals(array $totals): array
     {
@@ -23,7 +33,7 @@ final class CartDeliveryBanner
 
         if ($quoteMsg !== '') {
             if (self::isSelectAddressMessage($quoteMsg)) {
-                return self::withCta(self::neutral(self::MSG_SELECT_ADDRESS), self::CTA_LABEL);
+                return self::pendingAddress($totals);
             }
             if (self::isSelectSlotMessage($quoteMsg)) {
                 return self::neutral('Address saved — choose your delivery slot at checkout to see your delivery charge.');
@@ -36,7 +46,7 @@ final class CartDeliveryBanner
         }
 
         if (empty($totals['delivery_quote_accurate'])) {
-            return self::withCta(self::neutral(self::MSG_SELECT_ADDRESS), self::CTA_LABEL);
+            return self::pendingAddress($totals);
         }
 
         if (empty($totals['delivery_serviceable'])) {
@@ -44,25 +54,38 @@ final class CartDeliveryBanner
         }
 
         $fee = (float) ($totals['delivery_fee'] ?? 0);
+        $threshold = (float) ($totals['free_delivery_threshold'] ?? 0);
         $toFree = (float) ($totals['amount_to_free_delivery'] ?? 0);
         $eligible = !empty($totals['free_delivery_eligible']);
+        $current = isset($totals['delivery_eligible_subtotal'])
+            ? (float) $totals['delivery_eligible_subtotal']
+            : max(0.0, $threshold - $toFree);
 
         if ($fee <= 0) {
-            return [
-                'message' => ($eligible && $toFree <= 0 ? 'Free delivery unlocked' : 'Free delivery'),
-                'tone' => 'success',
-                'show_progress' => $eligible,
-                'progress' => 100,
-            ];
+            $unlocked = $eligible && $threshold > 0 && $current >= $threshold;
+            return self::progressBanner(
+                $unlocked ? self::MSG_UNLOCKED : 'You get FREE delivery on this order.',
+                'success',
+                'unlocked',
+                $threshold,
+                $threshold > 0 ? max($current, $unlocked ? $threshold : 0.0) : 0.0,
+                0.0,
+                $threshold > 0 && $unlocked,
+                null
+            );
         }
 
         if ($eligible && $toFree > 0) {
-            return [
-                'message' => 'Delivery charge: ' . catalogue_format_price($fee) . ' · Add ' . catalogue_format_price($toFree) . ' more for free delivery',
-                'tone' => 'progress',
-                'show_progress' => true,
-                'progress' => self::progressPercent($totals, $toFree),
-            ];
+            return self::progressBanner(
+                self::remainingMessage($toFree, $threshold),
+                'progress',
+                $threshold > 0 && $toFree <= $threshold * self::ALMOST_RATIO ? 'almost' : 'progress',
+                $threshold,
+                $current,
+                $toFree,
+                $threshold > 0,
+                'Delivery charge: ' . catalogue_format_price($fee) . ' until you unlock free delivery.'
+            );
         }
 
         return self::neutral('Delivery charge: ' . catalogue_format_price($fee));
@@ -96,34 +119,97 @@ final class CartDeliveryBanner
         return '';
     }
 
-    /**
-     * @param array<string, mixed> $totals
-     */
-    private static function progressPercent(array $totals, float $toFree): int
+    /** "Add ₹X more to unlock FREE delivery!" / "You're almost there! Just ₹X more for free delivery." */
+    private static function remainingMessage(float $toFree, float $threshold): string
     {
-        $threshold = (float) ($totals['free_delivery_threshold'] ?? 0);
-        $eligibleSub = $threshold > 0 ? max(0, $threshold - $toFree) : 0;
-        if ($threshold <= 0) {
-            return 4;
+        $amt = catalogue_format_price($toFree);
+        if ($threshold > 0 && $toFree <= $threshold * self::ALMOST_RATIO) {
+            return 'You\'re almost there! Just ' . $amt . ' more for free delivery.';
         }
 
-        return max(4, min(100, (int) round($eligibleSub / $threshold * 100)));
+        return 'Add ' . $amt . ' more to unlock FREE delivery!';
     }
 
-    /** @return array{message: string, tone: string, show_progress: bool, progress: int} */
+    /**
+     * No address yet: show the standard threshold as a preview so the bar is never missing.
+     * Falls back to the plain "select address" prompt when no threshold is configured.
+     *
+     * @param array<string, mixed> $totals
+     * @return array<string, mixed>
+     */
+    private static function pendingAddress(array $totals): array
+    {
+        $threshold = (float) ($totals['delivery_preview_threshold'] ?? 0);
+        $current = (float) ($totals['delivery_preview_eligible_subtotal'] ?? 0);
+        if ($threshold <= 0 || $current <= 0) {
+            return self::withCta(self::neutral(self::MSG_SELECT_ADDRESS), self::CTA_LABEL);
+        }
+        $remaining = max(0.0, $threshold - $current);
+        $banner = self::progressBanner(
+            $remaining > 0 ? self::remainingMessage($remaining, $threshold) : self::MSG_UNLOCKED,
+            $remaining > 0 ? 'progress' : 'success',
+            $remaining > 0 ? ($remaining <= $threshold * self::ALMOST_RATIO ? 'almost' : 'progress') : 'unlocked',
+            $threshold,
+            $current,
+            $remaining,
+            true,
+            self::CAPTION_PREVIEW
+        );
+        $banner['preview'] = true;
+
+        return self::withCta($banner, self::CTA_LABEL);
+    }
+
+    /** @return array<string, mixed> */
+    private static function progressBanner(
+        string $message,
+        string $tone,
+        string $state,
+        float $threshold,
+        float $current,
+        float $remaining,
+        bool $showProgress,
+        ?string $caption
+    ): array {
+        $percent = $threshold > 0 ? (int) max(0, min(100, round($current / $threshold * 100))) : ($showProgress ? 100 : 0);
+        if ($state === 'unlocked' && $threshold > 0) {
+            $percent = 100;
+        }
+        $banner = [
+            'message' => $message,
+            'tone' => $tone,
+            'state' => $state,
+            'show_progress' => $showProgress,
+            'progress' => $percent,
+            'threshold' => $threshold,
+            'current' => $current,
+            'remaining' => $remaining,
+        ];
+        if ($caption !== null && $caption !== '') {
+            $banner['caption'] = $caption;
+        }
+
+        return $banner;
+    }
+
+    /** @return array<string, mixed> */
     private static function neutral(string $message): array
     {
         return [
             'message' => $message,
             'tone' => 'muted',
+            'state' => 'neutral',
             'show_progress' => false,
             'progress' => 0,
+            'threshold' => 0.0,
+            'current' => 0.0,
+            'remaining' => 0.0,
         ];
     }
 
     /**
      * @param array{heading: string, message: string, tone: string} $expansion
-     * @return array{heading: string, message: string, tone: string, show_progress: bool, progress: int}
+     * @return array<string, mixed>
      */
     private static function expansion(array $expansion): array
     {
@@ -131,14 +217,18 @@ final class CartDeliveryBanner
             'heading' => $expansion['heading'],
             'message' => $expansion['message'],
             'tone' => $expansion['tone'],
+            'state' => 'expansion',
             'show_progress' => false,
             'progress' => 0,
+            'threshold' => 0.0,
+            'current' => 0.0,
+            'remaining' => 0.0,
         ];
     }
 
     /**
-     * @param array{message: string, tone: string, show_progress: bool, progress: int} $banner
-     * @return array{message: string, tone: string, show_progress: bool, progress: int, cta_href: string, cta_label: string}
+     * @param array<string, mixed> $banner
+     * @return array<string, mixed>
      */
     private static function withCta(array $banner, string $label = self::CTA_LABEL): array
     {

@@ -127,6 +127,9 @@
       return;
     }
     $fb.removeClass('hidden').toggleClass('text-red-600', !!isError).toggleClass('text-[var(--at-success)]', !isError).text(message);
+    if (isError) {
+      $('[data-at-coupon-another]').prop('open', true);
+    }
   }
 
   function couponAppliedFromTotals(totals) {
@@ -152,31 +155,36 @@
     $apply.toggleClass('hidden', applied !== '' && val === applied);
   }
 
-  function setCouponUiApplied(applied, code) {
-    var $remove = $('[data-at-coupon-remove]');
+  function setCouponUiApplied(applied, code, discount) {
     var $input = $('#coupon_code');
     var $form = $('#at-coupon-form');
     var $another = $('[data-at-coupon-another]');
+    var wasApplied = !!$form.attr('data-applied-code');
+    var $card = $('[data-at-coupon-applied]');
     if (applied && code) {
-      $remove.removeClass('hidden');
-      $input.val('');
+      $card.removeClass('hidden');
+      $('[data-at-coupon-applied-code]').text(code);
+      var disc = parseFloat(discount) || 0;
+      $('[data-at-coupon-applied-save]').text(disc > 0 ? formatMoney(disc) : '');
+      $('[data-at-coupon-applied-save-wrap]').toggleClass('hidden', disc <= 0);
+      if (!wasApplied) {
+        $input.val('');
+        $another.prop('open', false);
+      }
       $form.attr('data-applied-code', code);
-      $('[data-at-coupon-head-label]').text(code + ' applied');
-      $another.prop('open', false);
-      $('[data-at-coupon-another-summary]').removeClass('hidden');
+      $('[data-at-coupon-head-label]').text('Have another coupon?');
+      $('[data-at-coupon-head-sub]').text('Replace it with a different code');
     } else {
-      $remove.addClass('hidden');
+      $card.addClass('hidden');
       $form.removeAttr('data-applied-code');
-      if (!applied) {
+      if (wasApplied) {
         $input.val('');
       }
-      $('[data-at-coupon-head-label]').text('Have a coupon?');
-      $another.prop('open', true);
-      $('[data-at-coupon-another-summary]').addClass('hidden');
+      $('[data-at-coupon-head-label]').text('Have a coupon code?');
+      $('[data-at-coupon-head-sub]').text('Apply a code and save more on your order');
     }
     syncCouponApplyVisibility();
   }
-
   function isSelectAddressMsg(m) {
     var t = String(m || '').toLowerCase();
     return t.indexOf('select a delivery address') !== -1 ||
@@ -236,108 +244,37 @@
   return t === dlvMsg('cartMessage', '') || t === dlvMsg('generalMessage', '') || t.indexOf('not delivering to this location just yet') !== -1 || t.indexOf('not serviceable just yet') !== -1 || (totals && totals.delivery_serviceable === false && totals.delivery_quote_accurate);
   }
 
-  function refreshDeliveryBanner(totals) {
-    var $wrap = $('[data-cart-delivery-banner]');
-    var $text = $('[data-cart-delivery-banner-text]');
-    var $head = $('[data-cart-delivery-banner-heading]');
-    var $progress = $('[data-cart-delivery-progress]');
-    var $bar = $('[data-cart-delivery-progress-bar]');
-    if (!$wrap.length || !totals) return;
-
-    var quoteMsg = String(totals.delivery_quote_message || '').trim();
-    var accurate = !!totals.delivery_quote_accurate;
-    var serviceable = totals.delivery_serviceable !== false && totals.delivery_serviceable !== 0 && !!totals.delivery_serviceable;
-    var toFree = parseFloat(totals.amount_to_free_delivery) || 0;
-    var eligible = !!totals.free_delivery_eligible;
-    var fee = parseFloat(totals.delivery_fee) || 0;
-    var msg = '';
-    var tone = 'muted';
-    var showProgress = false;
-    var progress = 0;
-    var showCta = false;
-    var ctaLabel = 'Select delivery address';
-
-    if (quoteMsg) {
-      if (isSelectAddressMsg(quoteMsg)) {
-        msg = 'Select your delivery address to see your delivery charge.';
-        showCta = true;
-      } else if (isSelectSlotMsg(quoteMsg)) {
-        msg = 'Address saved — choose your delivery slot at checkout to see your delivery charge.';
-        showCta = false;
-      } else if (isExpansionQuoteMessage(quoteMsg, totals)) {
-        tone = 'expansion';
-        if ($wrap.length) $wrap.addClass('at-delivery-coverage');
-        msg = dlvMsg('cartMessage', quoteMsg);
-        if ($head.length) $head.text(dlvMsg('cartHeading', ''));
-        showCta = true;
-        ctaLabel = 'Change delivery location';
-      } else {
-        msg = quoteMsg;
-        showCta = true;
-        ctaLabel = 'Change address';
+  /**
+   * Free-delivery progress is rendered by the server (CartDeliveryBanner + cart-delivery-progress.php)
+   * and returned with every cart/coupon/address/quote response, so the client never recalculates it.
+   * The new markup replaces the old node; the bar animates from its previous width.
+   */
+  function refreshDeliveryBanner(data) {
+    if (!data) return;
+    $('[data-cart-delivery-banner]').each(function () {
+      var $old = $(this);
+      var compact = $old.hasClass('at-dlvp--compact') || $old.hasClass('at-checkout-delivery-progress');
+      var html = compact ? data.delivery_banner_html_compact : data.delivery_banner_html;
+      if (typeof html !== 'string' || html === '') return;
+      var prevW = $old.find('[data-cart-delivery-progress-bar]')[0];
+      var from = prevW ? prevW.style.width : null;
+      var $new = $($.parseHTML($.trim(html)));
+      $old.replaceWith($new);
+      var bar = $new.find('[data-cart-delivery-progress-bar]')[0];
+      var truck = $new.find('.at-dlvp__truck')[0];
+      if (bar && from) {
+        var target = bar.style.width;
+        var targetLeft = truck ? truck.style.left : null;
+        bar.style.width = from;
+        if (truck) truck.style.left = from;
+        window.requestAnimationFrame(function () {
+          window.requestAnimationFrame(function () {
+            bar.style.width = target;
+            if (truck && targetLeft !== null) truck.style.left = targetLeft;
+          });
+        });
       }
-    } else if (!accurate) {
-      msg = 'Select your delivery address to see your delivery charge.';
-      showCta = true;
-    } else if (!serviceable) {
-      tone = 'expansion';
-      if ($wrap.length) $wrap.addClass('at-delivery-coverage');
-      msg = dlvMsg('cartMessage', '');
-      if ($head.length) $head.text(dlvMsg('cartHeading', ''));
-      showCta = true;
-      ctaLabel = 'Change delivery location';
-    } else if (fee <= 0) {
-      msg = (eligible && toFree <= 0 ? 'Free delivery unlocked' : 'Free delivery');
-      tone = 'success';
-      showProgress = eligible;
-      progress = 100;
-    } else if (eligible && toFree > 0) {
-      msg = 'Delivery charge: ' + formatMoney(fee) + ' · Add ' + formatMoney(toFree) + ' more for free delivery';
-      tone = 'progress';
-      showProgress = true;
-      var threshold = parseFloat(totals.free_delivery_threshold) || 0;
-      if (threshold > 0) {
-        progress = Math.max(4, Math.min(100, Math.round(((threshold - toFree) / threshold) * 100)));
-      }
-    } else {
-      msg = 'Delivery charge: ' + formatMoney(fee);
-    }
-
-    var $cta = $('[data-cart-delivery-banner-cta]');
-    if ($cta.length) {
-      $cta.text(ctaLabel).toggleClass('hidden', !showCta);
-    }
-    if ($wrap.length) {
-      $wrap.attr('data-delivery-banner-tone', tone);
-      if (tone !== 'expansion') $wrap.removeClass('at-delivery-coverage');
-    }
-    if (tone === 'expansion' && $head.length) {
-      $head.text(dlvMsg('cartHeading', ''));
-      $text.text(msg);
-    } else if ($text.length) {
-      $text.removeClass('text-[var(--at-success)] at-delivery-coverage__text');
-      if (tone === 'success') {
-        $text.addClass('text-[var(--at-success)]');
-      }
-      if (!$text.hasClass('at-delivery-coverage__text')) {
-        var $svg = $text.find('svg').first().clone();
-        $text.empty();
-        if ($svg.length) {
-          $text.append($svg).append(document.createTextNode(' ' + msg));
-        } else {
-          $text.text(msg);
-        }
-      } else {
-        $text.text(msg);
-      }
-    }
-    if ($progress.length) {
-      $progress.toggleClass('hidden', !showProgress);
-      $progress.attr('aria-valuenow', String(progress));
-    }
-    if ($bar.length) {
-      $bar.css('width', progress + '%');
-    }
+    });
   }
 
   function refreshSummary(totals) {
@@ -353,7 +290,12 @@
     $('[data-cart-total-note]').toggleClass('hidden', quoteReady);
     $('[data-cart-sticky-label]').text(quoteReady ? 'Total payable' : 'Items payable');
     $('[data-cart-total]').text(formatMoney(totals.total));
-    refreshDeliveryBanner(totals);
+    var totalSavings = parseFloat(totals.total_savings) || 0;
+    var $tsRow = $('[data-cart-total-savings-row]');
+    if ($tsRow.length) {
+      $tsRow.toggleClass('hidden', totalSavings <= 0);
+      $('[data-cart-total-savings]').text(totalSavings > 0 ? formatMoney(totalSavings) : '');
+    }
 
     var productSavings = parseFloat(totals.product_savings) || 0;
     var $productSavingsRow = $('[data-cart-product-savings-row]');
@@ -405,7 +347,7 @@
         $couponRow.removeClass('hidden').removeAttr('hidden');
         $('[data-cart-coupon-code]').text(couponCode);
         $('[data-cart-coupon-amount]').text('−' + formatMoney(couponDisc));
-        setCouponUiApplied(true, couponCode);
+        setCouponUiApplied(true, couponCode, couponDisc);
       } else {
         $couponRow.addClass('hidden').attr('hidden', 'hidden');
         $('[data-cart-coupon-code]').text('');
@@ -596,6 +538,7 @@
     if (!res || !res.success || !res.data) return;
     var totals = res.data.totals || null;
     refreshSummary(totals);
+    refreshDeliveryBanner(res.data);
     if (typeof res.data.offers_html === 'string') {
       replaceOffers(res.data.offers_html);
     }
@@ -709,6 +652,7 @@
       if (res.success) {
         var totals = res.data && res.data.totals ? res.data.totals : null;
         refreshSummary(totals);
+        refreshDeliveryBanner(res.data);
         updateCheckoutPayAmounts(totals);
         syncMinOrderBlocked(totals);
         var $couponSub = $('[data-at-coupon-sub]');
@@ -794,7 +738,13 @@
 
     $('#at-coupon-form').on('submit', function (e) {
       e.preventDefault();
-      postCoupon({ coupon_code: $('#coupon_code').val() });
+      var typed = String($('#coupon_code').val() || '').trim();
+      if (typed === '') {
+        showCouponFeedback('Enter a coupon code to apply.', true);
+        $('#coupon_code').trigger('focus');
+        return;
+      }
+      postCoupon({ coupon_code: typed });
     });
     $('#coupon_code').on('input', syncCouponApplyVisibility);
 
@@ -870,6 +820,7 @@
       var totals = cart && cart.totals ? cart.totals : null;
       if (!totals) return; // empty cart — no quote UI on this page
       refreshSummary(totals);
+      refreshDeliveryBanner(cart);
       if (typeof cart.offers_html === 'string') {
         replaceOffers(cart.offers_html);
       }
@@ -929,6 +880,7 @@
         var totals = res.data.totals;
         var checkout = res.data.checkout || {};
         refreshSummary(totals);
+        refreshDeliveryBanner(res.data);
         updateCheckoutPayAmounts(totals);
         syncMinOrderBlocked(totals);
         if ($alert.length) {

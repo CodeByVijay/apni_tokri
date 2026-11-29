@@ -92,7 +92,8 @@ feeOk(abs((float) ($totals['delivery_fee'] ?? 0) - $zoneFee) < 0.01, 'guest+addr
 feeOk(strpos((string) ($totals['delivery_quote_message'] ?? ''), 'slot') === false, 'guest+address: no slot message');
 $banner = CartDeliveryBanner::fromTotals($totals);
 feeOk(strpos(strtolower($banner['message']), 'slot') === false, 'banner: no slot prompt');
-feeOk(strpos($banner['message'], 'Delivery charge') !== false || strpos($banner['message'], 'Free') !== false, 'banner: shows charge/free');
+feeOk(!empty($banner['show_progress']) && (float) $banner['threshold'] > 0 && (float) $banner['remaining'] >= 0, 'banner: progress bar shown with server threshold');
+feeOk(strpos($banner['message'], 'FREE delivery') !== false || strpos($banner['message'], 'free delivery') !== false, 'banner: free-delivery message');
 
 // ---- 2. Guest with NO address → select-address message (unchanged) ----------
 DeliverySessionAddress::clear();

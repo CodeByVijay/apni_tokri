@@ -27,36 +27,54 @@ $moreOnNarrowOnly = !$moreBeyondPreview && count($preview) > CouponOfferService:
 $hasMore = $moreBeyondPreview || $moreOnNarrowOnly;
 
 $card = static function (array $o, bool $compact, int $idx = 0): string {
-    $state = !empty($o['applied']) ? 'is-applied' : (!empty($o['eligible']) ? 'is-eligible' : 'is-locked');
-    $cls = 'at-coffer ' . $state . (!empty($o['best']) && empty($o['applied']) ? ' is-best' : '')
-        . ($compact ? ' at-coffer--row' : '') . (!$compact && $idx >= CouponOfferService::MAX_PREVIEW_MOBILE ? ' at-coffer--wide-only' : '');
+    $applied = !empty($o['applied']);
+    $eligible = !empty($o['eligible']);
+    $best = !empty($o['best']) && !$applied;
+    $state = $applied ? 'is-applied' : ($eligible ? 'is-eligible' : 'is-locked');
+    $cls = 'at-vo-card ' . $state . ($best ? ' is-best' : '') . ($compact ? ' at-vo-card--row' : '');
     $code = Security::escape((string) $o['code']);
     ob_start();
     ?>
     <article class="<?= $cls ?>" data-offer-code="<?= $code ?>">
-        <div class="at-coffer__main">
-            <p class="at-coffer__value"><?= Security::escape((string) $o['headline']) ?>
-                <?php if (!empty($o['applied'])): ?><span class="at-coffer__badge at-coffer__badge--applied">Applied</span>
-                <?php elseif (!empty($o['best'])): ?><span class="at-coffer__badge">Best savings</span><?php endif; ?>
-            </p>
-            <p class="at-coffer__code"><?= $code ?></p>
-            <p class="at-coffer__desc"><?= Security::escape((string) $o['description']) ?></p>
-            <?php if (!empty($o['eligible'])): ?>
-                <p class="at-coffer__meta at-coffer__meta--save">You save <?= Security::escape(catalogue_format_price((float) $o['discount'])) ?> on this cart<?php if ($o['max_discount'] !== null): ?> · max ₹<?= (int) $o['max_discount'] ?><?php endif; ?></p>
-            <?php else: ?>
-                <p class="at-coffer__meta"><?= Security::escape((string) $o['hint']) ?></p>
-            <?php endif; ?>
-            <?php if (!$compact && !empty($o['tags'])): ?>
-                <p class="at-coffer__tags"><?= Security::escape(implode(' · ', $o['tags'])) ?></p>
+        <div class="at-vo-card__top">
+            <p class="at-vo-card__value"><?= Security::escape((string) $o['headline']) ?></p>
+            <?php if ($applied): ?>
+                <span class="at-vo-card__badge at-vo-card__badge--applied"><?= at_icon('check', 'w-3 h-3') ?>Applied</span>
+            <?php elseif ($best): ?>
+                <span class="at-vo-card__badge">Best savings</span>
             <?php endif; ?>
         </div>
-        <div class="at-coffer__action">
-            <?php if (!empty($o['applied'])): ?>
-                <span class="at-coffer__applied-mark" aria-label="Coupon applied"><?= at_icon('check-circle', 'w-5 h-5') ?></span>
-            <?php elseif (!empty($o['eligible'])): ?>
-                <button type="button" class="at-btn at-btn--primary at-btn--sm at-coffer__btn at-focusable" data-at-offer-apply data-code="<?= $code ?>" aria-label="Apply coupon <?= $code ?>">Apply</button>
+        <p class="at-vo-card__code-row"><span class="at-vo-card__code"><?= $code ?></span></p>
+        <p class="at-vo-card__desc"><?= Security::escape((string) $o['description']) ?></p>
+        <?php
+        $facts = [];
+        if ($o['min_order'] !== null) {
+            $facts[] = 'Min order ' . catalogue_format_price((float) $o['min_order']);
+        }
+        if ($o['max_discount'] !== null) {
+            $facts[] = 'Up to ' . catalogue_format_price((float) $o['max_discount']) . ' off';
+        }
+        foreach ((array) ($o['tags'] ?? []) as $tag) {
+            $facts[] = (string) $tag;
+        }
+        ?>
+        <?php if ($facts !== []): ?>
+            <ul class="at-vo-card__facts">
+                <?php foreach ($facts as $fact): ?><li><?= Security::escape($fact) ?></li><?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+        <div class="at-vo-card__foot">
+            <?php if ($eligible): ?>
+                <p class="at-vo-card__save"><?= at_icon('check-circle', 'w-4 h-4') ?><span>You save <strong><?= Security::escape(catalogue_format_price((float) $o['discount'])) ?></strong> on this cart</span></p>
             <?php else: ?>
-                <button type="button" class="at-btn at-btn--ghost at-btn--sm at-coffer__btn" disabled aria-disabled="true">Locked</button>
+                <p class="at-vo-card__hint"><?= at_icon('info', 'w-4 h-4') ?><span><?= Security::escape((string) $o['hint']) ?></span></p>
+            <?php endif; ?>
+            <?php if ($applied): ?>
+                <span class="at-btn at-vo-card__btn at-vo-card__btn--applied" role="img" aria-label="Coupon <?= $code ?> applied"><?= at_icon('check', 'w-4 h-4') ?>APPLIED</span>
+            <?php elseif ($eligible): ?>
+                <button type="button" class="at-btn at-btn--primary at-vo-card__btn at-focusable" data-at-offer-apply data-code="<?= $code ?>" aria-label="Apply coupon <?= $code ?>">Apply</button>
+            <?php else: ?>
+                <button type="button" class="at-btn at-btn--ghost at-vo-card__btn" disabled aria-disabled="true">Locked</button>
             <?php endif; ?>
         </div>
     </article>
@@ -65,16 +83,16 @@ $card = static function (array $o, bool $compact, int $idx = 0): string {
     return (string) ob_get_clean();
 };
 ?>
-<section id="at-offers" class="at-offers" data-at-offers aria-labelledby="at-offers-title">
-    <div class="at-offers__head">
-        <h2 id="at-offers-title" class="at-offers__title"><?= at_icon('tag', 'w-4 h-4 text-[var(--at-green)]') ?>Available offers<?php if ($eligibleCount > 0): ?> <span class="at-offers__count"><?= (int) $eligibleCount ?> for you</span><?php endif; ?></h2>
+<section id="at-offers" class="at-vo" data-at-offers aria-labelledby="at-offers-title">
+    <div class="at-vo__head">
+        <h2 id="at-offers-title" class="at-vo__title"><span class="at-vo__title-icon" aria-hidden="true"><?= at_icon('tag', 'w-4 h-4') ?></span>Available offers<?php if ($eligibleCount > 0): ?> <span class="at-vo__count"><?= (int) $eligibleCount ?> for you</span><?php endif; ?></h2>
         <?php if ($hasMore): ?>
-            <button type="button" class="at-offers__all at-focusable<?= $moreOnNarrowOnly ? ' at-offers__all--narrow' : '' ?>" data-at-offers-open aria-haspopup="dialog" aria-controls="at-offers-sheet">View all (<?= count($offers) ?>)</button>
+            <button type="button" class="at-vo__all at-focusable<?= $moreOnNarrowOnly ? ' at-vo__all--narrow' : '' ?>" data-at-offers-open aria-haspopup="dialog" aria-controls="at-offers-sheet">View all (<?= count($offers) ?>)</button>
         <?php endif; ?>
     </div>
-    <div class="at-offers__track" role="list">
+    <div class="at-vo__grid" role="list" style="--vo-cols-2:<?= min(2, count($preview)) ?>;--vo-cols-3:<?= min(3, count($preview)) ?>">
         <?php foreach ($preview as $i => $o): ?>
-            <div role="listitem" class="at-offers__cell"><?= $card($o, false, $i) ?></div>
+            <div role="listitem" class="at-vo__cell<?= $i >= CouponOfferService::MAX_PREVIEW_MOBILE ? ' at-vo__cell--wide' : '' ?>"><?= $card($o, false, $i) ?></div>
         <?php endforeach; ?>
     </div>
     <?php if ($hasMore): ?>

@@ -71,6 +71,11 @@ final class PricingService
             'free_delivery_threshold' => $threshold,
             'amount_to_free_delivery' => round($toFree, 2),
             'free_delivery_eligible' => $eligible,
+            'total_savings' => round($savings + $offerDiscount + $discount, 2),
+            'delivery_eligible_subtotal' => round((float) ($delivery['eligible_subtotal'] ?? 0), 2),
+            // Read-only preview used by the progress bar before an address is chosen.
+            'delivery_preview_threshold' => round(DeliveryService::freeDeliveryThreshold(), 2),
+            'delivery_preview_eligible_subtotal' => round(self::eligibleLinesSubtotal($lines), 2),
             'delivery_serviceable' => (bool) ($delivery['serviceable'] ?? false),
             'delivery_zone' => $delivery['zone']['name'] ?? null,
             'total' => round($total, 2),
@@ -207,9 +212,27 @@ final class PricingService
         return self::mergeQuoteIntoTotals($totals, $quote);
     }
 
+    /**
+     * Same eligible-lines rule as DeliveryService::computeDeliveryFee (lines that grant free delivery are excluded).
+     *
+     * @param list<array<string, mixed>> $lines
+     */
+    private static function eligibleLinesSubtotal(array $lines): float
+    {
+        $sum = 0.0;
+        foreach ($lines as $line) {
+            if (empty($line['grants_free_delivery'])) {
+                $sum += (float) ($line['unit_price'] ?? 0) * (int) ($line['qty'] ?? 0);
+            }
+        }
+
+        return $sum;
+    }
+
     /** @param array<string, mixed> $totals @param array<string, mixed> $quote */
     private static function mergeQuoteIntoTotals(array $totals, array $quote): array
     {
+        $totals['delivery_eligible_subtotal'] = round((float) ($quote['eligible_subtotal'] ?? 0), 2);
         $totals['delivery_fee'] = round((float) ($quote['delivery_fee'] ?? 0), 2);
         $totals['total'] = round((float) ($quote['grand_total'] ?? 0), 2);
         $totals['delivery_serviceable'] = true;

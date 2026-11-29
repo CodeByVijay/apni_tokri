@@ -48,6 +48,11 @@ $showDeliveryProgressInSummary = !empty($showDeliveryProgressInSummary);
                 <dd data-cart-total><?= Security::escape(catalogue_format_price((float) $totals['total'])) ?></dd>
             </div>
         </dl>
+        <?php $summaryTotalSavings = (float) ($totals['total_savings'] ?? 0); ?>
+        <p class="at-summary-savings<?= $summaryTotalSavings > 0 ? '' : ' hidden' ?>" data-cart-total-savings-row>
+            <?= at_icon('check-circle', 'w-4 h-4') ?>
+            <span>You’re saving <strong data-cart-total-savings><?= $summaryTotalSavings > 0 ? Security::escape(catalogue_format_price($summaryTotalSavings)) : '' ?></strong> on this order</span>
+        </p>
         <?php if ($showDeliveryProgressInSummary): ?>
             <?php
             $deliveryBanner = CartDeliveryBanner::fromTotals($totals);

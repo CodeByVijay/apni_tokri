@@ -222,6 +222,21 @@ final class CouponOfferService
     public static function cartAjaxPayload(array $totals): array
     {
         $data = ['totals' => $totals];
+        // Free-delivery progress, rendered server-side so cart and checkout never diverge.
+        try {
+            foreach (['delivery_banner_html' => false, 'delivery_banner_html_compact' => true] as $key => $compact) {
+                $deliveryBanner = CartDeliveryBanner::fromTotals($totals);
+                $deliveryProgressCompact = $compact;
+                ob_start();
+                require APNI_TOKRI_ROOT . '/includes/partials/cart-delivery-progress.php';
+                $data[$key] = (string) ob_get_clean();
+            }
+        } catch (Throwable $e) {
+            if (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+            error_log('cart delivery banner refresh: ' . get_class($e));
+        }
         try {
             $offers = self::forCurrentCart($totals);
             ob_start();
