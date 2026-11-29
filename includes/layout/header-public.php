@@ -191,8 +191,11 @@ if ($selAddr !== null) {
 <div id="at-delivery-modal" class="at-modal-backdrop" data-current-pin="<?= Security::escape((string) ($deliveryPin ?? '')) ?>" aria-hidden="true" role="presentation">
     <div class="at-modal at-dl" role="dialog" aria-modal="true" aria-labelledby="at-delivery-modal-title">
         <div class="at-modal__header">
-            <h2 id="at-delivery-modal-title" class="at-modal__title">Choose your delivery location</h2>
-            <button type="button" class="at-close at-focusable" data-at-modal-close aria-label="<?= Security::escape(__('menu_close')) ?>"><?= at_icon('close', 'w-5 h-5') ?></button>
+            <div class="at-dl__head-text">
+                <h2 id="at-delivery-modal-title" class="at-modal__title">Choose your delivery location</h2>
+                <p id="at-delivery-modal-sub" class="at-dl__subtitle">Delivering fresh to your doorstep</p>
+            </div>
+            <button type="button" class="at-close at-focusable" data-at-modal-close aria-label="Close delivery location selector"><?= at_icon('close', 'w-5 h-5') ?></button>
         </div>
         <div class="at-modal__body at-dl__body">
             <p class="at-dl__msg" data-at-dl-msg role="status" aria-live="polite" hidden></p>
@@ -224,30 +227,33 @@ if ($selAddr !== null) {
                     <div class="at-dl__searchwrap<?= $atDlConfig['searchEnabled'] ? '' : ' hidden' ?>" data-at-dl-searchwrap>
                         <?= at_icon('search') ?>
                         <input type="search" class="at-dl__search" data-at-dl-search placeholder="Search for area, street or landmark" autocomplete="off" aria-label="Search for your delivery area" aria-expanded="false" aria-controls="at-dl-results">
+                        <span class="at-dl__search-spinner" data-at-dl-search-spinner aria-hidden="true" hidden></span>
+                        <button type="button" class="at-dl__search-clear at-focusable" data-at-dl-search-clear aria-label="Clear search" hidden><?= at_icon('close', 'w-4 h-4') ?></button>
                     </div>
                     <ul id="at-dl-results" class="at-dl__results" data-at-dl-results role="listbox" hidden></ul>
+                    <p class="at-dl__empty" data-at-dl-search-empty role="status" aria-live="polite" hidden></p>
                     <p class="at-dl__hint" data-at-dl-searchhint<?= $atDlConfig['searchEnabled'] ? ' hidden' : '' ?>>Address search is not enabled yet — you can pick your location on the map or enter it below.</p>
                 </div>
 
                 <ul class="at-dl__actions">
                     <li>
                         <button type="button" class="at-dl__action at-focusable" data-at-dl-gps>
-                            <span class="at-dl__action-ic"><?= at_icon('pin', 'w-5 h-5') ?></span>
-                            <span class="at-dl__action-text"><strong>Use my current location</strong><small data-at-dl-gps-sub>GPS — fastest way</small></span>
+                            <span class="at-dl__action-ic"><svg class="w-5 h-5" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></span>
+                            <span class="at-dl__action-text"><strong>Use my current location</strong><small data-at-dl-gps-sub>Detect your location using GPS</small></span>
                             <?= at_icon('chevron-right', 'w-4 h-4 at-dl__action-caret') ?>
                         </button>
                     </li>
                     <li>
                         <button type="button" class="at-dl__action at-focusable" data-at-dl-map>
                             <span class="at-dl__action-ic"><?= at_icon('pin', 'w-5 h-5') ?></span>
-                            <span class="at-dl__action-text"><strong>Select location on map</strong><small>Tap to drop a pin</small></span>
+                            <span class="at-dl__action-text"><strong>Select location on map</strong><small>Drop a pin at your address</small></span>
                             <?= at_icon('chevron-right', 'w-4 h-4 at-dl__action-caret') ?>
                         </button>
                     </li>
                     <li>
                         <button type="button" class="at-dl__action at-focusable" data-at-dl-manual>
                             <span class="at-dl__action-ic"><?= at_icon('home', 'w-5 h-5') ?></span>
-                            <span class="at-dl__action-text"><strong>Enter address manually</strong><small>Fill in the details</small></span>
+                            <span class="at-dl__action-text"><strong>Enter address manually</strong><small>Add house, street and landmark</small></span>
                             <?= at_icon('chevron-right', 'w-4 h-4 at-dl__action-caret') ?>
                         </button>
                     </li>
@@ -255,8 +261,11 @@ if ($selAddr !== null) {
 
                 <?php if (!empty($selSavedAddresses)): ?>
                 <div class="at-dl__saved">
-                    <p class="at-eyebrow at-dl__saved-title">Your saved addresses</p>
-                    <ul class="at-dl__saved-list" data-at-dl-scroll-saved>
+                    <div class="at-dl__saved-head">
+                        <p class="at-dl__saved-title" id="at-dl-saved-title">Your saved addresses</p>
+                        <button type="button" class="at-dl__add at-focusable" data-at-dl-manual><?= at_icon('plus', 'w-4 h-4') ?> Add new</button>
+                    </div>
+                    <ul class="at-dl__saved-list" data-at-dl-scroll-saved aria-labelledby="at-dl-saved-title">
                         <?php foreach ($selSavedAddresses as $sa):
                             $selAddrRef = $selAddr !== null
                                 ? (string) ($selAddr['source_address_ref'] ?? ($selAddr['source_address_id'] ?? ''))
@@ -268,12 +277,17 @@ if ($selAddr !== null) {
                         ?>
                         <li>
                             <button type="button" class="at-dl__saved-item<?= $saSelected ? ' is-selected' : '' ?> at-focusable" data-at-dl-saved="<?= Security::escape((string) $sa['id']) ?>"<?= $saSelected ? ' aria-current="true"' : '' ?>>
-                                <span class="at-dl__saved-top">
-                                    <strong><?= Security::escape((string) $sa['label']) ?></strong>
-                                    <?= !empty($sa['is_default']) ? '<span class="at-dl__tag">Default</span>' : '' ?>
-                                    <?= $saSelected ? '<span class="at-dl__tag at-dl__tag--selected">' . at_icon('check', 'w-3 h-3') . ' Selected</span>' : '' ?>
+                                <?php $saLbl = strtolower(trim((string) ($sa['label'] ?? ''))); ?>
+                                <span class="at-dl__saved-ic" aria-hidden="true"><?= at_icon(($saLbl === 'work' || $saLbl === 'office') ? 'store' : ($saLbl === 'home' ? 'home' : 'pin'), 'w-5 h-5') ?></span>
+                                <span class="at-dl__saved-main">
+                                    <span class="at-dl__saved-top">
+                                        <strong><?= Security::escape((string) $sa['label']) ?></strong>
+                                        <?= !empty($sa['is_default']) ? '<span class="at-dl__tag">Default</span>' : '' ?>
+                                        <?= $saSelected ? '<span class="at-dl__tag at-dl__tag--selected">' . at_icon('check', 'w-3 h-3') . ' Selected</span>' : '' ?>
+                                    </span>
+                                    <span class="at-dl__saved-line"><?= Security::escape(trim((string) $sa['line1'] . ', ' . (string) $sa['city'] . ' ' . (string) $sa['pincode'], ', ')) ?></span>
                                 </span>
-                                <span class="at-dl__saved-line"><?= Security::escape(trim((string) $sa['line1'] . ', ' . (string) $sa['city'] . ' ' . (string) $sa['pincode'], ', ')) ?></span>
+                                <span class="at-dl__saved-check" aria-hidden="true"><?= at_icon('check', 'w-4 h-4') ?></span>
                             </button>
                         </li>
                         <?php endforeach; ?>

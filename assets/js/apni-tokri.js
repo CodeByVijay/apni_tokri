@@ -56,6 +56,10 @@
   }
 
   function closeModal($backdrop) {
+    // Delivery selector sets data-at-busy while a selection is being saved.
+    if ($backdrop.attr('data-at-busy') === '1') {
+      return;
+    }
     $backdrop.removeClass('is-open').attr('aria-hidden', 'true');
     $backdrop.find('.at-modal').off('keydown.atTrap');
     if (!$('.at-modal-backdrop.is-open').length) {

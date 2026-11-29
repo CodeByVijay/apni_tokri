@@ -107,14 +107,8 @@
     var step = $modal.find('.at-dl__step.is-active')[0];
     if (!step) return { el: null, mode: 'static' };
     var stepName = step.getAttribute('data-at-dl-step') || '';
-    if (stepName === 'map' || stepName === 'form') {
-      if (canScrollY(step)) return { el: step, mode: 'step' };
-      return { el: null, mode: 'static' };
-    }
-    var primaryList = $modal.find('[data-at-dl-scroll-saved]')[0];
-    if (primaryList && canScrollY(primaryList) && $(target).closest('.at-dl__saved').length) {
-      return { el: primaryList, mode: 'saved' };
-    }
+    // Every step (choose / map / form) is its own single vertical scroller.
+    if (canScrollY(step)) return { el: step, mode: 'step' };
     return { el: null, mode: 'static' };
   }
 
@@ -282,9 +276,31 @@
   var $results = $modal.find('[data-at-dl-results]');
   var searchXhr = null;
 
+  var $searchClear = $modal.find('[data-at-dl-search-clear]');
+  var $searchSpin = $modal.find('[data-at-dl-search-spinner]');
+  var $searchEmpty = $modal.find('[data-at-dl-search-empty]');
+
+  function setSearchLoading(on) {
+    $searchSpin.prop('hidden', !on);
+    $modal.find('[data-at-dl-searchwrap]').toggleClass('is-loading', !!on).attr('aria-busy', on ? 'true' : 'false');
+  }
+
+  function setSearchEmpty(text) {
+    if (!text) {
+      $searchEmpty.prop('hidden', true).text('');
+      return;
+    }
+    $searchEmpty.prop('hidden', false).text(text);
+  }
+
+  function syncSearchClear() {
+    $searchClear.prop('hidden', !$.trim($search.val() || ''));
+  }
+
   function hideResults() {
     $results.prop('hidden', true).empty();
     $search.attr('aria-expanded', 'false');
+    setSearchEmpty('');
   }
 
   function renderResults(list) {
@@ -318,28 +334,54 @@
   var runSearch = debounce(function () {
     var q = $.trim($search.val() || '');
     if (!CFG.searchEnabled || q.length < (CFG.minChars || 3)) {
+      if (searchXhr && searchXhr.abort) searchXhr.abort();
+      setSearchLoading(false);
       hideResults();
+      if (CFG.searchEnabled && q.length > 0) {
+        setSearchEmpty('Keep typing — enter at least ' + (CFG.minChars || 3) + ' characters to search.');
+      }
       return;
     }
     if (searchXhr && searchXhr.abort) searchXhr.abort();
+    setSearchLoading(true);
     searchXhr = $.ajax({
       url: CFG.autocompleteUrl,
       method: 'POST',
       dataType: 'json',
       data: { _csrf_token: csrf(), q: q, session_token: sessionToken }
     }).done(function (res) {
+      setSearchLoading(false);
       if (!res || !res.success) {
         hideResults();
+        setSearchEmpty('Search is unavailable right now. Try the map or enter your address manually.');
         return;
       }
-      renderResults((res.data && res.data.suggestions) || []);
+      var list = (res.data && res.data.suggestions) || [];
+      renderResults(list);
+      var hasPickable = false;
+      $.each(list, function (_, s) { if (!(s.disabled || s.type === 'notice')) hasPickable = true; });
+      setSearchEmpty(list.length ? '' : 'No matching places found. Try a nearby landmark, select on the map, or enter your address manually.');
     }).fail(function (xhr) {
       if (xhr && xhr.statusText === 'abort') return;
+      setSearchLoading(false);
       hideResults();
+      setSearchEmpty('Could not search right now. Check your connection, or use the map or manual entry.');
     });
   }, CFG.debounceMs || 400);
 
-  $search.on('input', runSearch);
+  $search.on('input', function () {
+    syncSearchClear();
+    setSearchEmpty('');
+    runSearch();
+  });
+  $searchClear.on('click', function () {
+    if (searchXhr && searchXhr.abort) searchXhr.abort();
+    $search.val('');
+    setSearchLoading(false);
+    hideResults();
+    syncSearchClear();
+    $search.trigger('focus');
+  });
   $search.on('focus', function () {
     if ($results.children().length) $results.prop('hidden', false);
   });
@@ -350,6 +392,7 @@
   function pickSuggestion(s) {
     hideResults();
     $search.val('');
+    syncSearchClear();
     var seq = beginSelection();
     // Google Autocomplete predictions carry only place_id + text — address
     // components and coordinates must come from a Place Details lookup.
@@ -627,6 +670,19 @@
 
   /* ------------------------------------------------------------- GPS */
 
+  var GPS_DENIED_MSG = 'Location access is turned off for this site. Allow it in your browser or app settings, or choose \u201cSelect location on map\u201d or \u201cEnter address manually\u201d instead.';
+  var gpsKnownDenied = false;
+
+  /* If the user later re-enables location in browser settings, clear the flag. */
+  function probeGeoPermission() {
+    try {
+      if (!navigator.permissions || !navigator.permissions.query) { gpsKnownDenied = false; return; }
+      navigator.permissions.query({ name: 'geolocation' }).then(function (st) {
+        gpsKnownDenied = st.state === 'denied';
+      }, function () { gpsKnownDenied = false; });
+    } catch (e) { gpsKnownDenied = false; }
+  }
+
   function geolocate(onOk, onErr) {
     if (window.isSecureContext === false) {
       onErr('Location needs a secure (HTTPS) connection. Please search or pick on the map.');
@@ -637,6 +693,12 @@
       return;
     }
     var settled = false;
+    // Do not re-prompt: when the browser already blocks location, explain instead.
+    if (gpsKnownDenied) {
+      onErr(GPS_DENIED_MSG);
+      probeGeoPermission();
+      return;
+    }
     navigator.geolocation.getCurrentPosition(
       function (pos) {
         if (settled) return;
@@ -652,7 +714,7 @@
         if (settled) return;
         settled = true;
         var msg = 'Location unavailable. Please search or pick on the map.';
-        if (err && err.code === 1) msg = 'Location permission denied. Please search, pick on the map, or enter the address manually.';
+        if (err && err.code === 1) { msg = GPS_DENIED_MSG; gpsKnownDenied = true; probeGeoPermission(); }
         else if (err && err.code === 3) msg = 'Location timed out. Please try again or pick on the map.';
         onErr(msg);
       },
@@ -670,7 +732,7 @@
     $gpsSub.text('Locating…');
     var reset = function () {
       $btn.prop('disabled', false).removeClass('is-busy');
-      $gpsSub.text('GPS — fastest way');
+      $gpsSub.text('Detect your location using GPS');
     };
     geolocate(
       function (lat, lng) {
@@ -1058,6 +1120,7 @@
     var seq = ++saveSeq;
     var $controls = $modal.find('[data-at-dl-saved], [data-at-dl-save]');
     $controls.prop('disabled', true);
+    $modal.attr('data-at-busy', '1'); // blocks accidental backdrop/Esc close mid-save
     if ($busyBtn) $busyBtn.addClass('is-busy');
     $.ajax({
       url: CFG.saveUrl,
@@ -1092,6 +1155,7 @@
       }
     }).always(function () {
       $controls.prop('disabled', false);
+      $modal.removeAttr('data-at-busy');
       if ($busyBtn) $busyBtn.removeClass('is-busy');
     });
   }
@@ -1116,18 +1180,19 @@
 
   /* ------------------------------------------------------------- open */
 
-  $modal.on('click', '[data-at-modal-close]', function () {
-    window.requestAnimationFrame(unlockPageScroll);
-  });
+  // Unlock only if the shared modal code really closed it (it refuses while a
+  // save is in flight — see data-at-busy).
+  function unlockIfClosed() {
+    window.requestAnimationFrame(function () {
+      if (!$modal.hasClass('is-open')) unlockPageScroll();
+    });
+  }
+  $modal.on('click', '[data-at-modal-close]', unlockIfClosed);
   $modal.on('click', function (e) {
-    if (e.target === $modal[0]) {
-      window.requestAnimationFrame(unlockPageScroll);
-    }
+    if (e.target === $modal[0]) unlockIfClosed();
   });
   $(document).on('keydown', function (e) {
-    if (e.key === 'Escape' && $modal.hasClass('is-open')) {
-      window.requestAnimationFrame(unlockPageScroll);
-    }
+    if (e.key === 'Escape' && $modal.hasClass('is-open')) unlockIfClosed();
   });
 
   if (typeof MutationObserver !== 'undefined' && $modal.length) {
@@ -1145,6 +1210,8 @@
     showMsg('', null);
     hideResults();
     $search.val('');
+    syncSearchClear();
+    setSearchLoading(false);
     syncOtherNameField();
     showStep('choose');
   });
