@@ -1,0 +1,366 @@
+/**
+ * Admin order detail — label print modal, preview, queue, BLE / PDF.
+ */
+(function () {
+    'use strict';
+
+    var root = document.getElementById('at-label-print-root');
+    if (!root) return;
+
+    var configEl = document.getElementById('at-label-print-config');
+  /** @type {{ orderId: number, apiData: string, apiLog: string, sheetUrl: string, csrf: string, csrfName: string }} */
+    var config = {};
+    if (configEl) {
+        try {
+            config = JSON.parse(configEl.textContent || '{}');
+        } catch (e) {
+            config = {};
+        }
+    }
+
+    var els = {
+        backdrop: root.querySelector('.at-label-print__backdrop'),
+        close: root.querySelectorAll('[data-at-label-close]'),
+        connect: root.querySelector('[data-at-label-connect]'),
+        disconnect: root.querySelector('[data-at-label-disconnect]'),
+        test: root.querySelector('[data-at-label-test]'),
+        start: root.querySelector('[data-at-label-start]'),
+        cancelQ: root.querySelector('[data-at-label-cancel-queue]'),
+        pdf: root.querySelector('[data-at-label-pdf]'),
+        state: root.querySelector('[data-at-label-state]'),
+        deviceName: root.querySelector('[data-at-label-device-name]'),
+        bleSupport: root.querySelector('[data-at-label-ble-support]'),
+        charSelect: root.querySelector('[data-at-label-char-select]'),
+        dpi: root.querySelector('[data-at-label-dpi]'),
+        preview: root.querySelector('[data-at-label-preview]'),
+        queue: root.querySelector('[data-at-label-queue]'),
+        queueSummary: root.querySelector('[data-at-label-queue-summary]'),
+    };
+
+    var currentLabels = [];
+    var currentItemFilter = null;
+    var printBusy = false;
+    var queue = window.AtLabelQueue.create({
+        onUpdate: renderQueue,
+        onJobStart: function (job, idx, total) {
+            setConnBadge('Printing (' + (idx + 1) + '/' + total + ')');
+            logJob(job, 'printing');
+        },
+        onJobDone: function (job) {
+            logJob(job, 'submitted_ble');
+        },
+        onJobFail: function (job) {
+            logJob(job, 'failed', job.error);
+        },
+    });
+
+    function setConnBadge(text) {
+        if (els.state) els.state.textContent = text;
+    }
+
+    function openModal() {
+        root.hidden = false;
+        document.body.classList.add('at-label-print-open');
+    }
+
+    function closeModal() {
+        root.hidden = true;
+        document.body.classList.remove('at-label-print-open');
+    }
+
+    function getDpi() {
+        var v = els.dpi ? parseInt(els.dpi.value, 10) : 203;
+        if (v < 180 || v > 300) v = 203;
+        return v;
+    }
+
+    function renderBleSupport() {
+        if (!els.bleSupport) return;
+        if (!window.AtLabelBle) {
+            els.bleSupport.textContent = 'Bluetooth module failed to load.';
+            return;
+        }
+        if (!window.AtLabelBle.isSecureContextOk()) {
+            els.bleSupport.textContent = 'Use HTTPS to enable Web Bluetooth.';
+        } else if (!window.AtLabelBle.isSupported()) {
+            els.bleSupport.textContent = 'Web Bluetooth is not supported here. Use PDF / print sheet fallback.';
+        } else {
+            els.bleSupport.textContent = 'Web Bluetooth available. Connect from a user gesture (Chrome / Edge on Android, Windows, Ubuntu).';
+        }
+        if (els.dpi && window.AtLabelBle) {
+            els.dpi.value = String(window.AtLabelBle.loadSavedDpi());
+        }
+    }
+
+    function renderPreview(label) {
+        if (!els.preview || !label) {
+            if (els.preview) els.preview.innerHTML = '<p class="text-sm at-muted">No preview</p>';
+            return;
+        }
+        els.preview.innerHTML =
+            '<article class="at-label-preview__card">'
+            + '<img class="at-label-preview__logo" src="' + escapeHtml(label.logo_url || '') + '" alt="">'
+            + '<div class="at-label-preview__brand">' + escapeHtml(label.brand_name || '') + '</div>'
+            + '<span class="at-label-preview__veg">VEG</span>'
+            + '<h3 class="at-label-preview__product">' + escapeHtml(label.product_name || '') + '</h3>'
+            + '<dl class="at-label-preview__meta">'
+            + '<div><dt>Net wt</dt><dd>' + escapeHtml(label.net_weight || '') + '</dd></div>'
+            + '<div><dt>MRP</dt><dd>' + escapeHtml(label.mrp_display || '') + '</dd></div>'
+            + '<div><dt>Packed</dt><dd>' + escapeHtml(label.packed_date_display || '') + '</dd></div>'
+            + '<div><dt>Best before</dt><dd>' + escapeHtml(label.best_before_display || '') + '</dd></div>'
+            + '</dl>'
+            + '<p class="at-label-preview__batch">' + escapeHtml(label.batch_number || '') + '</p>'
+            + '</article>';
+    }
+
+    function escapeHtml(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    }
+
+    function renderQueue(snapshot) {
+        snapshot = snapshot || { jobs: [], total: 0, activeIndex: -1 };
+        if (els.queueSummary) {
+            els.queueSummary.textContent = snapshot.total + ' label' + (snapshot.total === 1 ? '' : 's');
+        }
+        if (!els.queue) return;
+        els.queue.innerHTML = '';
+        snapshot.jobs.forEach(function (job, idx) {
+            var li = document.createElement('li');
+            li.className = 'at-label-queue__item is-' + job.status;
+            var title = job.label && job.label.product_name ? job.label.product_name : 'Label';
+            if (job.label && job.label.copy_total > 1) {
+                title += ' (' + job.label.copy_index + '/' + job.label.copy_total + ')';
+            }
+            li.innerHTML = '<span class="at-label-queue__idx">Job ' + (idx + 1) + '/' + snapshot.total + '</span>'
+                + '<span class="at-label-queue__title">' + escapeHtml(title) + '</span>'
+                + '<span class="at-label-queue__status">' + escapeHtml(job.status) + '</span>';
+            if (job.status === 'failed') {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'at-btn at-btn--ghost at-btn--sm';
+                btn.textContent = 'Retry';
+                btn.addEventListener('click', function () { queue.retryJob(idx); });
+                li.appendChild(btn);
+            }
+            els.queue.appendChild(li);
+        });
+        if (els.cancelQ) {
+            els.cancelQ.hidden = !snapshot.running;
+        }
+        updateActionButtons();
+    }
+
+    function updateActionButtons() {
+        var ble = window.AtLabelBle && window.AtLabelBle.getState();
+        var canBle = ble && ble.hasCharacteristic && currentLabels.length > 0;
+        if (els.start) {
+            els.start.disabled = printBusy || !canBle || queue.isRunning() || currentLabels.length === 0;
+        }
+        if (els.disconnect) els.disconnect.hidden = !ble || ble.connectionState === 'disconnected';
+        if (els.test) els.test.hidden = !ble || !ble.hasCharacteristic;
+        if (els.connect) els.connect.disabled = printBusy || queue.isRunning();
+        if (ble && ble.deviceName && els.deviceName) {
+            els.deviceName.textContent = 'Device: ' + ble.deviceName;
+        }
+    }
+
+    function fetchLabels(orderItemId) {
+        var url = config.apiData
+            + '?order_id=' + encodeURIComponent(String(config.orderId));
+        if (orderItemId) {
+            url += '&order_item_id=' + encodeURIComponent(String(orderItemId));
+        }
+        return fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (payload) {
+                if (!payload || !payload.success) {
+                    var msg = payload && payload.error && payload.error.message ? payload.error.message : 'Could not load labels.';
+                    throw new Error(msg);
+                }
+                return payload.data.labels || [];
+            });
+    }
+
+    function logJob(job, status, errMsg) {
+        if (!config.apiLog || !job.label) return;
+        var lb = job.label;
+        var body = new URLSearchParams();
+        body.set(config.csrfName, config.csrf);
+        body.set('order_id', String(lb.order_id || config.orderId));
+        body.set('order_item_id', String(lb.order_item_id || 0));
+        body.set('label_copy_index', String(lb.copy_index || 1));
+        body.set('labels_in_job', String(currentLabels.length));
+        if (lb.product_id) body.set('product_id', String(lb.product_id));
+        if (lb.variant_id) body.set('variant_id', String(lb.variant_id));
+        body.set('job_status', status);
+        body.set('connection_method', 'ble');
+        var st = window.AtLabelBle && window.AtLabelBle.getState();
+        if (st && st.deviceName) body.set('device_name', st.deviceName);
+        if (errMsg) body.set('error_message', errMsg);
+        fetch(config.apiLog, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: body.toString(),
+        }).catch(function () { /* non-blocking */ });
+    }
+
+    function openPrintFlow(orderItemId) {
+        if (printBusy) return;
+        printBusy = true;
+        currentItemFilter = orderItemId || null;
+        fetchLabels(orderItemId)
+            .then(function (labels) {
+                currentLabels = labels;
+                if (!labels.length) {
+                    throw new Error('No labels to print.');
+                }
+                renderPreview(labels[0]);
+                queue.setJobs(labels.map(function (lb, i) {
+                    return { id: 'l-' + i, label: lb };
+                }));
+                openModal();
+            })
+            .catch(function (err) {
+                window.alert(err && err.message ? err.message : 'Could not prepare labels.');
+            })
+            .finally(function () {
+                printBusy = false;
+                updateActionButtons();
+            });
+    }
+
+    function populateCharSelect() {
+        if (!els.charSelect || !window.AtLabelBle) return;
+        var list = window.AtLabelBle.listCandidates();
+        els.charSelect.innerHTML = '';
+        if (!list.length) {
+            var opt = document.createElement('option');
+            opt.value = '';
+            opt.textContent = 'No writable characteristics found';
+            els.charSelect.appendChild(opt);
+            els.charSelect.disabled = true;
+            return;
+        }
+        list.forEach(function (c) {
+            var o = document.createElement('option');
+            o.value = c.key;
+            o.textContent = c.label + (c.writeWithoutResponse ? ' (WNR)' : ' (WR)');
+            els.charSelect.appendChild(o);
+        });
+        els.charSelect.disabled = false;
+        var st = window.AtLabelBle.getState();
+        if (st.hasCharacteristic) {
+            var saved = localStorage.getItem('vt_label_ble_char_v1');
+            if (saved) els.charSelect.value = saved;
+        }
+    }
+
+    function onConnect() {
+        if (!window.AtLabelBle) return;
+        window.AtLabelBle.connect()
+            .then(function () {
+                setConnBadge('Connected');
+                populateCharSelect();
+                updateActionButtons();
+            })
+            .catch(function (err) {
+                setConnBadge('Error');
+                window.alert(err && err.message ? err.message : 'Connection failed');
+                updateActionButtons();
+            });
+    }
+
+    function onDisconnect() {
+        if (window.AtLabelBle) window.AtLabelBle.disconnect();
+        setConnBadge('Not connected');
+        if (els.deviceName) els.deviceName.textContent = '';
+        updateActionButtons();
+    }
+
+    function onTestPrint() {
+        if (!window.AtLabelCpcl || !window.AtLabelBle) return;
+        var dpi = getDpi();
+        window.AtLabelBle.saveDpi(dpi);
+        var bytes = window.AtLabelCpcl.encodeCpcl(window.AtLabelCpcl.buildTestCpcl(dpi));
+        window.AtLabelBle.writeCpcl(bytes)
+            .then(function () {
+                setConnBadge('Print submitted (test)');
+                window.alert('Test CPCL submitted. Confirm a small test label on the printer.');
+            })
+            .catch(function (err) {
+                window.alert(err && err.message ? err.message : 'Test print failed');
+            })
+            .finally(updateActionButtons);
+    }
+
+    function onSendQueue() {
+        if (queue.isRunning() || !window.AtLabelCpcl || !window.AtLabelBle) return;
+        var dpi = getDpi();
+        window.AtLabelBle.saveDpi(dpi);
+        queue.start(function (index, job) {
+            var cpcl = window.AtLabelCpcl.buildCpcl(job.label, { dpi: dpi });
+            var bytes = window.AtLabelCpcl.encodeCpcl(cpcl);
+            return window.AtLabelBle.writeCpcl(bytes).then(function () {
+                if (index < currentLabels.length - 1) {
+                    return new Promise(function (resolve) { setTimeout(resolve, 400); });
+                }
+            });
+        }).then(function () {
+            setConnBadge('Print submitted');
+        }).finally(updateActionButtons);
+    }
+
+    function onPdf() {
+        var url = config.sheetUrl + '?order_id=' + encodeURIComponent(String(config.orderId));
+        if (currentItemFilter) {
+            url += '&order_item_id=' + encodeURIComponent(String(currentItemFilter));
+        }
+        window.open(url, '_blank', 'noopener');
+    }
+
+    document.querySelectorAll('[data-at-label-print-item]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (btn.disabled) return;
+            var itemId = parseInt(btn.getAttribute('data-order-item-id'), 10);
+            openPrintFlow(itemId || null);
+        });
+    });
+
+    var printAll = document.querySelector('[data-at-label-print-all]');
+    if (printAll) {
+        printAll.addEventListener('click', function () {
+            openPrintFlow(null);
+        });
+    }
+
+    els.close.forEach(function (node) {
+        node.addEventListener('click', closeModal);
+    });
+    if (els.connect) els.connect.addEventListener('click', onConnect);
+    if (els.disconnect) els.disconnect.addEventListener('click', onDisconnect);
+    if (els.test) els.test.addEventListener('click', onTestPrint);
+    if (els.start) els.start.addEventListener('click', onSendQueue);
+    if (els.cancelQ) els.cancelQ.addEventListener('click', function () { queue.cancelPending(); });
+    if (els.pdf) els.pdf.addEventListener('click', onPdf);
+    if (els.charSelect) {
+        els.charSelect.addEventListener('change', function () {
+            var key = els.charSelect.value;
+            if (!key || !window.AtLabelBle) return;
+            window.AtLabelBle.selectCharacteristicByKey(key)
+                .then(updateActionButtons)
+                .catch(function (err) {
+                    window.alert(err && err.message ? err.message : 'Could not select channel');
+                });
+        });
+    }
+    if (els.dpi) {
+        els.dpi.addEventListener('change', function () {
+            if (window.AtLabelBle) window.AtLabelBle.saveDpi(getDpi());
+        });
+    }
+
+    renderBleSupport();
+    setConnBadge('Not connected');
+    updateActionButtons();
+})();

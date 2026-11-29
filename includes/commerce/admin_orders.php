@@ -310,17 +310,24 @@ final class AdminOrderService
         }
 
         $itemsStmt = $pdo->prepare(
-            'SELECT oi.product_name, oi.variant_name, oi.sku, oi.quantity, oi.unit_price, oi.line_total,
+            'SELECT oi.id AS order_item_id, oi.variant_id, oi.product_name, oi.variant_name, oi.sku,
+                    oi.quantity, oi.unit_price, oi.line_total,
+                    pv.product_id,
                     (SELECT pi.file_path FROM product_images pi
-                     INNER JOIN product_variants pv ON pv.product_id = pi.product_id
-                     WHERE pv.id = oi.variant_id
+                     INNER JOIN product_variants pv2 ON pv2.product_id = pi.product_id
+                     WHERE pv2.id = oi.variant_id
                      ORDER BY pi.is_primary DESC, pi.sort_order ASC, pi.id ASC LIMIT 1) AS image_path
-             FROM order_items oi WHERE oi.order_id = ? ORDER BY oi.id ASC'
+             FROM order_items oi
+             LEFT JOIN product_variants pv ON pv.id = oi.variant_id
+             WHERE oi.order_id = ? ORDER BY oi.id ASC'
         );
         $itemsStmt->execute([$orderId]);
         $items = [];
         foreach ($itemsStmt->fetchAll(PDO::FETCH_ASSOC) as $it) {
             $items[] = [
+                'order_item_id' => (int) ($it['order_item_id'] ?? 0),
+                'variant_id' => isset($it['variant_id']) ? (int) $it['variant_id'] : null,
+                'product_id' => isset($it['product_id']) ? (int) $it['product_id'] : null,
                 'name' => (string) $it['product_name'],
                 'variant' => (string) $it['variant_name'],
                 'sku' => trim((string) ($it['sku'] ?? '')),

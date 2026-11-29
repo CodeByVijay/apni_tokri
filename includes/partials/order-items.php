@@ -6,15 +6,22 @@ declare(strict_types=1);
  * Shared order line-items list (admin + storefront).
  *
  * @var list<array<string, mixed>> $orderItems  keys: name, label|variant, qty, unit_price, line_total, image
+ * @var bool $orderItemsAdminLabelPrint
+ * @var int $orderIdForLabels
  */
 $orderItems = $orderItems ?? [];
+$showAdminLabelPrint = !empty($orderItemsAdminLabelPrint);
+$orderIdForLabels = (int) ($orderIdForLabels ?? 0);
 ?>
-<div class="at-oi" role="table" aria-label="Order items">
+<div class="at-oi<?= $showAdminLabelPrint ? ' at-oi--admin-labels' : '' ?>" role="table" aria-label="Order items">
     <div class="at-oi__head" role="row">
         <span role="columnheader">Product</span>
         <span role="columnheader" class="at-oi__num">Qty</span>
         <span role="columnheader" class="at-oi__num">Unit price</span>
         <span role="columnheader" class="at-oi__num">Total</span>
+        <?php if ($showAdminLabelPrint): ?>
+            <span role="columnheader" class="at-oi__print">Label</span>
+        <?php endif; ?>
     </div>
     <?php foreach ($orderItems as $oi):
         $oiName = (string) ($oi['name'] ?? '');
@@ -43,6 +50,19 @@ $orderItems = $orderItems ?? [];
             <div class="at-oi__num at-oi__qty" role="cell"><span class="at-oi__lbl">Qty</span><?= $oiQty ?></div>
             <div class="at-oi__num at-oi__unit" role="cell"><span class="at-oi__lbl">Unit price</span><?= Security::escape(catalogue_format_price($oiUnit)) ?></div>
             <div class="at-oi__num at-oi__total" role="cell"><span class="at-oi__lbl">Total</span><?= Security::escape(catalogue_format_price($oiLine)) ?></div>
+            <?php if ($showAdminLabelPrint):
+                $oiItemId = (int) ($oi['order_item_id'] ?? 0);
+                ?>
+            <div class="at-oi__print" role="cell">
+                <button type="button" class="at-btn at-btn--secondary at-btn--sm"
+                        data-at-label-print-item
+                        data-order-id="<?= $orderIdForLabels ?>"
+                        data-order-item-id="<?= $oiItemId ?>"
+                        <?= $oiItemId <= 0 || $oiQty <= 0 ? 'disabled' : '' ?>>
+                    Print<?= $oiQty > 1 ? ' (' . $oiQty . ')' : '' ?>
+                </button>
+            </div>
+            <?php endif; ?>
         </div>
     <?php endforeach; ?>
 </div>

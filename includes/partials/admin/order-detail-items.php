@@ -9,12 +9,26 @@ $coupon = $order['coupon_code'] ?? ($pricing['coupon_code'] ?? null);
 ?>
 <section class="at-card" aria-labelledby="at-admin-od-items-title">
     <div class="at-card__body">
-        <h2 id="at-admin-od-items-title" class="at-admin-od-section-title">Order items &amp; pricing</h2>
+        <div class="at-admin-od-items-head">
+            <h2 id="at-admin-od-items-title" class="at-admin-od-section-title">Order items &amp; pricing</h2>
+            <?php if (($order['items'] ?? []) !== []): ?>
+                <button type="button" class="at-btn at-btn--secondary at-btn--sm at-admin-od-print-all"
+                        data-at-label-print-all data-order-id="<?= (int) ($order['id'] ?? 0) ?>">
+                    Print all labels
+                </button>
+            <?php endif; ?>
+        </div>
         <?php if (($order['items'] ?? []) === []): ?>
             <p class="text-sm at-muted mt-2">No line items recorded.</p>
         <?php else: ?>
             <div class="at-admin-order-detail__items">
-                <?php $orderItems = $order['items']; require APNI_TOKRI_ROOT . '/includes/partials/order-items.php'; ?>
+                <?php
+                $orderItems = $order['items'];
+                $orderItemsAdminLabelPrint = true;
+                $orderIdForLabels = (int) ($order['id'] ?? 0);
+                require APNI_TOKRI_ROOT . '/includes/partials/order-items.php';
+                unset($orderItemsAdminLabelPrint, $orderIdForLabels);
+                ?>
             </div>
         <?php endif; ?>
         <dl class="at-order-totals mt-4">

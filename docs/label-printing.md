@@ -1,0 +1,54 @@
+# Admin Bluetooth label printing (50×30 mm)
+
+Integrated on **Admin → Orders → Order detail** in the **Order items & pricing** section.
+
+## Features
+
+- Per-line **Print** (one physical label per unit of quantity).
+- **Print all labels** for the full order with queue review.
+- **Web Bluetooth** CPCL pipeline with GATT write-channel discovery (no fixed UUID assumption).
+- **PDF / print sheet** fallback at `admin/orders/label-sheet.php` (browser Print → Save as PDF).
+- Audit log in `order_label_print_logs` (requires migration `1.46.0_order_label_print_logs`).
+
+## Deployment (cPanel)
+
+1. Upload changed PHP, JS, CSS, and partials.
+2. Run migration SQL from `database/migrations/1.46.0_order_label_print_logs.sql` (phpMyAdmin or install migrator).
+3. Confirm `settings.schema_version` is `1.46.0-order-label-print-logs` (app `Install::SCHEMA_VERSION` matches).
+4. Site must be served over **HTTPS** for Web Bluetooth.
+
+## Testing
+
+| Environment | Web Bluetooth | Notes |
+|-------------|---------------|-------|
+| Android Chrome | Supported | Primary target; pair Seznik in system settings first if needed |
+| Windows 11 Chrome / Edge | Supported | Enable Bluetooth; user gesture for device picker |
+| Ubuntu Chrome / Chromium | Often supported | Depends on BlueZ / Chromium build |
+| iOS Safari | Not supported | Use PDF fallback |
+| Firefox (desktop) | Not supported | Use PDF fallback |
+
+### Printer (Seznik 2in1)
+
+1. Open order detail → **Connect printer** (user gesture).
+2. Expand **BLE write channel** — select the characteristic that produces output on **Test print** (safe `VT TEST` CPCL only).
+3. Adjust **DPI** if scale is wrong (default 203).
+4. Use **Test print** before production labels.
+5. **Send to printer** runs the queue sequentially.
+
+**Hardware verification:** CPCL channel mapping is device-specific. Successful BLE write does not prove physical print — confirm on the printer. OpenLabel on Android is the reference environment.
+
+### Regression
+
+- Order detail, invoice view, thermal/PDF invoice download, and status actions should be unchanged.
+
+## Security
+
+- `orders` module permission required.
+- Label data and logs are validated server-side (`AdminLabelPrintService`).
+- Log POST requires CSRF token.
+
+## Known limitations
+
+- CPCL uses ASCII-safe text (Unicode product names may transliterate or drop glyphs).
+- Logo on thermal output is text-first; preview/sheet includes the brand image.
+- No automatic retry after uncertain failure — use explicit **Retry** on failed queue jobs only.

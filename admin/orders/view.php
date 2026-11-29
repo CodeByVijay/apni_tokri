@@ -414,5 +414,28 @@ $canRefreshCashfree = $hasCashfreeAttempt
     });
 })();
 </script>
+<?php
+require APNI_TOKRI_ROOT . '/includes/partials/admin/order-label-print-modal.php';
+$labelJsRoot = APNI_TOKRI_ROOT . '/assets/js/';
+$labelJsV = max(
+    @filemtime($labelJsRoot . 'admin-label-print-cpcl.js') ?: 0,
+    @filemtime($labelJsRoot . 'admin-label-print-ble.js') ?: 0,
+    @filemtime($labelJsRoot . 'admin-label-print-queue.js') ?: 0,
+    @filemtime($labelJsRoot . 'admin-label-print.js') ?: 0
+);
+$labelPrintConfig = [
+    'orderId' => $orderId,
+    'apiData' => url_base() . '/admin/ajax/order-label-data.php',
+    'apiLog' => url_base() . '/admin/ajax/order-label-log.php',
+    'sheetUrl' => url_base() . '/admin/orders/label-sheet.php',
+    'csrf' => Csrf::token(),
+    'csrfName' => Csrf::fieldName(),
+];
+?>
+<script type="application/json" id="at-label-print-config" <?= Security::cspNonceAttr() ?>><?= json_encode($labelPrintConfig, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) ?></script>
+<script defer src="<?= Security::escape(asset_url('assets/js/admin-label-print-cpcl.js')) ?>?v=<?= (int) $labelJsV ?>" <?= Security::cspNonceAttr() ?>></script>
+<script defer src="<?= Security::escape(asset_url('assets/js/admin-label-print-ble.js')) ?>?v=<?= (int) $labelJsV ?>" <?= Security::cspNonceAttr() ?>></script>
+<script defer src="<?= Security::escape(asset_url('assets/js/admin-label-print-queue.js')) ?>?v=<?= (int) $labelJsV ?>" <?= Security::cspNonceAttr() ?>></script>
+<script defer src="<?= Security::escape(asset_url('assets/js/admin-label-print.js')) ?>?v=<?= (int) $labelJsV ?>" <?= Security::cspNonceAttr() ?>></script>
 </div>
 <?php admin_layout_end(); ?>
