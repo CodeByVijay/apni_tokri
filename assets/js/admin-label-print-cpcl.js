@@ -21,6 +21,12 @@
         { font: 1, h: 11, w: 10 },
         { font: 1, h: 10, w: 9 },
     ];
+    /** Slightly smaller glyphs when Product / Net Wt. need multiple lines. */
+    var MULTI_LINE_FIT_TIERS = [
+        { font: 1, h: 10, w: 10 },
+        { font: 1, h: 10, w: 9 },
+        { font: 1, h: 9, w: 8 },
+    ];
     var LABEL_ROW_TIERS = [
         { font: 1, h: 11, w: 10 },
         { font: 1, h: 11, w: 9 },
@@ -38,7 +44,9 @@
     var LABEL_FONT = 1;
     var BORDER_W = 2;
     var LINE_W = 1;
-    var LINE_GAP = 2;
+    /** Minimum dots between ink extents of consecutive CPCL text lines (Seznik font 1 prints tall). */
+    var MIN_VERT_CLEARANCE = 4;
+    var GLYPH_HEIGHT_MULT = 1.22;
     var TEXT_SAFE_BOTTOM = 2;
     var MM_MARGIN_X = 0.85;
     var MM_MARGIN_TOP = 0.6;
@@ -226,6 +234,59 @@
         return { lines: lines, complete: textPreserved(text, lines) };
     }
 
+    /**
+     * Split at a word boundary so both lines fit; pick the break with the narrowest longest line.
+     */
+    function wrapBalancedTwoLines(text, maxWidthDots, tier) {
+        var budget = effectiveValueWidth(maxWidthDots);
+        var words = normalizeWords(text);
+        if (words.length <= 1) {
+            var one = wrapWordsDotBased(text, maxWidthDots, tier, 1);
+            return one;
+        }
+        if (words.length === 3) {
+            var l1three = words[0] + ' ' + words[1];
+            var l2three = words[2];
+            if (measureLineWidthDots(l1three, tier) <= budget
+                && measureLineWidthDots(l2three, tier) <= budget) {
+                return {
+                    lines: [l1three, l2three],
+                    complete: textPreserved(text, [l1three, l2three]),
+                };
+            }
+        }
+        var splitOrder = [];
+        var wi;
+        for (wi = 1; wi < words.length; wi++) {
+            splitOrder.push(wi);
+        }
+        if (words.length === 3) {
+            splitOrder = [2, 1];
+        }
+        var best = null;
+        var si;
+        for (si = 0; si < splitOrder.length; si++) {
+            var i = splitOrder[si];
+            var l1 = words.slice(0, i).join(' ');
+            var l2 = words.slice(i).join(' ');
+            var w1 = measureLineWidthDots(l1, tier);
+            var w2 = measureLineWidthDots(l2, tier);
+            if (w1 <= budget && w2 <= budget) {
+                var score = Math.max(w1, w2);
+                var balance = Math.abs(i - words.length / 2);
+                if (!best || score < best.score
+                    || (score === best.score && balance < best.balance)
+                    || (score === best.score && balance === best.balance && i > best.split)) {
+                    best = { lines: [l1, l2], score: score, split: i, balance: balance };
+                }
+            }
+        }
+        if (best) {
+            return { lines: best.lines, complete: textPreserved(text, best.lines) };
+        }
+        return wrapWordsDotBased(text, maxWidthDots, tier, 2);
+    }
+
     function linesFitInWidth(lines, maxWidthDots, tier) {
         var budget = effectiveValueWidth(maxWidthDots);
         var i;
@@ -237,11 +298,42 @@
         return true;
     }
 
+    /** Printed ink height for one CPCL `T` line (y = top of glyph box on Seznik). */
+    function glyphExtentDots(fontH) {
+        return Math.ceil(fontH * GLYPH_HEIGHT_MULT);
+    }
+
+    /** Vertical distance between baselines / line tops for multi-line value cells. */
+    function lineAdvanceDots(fontH) {
+        return glyphExtentDots(fontH) + MIN_VERT_CLEARANCE;
+    }
+
     function blockHeight(lines, tier) {
+        var fontH = tier.h;
         if (!lines.length) {
-            return tier.h;
+            return glyphExtentDots(fontH);
         }
-        return lines.length * tier.h + Math.max(0, lines.length - 1) * LINE_GAP;
+        if (lines.length === 1) {
+            return glyphExtentDots(fontH);
+        }
+        return glyphExtentDots(fontH) + (lines.length - 1) * lineAdvanceDots(fontH);
+    }
+
+    function tiersForFit(mode, maxLines) {
+        var multi = mode === 'product' || mode === 'netweight';
+        if (multi && maxLines > 1) {
+            return MULTI_LINE_FIT_TIERS;
+        }
+        return FIT_TIERS;
+    }
+
+    function valueLineYCoords(textY, fontH, lineCount) {
+        var ys = [];
+        var li;
+        for (li = 0; li < lineCount; li++) {
+            ys.push(textY + li * lineAdvanceDots(fontH));
+        }
+        return ys;
     }
 
     /**
@@ -255,24 +347,30 @@
         var maxLineCap = multi ? 3 : 1;
         var lineAttempts = [1];
         if (mode === 'product') {
-            lineAttempts = [2, 3, 1];
+            lineAttempts = [1, 2, 3];
         } else if (mode === 'netweight') {
             lineAttempts = [1, 2, 3];
         }
+        var valueBudget = effectiveValueWidth(maxWidthDots);
         var ti;
         var tier;
         var ai;
         var ml;
-        for (ti = 0; ti < FIT_TIERS.length; ti++) {
-            tier = FIT_TIERS[ti];
-            for (ai = 0; ai < lineAttempts.length; ai++) {
-                ml = lineAttempts[ai];
-                if (ml > maxLineCap) {
-                    continue;
-                }
+        for (ai = 0; ai < lineAttempts.length; ai++) {
+            ml = lineAttempts[ai];
+            if (ml > maxLineCap) {
+                continue;
+            }
+            var tierList = tiersForFit(mode, ml);
+            for (ti = 0; ti < tierList.length; ti++) {
+                tier = tierList[ti];
                 var wrapped;
                 if (multi) {
-                    wrapped = wrapWordsDotBased(safe, maxWidthDots, tier, ml);
+                    if (ml === 2) {
+                        wrapped = wrapBalancedTwoLines(safe, maxWidthDots, tier);
+                    } else {
+                        wrapped = wrapWordsDotBased(safe, maxWidthDots, tier, ml);
+                    }
                 } else {
                     wrapped = { lines: [safe], complete: lineFitsPlain(safe, maxWidthDots, tier) };
                     if (!wrapped.complete) {
@@ -283,6 +381,13 @@
                     continue;
                 }
                 if (!linesFitInWidth(wrapped.lines, maxWidthDots, tier)) {
+                    continue;
+                }
+                var wordCount = normalizeWords(safe).length;
+                if (mode === 'product' && ml === 1 && wordCount >= 4) {
+                    continue;
+                }
+                if (mode === 'netweight' && ml === 1 && wordCount >= 3) {
                     continue;
                 }
                 return {
@@ -411,7 +516,10 @@
 
     var CELL_PAD = 4;
 
-    /** Min height from glyph block; remaining table height distributed evenly. */
+    /**
+     * Min height from glyph blocks; leftover table height goes to single-line rows (MRP, dates, order).
+     * @returns {number[]|null} null if content cannot fit without clipping.
+     */
     function computeRowHeights(tableH, specs, labelFontH) {
         var minHeights = specs.map(function (spec) {
             return Math.max(
@@ -421,30 +529,31 @@
         });
         var sumMin = 0;
         minHeights.forEach(function (h) { sumMin += h; });
-        var rowCount = specs.length;
-        var heights = minHeights.slice();
-        if (sumMin >= tableH) {
-            var scale = tableH / sumMin;
-            heights = minHeights.map(function (h, idx) {
-                return Math.max(minHeights[idx], Math.floor(h * scale));
-            });
-            var used = 0;
-            heights.forEach(function (h) { used += h; });
-            var fix = tableH - used;
-            if (fix !== 0 && heights.length) {
-                heights[heights.length - 1] += fix;
-            }
-            if (heights[heights.length - 1] < minHeights[minHeights.length - 1]) {
-                heights[heights.length - 1] = minHeights[minHeights.length - 1];
-            }
-            return heights;
+        if (sumMin > tableH) {
+            return null;
         }
+        var heights = minHeights.slice();
         var extra = tableH - sumMin;
-        var bonus = rowCount ? Math.floor(extra / rowCount) : 0;
-        var rem = rowCount ? extra - bonus * rowCount : 0;
+        var flexRows = [];
+        specs.forEach(function (spec, idx) {
+            if (spec.fit.lineCount === 1) {
+                flexRows.push(idx);
+            }
+        });
         var i;
-        for (i = 0; i < rowCount; i++) {
-            heights[i] += bonus + (i < rem ? 1 : 0);
+        if (extra > 0 && flexRows.length) {
+            var per = Math.floor(extra / flexRows.length);
+            var rem = extra - per * flexRows.length;
+            for (i = 0; i < flexRows.length; i++) {
+                heights[flexRows[i]] += per + (i < rem ? 1 : 0);
+            }
+        } else if (extra > 0) {
+            var rowCount = specs.length;
+            var bonus = rowCount ? Math.floor(extra / rowCount) : 0;
+            var remEven = rowCount ? extra - bonus * rowCount : 0;
+            for (i = 0; i < rowCount; i++) {
+                heights[i] += bonus + (i < remEven ? 1 : 0);
+            }
         }
         return heights;
     }
@@ -514,6 +623,17 @@
         var rowCount = specs.length;
         var labelMetrics = pickLabelRowMetrics(specs, labelColInnerW);
         var rowHeights = computeRowHeights(tableH, specs, labelMetrics.h);
+        if (!rowHeights) {
+            return {
+                dpi: dpi,
+                width: width,
+                height: height,
+                error: 'Label table height insufficient for multi-line rows — shorten text or reduce line count.',
+                rows: [],
+                showOrderNumber: !!opts.showOrderNumber,
+                layoutRowCount: rowCount,
+            };
+        }
 
         var rows = [];
         var yCursor = y0;
@@ -527,19 +647,17 @@
             }
             var valueBlockH = spec.fit.blockH;
             var valueLines = spec.fit.lines.slice();
-            var labelTextY = centerTextY(yTop, rh, labelMetrics.h);
-            var valueTextY;
-            if (valueLines.length > 1) {
-                valueTextY = yTop + CELL_PAD;
-            } else {
-                valueTextY = centerTextY(yTop, rh, valueBlockH);
-            }
-            var maxValY = valueTextY + valueBlockH;
-            if (maxValY + TEXT_SAFE_BOTTOM > yBottom) {
+            var fontH = spec.fit.fontH;
+            var labelTextY = centerTextY(yTop, rh, glyphExtentDots(labelMetrics.h));
+            var valueTextY = centerTextY(yTop, rh, valueBlockH);
+            var valueLineYs = valueLineYCoords(valueTextY, fontH, valueLines.length);
+            var lastInkBottom = valueLineYs[valueLineYs.length - 1] + glyphExtentDots(fontH);
+            if (lastInkBottom + TEXT_SAFE_BOTTOM > yBottom) {
                 valueTextY = Math.max(yTop + CELL_PAD, yBottom - TEXT_SAFE_BOTTOM - valueBlockH);
+                valueLineYs = valueLineYCoords(valueTextY, fontH, valueLines.length);
             }
-            if (labelTextY + labelMetrics.h + TEXT_SAFE_BOTTOM > yBottom) {
-                labelTextY = Math.max(yTop + 1, yBottom - TEXT_SAFE_BOTTOM - labelMetrics.h);
+            if (labelTextY + glyphExtentDots(labelMetrics.h) + TEXT_SAFE_BOTTOM > yBottom) {
+                labelTextY = Math.max(yTop + 1, yBottom - TEXT_SAFE_BOTTOM - glyphExtentDots(labelMetrics.h));
             }
             rows.push({
                 label: spec.label,
@@ -556,6 +674,9 @@
                 labelFontW: labelMetrics.w,
                 labelTextY: labelTextY,
                 textY: valueTextY,
+                valueLineYs: valueLineYs,
+                valueLineAdvance: lineAdvanceDots(fontH),
+                valueGlyphExtent: glyphExtentDots(fontH),
                 yTop: yTop,
                 yBottom: yBottom,
                 rowH: rh,
@@ -635,7 +756,9 @@
             L.push('T ' + row.labelFont + ' 0 ' + plan.labelTextX + ' ' + row.labelTextY + ' '
                 + asciiSafe(row.labelCpcl || row.label));
             row.cpclValueLines.forEach(function (vl, li) {
-                var vy = row.textY + li * (row.valueFontH + LINE_GAP);
+                var vy = row.valueLineYs && row.valueLineYs.length > li
+                    ? row.valueLineYs[li]
+                    : row.textY + li * lineAdvanceDots(row.valueFontH);
                 L.push('T ' + row.valueFont + ' 0 ' + plan.valueTextX + ' ' + vy + ' ' + vl);
             });
         });
@@ -721,8 +844,12 @@
             var dotWs = r.valueLines.map(function (ln) {
                 return measureLineWidthDots(ln, tier);
             });
-            lines.push('Row ' + (i + 1) + ' h=' + r.rowH + ' font=' + r.valueFont
-                + ' tier=' + r.fitTierIndex + ' dots=' + dotWs.join('+') + '/' + budget
+            var yDetail = (r.valueLineYs || []).map(function (y, li) {
+                return 'y' + li + '=' + y;
+            }).join(' ');
+            lines.push('Row ' + (i + 1) + ' [' + r.yTop + '–' + r.yBottom + '] h=' + r.rowH
+                + ' font=' + r.valueFont + ' adv=' + r.valueLineAdvance + ' tier=' + r.fitTierIndex
+                + ' dots=' + dotWs.join('+') + '/' + budget + ' ' + yDetail
                 + ' | ' + r.label + ' => ' + r.valueLines.join(' | '));
         });
         if (plan.limitations && plan.limitations.length) {
@@ -766,6 +893,37 @@
             if (r.yBottom > plan.y1) {
                 violations.push(r.label + ': row below table bottom');
             }
+            if (r.yTop < plan.y0) {
+                violations.push(r.label + ': row above table top');
+            }
+            var ext = r.valueGlyphExtent || glyphExtentDots(r.valueFontH);
+            var adv = r.valueLineAdvance || lineAdvanceDots(r.valueFontH);
+            var lineYs = r.valueLineYs || valueLineYCoords(r.textY, r.valueFontH, r.valueLines.length);
+            var labelExt = glyphExtentDots(plan.labelFontH);
+            if (r.labelTextY + labelExt > r.yBottom - TEXT_SAFE_BOTTOM) {
+                violations.push(r.label + ': label ink below row (' + (r.labelTextY + labelExt) + ' > ' + (r.yBottom - TEXT_SAFE_BOTTOM) + ')');
+            }
+            if (r.labelTextY < r.yTop + CELL_PAD) {
+                violations.push(r.label + ': label above row top');
+            }
+            var prevBottom = -1;
+            lineYs.forEach(function (yTopLine, li) {
+                var inkBottom = yTopLine + ext;
+                if (prevBottom >= 0 && yTopLine < prevBottom + MIN_VERT_CLEARANCE) {
+                    violations.push(r.label + ': value lines ' + (li - 1) + '/' + li + ' overlap vertically (gap '
+                        + (yTopLine - prevBottom) + ' < ' + MIN_VERT_CLEARANCE + ')');
+                }
+                if (inkBottom > r.yBottom - TEXT_SAFE_BOTTOM) {
+                    violations.push(r.label + ': line ' + li + ' exceeds row bottom (' + inkBottom + ' > ' + (r.yBottom - TEXT_SAFE_BOTTOM) + ')');
+                }
+                if (yTopLine < r.yTop + CELL_PAD) {
+                    violations.push(r.label + ': line ' + li + ' above row top');
+                }
+                prevBottom = inkBottom;
+            });
+            if (lineYs.length > 1 && adv < ext + MIN_VERT_CLEARANCE) {
+                violations.push(r.label + ': line advance ' + adv + ' insufficient for glyph extent ' + ext);
+            }
         });
         return { ok: violations.length === 0, violations: violations, plan: plan };
     }
@@ -779,6 +937,8 @@
         resolvePublicOrderNumber: resolvePublicOrderNumber,
         textWidthDots: textWidthDots,
         measureLineWidthDots: measureLineWidthDots,
+        lineAdvanceDots: lineAdvanceDots,
+        glyphExtentDots: glyphExtentDots,
         buildLabelPlan: buildLabelPlan,
         buildPreviewModel: buildPreviewModel,
         formatPlanSummary: formatPlanSummary,
