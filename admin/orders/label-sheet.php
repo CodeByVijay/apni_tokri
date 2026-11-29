@@ -156,9 +156,7 @@ if ($showOrderNumber) {
             <tbody>
             <tr>
                 <th scope="row">Product</th>
-                <td><?= Security::escape((string) ($lb['product_name'] ?? '')) ?><?php
-                    $pack = trim((string) ($lb['pack_description'] ?? ''));
-                    if ($pack !== ''): ?><br><?= Security::escape($pack) ?><?php endif; ?></td>
+                <td><?= Security::escape((string) ($lb['product_name'] ?? '')) ?></td>
             </tr>
             <tr>
                 <th scope="row">Net Wt.</th>

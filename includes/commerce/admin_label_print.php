@@ -120,9 +120,6 @@ final class AdminLabelPrintService
                 $netWeightMissing = true;
                 $warnings[] = 'Net weight not configured for this product variant.';
             }
-            if (!$netWeightMissing && $netWeight !== '') {
-                $warnings[] = 'Net weight shows pack description (no weight_kg on variant).';
-            }
         }
 
         return [

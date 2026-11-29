@@ -408,11 +408,11 @@
                 els.previewNote.textContent = model.error;
                 els.previewNote.classList.add('at-label-preview__note--error');
             } else {
-                if (model && model.warnings && model.warnings.length) {
-                    noteParts = noteParts.concat(model.warnings);
-                }
-                if (model && model.limitations && model.limitations.length) {
-                    noteParts = noteParts.concat(model.limitations);
+                var critical = (model && model.warnings) ? model.warnings.filter(function (w) {
+                    return /not configured/i.test(w);
+                }) : [];
+                if (critical.length) {
+                    noteParts = noteParts.concat(critical);
                 }
                 if (!noteParts.length) {
                     noteParts.push(opts.showOrderNumber
@@ -420,10 +420,7 @@
                         : 'Five-row layout (order number hidden).');
                 }
                 els.previewNote.textContent = noteParts.join(' ');
-                els.previewNote.classList.toggle(
-                    'at-label-preview__note--error',
-                    !!(model && model.warnings && model.warnings.length)
-                );
+                els.previewNote.classList.toggle('at-label-preview__note--error', critical.length > 0);
             }
         }
         if (model && model.error) {

@@ -6,15 +6,27 @@
 
     var LABEL_MM = { w: 50, h: 30 };
 
+    /**
+     * Dots-per-character budgets for CPCL `T` commands on Seznik @ 203 DPI.
+     * Physical prints run wider than naive 5-dot estimates — use conservative widths.
+     */
     var FONT_METRICS = {
-        0: { h: 15, w: 5 },
-        1: { h: 13, w: 5 },
+        0: { h: 15, w: 14 },
+        1: { h: 13, w: 12 },
     };
+    /** Largest readability first; same CPCL font, stricter width budget on later tiers. */
     var FIT_TIERS = [
-        { font: 1, h: 13, w: 5 },
-        { font: 1, h: 13, w: 4 },
-        { font: 0, h: 15, w: 4 },
+        { font: 1, h: 13, w: 12 },
+        { font: 1, h: 13, w: 11 },
+        { font: 1, h: 13, w: 10 },
     ];
+    var CHAR_WIDTH_MULT = {
+        'i': 0.72, 'l': 0.72, 'I': 0.75, 'j': 0.72, 't': 0.82, 'f': 0.82,
+        'M': 1.12, 'W': 1.12, 'm': 1.05, 'w': 1.05,
+        ' ': 0.55, '-': 0.7,
+    };
+    var VALUE_RIGHT_INSET = 12;
+    var LABEL_COL_FRAC = 0.28;
     var LABEL_FONT = 1;
     var BORDER_W = 2;
     var LINE_W = 1;
@@ -57,9 +69,43 @@
         return String(displayFallback || ymd || '').trim();
     }
 
+    function measureLineWidthDots(text, tier) {
+        var base = tier && tier.w != null ? tier.w : FONT_METRICS[LABEL_FONT].w;
+        var s = asciiSafe(text);
+        var sum = 0;
+        var i;
+        for (i = 0; i < s.length; i++) {
+            var ch = s[i];
+            var mult = CHAR_WIDTH_MULT[ch];
+            sum += base * (mult != null ? mult : 1);
+        }
+        return Math.ceil(sum);
+    }
+
     function textWidthDots(text, tier) {
-        var w = tier && tier.w != null ? tier.w : FONT_METRICS[LABEL_FONT].w;
-        return asciiSafe(text).length * w;
+        return measureLineWidthDots(text, tier);
+    }
+
+    function effectiveValueWidth(maxWidthDots) {
+        return Math.max(24, maxWidthDots - VALUE_RIGHT_INSET);
+    }
+
+    function normalizeWords(text) {
+        return asciiSafe(text).split(/\s+/).filter(Boolean);
+    }
+
+    function wordsFromLines(lines) {
+        var out = [];
+        lines.forEach(function (ln) {
+            normalizeWords(ln).forEach(function (w) { out.push(w); });
+        });
+        return out;
+    }
+
+    function textPreserved(original, lines) {
+        var a = normalizeWords(original).join('\0');
+        var b = wordsFromLines(lines).join('\0');
+        return a === b;
     }
 
     function resolvePublicOrderNumber(label) {
@@ -77,142 +123,168 @@
         return { ok: true, value: pub };
     }
 
-    function wrapWordsToWidth(text, maxWidthDots, tier, maxLines) {
+    /**
+     * Word wrap using dot width — never drops words; may split a single long token across lines.
+     * @returns {{ lines: string[], complete: boolean }}
+     */
+    function wrapWordsDotBased(text, maxWidthDots, tier, maxLines) {
         maxLines = maxLines || 2;
-        var w = tier && tier.w ? tier.w : FONT_METRICS[LABEL_FONT].w;
-        var maxChars = Math.max(4, Math.floor(maxWidthDots / w));
-        var words = asciiSafe(text).split(/\s+/).filter(Boolean);
+        var budget = effectiveValueWidth(maxWidthDots);
+        var words = normalizeWords(text);
         var lines = [];
         var cur = '';
-        words.forEach(function (word) {
-            var next = cur ? cur + ' ' + word : word;
-            if (next.length <= maxChars) {
-                cur = next;
-            } else {
-                if (cur) lines.push(cur);
-                if (word.length > maxChars) {
-                    lines.push(word.slice(0, maxChars));
-                    cur = '';
+
+        function lineFits(candidate) {
+            return measureLineWidthDots(candidate, tier) <= budget;
+        }
+
+        function flushCur() {
+            if (!cur) return;
+            lines.push(cur);
+            cur = '';
+        }
+
+        function splitLongToken(token) {
+            var acc = '';
+            var idx;
+            for (idx = 0; idx < token.length; idx++) {
+                var tryAcc = acc + token.charAt(idx);
+                if (lineFits(tryAcc)) {
+                    acc = tryAcc;
                 } else {
+                    if (acc) {
+                        if (lines.length >= maxLines) {
+                            return false;
+                        }
+                        lines.push(acc);
+                        acc = token.charAt(idx);
+                    } else {
+                        if (lines.length >= maxLines) {
+                            return false;
+                        }
+                        lines.push(token.charAt(idx));
+                        acc = '';
+                    }
+                }
+            }
+            if (acc) {
+                cur = acc;
+            }
+            return true;
+        }
+
+        var wi;
+        for (wi = 0; wi < words.length; wi++) {
+            var word = words[wi];
+            var next = cur ? cur + ' ' + word : word;
+            if (lineFits(next)) {
+                cur = next;
+                continue;
+            }
+            if (cur) {
+                flushCur();
+                if (lines.length >= maxLines) {
+                    return { lines: lines, complete: false };
+                }
+                next = word;
+                if (lineFits(next)) {
                     cur = word;
+                    continue;
                 }
             }
-        });
-        if (cur) lines.push(cur);
-        if (!lines.length) lines.push(' ');
-        return lines.slice(0, maxLines);
+            if (!splitLongToken(word)) {
+                return { lines: lines, complete: false };
+            }
+        }
+        if (cur) {
+            if (lines.length >= maxLines) {
+                return { lines: lines, complete: false };
+            }
+            lines.push(cur);
+        }
+        if (!lines.length) {
+            lines.push(' ');
+        }
+        return { lines: lines, complete: textPreserved(text, lines) };
     }
 
-    function fitProductRow(label, maxWidthDots) {
-        var name = String(label.product_name == null ? '' : label.product_name).trim();
-        var pack = String(label.pack_description == null ? '' : label.pack_description).trim();
-        if (!pack) {
-            return fitValueCell(name, maxWidthDots, 'product');
-        }
+    function linesFitInWidth(lines, maxWidthDots, tier) {
+        var budget = effectiveValueWidth(maxWidthDots);
         var i;
-        var tier;
-        for (i = 0; i < FIT_TIERS.length; i++) {
-            tier = FIT_TIERS[i];
-            var nameLine = wrapWordsToWidth(name, maxWidthDots, tier, 1)[0] || asciiSafe(name) || ' ';
-            if (textWidthDots(name, tier) <= maxWidthDots) {
-                nameLine = asciiSafe(name);
-            }
-            var packLine = asciiSafe(pack);
-            var lines = [nameLine, packLine];
-            var ok = true;
-            var j;
-            for (j = 0; j < lines.length; j++) {
-                if (textWidthDots(lines[j], tier) > maxWidthDots) {
-                    ok = false;
-                    break;
-                }
-            }
-            if (ok) {
-                return {
-                    font: tier.font,
-                    tierIndex: i,
-                    lines: lines,
-                    fontH: tier.h,
-                    fontW: tier.w,
-                    blockH: lines.length * tier.h + (lines.length - 1) * LINE_GAP,
-                    limitation: '',
-                };
+        for (i = 0; i < lines.length; i++) {
+            if (measureLineWidthDots(lines[i], tier) > budget) {
+                return false;
             }
         }
-        tier = FIT_TIERS[FIT_TIERS.length - 1];
-        var nameOne = wrapWordsToWidth(name, maxWidthDots, tier, 1)[0] || asciiSafe(name) || ' ';
-        var packLine = asciiSafe(pack);
-        var linesFinal = [nameOne, packLine];
-        var widest = 0;
-        linesFinal.forEach(function (ln) {
-            widest = Math.max(widest, textWidthDots(ln, tier));
-        });
-        return {
-            font: tier.font,
-            tierIndex: FIT_TIERS.length - 1,
-            lines: linesFinal,
-            fontH: tier.h,
-            fontW: tier.w,
-            blockH: linesFinal.length * tier.h + LINE_GAP,
-            limitation: widest > maxWidthDots
-                ? 'Product/pack may exceed value width at smallest font.'
-                : '',
-        };
+        return true;
     }
 
+    function blockHeight(lines, tier) {
+        if (!lines.length) {
+            return tier.h;
+        }
+        return lines.length * tier.h + Math.max(0, lines.length - 1) * LINE_GAP;
+    }
+
+    /**
+     * @param {string} text
+     * @param {number} maxWidthDots
+     * @param {'product'|'netweight'|'plain'|'mrp'|'order'} mode
+     */
     function fitValueCell(text, maxWidthDots, mode) {
-        var maxLines = mode === 'product' ? 2 : 1;
-        var i;
+        var safe = asciiSafe(text) || ' ';
+        var multi = mode === 'product' || mode === 'netweight';
+        var maxLineCap = multi ? 3 : 1;
+        var ti;
         var tier;
-        var lines;
-        for (i = 0; i < FIT_TIERS.length; i++) {
-            tier = FIT_TIERS[i];
-            if (mode === 'product') {
-                lines = wrapWordsToWidth(text, maxWidthDots, tier, maxLines);
-            } else {
-                lines = [asciiSafe(text) || ' '];
-            }
-            var ok = true;
-            var j;
-            for (j = 0; j < lines.length; j++) {
-                if (textWidthDots(lines[j], tier) > maxWidthDots) {
-                    ok = false;
-                    break;
+        var ml;
+        for (ti = 0; ti < FIT_TIERS.length; ti++) {
+            tier = FIT_TIERS[ti];
+            for (ml = 1; ml <= maxLineCap; ml++) {
+                var wrapped;
+                if (multi) {
+                    wrapped = wrapWordsDotBased(safe, maxWidthDots, tier, ml);
+                } else {
+                    wrapped = { lines: [safe], complete: lineFitsPlain(safe, maxWidthDots, tier) };
+                    if (!wrapped.complete) {
+                        continue;
+                    }
                 }
-            }
-            if (ok) {
+                if (!wrapped.complete) {
+                    continue;
+                }
+                if (!linesFitInWidth(wrapped.lines, maxWidthDots, tier)) {
+                    continue;
+                }
                 return {
                     font: tier.font,
-                    tierIndex: i,
-                    lines: lines,
+                    tierIndex: ti,
+                    lines: wrapped.lines,
                     fontH: tier.h,
                     fontW: tier.w,
-                    blockH: lines.length * tier.h + Math.max(0, lines.length - 1) * LINE_GAP,
+                    blockH: blockHeight(wrapped.lines, tier),
+                    lineCount: wrapped.lines.length,
+                    textComplete: true,
                     limitation: '',
                 };
             }
         }
-        tier = FIT_TIERS[FIT_TIERS.length - 1];
-        if (mode === 'product') {
-            lines = wrapWordsToWidth(text, maxWidthDots, tier, maxLines);
-        } else {
-            lines = [asciiSafe(text) || ' '];
-        }
-        var widest = 0;
-        lines.forEach(function (ln) {
-            widest = Math.max(widest, textWidthDots(ln, tier));
-        });
+        var err = new Error('Could not fit value in column without clipping: ' + safe.slice(0, 40));
         return {
-            font: tier.font,
+            font: FIT_TIERS[FIT_TIERS.length - 1].font,
             tierIndex: FIT_TIERS.length - 1,
-            lines: lines,
-            fontH: tier.h,
-            fontW: tier.w,
-            blockH: lines.length * tier.h + Math.max(0, lines.length - 1) * LINE_GAP,
-            limitation: widest > maxWidthDots
-                ? 'Value wider than value column at smallest tier; confirm on printer.'
-                : '',
+            lines: [safe],
+            fontH: FIT_TIERS[FIT_TIERS.length - 1].h,
+            fontW: FIT_TIERS[FIT_TIERS.length - 1].w,
+            blockH: blockHeight([safe], FIT_TIERS[FIT_TIERS.length - 1]),
+            lineCount: 1,
+            textComplete: false,
+            limitation: err.message,
         };
+    }
+
+    function lineFitsPlain(text, maxWidthDots, tier) {
+        return measureLineWidthDots(text, tier) <= effectiveValueWidth(maxWidthDots);
     }
 
     function netWeightValue(label) {
@@ -228,15 +300,6 @@
             return 'Not set';
         }
         return 'Not set';
-    }
-
-    function productDisplayLines(label) {
-        var name = String(label.product_name == null ? '' : label.product_name).trim();
-        var pack = String(label.pack_description == null ? '' : label.pack_description).trim();
-        if (!pack) {
-            return [name];
-        }
-        return [name, pack];
     }
 
     function fieldValue(label, def) {
@@ -256,20 +319,8 @@
         return String(raw == null ? '' : raw).trim();
     }
 
-    function displayValue(label, def) {
-        if (def.fit === 'product') {
-            return productDisplayLines(label).join(' / ');
-        }
-        if (def.fit === 'netweight') {
-            return netWeightDisplay(label);
-        }
-        if (def.date) {
-            return compactDate(label[def.field], label[def.displayField || '']);
-        }
-        if (def.asciiValue) {
-            return String(label[def.field] == null ? '' : label[def.field]).trim();
-        }
-        return String(label[def.field] == null ? '' : label[def.field]).trim();
+    function displayValueFromFit(fit) {
+        return fit.lines.join(' / ');
     }
 
     function buildRowSpecs(label, opts, valueColInnerW) {
@@ -277,19 +328,29 @@
         var limitations = [];
         BASE_ROW_DEFS.forEach(function (def) {
             var fit;
+            var raw = fieldValue(label, def);
             if (def.fit === 'product') {
-                fit = fitProductRow(label, valueColInnerW);
+                fit = fitValueCell(raw, valueColInnerW, 'product');
             } else if (def.fit === 'netweight') {
-                fit = fitValueCell(netWeightDisplay(label), valueColInnerW, 'plain');
+                fit = fitValueCell(raw, valueColInnerW, 'netweight');
             } else {
-                fit = fitValueCell(fieldValue(label, def), valueColInnerW, 'plain');
+                fit = fitValueCell(raw, valueColInnerW, 'plain');
             }
-            if (fit.limitation) limitations.push(def.key + ': ' + fit.limitation);
+            if (!fit.textComplete) {
+                return {
+                    error: def.key + ': text does not fit — ' + (fit.limitation || 'layout overflow'),
+                    rows: [],
+                    limitations: [],
+                };
+            }
+            if (fit.limitation) {
+                limitations.push(def.key + ': ' + fit.limitation);
+            }
             specs.push({
                 label: def.keyDisplay || def.key,
                 labelCpcl: def.key,
-                value: displayValue(label, def),
-                valueLines: def.fit === 'product' ? fit.lines.slice() : [displayValue(label, def)],
+                value: displayValueFromFit(fit),
+                valueLines: fit.lines.slice(),
                 fit: fit,
             });
         });
@@ -299,11 +360,14 @@
                 return { error: ord.message, rows: [], limitations: [] };
             }
             var ordFit = fitValueCell(ord.value, valueColInnerW, 'order');
-            if (ordFit.limitation) limitations.push('Order No.: ' + ordFit.limitation);
+            if (ordFit.limitation) {
+                limitations.push('Order No.: ' + ordFit.limitation);
+            }
             specs.push({
                 label: 'Order No.',
                 labelCpcl: 'Order No.',
-                value: ord.value,
+                value: displayValueFromFit(ordFit),
+                valueLines: ordFit.lines.slice(),
                 fit: ordFit,
                 orderNumber: ord.value,
             });
@@ -375,7 +439,7 @@
         var x1 = width - marginX;
         var y1 = height - marginBottom;
         var innerW = x1 - x0;
-        var labelColW = Math.round(innerW * 0.35);
+        var labelColW = Math.round(innerW * LABEL_COL_FRAC);
         var colSplitX = x0 + labelColW;
         var valueColW = innerW - labelColW;
         var valueColInnerW = valueColW - pad * 2;
@@ -444,6 +508,7 @@
                 yTop: yTop,
                 yBottom: yBottom,
                 rowH: rh,
+                valueColMaxX: x1 - pad,
                 limitation: spec.fit.limitation,
             });
             yCursor = yBottom;
@@ -594,17 +659,51 @@
         var lines = [
             'Layout ' + (plan.showOrderNumber ? 'B (6 rows)' : 'A (5 rows)') + ' @ ' + plan.dpi + ' dpi',
             'Table frame: (' + plan.x0 + ',' + plan.y0 + ')–(' + plan.x1 + ',' + plan.y1 + ') h=' + plan.tableH
-                + ' uniform~' + plan.uniformRowH,
-            'Font label=' + plan.labelFont + ' h=' + plan.labelFontH + ', value tiers ' + FIT_TIERS.length,
+                + ' valueColInnerW=' + plan.valueColInnerW,
         ];
+        var budget = effectiveValueWidth(plan.valueColInnerW);
         plan.rows.forEach(function (r, i) {
-            lines.push('Row ' + (i + 1) + ' y=' + r.yTop + '..' + r.yBottom + ' h=' + r.rowH
-                + ' | ' + r.label + ' => ' + r.valueLines.join(' / '));
+            var tier = { font: r.valueFont, h: r.valueFontH, w: r.valueFontW };
+            var dotWs = r.valueLines.map(function (ln) {
+                return measureLineWidthDots(ln, tier);
+            });
+            lines.push('Row ' + (i + 1) + ' h=' + r.rowH + ' font=' + r.valueFont
+                + ' tier=' + r.fitTierIndex + ' dots=' + dotWs.join('+') + '/' + budget
+                + ' | ' + r.label + ' => ' + r.valueLines.join(' | '));
         });
         if (plan.limitations && plan.limitations.length) {
             lines.push('Limits: ' + plan.limitations.join('; '));
         }
         return lines.join('\n');
+    }
+
+    function assertLayoutFits(label, opts) {
+        var plan = buildLabelPlan(label, opts);
+        if (plan.error) {
+            return { ok: false, error: plan.error };
+        }
+        var violations = [];
+        var budget = effectiveValueWidth(plan.valueColInnerW);
+        var fieldMap = {
+            Product: fieldValue(label, { fit: 'product' }),
+            'Net Wt.': netWeightDisplay(label),
+        };
+        plan.rows.forEach(function (r) {
+            var tier = { font: r.valueFont, h: r.valueFontH, w: r.valueFontW };
+            r.valueLines.forEach(function (ln) {
+                var w = measureLineWidthDots(ln, tier);
+                if (w > budget) {
+                    violations.push(r.label + ': dots ' + w + ' > budget ' + budget + ' (“' + ln + '”)');
+                }
+            });
+            if (fieldMap[r.label] != null && !textPreserved(fieldMap[r.label], r.valueLines)) {
+                violations.push(r.label + ': CPCL lines omit text from source');
+            }
+            if (r.yBottom > plan.y1) {
+                violations.push(r.label + ': row below table bottom');
+            }
+        });
+        return { ok: violations.length === 0, violations: violations, plan: plan };
     }
 
     global.AtLabelCpcl = {
@@ -615,9 +714,11 @@
         asciiSafe: asciiSafe,
         resolvePublicOrderNumber: resolvePublicOrderNumber,
         textWidthDots: textWidthDots,
+        measureLineWidthDots: measureLineWidthDots,
         buildLabelPlan: buildLabelPlan,
         buildPreviewModel: buildPreviewModel,
         formatPlanSummary: formatPlanSummary,
+        assertLayoutFits: assertLayoutFits,
         buildCpcl: buildCpcl,
         buildTestCpcl: buildTestCpcl,
         encodeCpcl: encodeCpcl,
