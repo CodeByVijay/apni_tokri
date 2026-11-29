@@ -194,5 +194,20 @@ if ($slotSlugRow !== false && $slotSlugRow !== null && $slotSlugRow !== '') {
 }
 AppSettings::set('delivery.zone_resolution_mode', $prevMode);
 
+// Regression: base totals may say "not free-eligible" (pincode path) while the address quote
+// is authoritative; the banner must still show progress, not a plain fee card.
+$m = new ReflectionMethod(PricingService::class, 'mergeQuoteIntoTotals');
+$m->setAccessible(true);
+$merged = $m->invoke(null, [
+    'subtotal_after_discounts' => 252.0, 'delivery_fee' => 0.0, 'free_delivery_eligible' => false,
+    'delivery_discount' => 0.0, 'grand_total' => 252.0,
+], [
+    'delivery_fee' => 40.0, 'eligible_subtotal' => 252.0, 'free_delivery_threshold' => 499.0,
+    'free_delivery_eligible' => true, 'subtotal_after_discounts' => 252.0, 'grand_total' => 292.0,
+]);
+$bn = CartDeliveryBanner::fromTotals($merged);
+feeOk(($bn['state'] ?? '') === 'progress' && (int) round((float) $bn['remaining']) === 247,
+    'quote overrides stale free_delivery_eligible: progress state, remaining 247 (got ' . ($bn['state'] ?? '?') . '/' . ($bn['remaining'] ?? '?') . ')');
+
 echo ($fail === 0 ? 'ALL OK' : "FAILURES: $fail") . PHP_EOL;
 exit($fail === 0 ? 0 : 1);

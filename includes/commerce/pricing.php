@@ -233,6 +233,12 @@ final class PricingService
     private static function mergeQuoteIntoTotals(array $totals, array $quote): array
     {
         $totals['delivery_eligible_subtotal'] = round((float) ($quote['eligible_subtotal'] ?? 0), 2);
+        // The address-based quote is the source of truth. The base totals are computed from the
+        // session pincode, which is not matched when the zone is resolved by coordinates
+        // (production), leaving this flag false and hiding the free-delivery progress.
+        if (array_key_exists('free_delivery_eligible', $quote)) {
+            $totals['free_delivery_eligible'] = (bool) $quote['free_delivery_eligible'];
+        }
         $totals['delivery_fee'] = round((float) ($quote['delivery_fee'] ?? 0), 2);
         $totals['total'] = round((float) ($quote['grand_total'] ?? 0), 2);
         $totals['delivery_serviceable'] = true;
