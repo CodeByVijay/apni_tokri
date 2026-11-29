@@ -28,6 +28,18 @@ if (!Install::isSchemaReady() || AdminOrderService::findById($orderId) === null)
 
 $itemFilter = $orderItemId > 0 ? $orderItemId : null;
 $labels = AdminLabelPrintService::labelJobsForOrder($orderId, $itemFilter);
+$printQtyMap = [];
+if ($orderItemId > 0 && isset($_GET['print_qty'])) {
+    $printQtyMap[$orderItemId] = max(1, (int) $_GET['print_qty']);
+}
+foreach ($_GET as $gKey => $gVal) {
+    if (is_string($gKey) && preg_match('/^qty_(\d+)$/', $gKey, $m)) {
+        $printQtyMap[(int) $m[1]] = max(1, (int) $gVal);
+    }
+}
+if ($printQtyMap !== []) {
+    $labels = AdminLabelPrintService::relabelJobsWithCustomQuantities($labels, $printQtyMap);
+}
 if ($labels === []) {
     http_response_code(404);
     echo 'No labels.';

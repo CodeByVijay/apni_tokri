@@ -81,6 +81,48 @@ final class AdminLabelPrintService
     }
 
     /**
+     * Re-expand collapsed label jobs with admin-chosen print counts (PDF / print sheet).
+     *
+     * @param list<array<string, mixed>> $expandedFromOrder
+     * @param array<int, int> $printQtyByOrderItemId
+     * @return list<array<string, mixed>>
+     */
+    public static function relabelJobsWithCustomQuantities(array $expandedFromOrder, array $printQtyByOrderItemId): array
+    {
+        if ($printQtyByOrderItemId === []) {
+            return $expandedFromOrder;
+        }
+        $bases = [];
+        foreach ($expandedFromOrder as $lb) {
+            $id = (int) ($lb['order_item_id'] ?? 0);
+            if ($id > 0 && !isset($bases[$id])) {
+                $bases[$id] = $lb;
+            }
+        }
+        $jobs = [];
+        foreach ($bases as $id => $base) {
+            $ordered = max(1, (int) ($base['copy_total'] ?? $base['quantity'] ?? 1));
+            $qty = isset($printQtyByOrderItemId[$id])
+                ? max(1, (int) $printQtyByOrderItemId[$id])
+                : $ordered;
+            for ($copy = 1; $copy <= $qty; $copy++) {
+                $label = $base;
+                $label['copy_index'] = $copy;
+                $label['copy_total'] = $qty;
+                $label['ordered_quantity'] = $ordered;
+                $label['batch_number'] = self::batchNumber(
+                    (string) ($base['order_number'] ?? ''),
+                    $id,
+                    $copy
+                );
+                $jobs[] = $label;
+            }
+        }
+
+        return $jobs;
+    }
+
+    /**
      * @param array<string, mixed> $row
      * @return array<string, mixed>
      */

@@ -30,6 +30,8 @@ $payload = [
         ? $_POST['connection_method'] : 'ble',
     'job_status' => isset($_POST['job_status']) && is_string($_POST['job_status']) ? $_POST['job_status'] : 'submitted',
     'error_message' => isset($_POST['error_message']) && is_string($_POST['error_message']) ? $_POST['error_message'] : '',
+    'ordered_quantity' => isset($_POST['ordered_quantity']) ? (int) $_POST['ordered_quantity'] : 0,
+    'print_quantity' => isset($_POST['print_quantity']) ? (int) $_POST['print_quantity'] : 0,
 ];
 
 $result = AdminLabelPrintService::logPrintEvent($payload);

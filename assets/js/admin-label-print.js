@@ -4,6 +4,65 @@
 (function (global) {
     'use strict';
 
+    var MAX_PRINT_QTY = 999;
+
+    function parsePrintQty(raw) {
+        var n = parseInt(String(raw), 10);
+        if (!isFinite(n) || n < 1) {
+            return null;
+        }
+        return Math.min(MAX_PRINT_QTY, n);
+    }
+
+    function collapseLabelsToBases(labels) {
+        var seen = {};
+        var bases = [];
+        labels.forEach(function (lb) {
+            var itemId = parseInt(lb.order_item_id, 10);
+            if (!itemId || seen[itemId]) {
+                return;
+            }
+            seen[itemId] = true;
+            var ordered = parseInt(lb.copy_total, 10) || parseInt(lb.quantity, 10) || 1;
+            if (ordered < 1) {
+                ordered = 1;
+            }
+            var base = Object.assign({}, lb);
+            base.ordered_quantity = ordered;
+            bases.push(base);
+        });
+        return bases;
+    }
+
+    function batchNumberForLabel(orderNumber, orderItemId, copyIndex) {
+        var safe = String(orderNumber || '').replace(/[^A-Za-z0-9\-]/g, '');
+        return 'VT-' + safe + '-' + orderItemId + '-' + copyIndex;
+    }
+
+    function expandBasesWithQuantities(bases, qtyByItem, materializeFn) {
+        var out = [];
+        bases.forEach(function (base) {
+            var itemId = parseInt(base.order_item_id, 10);
+            var ordered = parseInt(base.ordered_quantity, 10) || 1;
+            var q = qtyByItem[itemId];
+            if (q == null) {
+                q = ordered;
+            }
+            var qty = parsePrintQty(q) || 1;
+            var c;
+            for (c = 1; c <= qty; c++) {
+                var lb = materializeFn ? materializeFn(Object.assign({}, base)) : Object.assign({}, base);
+                lb.copy_index = c;
+                lb.copy_total = qty;
+                lb.ordered_quantity = ordered;
+                lb.print_quantity = qty;
+                lb.batch_number = batchNumberForLabel(lb.order_number, itemId, c);
+                out.push(lb);
+            }
+        });
+        return out;
+    }
+
     function initAdminLabelPrint() {
     var root = document.getElementById('at-label-print-root');
     if (!root) {
@@ -52,10 +111,22 @@
         printStatus: root.querySelector('[data-at-label-print-status]'),
         queue: root.querySelector('[data-at-label-queue]'),
         queueSummary: root.querySelector('[data-at-label-queue-summary]'),
+        qtySingle: root.querySelector('[data-at-label-qty-single]'),
+        qtyMulti: root.querySelector('[data-at-label-qty-multi]'),
+        qtyProductName: root.querySelector('[data-at-label-qty-product-name]'),
+        qtyInput: root.querySelector('[data-at-label-qty-input]'),
+        qtyDec: root.querySelector('[data-at-label-qty-dec]'),
+        qtyInc: root.querySelector('[data-at-label-qty-inc]'),
+        qtySummary: root.querySelector('[data-at-label-qty-summary]'),
     };
 
     var useByManuallyEdited = false;
     var USE_BY_OFFSET_DAYS = 2;
+    /** @type {Array<object>} one template label per order line */
+    var labelBases = [];
+    /** @type {Record<number, number>} order_item_id → labels to print */
+    var printQtyByItem = {};
+    var activeQtyItemId = null;
 
     function resolveBleApi() {
         if (global.AtLabelPrintSession && typeof global.AtLabelPrintSession.resolveApi === 'function') {
@@ -211,6 +282,8 @@
         document.body.classList.remove('at-label-print-open');
         resetModalFormState();
         currentLabels = [];
+        labelBases = [];
+        printQtyByItem = {};
         currentItemFilter = null;
         queue.setJobs([]);
     }
@@ -281,10 +354,115 @@
         });
     }
 
-    function labelsForPrint() {
-        return currentLabels.map(function (lb) {
-            return materializeLabel(lb);
+    function getPrintQty(orderItemId) {
+        var id = parseInt(orderItemId, 10);
+        var q = printQtyByItem[id];
+        if (q == null) {
+            var base = labelBases.find(function (b) { return b.order_item_id === id; });
+            q = base ? base.ordered_quantity : 1;
+        }
+        return parsePrintQty(q) || 1;
+    }
+
+    function setPrintQty(orderItemId, qty, silent) {
+        var id = parseInt(orderItemId, 10);
+        var parsed = parsePrintQty(qty);
+        if (!parsed || !id) {
+            return false;
+        }
+        printQtyByItem[id] = parsed;
+        if (!silent) {
+            renderQuantityUi();
+            refreshPreviewAndQueue();
+        }
+        return true;
+    }
+
+    function initPrintQuantitiesFromBases(bases) {
+        printQtyByItem = {};
+        bases.forEach(function (b) {
+            var id = parseInt(b.order_item_id, 10);
+            var ordered = parseInt(b.ordered_quantity, 10) || 1;
+            printQtyByItem[id] = ordered;
         });
+    }
+
+    function labelsForPrint() {
+        return expandBasesWithQuantities(labelBases, printQtyByItem, materializeLabel);
+    }
+
+    function totalPrintLabelCount() {
+        return labelsForPrint().length;
+    }
+
+    function formatProductTitle(base) {
+        var name = String(base.product_name || '').trim();
+        var variant = String(base.variant_name || '').trim();
+        if (variant && variant !== name) {
+            return name + ' — ' + variant;
+        }
+        return name || 'Product';
+    }
+
+    function renderQuantityUi() {
+        var multi = labelBases.length > 1;
+        if (els.qtySingle) {
+            els.qtySingle.hidden = multi;
+        }
+        if (els.qtyMulti) {
+            els.qtyMulti.hidden = !multi;
+        }
+        if (els.queueSummary) {
+            els.queueSummary.hidden = multi;
+        }
+        if (!multi && labelBases.length === 1) {
+            var base = labelBases[0];
+            var itemId = parseInt(base.order_item_id, 10);
+            activeQtyItemId = itemId;
+            var ordered = parseInt(base.ordered_quantity, 10) || 1;
+            var printing = getPrintQty(itemId);
+            if (els.qtyProductName) {
+                els.qtyProductName.textContent = formatProductTitle(base);
+            }
+            if (els.qtyInput) {
+                els.qtyInput.value = String(printing);
+            }
+            if (els.qtySummary) {
+                els.qtySummary.textContent = 'Ordered: ' + ordered
+                    + ' | Printing: ' + printing + ' label' + (printing === 1 ? '' : 's');
+            }
+            if (els.queueSummary) {
+                els.queueSummary.textContent = printing + ' label' + (printing === 1 ? '' : 's');
+            }
+            return;
+        }
+        if (multi && els.qtyMulti) {
+            els.qtyMulti.innerHTML = '';
+            labelBases.forEach(function (base) {
+                var itemId = parseInt(base.order_item_id, 10);
+                var ordered = parseInt(base.ordered_quantity, 10) || 1;
+                var printing = getPrintQty(itemId);
+                var row = document.createElement('div');
+                row.className = 'at-label-print__qty-row';
+                row.setAttribute('data-order-item-id', String(itemId));
+                row.innerHTML = '<p class="at-label-print__qty-row-name text-sm">'
+                    + escapeHtml(formatProductTitle(base)) + '</p>'
+                    + '<p class="text-xs at-muted at-label-print__qty-row-ordered">Ordered: '
+                    + escapeHtml(String(ordered)) + '</p>'
+                    + '<div class="at-label-print__qty-stepper">'
+                    + '<button type="button" class="at-label-print__qty-btn" data-at-label-qty-row-dec aria-label="Decrease">−</button>'
+                    + '<input type="number" class="at-input at-label-print__qty-input" data-at-label-qty-row-input'
+                    + ' min="1" step="1" inputmode="numeric" pattern="[0-9]*" value="' + printing + '">'
+                    + '<button type="button" class="at-label-print__qty-btn" data-at-label-qty-row-inc aria-label="Increase">+</button>'
+                    + '</div>'
+                    + '<p class="text-xs at-muted">Printing: ' + printing + ' label' + (printing === 1 ? '' : 's') + '</p>';
+                els.qtyMulti.appendChild(row);
+            });
+            if (els.queueSummary) {
+                var total = totalPrintLabelCount();
+                els.queueSummary.textContent = 'Printing ' + total + ' label' + (total === 1 ? '' : 's') + ' total';
+            }
+        }
     }
 
     function resetModalFormState() {
@@ -295,6 +473,9 @@
             els.dateHint.textContent = '';
         }
         setPrintStatus('', false);
+        printQtyByItem = {};
+        labelBases = [];
+        activeQtyItemId = null;
     }
 
     function setPrintStatus(msg, isError) {
@@ -358,12 +539,13 @@
     }
 
     function refreshPreviewAndQueue() {
-        if (!currentLabels.length) return;
+        if (!labelBases.length) return;
         var merged = labelsForPrint();
         queue.setJobs(merged.map(function (lb, i) {
             return { id: 'l-' + i, label: lb };
         }));
-        renderPreview(merged[0]);
+        renderPreview(merged[0] || materializeLabel(labelBases[0]));
+        renderQuantityUi();
         updateActionButtons();
     }
 
@@ -456,8 +638,9 @@
 
     function renderQueue(snapshot) {
         snapshot = snapshot || { jobs: [], total: 0, activeIndex: -1 };
-        if (els.queueSummary) {
-            els.queueSummary.textContent = snapshot.total + ' label' + (snapshot.total === 1 ? '' : 's');
+        if (els.queueSummary && labelBases.length > 1) {
+            els.queueSummary.textContent = 'Printing ' + snapshot.total + ' label'
+                + (snapshot.total === 1 ? '' : 's') + ' total';
         }
         if (!els.queue) return;
         els.queue.innerHTML = '';
@@ -490,12 +673,12 @@
     function updateActionButtons() {
         var api = resolveBleApi();
         var ble = api && api.getState();
-        var canBle = ble && ble.hasCharacteristic && currentLabels.length > 0;
+        var canBle = ble && ble.hasCharacteristic && labelBases.length > 0 && totalPrintLabelCount() > 0;
         var phase = ble ? ble.connectionState : 'disconnected';
         var planOpts = getLabelPlanOptions();
         var planBlocked = false;
-        if (planOpts.showOrderNumber && currentLabels.length && global.AtLabelCpcl) {
-            var chk = global.AtLabelCpcl.resolvePublicOrderNumber(materializeLabel(currentLabels[0]));
+        if (planOpts.showOrderNumber && labelBases.length && global.AtLabelCpcl) {
+            var chk = global.AtLabelCpcl.resolvePublicOrderNumber(materializeLabel(labelBases[0]));
             planBlocked = !chk.ok;
         }
         var datesOk = validateSessionDates().ok;
@@ -504,8 +687,8 @@
             dialog.classList.toggle('is-printing', printing);
         }
         if (els.start) {
-            els.start.disabled = printBusy || !canBle || printing || currentLabels.length === 0
-                || planBlocked || !datesOk;
+            els.start.disabled = printBusy || !canBle || printing || labelBases.length === 0
+                || totalPrintLabelCount() === 0 || planBlocked || !datesOk;
             els.start.classList.toggle('is-busy', printing);
             els.start.setAttribute('aria-busy', printing ? 'true' : 'false');
             els.start.textContent = printing ? 'Printing…' : 'Print label';
@@ -565,7 +748,13 @@
         body.set('order_id', String(lb.order_id || config.orderId));
         body.set('order_item_id', String(lb.order_item_id || 0));
         body.set('label_copy_index', String(lb.copy_index || 1));
-        body.set('labels_in_job', String(currentLabels.length));
+        body.set('labels_in_job', String(totalPrintLabelCount()));
+        if (lb.ordered_quantity != null) {
+            body.set('ordered_quantity', String(lb.ordered_quantity));
+        }
+        if (lb.print_quantity != null) {
+            body.set('print_quantity', String(lb.print_quantity));
+        }
         if (lb.product_id) body.set('product_id', String(lb.product_id));
         if (lb.variant_id) body.set('variant_id', String(lb.variant_id));
         body.set('job_status', status);
@@ -589,11 +778,14 @@
         fetchLabels(orderItemId)
             .then(function (labels) {
                 resetModalFormState();
-                currentLabels = labels;
-                if (!labels.length) {
+                labelBases = collapseLabelsToBases(labels);
+                currentLabels = labelBases;
+                if (!labelBases.length) {
                     throw new Error('No labels to print.');
                 }
-                syncDateFieldsFromLabel(labels[0]);
+                initPrintQuantitiesFromBases(labelBases);
+                syncDateFieldsFromLabel(labelBases[0]);
+                renderQuantityUi();
                 openModal();
                 trySilentPrinterReconnect();
             })
@@ -802,6 +994,9 @@
     function onSendQueue() {
         var api = resolveBleApi();
         if (queue.isRunning() || !window.AtLabelCpcl || !api) return;
+        if (!validateAllPrintQuantities()) {
+            return;
+        }
         var dateCheck = validateSessionDates();
         if (!dateCheck.ok) {
             showDateHint(dateCheck.message, true);
@@ -852,8 +1047,78 @@
         var dates = readSessionDates();
         if (dates.packed) url += '&packed_on=' + encodeURIComponent(dates.packed);
         if (dates.useBy) url += '&use_by=' + encodeURIComponent(dates.useBy);
+        if (labelBases.length === 1) {
+            url += '&print_qty=' + encodeURIComponent(String(getPrintQty(labelBases[0].order_item_id)));
+        } else {
+            labelBases.forEach(function (base) {
+                var id = parseInt(base.order_item_id, 10);
+                url += '&qty_' + id + '=' + encodeURIComponent(String(getPrintQty(id)));
+            });
+        }
         window.open(url, '_blank', 'noopener');
     }
+
+    function validateAllPrintQuantities() {
+        var ok = true;
+        labelBases.forEach(function (base) {
+            var id = parseInt(base.order_item_id, 10);
+            var q = getPrintQty(id);
+            if (q < 1) {
+                ok = false;
+            }
+        });
+        if (!ok) {
+            setPrintStatus('Print quantity must be at least 1.', true);
+        }
+        return ok;
+    }
+
+    function onQtyInputChange() {
+        if (!activeQtyItemId || !els.qtyInput) return;
+        var parsed = parsePrintQty(els.qtyInput.value);
+        if (!parsed) {
+            els.qtyInput.value = String(getPrintQty(activeQtyItemId));
+            setPrintStatus('Enter a whole number ≥ 1.', true);
+            return;
+        }
+        setPrintQty(activeQtyItemId, parsed);
+        setPrintStatus('', false);
+    }
+
+    function onQtyStep(delta) {
+        if (!activeQtyItemId) return;
+        var next = getPrintQty(activeQtyItemId) + delta;
+        if (next < 1) next = 1;
+        setPrintQty(activeQtyItemId, next);
+    }
+
+    root.addEventListener('click', function (ev) {
+        var dec = ev.target.closest('[data-at-label-qty-row-dec]');
+        var inc = ev.target.closest('[data-at-label-qty-row-inc]');
+        if (!dec && !inc) return;
+        var row = ev.target.closest('.at-label-print__qty-row');
+        if (!row) return;
+        var itemId = parseInt(row.getAttribute('data-order-item-id'), 10);
+        if (!itemId) return;
+        var next = getPrintQty(itemId) + (inc ? 1 : -1);
+        if (next < 1) next = 1;
+        setPrintQty(itemId, next);
+    });
+    root.addEventListener('change', function (ev) {
+        var input = ev.target.closest('[data-at-label-qty-row-input]');
+        if (!input) return;
+        var row = input.closest('.at-label-print__qty-row');
+        if (!row) return;
+        var itemId = parseInt(row.getAttribute('data-order-item-id'), 10);
+        var parsed = parsePrintQty(input.value);
+        if (!parsed) {
+            input.value = String(getPrintQty(itemId));
+            setPrintStatus('Enter a whole number ≥ 1.', true);
+            return;
+        }
+        setPrintQty(itemId, parsed);
+        setPrintStatus('', false);
+    });
 
     document.querySelectorAll('[data-at-label-print-item]').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -936,8 +1201,14 @@
         els.dpi.addEventListener('change', function () {
             var api = resolveBleApi();
             if (api && api.saveDpi) api.saveDpi(getDpi());
-            if (currentLabels.length) renderPreview(currentLabels[0]);
+            if (labelBases.length) refreshPreviewAndQueue();
         });
+    }
+    if (els.qtyDec) els.qtyDec.addEventListener('click', function () { onQtyStep(-1); });
+    if (els.qtyInc) els.qtyInc.addEventListener('click', function () { onQtyStep(1); });
+    if (els.qtyInput) {
+        els.qtyInput.addEventListener('change', onQtyInputChange);
+        els.qtyInput.addEventListener('blur', onQtyInputChange);
     }
     if (els.showOrderNumber) {
         els.showOrderNumber.addEventListener('change', function () {
@@ -953,5 +1224,12 @@
     renderBleTrace();
     }
 
-    global.AtLabelPrintUi = { init: initAdminLabelPrint };
+    global.AtLabelPrintUi = {
+        init: initAdminLabelPrint,
+        test: {
+            parsePrintQty: parsePrintQty,
+            collapseLabelsToBases: collapseLabelsToBases,
+            expandBasesWithQuantities: expandBasesWithQuantities,
+        },
+    };
 })(typeof window !== 'undefined' ? window : this);

@@ -68,7 +68,18 @@ if ($orderId <= 0) {
 
                 <div class="at-label-print__quantity at-label-print__card-surface" aria-live="polite">
                     <span class="at-label-print__quantity-label text-xs at-muted">Print quantity</span>
-                    <p class="at-label-print__quantity-value text-sm" data-at-label-queue-summary>0 labels</p>
+                    <div class="at-label-print__qty-single" data-at-label-qty-single hidden>
+                        <p class="at-label-print__qty-product text-sm" data-at-label-qty-product-name></p>
+                        <div class="at-label-print__qty-stepper">
+                            <button type="button" class="at-label-print__qty-btn" data-at-label-qty-dec aria-label="Decrease print quantity">−</button>
+                            <input type="number" class="at-input at-label-print__qty-input" data-at-label-qty-input
+                                   min="1" step="1" inputmode="numeric" pattern="[0-9]*" aria-label="Print quantity">
+                            <button type="button" class="at-label-print__qty-btn" data-at-label-qty-inc aria-label="Increase print quantity">+</button>
+                        </div>
+                        <p class="at-label-print__qty-summary text-xs at-muted" data-at-label-qty-summary></p>
+                    </div>
+                    <div class="at-label-print__qty-multi" data-at-label-qty-multi hidden></div>
+                    <p class="at-label-print__quantity-value text-sm" data-at-label-queue-summary hidden>0 labels</p>
                 </div>
             </div>
 

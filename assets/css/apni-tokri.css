@@ -11781,6 +11781,37 @@ body.at-label-print-open { overflow: hidden; }
   text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600;
 }
 .at-label-print__quantity-value { margin: 0; font-weight: 700; color: var(--at-label-brand); }
+.at-label-print__qty-product { margin: 0 0 0.5rem; font-weight: 600; color: #1a2e1f; }
+.at-label-print__qty-summary { margin: 0.5rem 0 0; }
+.at-label-print__qty-stepper {
+  display: flex; align-items: stretch; gap: 0.45rem; width: 100%; max-width: 16rem;
+}
+.at-label-print__qty-btn {
+  flex: 0 0 2.75rem; min-height: 2.75rem; width: 2.75rem;
+  border: 1px solid rgba(20, 83, 45, 0.28); border-radius: var(--at-radius, 0.5rem);
+  background: #fff; color: var(--at-label-brand, #14532d);
+  font-size: 1.25rem; font-weight: 700; line-height: 1; cursor: pointer;
+  display: grid; place-items: center; padding: 0;
+}
+.at-label-print__qty-btn:hover:not(:disabled) { background: var(--at-green-50, #e8f3ec); }
+.at-label-print__qty-input {
+  flex: 1 1 auto; min-width: 0; text-align: center; font-weight: 700; min-height: 2.75rem;
+  -moz-appearance: textfield;
+}
+.at-label-print__qty-input::-webkit-outer-spin-button,
+.at-label-print__qty-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.at-label-print__qty-multi { display: flex; flex-direction: column; gap: 0.85rem; }
+.at-label-print__qty-row {
+  padding: 0.65rem 0; border-bottom: 1px solid rgba(20, 83, 45, 0.1);
+}
+.at-label-print__qty-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.at-label-print__qty-row-name { margin: 0 0 0.15rem; font-weight: 600; }
+.at-label-print__qty-row .at-label-print__qty-stepper { max-width: 100%; margin-top: 0.35rem; }
+@media (max-width: 767px) {
+  .at-label-print__qty-stepper { max-width: none; }
+  .at-label-print__qty-btn { flex: 0 0 3rem; min-height: 3rem; width: 3rem; }
+  .at-label-print__qty-input { min-height: 3rem; font-size: 1rem; }
+}
 .at-label-print__preview-panel {
   padding: 0.85rem 1rem 1rem; display: flex; flex-direction: column; gap: 0.65rem;
   min-width: 0; max-width: 100%; box-sizing: border-box; overflow: hidden;
