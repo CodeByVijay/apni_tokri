@@ -272,6 +272,14 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
             <div class="at-alert at-alert--error" role="alert"><?= at_icon('info', 'w-5 h-5 flex-shrink-0') ?><span><?= Security::escape($error) ?></span></div>
         <?php endif; ?>
         <?php
+        if (DemoCart::items() !== []) {
+            // Free-delivery progress: same component as the cart, kept above the fold on every screen size.
+            $deliveryBanner = CartDeliveryBanner::fromTotals($totals);
+            $deliveryProgressCompact = false;
+            $deliveryProgressCheckout = true;
+            require APNI_TOKRI_ROOT . '/includes/partials/cart-delivery-progress.php';
+            $deliveryProgressCheckout = false;
+        }
         $checkoutCoverageShow = $loggedIn && $addresses !== []
             && !empty($totals['delivery_quote_accurate'])
             && empty($totals['delivery_serviceable']);
@@ -634,7 +642,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
                     <span class="at-checkout-coupon__chev" aria-hidden="true"><?= at_icon('chevron-down', 'w-4 h-4') ?></span>
                 </summary>
                 <div class="at-checkout-coupon__body">
-                    <div data-at-offers-wrap>
+                    <div data-at-offers-wrap data-offers-ctx="checkout">
                         <?php
                         try {
                             $offers = CouponOfferService::forCurrentCart($totals);
@@ -651,7 +659,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
         </div>
         <?php
         $suppressSummaryMinOrder = true;
-        $showDeliveryProgressInSummary = DemoCart::items() !== [];
+        $showDeliveryProgressInSummary = false;
         require APNI_TOKRI_ROOT . '/includes/partials/cart-summary.php';
         ?>
         <p class="text-xs at-muted flex gap-2"><?= at_icon('shield', 'w-4 h-4 flex-shrink-0') ?>Delivery charge depends on your address and eligible items.</p>

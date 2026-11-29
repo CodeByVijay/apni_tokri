@@ -12,6 +12,7 @@ declare(strict_types=1);
  */
 $deliveryBanner = $deliveryBanner ?? CartDeliveryBanner::fromTotals($totals ?? DemoCart::totals());
 $deliveryProgressCompact = !empty($deliveryProgressCompact);
+$deliveryProgressNoCta = !empty($deliveryProgressCheckout);
 $bannerTone = (string) ($deliveryBanner['tone'] ?? 'muted');
 $bannerState = (string) ($deliveryBanner['state'] ?? 'neutral');
 $isExpansion = $bannerTone === 'expansion';
@@ -25,14 +26,14 @@ $wrapClass = $isExpansion
     : 'at-dlvp' . ($deliveryProgressCompact ? ' at-dlvp--compact' : '');
 $ctaClass = 'at-btn at-btn--secondary at-btn--sm at-focusable at-dlvp__cta';
 ?>
-<div class="<?= $wrapClass ?>" data-cart-delivery-banner data-delivery-banner-tone="<?= Security::escape($bannerTone) ?>" data-delivery-banner-state="<?= Security::escape($bannerState) ?>"<?= $isUnlocked ? ' data-delivery-unlocked="1"' : '' ?>>
+<div class="<?= $wrapClass ?>" data-cart-delivery-banner data-delivery-banner-tone="<?= Security::escape($bannerTone) ?>" data-delivery-banner-state="<?= Security::escape($bannerState) ?>"<?= $isUnlocked ? ' data-delivery-unlocked="1"' : '' ?><?= $deliveryProgressNoCta ? ' data-no-cta="1"' : '' ?>>
 <?php if ($isExpansion): ?>
     <div class="<?= $deliveryProgressCompact ? 'at-checkout-delivery-progress__inner' : 'at-card__body !py-4' ?>">
         <?php if (!empty($deliveryBanner['heading'])): ?>
             <p class="at-delivery-coverage__heading" data-cart-delivery-banner-heading><?= Security::escape((string) $deliveryBanner['heading']) ?></p>
         <?php endif; ?>
         <p class="at-delivery-coverage__text" data-cart-delivery-banner-text><?= Security::escape((string) $deliveryBanner['message']) ?></p>
-        <?php if (!$deliveryProgressCompact && !empty($deliveryBanner['cta_href'])): ?>
+        <?php if (!$deliveryProgressCompact && !$deliveryProgressNoCta && !empty($deliveryBanner['cta_href'])): ?>
             <a href="<?= Security::escape((string) $deliveryBanner['cta_href']) ?>" class="<?= $ctaClass ?> mt-2" data-cart-delivery-banner-cta><?= Security::escape((string) ($deliveryBanner['cta_label'] ?? 'Change address')) ?></a>
         <?php endif; ?>
     </div>
@@ -60,7 +61,7 @@ $ctaClass = 'at-btn at-btn--secondary at-btn--sm at-focusable at-dlvp__cta';
             </div>
         <?php endif; ?>
     <?php endif; ?>
-    <?php if (!$deliveryProgressCompact && !empty($deliveryBanner['cta_href'])): ?>
+    <?php if (!$deliveryProgressCompact && !$deliveryProgressNoCta && !empty($deliveryBanner['cta_href'])): ?>
         <a href="<?= Security::escape((string) $deliveryBanner['cta_href']) ?>" class="<?= $ctaClass ?>" data-cart-delivery-banner-cta><?= Security::escape((string) ($deliveryBanner['cta_label'] ?? 'Select delivery address')) ?></a>
     <?php endif; ?>
 <?php endif; ?>

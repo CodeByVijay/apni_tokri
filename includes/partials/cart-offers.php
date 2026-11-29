@@ -13,18 +13,14 @@ if ($offers === []) {
 
     return;
 }
-$preview = array_values(array_filter($offers, static function (array $o): bool {
-    return !empty($o['preview']);
-}));
-if ($preview === []) {
-    $preview = array_slice($offers, 0, 1);
-}
-$eligibleCount = count(array_filter($offers, static function (array $o): bool {
+// Directly shown: only offers usable on this cart (applied first, then highest real saving).
+// CouponOfferService already ranks them; the rest live in the "View all offers" modal.
+$eligibleOffers = array_values(array_filter($offers, static function (array $o): bool {
     return !empty($o['eligible']);
 }));
-$moreBeyondPreview = count($offers) > count($preview);
-$moreOnNarrowOnly = !$moreBeyondPreview && count($preview) > CouponOfferService::MAX_PREVIEW_MOBILE;
-$hasMore = $moreBeyondPreview || $moreOnNarrowOnly;
+$preview = array_slice($eligibleOffers, 0, 3);
+$eligibleCount = count($eligibleOffers);
+$hasMore = count($offers) > 1;
 
 $card = static function (array $o, bool $compact, int $idx = 0): string {
     $applied = !empty($o['applied']);
@@ -85,23 +81,31 @@ $card = static function (array $o, bool $compact, int $idx = 0): string {
 ?>
 <section id="at-offers" class="at-vo" data-at-offers aria-labelledby="at-offers-title">
     <div class="at-vo__head">
-        <h2 id="at-offers-title" class="at-vo__title"><span class="at-vo__title-icon" aria-hidden="true"><?= at_icon('tag', 'w-4 h-4') ?></span>Available offers<?php if ($eligibleCount > 0): ?> <span class="at-vo__count"><?= (int) $eligibleCount ?> for you</span><?php endif; ?></h2>
+        <h2 id="at-offers-title" class="at-vo__title"><span class="at-vo__title-icon" aria-hidden="true"><?= at_icon('tag', 'w-4 h-4') ?></span>Available offers<?php if ($eligibleCount > 0): ?> <span class="at-vo__count"><?= (int) $eligibleCount ?> <?= $eligibleCount === 1 ? 'offer' : 'offers' ?> for you</span><?php endif; ?></h2>
         <?php if ($hasMore): ?>
-            <button type="button" class="at-vo__all at-focusable<?= $moreOnNarrowOnly ? ' at-vo__all--narrow' : '' ?>" data-at-offers-open aria-haspopup="dialog" aria-controls="at-offers-sheet">View all (<?= count($offers) ?>)</button>
+            <button type="button" class="at-vo__all at-focusable" data-at-offers-open aria-haspopup="dialog" aria-controls="at-offers-sheet">View all offers (<?= count($offers) ?>)</button>
         <?php endif; ?>
     </div>
+    <?php if ($preview === []): ?>
+        <div class="at-vo__empty"><span class="at-vo__empty-icon" aria-hidden="true"><?= at_icon('tag', 'w-5 h-5') ?></span><div><p class="at-vo__empty-title">No offers apply to this cart yet</p><p class="at-vo__empty-sub">Open all offers to see what you can unlock by adding more items.</p></div></div>
+    <?php else: ?>
     <div class="at-vo__grid" role="list" style="--vo-cols-2:<?= min(2, count($preview)) ?>;--vo-cols-3:<?= min(3, count($preview)) ?>">
         <?php foreach ($preview as $i => $o): ?>
-            <div role="listitem" class="at-vo__cell<?= $i >= CouponOfferService::MAX_PREVIEW_MOBILE ? ' at-vo__cell--wide' : '' ?>"><?= $card($o, false, $i) ?></div>
+            <div role="listitem" class="at-vo__cell"><?= $card($o, false, $i) ?></div>
         <?php endforeach; ?>
     </div>
+    <?php endif; ?>
     <?php if ($hasMore): ?>
         <div id="at-offers-sheet" class="at-modal-backdrop at-offers-sheet" data-at-offers-sheet role="dialog" aria-modal="true" aria-labelledby="at-offers-sheet-title" aria-hidden="true">
-            <div class="at-modal">
-                <div class="at-modal__header">
-                    <h3 id="at-offers-sheet-title" class="at-modal__title">All offers</h3>
+            <div class="at-modal at-offers-modal">
+                <div class="at-modal__header at-offers-modal__header">
+                    <div class="min-w-0">
+                        <h3 id="at-offers-sheet-title" class="at-modal__title">Available offers</h3>
+                        <p class="at-offers-modal__sub">Choose an offer and save more on your order.</p>
+                    </div>
                     <button type="button" class="at-close at-focusable" data-at-offers-close aria-label="Close offers">×</button>
                 </div>
+                <p class="at-offers-modal__feedback hidden" data-at-offers-sheet-feedback role="alert"></p>
                 <div class="at-modal__body at-offers-sheet__list">
                     <?php foreach ($offers as $o): ?>
                         <?= $card($o, true) ?>

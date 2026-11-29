@@ -145,10 +145,11 @@ final class CartDeliveryBanner
             return self::withCta(self::neutral(self::MSG_SELECT_ADDRESS), self::CTA_LABEL);
         }
         $remaining = max(0.0, $threshold - $current);
+        // Never claim FREE delivery before an address-based quote confirms it.
         $banner = self::progressBanner(
-            $remaining > 0 ? self::remainingMessage($remaining, $threshold) : self::MSG_UNLOCKED,
-            $remaining > 0 ? 'progress' : 'success',
-            $remaining > 0 ? ($remaining <= $threshold * self::ALMOST_RATIO ? 'almost' : 'progress') : 'unlocked',
+            $remaining > 0 ? self::remainingMessage($remaining, $threshold) : 'Great news — your cart qualifies for free delivery. Choose your address to confirm.',
+            'progress',
+            $remaining > 0 && $remaining <= $threshold * self::ALMOST_RATIO ? 'almost' : 'progress',
             $threshold,
             $current,
             $remaining,

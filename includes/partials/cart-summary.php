@@ -86,12 +86,5 @@ $showDeliveryProgressInSummary = !empty($showDeliveryProgressInSummary);
                 </div>
             <?php endif; ?>
         <?php endif; ?>
-        <?php if (!$showDeliveryProgressInSummary && $summaryQuoteReady && !empty($totals['free_delivery_eligible']) && (float) ($totals['amount_to_free_delivery'] ?? 0) > 0): ?>
-            <p data-cart-free-delivery class="text-xs mt-3 px-3 py-2 rounded-lg bg-[var(--at-yellow-100)] text-[var(--at-yellow-ink)] font-semibold">
-                Add <?= Security::escape(catalogue_format_price((float) $totals['amount_to_free_delivery'])) ?> more for free delivery.
-            </p>
-        <?php else: ?>
-            <p data-cart-free-delivery class="text-xs mt-3 px-3 py-2 rounded-lg bg-[var(--at-yellow-100)] text-[var(--at-yellow-ink)] font-semibold hidden"></p>
-        <?php endif; ?>
     </div>
 </div>

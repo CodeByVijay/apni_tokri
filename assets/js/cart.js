@@ -120,6 +120,11 @@
   }
 
   function showCouponFeedback(message, isError) {
+    var $sheetFb = $('[data-at-offers-sheet].is-open [data-at-offers-sheet-feedback]');
+    if ($sheetFb.length) {
+      $sheetFb.toggleClass('hidden', !message).text(message || '');
+      return;
+    }
     var $fb = $('[data-at-coupon-feedback]');
     if (!$fb.length) return;
     if (!message) {
@@ -249,6 +254,11 @@
    * and returned with every cart/coupon/address/quote response, so the client never recalculates it.
    * The new markup replaces the old node; the bar animates from its previous width.
    */
+  /** Soft loading state while a cart / coupon / quote request is in flight; the replaced node clears it. */
+  function setDeliveryBannerLoading(loading) {
+    $('[data-cart-delivery-banner]').toggleClass('is-loading', !!loading).attr('aria-busy', loading ? 'true' : null);
+  }
+
   function refreshDeliveryBanner(data) {
     if (!data) return;
     $('[data-cart-delivery-banner]').each(function () {
@@ -258,7 +268,13 @@
       if (typeof html !== 'string' || html === '') return;
       var prevW = $old.find('[data-cart-delivery-progress-bar]')[0];
       var from = prevW ? prevW.style.width : null;
-      var $new = $($.parseHTML($.trim(html)));
+      var $new = $($.parseHTML($.trim(html))).filter('[data-cart-delivery-banner]').first();
+      if (!$new.length) return;
+      if ($old.attr('data-no-cta')) {
+        // Checkout: the address block lives on the page, and coverage has its own banner.
+        $new.attr('data-no-cta', '1').find('[data-cart-delivery-banner-cta]').remove();
+        if ($new.attr('data-delivery-banner-tone') === 'expansion') $new.addClass('hidden');
+      }
       $old.replaceWith($new);
       var bar = $new.find('[data-cart-delivery-progress-bar]')[0];
       var truck = $new.find('.at-dlvp__truck')[0];
@@ -555,6 +571,7 @@
   function postCartLine(action, lineKey, extra, $row, prevQty) {
     if (qtyBusy) return;
     qtyBusy = true;
+    setDeliveryBannerLoading(true);
     var seq = ++cartMutationSeq;
     var $qty = $row.find('.js-cart-qty');
     $qty.prop('disabled', true);
@@ -603,16 +620,22 @@
       toast(parseAjaxError(xhr, 'Update failed'), 'error');
     }).always(function () {
       qtyBusy = false;
+      setDeliveryBannerLoading(false);
       $qty.prop('disabled', false);
       $row.find('[data-qty-step], .js-cart-remove').prop('disabled', false);
     });
   }
 
   function setOffersBusy(busy) {
-    $('[data-at-offers] [data-at-offer-apply], [data-at-offers] [data-at-offer-remove]')
+    $('[data-at-offer-apply], [data-at-offer-remove]')
       .prop('disabled', busy)
       .attr('aria-busy', busy ? 'true' : null);
     $('[data-at-offers]').toggleClass('is-busy', busy);
+    if (!busy) {
+      $('[data-at-offer-apply].is-loading').each(function () {
+        $(this).removeClass('is-loading').text($(this).data('label') || 'Apply');
+      });
+    }
   }
 
   /** Swap the server-rendered offers block without a reload; keep scroll position. */
@@ -633,6 +656,7 @@
   function postCoupon(payload, done) {
     if (couponBusy) return;
     couponBusy = true;
+    setDeliveryBannerLoading(true);
     var seq = ++cartMutationSeq;
     var $btn = $('[data-at-coupon-apply]');
     var prevLabel = $btn.text();
@@ -692,6 +716,7 @@
       if (typeof done === 'function') done(new Error(errMsg));
     }).always(function () {
       couponBusy = false;
+      setDeliveryBannerLoading(false);
       $btn.prop('disabled', false).removeAttr('aria-busy').text(prevLabel);
       setOffersBusy(false);
     });
@@ -770,7 +795,8 @@
       $('body').addClass('overflow-hidden');
       $s.find('[data-at-offers-close]').trigger('focus');
     }
-    function closeSheet() {
+    function closeSheet(force) {
+      if (couponBusy && force !== true) return; // never dismiss while a coupon request is running
       $('[data-at-offers-sheet]').removeClass('is-open').attr('aria-hidden', 'true');
       $('body').removeClass('overflow-hidden');
       if (lastFocus && lastFocus.focus) lastFocus.focus();
@@ -783,9 +809,11 @@
     $(document).on('keydown', function (e) {
       if (e.key === 'Escape' && $('[data-at-offers-sheet].is-open').length) closeSheet();
     });
-    // Applying from inside the sheet closes it once the request is made.
-    $(document).on('click', '[data-at-offers-sheet] [data-at-offer-apply], [data-at-offers-sheet] [data-at-offer-remove]', function () {
-      closeSheet();
+    // Applying from the sheet keeps it open with a loading state; success re-renders the offers (closing it).
+    $(document).on('click', '[data-at-offers-sheet] [data-at-offer-apply]', function () {
+      var $b = $(this);
+      $b.data('label', $b.text()).addClass('is-loading').text('Applying…');
+      $('[data-at-offers-sheet-feedback]').addClass('hidden').text('');
     });
 
     $('[data-at-coupon-remove]').on('click', function () {
@@ -858,6 +886,7 @@
 
       function setQuoteLoading(loading) {
         quoteBusy = loading;
+      setDeliveryBannerLoading(loading);
         if ($summary.length) {
           $summary.attr('aria-busy', loading ? 'true' : 'false');
           $summary.toggleClass('opacity-60', loading);
