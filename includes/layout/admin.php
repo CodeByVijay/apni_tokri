@@ -183,8 +183,8 @@ function layout_admin_start(array $vars): void
         echo '<a href="' . Security::escape($base) . '/admin/login.php" class="at-btn at-btn--secondary at-btn--sm at-focusable">Sign in</a>';
     }
     echo '</div></div>';
-    admin_label_print_render_bar();
     echo '</header>';
+    admin_label_print_render_bar();
 
     echo '<nav id="at-admin-mobile-nav" class="at-admin-mobile-nav hidden" aria-label="Admin sections">';
     foreach ($items as $item) {

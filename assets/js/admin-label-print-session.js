@@ -140,8 +140,22 @@
         if (els.device) {
             els.device.textContent = name ? name : '';
         }
+        var uiState = 'disconnected';
+        var shortLabel = 'Disconnected';
+        if (reconnectInFlight || (phase === 'connecting' && !st.gattConnected)
+            || phase === 'reconnecting' || phase === 'discovering') {
+            uiState = 'reconnecting';
+            shortLabel = 'Reconnecting…';
+        } else if (phase === 'failed') {
+            uiState = 'failed';
+            shortLabel = 'Connection failed';
+        } else if (connected) {
+            uiState = 'connected';
+            shortLabel = phase === 'printing' ? 'Printing' : (phase === 'submitted' ? 'Print sent' : 'Connected');
+        }
+        els.root.setAttribute('data-at-printer-state', uiState);
         if (els.state) {
-            els.state.textContent = statusLabel(st);
+            els.state.textContent = shortLabel;
             els.state.classList.toggle('is-failed', phase === 'failed');
         }
         if (els.connect) {

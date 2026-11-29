@@ -27,6 +27,20 @@
         { font: 1, h: 10, w: 9 },
         { font: 1, h: 9, w: 8 },
     ];
+    /**
+     * Product value uses real printer-dot metrics (NOT the proportional estimate used elsewhere).
+     * CPCL `T 1 0` is a fixed bitmap font: glyph size never changes with a tier's `w`, and every
+     * character (including i/l/t) advances the same distance. Calibrated on Seznik 2in1 @ 203 dpi:
+     * "Chole Preparation K" (19 chars) starting at x=156 was cut at x=384 (48 mm printhead) =>
+     * advance 12 dots/char. Width = chars * advance, no per-letter multipliers.
+     */
+    var PRODUCT_GLYPH_ADVANCE_DOTS = 12;
+    var PRODUCT_TIERS = [
+        { font: 1, h: 11, w: 10, adv: PRODUCT_GLYPH_ADVANCE_DOTS },
+    ];
+    /** Printable width of the 2-inch printhead in dots; text must end before this (+ margin). */
+    var PRINTHEAD_DOTS = 384;
+    var PRODUCT_PRINT_RIGHT_MARGIN = 6;
     var LABEL_ROW_TIERS = [
         { font: 1, h: 11, w: 10 },
         { font: 1, h: 11, w: 9 },
@@ -86,8 +100,11 @@
     }
 
     function measureLineWidthDots(text, tier) {
-        var base = tier && tier.w != null ? tier.w : FONT_METRICS[LABEL_FONT].w;
         var s = asciiSafe(text);
+        if (tier && tier.adv != null) {
+            return s.length * tier.adv;
+        }
+        var base = tier && tier.w != null ? tier.w : FONT_METRICS[LABEL_FONT].w;
         var sum = 0;
         var i;
         for (i = 0; i < s.length; i++) {
@@ -320,6 +337,9 @@
     }
 
     function tiersForFit(mode, maxLines) {
+        if (mode === 'product') {
+            return PRODUCT_TIERS;
+        }
         var multi = mode === 'product' || mode === 'netweight';
         if (multi && maxLines > 1) {
             return MULTI_LINE_FIT_TIERS;
@@ -396,6 +416,7 @@
                     lines: wrapped.lines,
                     fontH: tier.h,
                     fontW: tier.w,
+                    fontAdv: tier.adv,
                     blockH: blockHeight(wrapped.lines, tier),
                     lineCount: wrapped.lines.length,
                     textComplete: true,
@@ -668,6 +689,7 @@
                 valueFont: spec.fit.font,
                 valueFontH: spec.fit.fontH,
                 valueFontW: spec.fit.fontW,
+                valueFontAdv: spec.fit.fontAdv,
                 fitTierIndex: spec.fit.tierIndex,
                 labelFont: labelMetrics.font,
                 labelFontH: labelMetrics.h,
@@ -840,7 +862,7 @@
         ];
         var budget = effectiveValueWidth(plan.valueColInnerW);
         plan.rows.forEach(function (r, i) {
-            var tier = { font: r.valueFont, h: r.valueFontH, w: r.valueFontW };
+            var tier = { font: r.valueFont, h: r.valueFontH, w: r.valueFontW, adv: r.valueFontAdv };
             var dotWs = r.valueLines.map(function (ln) {
                 return measureLineWidthDots(ln, tier);
             });
@@ -875,7 +897,7 @@
             w: plan.labelFontW || LABEL_ROW_METRICS.w,
         };
         plan.rows.forEach(function (r) {
-            var tier = { font: r.valueFont, h: r.valueFontH, w: r.valueFontW };
+            var tier = { font: r.valueFont, h: r.valueFontH, w: r.valueFontW, adv: r.valueFontAdv };
             var labelW = measureLineWidthDots(r.labelCpcl || r.label, labelTier);
             var gap = plan.valueTextX - (plan.labelTextX + labelW);
             if (gap < MIN_LABEL_VALUE_GAP) {
@@ -883,6 +905,10 @@
             }
             r.valueLines.forEach(function (ln) {
                 var w = measureLineWidthDots(ln, tier);
+                if (r.label === 'Product' && plan.valueTextX + w > PRINTHEAD_DOTS - PRODUCT_PRINT_RIGHT_MARGIN) {
+                    violations.push('Product: line ends at dot ' + (plan.valueTextX + w) + ' > printhead limit '
+                        + (PRINTHEAD_DOTS - PRODUCT_PRINT_RIGHT_MARGIN) + ' (“' + ln + '”)');
+                }
                 if (w > budget) {
                     violations.push(r.label + ': dots ' + w + ' > budget ' + budget + ' (“' + ln + '”)');
                 }
@@ -937,6 +963,8 @@
         resolvePublicOrderNumber: resolvePublicOrderNumber,
         textWidthDots: textWidthDots,
         measureLineWidthDots: measureLineWidthDots,
+        PRODUCT_GLYPH_ADVANCE_DOTS: PRODUCT_GLYPH_ADVANCE_DOTS,
+        PRINTHEAD_DOTS: PRINTHEAD_DOTS,
         lineAdvanceDots: lineAdvanceDots,
         glyphExtentDots: glyphExtentDots,
         buildLabelPlan: buildLabelPlan,
