@@ -170,6 +170,7 @@ foreach ($cmsFooterLinks as $cmsFooterLink) {
 </nav>
 <?php endif; ?>
 
+<script type="application/json" id="at-delivery-msgs"><?= json_encode(DeliveryCustomerMessages::clientPayload(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?></script>
 <script defer src="<?= Security::escape(asset_url('assets/js/apni-tokri.js')) ?>"></script>
 <script defer src="<?= Security::escape(asset_url('assets/js/offer-countdown.js')) ?>"></script>
 <script defer src="<?= Security::escape(asset_url('assets/js/cart.js')) ?>"></script>

@@ -5,17 +5,28 @@ declare(strict_types=1);
 /**
  * Free-delivery progress banner (cart page + checkout order summary).
  *
- * @var array{message: string, tone: string, show_progress: bool, progress: int, cta_href?: string, cta_label?: string} $deliveryBanner
+ * @var array{message: string, heading?: string, tone: string, show_progress: bool, progress: int, cta_href?: string, cta_label?: string} $deliveryBanner
  * @var bool $deliveryProgressCompact In summary card (checkout) — no duplicate card chrome.
  */
 $deliveryBanner = $deliveryBanner ?? CartDeliveryBanner::fromTotals($totals ?? DemoCart::totals());
 $deliveryProgressCompact = !empty($deliveryProgressCompact);
-$bannerIcon = $deliveryBanner['tone'] === 'success' ? 'check' : 'truck';
-$bannerClass = $deliveryBanner['tone'] === 'success' ? 'text-[var(--at-success)]' : '';
+$bannerTone = (string) ($deliveryBanner['tone'] ?? 'muted');
+$isExpansion = $bannerTone === 'expansion';
+$bannerIcon = $bannerTone === 'success' ? 'check' : ($isExpansion ? 'info' : 'truck');
+$bannerClass = $bannerTone === 'success' ? 'text-[var(--at-success)]' : '';
+$wrapClass = $deliveryProgressCompact ? 'at-checkout-delivery-progress' : 'at-card at-card--flat mb-4';
+if ($isExpansion) {
+    $wrapClass .= ' at-delivery-coverage';
+}
 ?>
-<div class="<?= $deliveryProgressCompact ? 'at-checkout-delivery-progress' : 'at-card at-card--flat mb-4' ?>" data-cart-delivery-banner>
+<div class="<?= $wrapClass ?>" data-cart-delivery-banner data-delivery-banner-tone="<?= Security::escape($bannerTone) ?>">
     <div class="<?= $deliveryProgressCompact ? 'at-checkout-delivery-progress__inner' : 'at-card__body !py-4' ?>">
-        <p class="text-sm font-semibold flex items-center gap-2 <?= Security::escape($bannerClass) ?>" data-cart-delivery-banner-text><?= at_icon($bannerIcon, 'w-5 h-5 ' . ($deliveryBanner['tone'] === 'success' ? '' : 'text-[var(--at-green)]')) ?><?= Security::escape((string) $deliveryBanner['message']) ?></p>
+        <?php if ($isExpansion && !empty($deliveryBanner['heading'])): ?>
+            <p class="at-delivery-coverage__heading" data-cart-delivery-banner-heading><?= Security::escape((string) $deliveryBanner['heading']) ?></p>
+            <p class="at-delivery-coverage__text" data-cart-delivery-banner-text><?= Security::escape((string) $deliveryBanner['message']) ?></p>
+        <?php else: ?>
+            <p class="text-sm font-semibold flex items-center gap-2 <?= Security::escape($bannerClass) ?>" data-cart-delivery-banner-text><?= at_icon($bannerIcon, 'w-5 h-5 ' . ($bannerTone === 'success' ? '' : 'text-[var(--at-green)]')) ?><?= Security::escape((string) $deliveryBanner['message']) ?></p>
+        <?php endif; ?>
         <?php if (!$deliveryProgressCompact && !empty($deliveryBanner['cta_href'])): ?>
             <a href="<?= Security::escape((string) $deliveryBanner['cta_href']) ?>" class="at-btn at-btn--secondary at-btn--sm at-focusable mt-2" data-cart-delivery-banner-cta><?= Security::escape((string) ($deliveryBanner['cta_label'] ?? 'Select delivery address')) ?></a>
         <?php elseif (!$deliveryProgressCompact): ?>

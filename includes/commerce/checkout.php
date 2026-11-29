@@ -532,6 +532,15 @@ final class CheckoutService
 
         $quote = DeliveryQuoteService::quoteForCheckout($address, $lines, $slot, $totals, null, null, $slotDateParam);
         if (empty($quote['ok'])) {
+            $code = isset($quote['failure_code']) ? (string) $quote['failure_code'] : null;
+            if (DeliveryCustomerMessages::isCoverageFailureCode($code)
+                || DeliveryCustomerMessages::isExpansionCoverageMessage((string) ($quote['message'] ?? ''))) {
+                return [
+                    'ok' => false,
+                    'message' => DeliveryCustomerMessages::checkoutUnavailableHeading() . ' ' . DeliveryCustomerMessages::checkoutUnavailableMessage(),
+                ];
+            }
+
             return ['ok' => false, 'message' => (string) ($quote['message'] ?? 'Delivery is not available for this address.')];
         }
         $minRejection = MarketingSettings::checkoutMinimumRejection(array_merge($totals, [

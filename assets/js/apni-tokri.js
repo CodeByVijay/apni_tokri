@@ -382,6 +382,15 @@
   }
 
   function initDeliveryPinCheck() {
+    var DLV_MSG = {};
+    try {
+      var msgEl = document.getElementById('at-delivery-msgs');
+      if (msgEl) DLV_MSG = JSON.parse(msgEl.textContent || '{}');
+    } catch (e) { DLV_MSG = {}; }
+    function dlvMsg(key, fallback) {
+      return DLV_MSG[key] != null && DLV_MSG[key] !== '' ? DLV_MSG[key] : fallback;
+    }
+
     var $modal = $('#at-delivery-modal');
     var $btn = $('#at-pin-check-btn');
     var $input = $('#at-pincode');
@@ -419,7 +428,7 @@
       var err = state === 'invalid';
       var bad = state === 'bad';
       $heroResult.removeClass('hidden is-ok is-bad').addClass(ok ? 'is-ok' : (state === 'loading' ? '' : 'is-bad'));
-      var title = state === 'loading' ? 'Checking delivery\u2026' : (ok ? 'Delivery available' : (err ? 'Invalid pincode' : (bad ? (message || '') : 'Delivery not available')));
+      var title = state === 'loading' ? 'Checking delivery\u2026' : (ok ? dlvMsg('deliveryAvailable', 'Delivery available') : (err ? 'Enter a valid 6-digit area code' : (bad ? (message || dlvMsg('generalHeading', '')) : dlvMsg('generalHeading', ''))));
       if (ok && pin) title += ' \u2014 ' + pin;
       $heroResult.find('.at-pin-result__status').text(title);
       $heroResult.find('.at-pin-result__msg').text(state === 'loading' || bad || err ? '' : (message || ''));
@@ -437,7 +446,7 @@
       if (inFlight) return;
       var pin = (pinRaw || '').replace(/\D/g, '');
       if (pin.length !== 6) {
-        var msg = pin.length === 0 ? 'Enter your 6-digit pincode.' : 'Enter a valid 6-digit pincode.';
+        var msg = pin.length === 0 ? dlvMsg('invalidAreaEmpty', 'Enter your 6-digit area code.') : dlvMsg('invalidAreaFormat', 'Enter a valid 6-digit area code.');
         if (source === 'modal') {
           $result.text(msg).css('color', 'var(--at-danger)');
         } else {
@@ -455,7 +464,7 @@
         data: { _csrf_token: $('meta[name="csrf-token"]').attr('content'), pincode: pin }
       }).done(function (res) {
         if (!res || !res.success) {
-          var m = (res && res.error && res.error.message) || (res && res.message) || 'Could not check pincode. Try again.';
+          var m = (res && res.error && res.error.message) || (res && res.message) || 'Could not check delivery for this area. Try again.';
           if (source === 'modal') $result.text(m).css('color', 'var(--at-danger)');
           else showHero(pin, 'bad', m);
           return;
@@ -477,7 +486,7 @@
           }
         }
       }).fail(function () {
-        var m = 'Could not check pincode. Try again.';
+        var m = 'Could not check delivery for this area. Try again.';
         if (source === 'modal') $result.text(m).css('color', 'var(--at-danger)');
         else showHero(pin, 'bad', m);
       }).always(function () {

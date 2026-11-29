@@ -57,13 +57,32 @@ $canPay = !empty($totals['delivery_quote_accurate'])
     && trim((string) ($totals['delivery_quote_message'] ?? '')) === ''
     && $minOrderMet;
 
+$quoteMsg = trim((string) ($totals['delivery_quote_message'] ?? ''));
+$failureCode = isset($totals['delivery_quote_failure_code']) ? (string) $totals['delivery_quote_failure_code'] : '';
+$checkoutCoverage = !empty($totals['delivery_quote_accurate'])
+    && empty($totals['delivery_serviceable']);
+if (!$checkoutCoverage && ($quoteMsg === '' || $canPay)) {
+    $checkoutHeading = '';
+    $checkoutBody = '';
+} elseif (DeliveryCustomerMessages::isCoverageFailureCode($failureCode) || DeliveryCustomerMessages::isExpansionCoverageMessage($quoteMsg) || $checkoutCoverage) {
+    $cov = DeliveryCustomerMessages::checkoutCoverageBanner();
+    $checkoutHeading = $cov['heading'];
+    $checkoutBody = $cov['message'];
+    $quoteMsg = $checkoutBody;
+} else {
+    $checkoutHeading = '';
+    $checkoutBody = $quoteMsg;
+}
+
 $payload = CouponOfferService::cartAjaxPayload($totals);
 $payload['checkout'] = [
     'can_pay' => $canPay,
     'address_id' => $addressId,
     'delivery_slot' => $slot,
     'delivery_date' => $deliveryDate,
-    'quote_message' => trim((string) ($totals['delivery_quote_message'] ?? '')),
+    'quote_message' => $quoteMsg,
+    'quote_heading' => $checkoutHeading,
+    'quote_expansion' => $checkoutHeading !== '',
     'min_order_met' => $minOrderMet,
     'min_order_message' => (string) ($totals['min_order_message'] ?? ''),
     'min_order_shortfall' => (float) ($totals['min_order_shortfall'] ?? 0),

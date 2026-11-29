@@ -113,7 +113,7 @@ final class DeliveryZoneResolver
             'pin' => $pin,
             'serviceable' => false,
             'zone' => null,
-            'message' => 'Sorry — we do not deliver to this pincode yet.',
+            'message' => DeliveryCustomerMessages::pinCheckUnavailable(),
             'distance_km' => null,
             'distance_source' => null,
             'requires_map_pin' => false,
@@ -178,7 +178,7 @@ final class DeliveryZoneResolver
         $zone = $candidates[0];
         $base['serviceable'] = true;
         $base['zone'] = $zone;
-        $base['message'] = 'Good news — we deliver to your address.';
+        $base['message'] = DeliveryCustomerMessages::serviceAvailableLine();
         if ($distance !== null) {
             $base['message'] .= ' About ' . $distance . ' km from our store (straight-line; not road distance).';
         }

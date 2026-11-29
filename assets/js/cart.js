@@ -216,14 +216,30 @@
       return 'Select an address to calculate delivery charge.';
     }
     if (!totals.delivery_serviceable) {
-      return 'Delivery is not available for the selected address.';
+      return dlvMsg('cartMessage', 'We\u2019re working to bring Veggie Tokri to your neighbourhood. Your cart is saved, so you can continue shopping and place your order when delivery becomes available.');
     }
     return '';
+  }
+
+  var DLV_MSG = {};
+  try {
+    var _dlvEl = document.getElementById('at-delivery-msgs');
+    if (_dlvEl) DLV_MSG = JSON.parse(_dlvEl.textContent || '{}');
+  } catch (e) { DLV_MSG = {}; }
+  function dlvMsg(key, fallback) {
+    return DLV_MSG[key] != null && DLV_MSG[key] !== '' ? DLV_MSG[key] : fallback;
+  }
+
+  function isExpansionQuoteMessage(msg, totals) {
+    var t = String(msg || '');
+    if (!t) return false;
+  return t === dlvMsg('cartMessage', '') || t === dlvMsg('generalMessage', '') || t.indexOf('not delivering to this location just yet') !== -1 || t.indexOf('not serviceable just yet') !== -1 || (totals && totals.delivery_serviceable === false && totals.delivery_quote_accurate);
   }
 
   function refreshDeliveryBanner(totals) {
     var $wrap = $('[data-cart-delivery-banner]');
     var $text = $('[data-cart-delivery-banner-text]');
+    var $head = $('[data-cart-delivery-banner-heading]');
     var $progress = $('[data-cart-delivery-progress]');
     var $bar = $('[data-cart-delivery-progress-bar]');
     if (!$wrap.length || !totals) return;
@@ -248,6 +264,13 @@
       } else if (isSelectSlotMsg(quoteMsg)) {
         msg = 'Address saved — choose your delivery slot at checkout to see your delivery charge.';
         showCta = false;
+      } else if (isExpansionQuoteMessage(quoteMsg, totals)) {
+        tone = 'expansion';
+        if ($wrap.length) $wrap.addClass('at-delivery-coverage');
+        msg = dlvMsg('cartMessage', quoteMsg);
+        if ($head.length) $head.text(dlvMsg('cartHeading', ''));
+        showCta = true;
+        ctaLabel = 'Change delivery location';
       } else {
         msg = quoteMsg;
         showCta = true;
@@ -257,9 +280,12 @@
       msg = 'Select your delivery address to see your delivery charge.';
       showCta = true;
     } else if (!serviceable) {
-      msg = 'Delivery is not available for the selected address.';
+      tone = 'expansion';
+      if ($wrap.length) $wrap.addClass('at-delivery-coverage');
+      msg = dlvMsg('cartMessage', '');
+      if ($head.length) $head.text(dlvMsg('cartHeading', ''));
       showCta = true;
-      ctaLabel = 'Change address';
+      ctaLabel = 'Change delivery location';
     } else if (fee <= 0) {
       msg = (eligible && toFree <= 0 ? 'Free delivery unlocked' : 'Free delivery');
       tone = 'success';
@@ -281,15 +307,26 @@
     if ($cta.length) {
       $cta.text(ctaLabel).toggleClass('hidden', !showCta);
     }
-    if ($text.length) {
-      $text.removeClass('text-[var(--at-success)]');
+    if ($wrap.length) {
+      $wrap.attr('data-delivery-banner-tone', tone);
+      if (tone !== 'expansion') $wrap.removeClass('at-delivery-coverage');
+    }
+    if (tone === 'expansion' && $head.length) {
+      $head.text(dlvMsg('cartHeading', ''));
+      $text.text(msg);
+    } else if ($text.length) {
+      $text.removeClass('text-[var(--at-success)] at-delivery-coverage__text');
       if (tone === 'success') {
         $text.addClass('text-[var(--at-success)]');
       }
-      var $svg = $text.find('svg').first().clone();
-      $text.empty();
-      if ($svg.length) {
-        $text.append($svg).append(document.createTextNode(' ' + msg));
+      if (!$text.hasClass('at-delivery-coverage__text')) {
+        var $svg = $text.find('svg').first().clone();
+        $text.empty();
+        if ($svg.length) {
+          $text.append($svg).append(document.createTextNode(' ' + msg));
+        } else {
+          $text.text(msg);
+        }
       } else {
         $text.text(msg);
       }
@@ -895,10 +932,15 @@
         updateCheckoutPayAmounts(totals);
         syncMinOrderBlocked(totals);
         if ($alert.length) {
-          if (checkout.quote_message) {
-            $alert.removeClass('hidden').text(checkout.quote_message);
+          if (checkout.quote_expansion && checkout.quote_heading) {
+            $('[data-checkout-coverage-banner]').addClass('hidden');
+            $alert.removeClass('hidden at-alert--error at-alert--warning').addClass('at-alert at-alert--expansion text-sm mb-3')
+              .html('<p class="at-delivery-coverage__heading mb-1">' + $('<span>').text(checkout.quote_heading).html() + '</p><p class="at-delivery-coverage__text mb-0">' + $('<span>').text(checkout.quote_message || '').html() + '</p>');
+          } else if (checkout.quote_message) {
+            $alert.removeClass('hidden at-alert--expansion').addClass('at-alert at-alert--warning text-sm mb-3').text(checkout.quote_message);
           } else {
-            $alert.addClass('hidden').text('');
+            $alert.addClass('hidden').text('').removeClass('at-alert--expansion');
+            $('[data-checkout-coverage-banner]').removeClass('hidden');
           }
         }
         $('#checkout-proceed-pay').attr('data-at-quote-ready', checkout.can_pay ? '1' : '0');

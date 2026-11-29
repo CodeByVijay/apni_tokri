@@ -212,13 +212,17 @@ if ($selAddr !== null) {
                         $selSvc = $selAddr['serviceable'] ?? null;
                         $selSvcClass = $selSvc === true ? 'at-dl__status at-dl__status--ok' : ($selSvc === false ? 'at-dl__status at-dl__status--warn' : 'at-dl__status');
                         $selSvcText = '';
+                        $selSvcHeading = '';
                         if ($selSvc === true) {
-                            $selSvcText = 'Delivery available';
+                            $selSvcText = DeliveryCustomerMessages::deliveryAvailableStatus();
                         } elseif ($selSvc === false) {
-                            $selSvcText = (string) ($selAddr['service_message'] ?? 'We do not deliver here yet.');
+                            $selSvcHeading = (string) ($selAddr['service_heading'] ?? DeliveryCustomerMessages::generalUnavailableHeading());
+                            $selSvcText = (string) ($selAddr['service_message'] ?? DeliveryCustomerMessages::generalUnavailableMessage());
+                        } else {
+                            $selSvcHeading = '';
                         }
                         ?>
-                        <span class="<?= Security::escape($selSvcClass) ?>" data-at-dl-current-status<?= $selSvc === null ? ' hidden' : '' ?>><?= Security::escape($selSvcText) ?></span>
+                        <span class="<?= Security::escape($selSvcClass) ?>" data-at-dl-current-status<?= $selSvc === null ? ' hidden' : '' ?>><?php if ($selSvc === false && $selSvcHeading !== ''): ?><strong class="block text-[var(--at-yellow-ink)]"><?= Security::escape($selSvcHeading) ?></strong><?php endif; ?><?= Security::escape($selSvcText) ?></span>
                     </div>
                 </div>
                 <?php endif; ?>
@@ -361,7 +365,7 @@ if ($selAddr !== null) {
                             <input id="at-dl-state" class="at-input at-focusable" type="text" name="state" maxlength="128" value="Madhya Pradesh" required>
                         </div>
                         <div class="at-dl__field">
-                            <label class="at-label" for="at-dl-pincode">Pincode</label>
+                            <label class="at-label" for="at-dl-pincode">Area code</label>
                             <input id="at-dl-pincode" class="at-input at-focusable" type="text" name="pincode" inputmode="numeric" maxlength="6" autocomplete="postal-code" required>
                         </div>
                         <div class="at-dl__field">

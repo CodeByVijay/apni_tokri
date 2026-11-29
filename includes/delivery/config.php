@@ -277,7 +277,7 @@ final class DeliveryContext
                 'pin' => $pin,
                 'serviceable' => false,
                 'zone' => null,
-                'message' => 'Enter a valid 6-digit pincode.',
+                'message' => DeliveryCustomerMessages::invalidAreaCodeFormat(),
                 'distance_km' => null,
                 'requires_map_pin' => false,
             ];

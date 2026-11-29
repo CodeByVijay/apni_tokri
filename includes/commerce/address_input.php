@@ -398,9 +398,9 @@ final class AddressInput
     private static function checkPin(string $pin, array &$errors): void
     {
         if (!preg_match('/^\d{6}$/', $pin)) {
-            $errors['pincode'] = 'Enter a valid 6-digit pincode.';
+            $errors['pincode'] = DeliveryCustomerMessages::invalidAreaCodeFormat();
         } elseif (!DeliveryService::isPincodeServiceable($pin)) {
-            $errors['pincode'] = 'We do not deliver to this pincode yet.';
+            $errors['pincode'] = DeliveryCustomerMessages::addressValidationOutsideCoverage();
         }
     }
 

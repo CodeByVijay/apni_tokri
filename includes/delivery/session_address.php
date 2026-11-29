@@ -80,9 +80,9 @@ final class DeliverySessionAddress
 
         $pin = preg_replace('/\D+/', '', self::str($input, 'pincode')) ?? '';
         if ($pin === '') {
-            $errors['pincode'] = 'Enter your 6-digit pincode.';
+            $errors['pincode'] = DeliveryCustomerMessages::invalidAreaCodeEmpty();
         } elseif (!preg_match('/^\d{6}$/', $pin)) {
-            $errors['pincode'] = 'Enter a valid 6-digit pincode.';
+            $errors['pincode'] = DeliveryCustomerMessages::invalidAreaCodeFormat();
         }
 
         $receiver = self::opt($input, 'receiver_name', 100, 'receiver_name', 'Receiver name', $errors);
@@ -193,7 +193,7 @@ final class DeliverySessionAddress
         $pin = (string) ($snapshot['pincode'] ?? '');
         if ($pin === '' || !preg_match('/^\d{6}$/', $pin)) {
             DeliveryContext::clearPin();
-            $snapshot['service_message'] = 'We could not check delivery without a pincode.';
+            $snapshot['service_message'] = DeliveryCustomerMessages::missingAreaCode();
 
             return $snapshot;
         }
@@ -204,9 +204,14 @@ final class DeliverySessionAddress
 
         $snapshot['serviceable'] = !empty($result['serviceable']);
         $snapshot['service_zone'] = isset($result['zone']['name']) ? (string) $result['zone']['name'] : null;
-        $snapshot['service_message'] = $snapshot['serviceable']
-            ? (string) ($result['message'] ?? '')
-            : DeliveryCustomerMessages::pinCheckUnavailable();
+        if ($snapshot['serviceable']) {
+            $snapshot['service_heading'] = null;
+            $snapshot['service_message'] = DeliveryCustomerMessages::deliveryAvailableStatus();
+        } else {
+            $copy = DeliveryCustomerMessages::sessionUnserviceableCopy(false);
+            $snapshot['service_heading'] = $copy['service_heading'];
+            $snapshot['service_message'] = $copy['service_message'];
+        }
 
         if ($snapshot['serviceable']) {
             DeliveryContext::setPin($pin);

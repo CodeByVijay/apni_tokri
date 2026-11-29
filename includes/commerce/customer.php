@@ -97,10 +97,10 @@ final class CustomerService
         $line1 = trim($line1);
         $pincode = preg_replace('/\D+/', '', $pincode) ?? '';
         if ($line1 === '' || !preg_match('/^\d{6}$/', $pincode)) {
-            return ['ok' => false, 'message' => 'Enter address and valid 6-digit pincode.'];
+            return ['ok' => false, 'message' => 'Enter address and a valid 6-digit area code.'];
         }
         if (!DeliveryService::isPincodeServiceable($pincode)) {
-            return ['ok' => false, 'message' => 'We do not deliver to this pincode yet. Indore area only (demo rules).'];
+            return ['ok' => false, 'message' => DeliveryCustomerMessages::addressValidationOutsideCoverage()];
         }
 
         if (AppEnvironment::usePersistedStorefront()) {

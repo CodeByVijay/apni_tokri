@@ -57,6 +57,11 @@ if ($savedRaw !== '') {
 }
 
 $snapshot = DeliverySessionAddress::refreshServiceability($snapshot);
+if ($savedRaw !== '' && empty($snapshot['serviceable'])) {
+    $copy = DeliveryCustomerMessages::sessionUnserviceableCopy(true);
+    $snapshot['service_heading'] = $copy['service_heading'];
+    $snapshot['service_message'] = $copy['service_message'];
+}
 DeliverySessionAddress::store($snapshot);
 
 // Fresh cart quote for the just-stored selection so cart/checkout UIs can update
@@ -91,5 +96,6 @@ Ajax::success([
     'service_checked' => $serviceable !== null,
     'service_zone' => $snapshot['service_zone'],
     'service_message' => $snapshot['service_message'],
+    'service_heading' => $snapshot['service_heading'] ?? null,
     'has_coordinates' => $snapshot['latitude'] !== null && $snapshot['longitude'] !== null,
-], (string) ($snapshot['service_message'] ?? 'Delivery address updated.'));
+], DeliveryCustomerMessages::selectAddressSuccessToast((bool) $serviceable));

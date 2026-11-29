@@ -271,6 +271,18 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
         <?php if ($error !== ''): ?>
             <div class="at-alert at-alert--error" role="alert"><?= at_icon('info', 'w-5 h-5 flex-shrink-0') ?><span><?= Security::escape($error) ?></span></div>
         <?php endif; ?>
+        <?php
+        $checkoutCoverageShow = $loggedIn && $addresses !== []
+            && !empty($totals['delivery_quote_accurate'])
+            && empty($totals['delivery_serviceable']);
+        if ($checkoutCoverageShow):
+            $checkoutCov = DeliveryCustomerMessages::checkoutCoverageBanner();
+        ?>
+            <div class="at-alert at-alert--expansion text-sm" role="status" data-checkout-coverage-banner>
+                <p class="at-delivery-coverage__heading mb-1"><?= Security::escape($checkoutCov['heading']) ?></p>
+                <p class="at-delivery-coverage__text mb-0"><?= Security::escape($checkoutCov['message']) ?></p>
+            </div>
+        <?php endif; ?>
 
         <section class="at-checkout-block">
             <div class="at-checkout-block__head"><span class="at-checkout-block__num">1</span><h2 class="at-h3">Contact</h2></div>
@@ -404,7 +416,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
                     <summary class="at-card__body !py-3 cursor-pointer font-bold text-[var(--at-green)] flex items-center gap-2"><?= at_icon('plus', 'w-4 h-4') ?>Add a new address</summary>
                     <div class="at-card__body !pt-0 grid sm:grid-cols-2 gap-3">
                         <div class="sm:col-span-2"><label class="at-label" for="line1">Address</label><input id="line1" name="line1" class="at-input at-focusable" placeholder="House / flat, street, area"></div>
-                        <div><label class="at-label" for="pincode">Pincode</label><input id="pincode" name="pincode" class="at-input at-focusable" placeholder="452001" inputmode="numeric" maxlength="6"></div>
+                        <div><label class="at-label" for="pincode">Area code</label><input id="pincode" name="pincode" class="at-input at-focusable" placeholder="452001" inputmode="numeric" maxlength="6" autocomplete="postal-code"></div>
                         <div class="flex items-end"><button type="submit" class="at-btn at-btn--secondary at-btn--block at-focusable">Save address</button></div>
                     </div>
                 </details>
@@ -425,7 +437,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
                 <?php if ($loggedIn && $addresses === []): ?>
                     <p class="text-sm at-muted">Add a delivery address above to see available slots.</p>
                 <?php elseif ($canShowDeliverySlots && ($slotWindow['dates'] ?? []) === []): ?>
-                    <p class="at-alert at-alert--warning text-sm">No delivery slots are available right now. Please check back later.</p>
+                    <p class="at-alert at-alert--warning text-sm"><?= Security::escape(DeliveryCustomerMessages::slotUnavailable()) ?></p>
                 <?php elseif ($canShowDeliverySlots): ?>
                     <?php $initialSlotDate = $defaultSlotDate; ?>
                     <?php if ($checkoutSelectedSlot !== null): ?>

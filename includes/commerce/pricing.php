@@ -119,7 +119,12 @@ final class PricingService
                     return self::mergeQuoteIntoTotals($totals, $quote);
                 }
                 $totals['delivery_quote_accurate'] = false;
-                $totals['delivery_quote_message'] = (string) ($quote['message'] ?? 'Delivery unavailable for this address.');
+                $totals['delivery_quote_failure_code'] = $quote['failure_code'] ?? null;
+                $totals['delivery_quote_message'] = DeliveryCustomerMessages::quoteFailureMessage(
+                    isset($quote['failure_code']) ? (string) $quote['failure_code'] : null,
+                    (string) ($quote['message'] ?? 'Delivery unavailable for this address.'),
+                    'cart'
+                );
                 $totals['delivery_serviceable'] = false;
                 $totals['delivery_fee'] = 0.0;
                 $totals['total'] = round((float) ($totals['subtotal'] ?? 0)
@@ -184,7 +189,12 @@ final class PricingService
         );
         if (empty($quote['ok'])) {
             $totals['delivery_quote_accurate'] = false;
-            $totals['delivery_quote_message'] = (string) ($quote['message'] ?? 'Delivery unavailable.');
+            $totals['delivery_quote_failure_code'] = $quote['failure_code'] ?? null;
+            $totals['delivery_quote_message'] = DeliveryCustomerMessages::quoteFailureMessage(
+                isset($quote['failure_code']) ? (string) $quote['failure_code'] : null,
+                (string) ($quote['message'] ?? 'Delivery unavailable.'),
+                'cart'
+            );
             $totals['delivery_serviceable'] = false;
             $totals['delivery_fee'] = 0.0;
             $after = max(0, (float) ($totals['subtotal'] ?? 0) - (float) ($totals['offer_discount'] ?? 0)

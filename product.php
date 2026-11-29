@@ -67,6 +67,8 @@ foreach ($product['attributes'] ?? [] as $attr) {
 $isPackaged = ($product['type'] ?? '') === 'packaged';
 $pdpVariantsInCart = DemoCart::variantIdsForProduct($slug);
 $pdpCartUrl = url_base() . '/cart';
+$pdpSelAddr = DeliverySessionAddress::current();
+$pdpShowCoverageTeaser = $pdpSelAddr !== null && ($pdpSelAddr['serviceable'] ?? null) === false;
 ?>
 <div class="at-container">
     <nav class="at-breadcrumb" aria-label="Breadcrumb">
@@ -197,6 +199,9 @@ $pdpCartUrl = url_base() . '/cart';
                 <p id="at-product-qty-hint" class="text-xs at-muted mt-1"><?= $pdpQtyMin > 1 ? 'Minimum order: ' . (int) $pdpQtyMin . ' units.' : '' ?></p>
             </div>
 
+            <?php if ($pdpShowCoverageTeaser): ?>
+            <p class="at-pdp-coverage" role="status"><?= Security::escape(DeliveryCustomerMessages::productExpansionTeaser()) ?></p>
+            <?php endif; ?>
             <div class="flex flex-col sm:flex-row gap-3">
                 <button type="button" id="at-add-cart" class="at-btn at-btn--primary at-btn--lg at-focusable flex-1"><?= at_icon('cart', 'w-5 h-5') ?> Add to cart</button>
                 <button type="button" id="at-buy-now" class="at-btn at-btn--accent at-btn--lg at-focusable flex-1">Buy now</button>

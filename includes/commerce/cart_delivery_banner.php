@@ -14,11 +14,12 @@ final class CartDeliveryBanner
 
     /**
      * @param array<string, mixed> $totals
-     * @return array{message: string, tone: string, show_progress: bool, progress: int, cta_href?: string, cta_label?: string}
+     * @return array{message: string, heading?: string, tone: string, show_progress: bool, progress: int, cta_href?: string, cta_label?: string}
      */
     public static function fromTotals(array $totals): array
     {
         $quoteMsg = trim((string) ($totals['delivery_quote_message'] ?? ''));
+        $failureCode = isset($totals['delivery_quote_failure_code']) ? (string) $totals['delivery_quote_failure_code'] : '';
 
         if ($quoteMsg !== '') {
             if (self::isSelectAddressMessage($quoteMsg)) {
@@ -26,6 +27,9 @@ final class CartDeliveryBanner
             }
             if (self::isSelectSlotMessage($quoteMsg)) {
                 return self::neutral('Address saved — choose your delivery slot at checkout to see your delivery charge.');
+            }
+            if (DeliveryCustomerMessages::isCoverageFailureCode($failureCode) || DeliveryCustomerMessages::isExpansionCoverageMessage($quoteMsg)) {
+                return self::withCta(self::expansion(DeliveryCustomerMessages::cartCoverageBanner()), self::CTA_CHANGE_LABEL);
             }
 
             return self::withCta(self::neutral($quoteMsg), self::CTA_CHANGE_LABEL);
@@ -36,7 +40,7 @@ final class CartDeliveryBanner
         }
 
         if (empty($totals['delivery_serviceable'])) {
-            return self::withCta(self::neutral('Delivery is not available for the selected address.'), self::CTA_CHANGE_LABEL);
+            return self::withCta(self::expansion(DeliveryCustomerMessages::cartCoverageBanner()), self::CTA_CHANGE_LABEL);
         }
 
         $fee = (float) ($totals['delivery_fee'] ?? 0);
@@ -86,7 +90,7 @@ final class CartDeliveryBanner
             return self::MSG_SUMMARY_NO_ADDRESS;
         }
         if (empty($totals['delivery_serviceable'])) {
-            return 'Delivery is not available for the selected address.';
+            return DeliveryCustomerMessages::cartUnavailableMessage();
         }
 
         return '';
@@ -112,6 +116,21 @@ final class CartDeliveryBanner
         return [
             'message' => $message,
             'tone' => 'muted',
+            'show_progress' => false,
+            'progress' => 0,
+        ];
+    }
+
+    /**
+     * @param array{heading: string, message: string, tone: string} $expansion
+     * @return array{heading: string, message: string, tone: string, show_progress: bool, progress: int}
+     */
+    private static function expansion(array $expansion): array
+    {
+        return [
+            'heading' => $expansion['heading'],
+            'message' => $expansion['message'],
+            'tone' => $expansion['tone'],
             'show_progress' => false,
             'progress' => 0,
         ];

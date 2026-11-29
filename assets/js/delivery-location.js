@@ -14,11 +14,21 @@
   if (!$modal.length) return;
 
   var CFG = {};
+  var DLV_MSG = {};
   try {
     var el = document.getElementById('at-dl-config');
     if (el) CFG = JSON.parse(el.textContent || '{}');
   } catch (e) {
     CFG = {};
+  }
+  try {
+    var msgEl = document.getElementById('at-delivery-msgs');
+    if (msgEl) DLV_MSG = JSON.parse(msgEl.textContent || '{}');
+  } catch (e2) {
+    DLV_MSG = {};
+  }
+  function dlvMsg(key, fallback) {
+    return DLV_MSG[key] != null && DLV_MSG[key] !== '' ? DLV_MSG[key] : fallback;
   }
   var MAP_CFG = CFG.map || {};
 
@@ -360,7 +370,7 @@
       renderResults(list);
       var hasPickable = false;
       $.each(list, function (_, s) { if (!(s.disabled || s.type === 'notice')) hasPickable = true; });
-      setSearchEmpty(list.length ? '' : 'No matching places found. Try a nearby landmark, select on the map, or enter your address manually.');
+      setSearchEmpty(list.length ? '' : dlvMsg('searchEmpty', 'We couldn\u2019t find that location. Try searching with a nearby area, street or landmark.'));
     }).fail(function (xhr) {
       if (xhr && xhr.statusText === 'abort') return;
       setSearchLoading(false);
@@ -1062,13 +1072,12 @@
     applyDeliverySelectionResponse(data);
     var svc = data.serviceable;
     if (svc === false) {
-      // Address kept — be honest that we cannot confirm delivery there yet.
-      showMsg((data.service_message || 'We do not deliver to this location yet.') + ' Your address is saved and still selected.', 'warn');
+      showMsg(dlvMsg('manualSavedOutside', data.service_message || dlvMsg('generalMessage', '')), 'warn');
       showStep('choose');
       return;
     }
     var uiToast = (window.VeggieTokri && window.VeggieTokri.toast) ? window.VeggieTokri : window.ApniTokri;
-    var msg = data.service_message || 'Delivery address updated.';
+    var msg = dlvMsg('locationUpdated', 'Your delivery location has been updated successfully.');
     if (uiToast && uiToast.toast && msg) uiToast.toast(msg, 'success');
     showMsg('', null);
     closeSelector();
@@ -1097,10 +1106,13 @@
     var $status = $cur.find('[data-at-dl-current-status]');
     if (data.serviceable === true) {
       $status.prop('hidden', false).attr('class', 'at-dl__status at-dl__status--ok')
-        .text('Delivery available');
+        .empty().text(dlvMsg('deliveryAvailable', 'Delivery available'));
     } else if (data.serviceable === false) {
-      $status.prop('hidden', false).attr('class', 'at-dl__status at-dl__status--warn')
-        .text(data.service_message || 'We do not deliver here yet.');
+      var head = data.service_heading || dlvMsg('generalHeading', '');
+      var body = data.service_message || dlvMsg('generalMessage', '');
+      $status.prop('hidden', false).attr('class', 'at-dl__status at-dl__status--warn').empty();
+      if (head) $status.append($('<strong class="block">').text(head));
+      $status.append(document.createTextNode(body));
     } else {
       $status.prop('hidden', true).text('');
     }

@@ -29,7 +29,7 @@ final class DeliveryQuoteService
         $store = DeliveryConfig::store();
         $pin = preg_replace('/\D+/', '', (string) ($address['pincode'] ?? '')) ?? '';
         if ($pin === '') {
-            return self::fail('invalid_pin', 'This address is missing its pincode — please edit it.');
+            return self::fail('invalid_pin', 'This address is missing its area code — please edit it.');
         }
 
         [$lat, $lon, $hasCoords] = self::coordsFromAddress($address);
@@ -57,7 +57,7 @@ final class DeliveryQuoteService
 
             return self::fail(
                 'outside_zone',
-                (string) ($zoneEval['message'] ?? 'Delivery is not available for this address.')
+                DeliveryCustomerMessages::quoteFailureMessage('outside_zone', (string) ($zoneEval['message'] ?? ''), 'cart')
             );
         }
 
@@ -346,6 +346,10 @@ final class DeliveryQuoteService
     /** @return array<string, mixed> */
     private static function fail(string $code, string $message): array
     {
+        if (DeliveryCustomerMessages::isCoverageFailureCode($code)) {
+            $message = DeliveryCustomerMessages::quoteFailureMessage($code, $message, 'cart');
+        }
+
         return [
             'ok' => false,
             'failure_code' => $code,

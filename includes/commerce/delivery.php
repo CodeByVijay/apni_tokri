@@ -39,7 +39,7 @@ final class DeliveryService
             'pin' => $pin,
             'serviceable' => false,
             'zone' => null,
-            'message' => 'Sorry — we do not deliver to this pincode yet.',
+            'message' => DeliveryCustomerMessages::pinCheckUnavailable(),
             'distance_km' => null,
         ];
 
@@ -48,7 +48,7 @@ final class DeliveryService
             if ($zone !== null) {
                 $base['serviceable'] = true;
                 $base['zone'] = $zone;
-                $base['message'] = 'Good news — we deliver to ' . $pin . '.';
+                $base['message'] = DeliveryCustomerMessages::serviceAvailableLine();
 
                 return $base;
             }
@@ -67,11 +67,11 @@ final class DeliveryService
                     if ($km <= $max) {
                         $base['serviceable'] = true;
                         $base['zone'] = self::syntheticRadiusZone($store);
-                        $base['message'] = 'We deliver to your area (about ' . round($km, 1) . ' km from our store).';
+                        $base['message'] = DeliveryCustomerMessages::serviceAvailableWithDistance($km);
 
                         return $base;
                     }
-                    $base['message'] = 'This address is outside our ' . $max . ' km delivery radius.';
+                    $base['message'] = DeliveryCustomerMessages::pinCheckUnavailable();
                 }
             }
 
@@ -82,7 +82,7 @@ final class DeliveryService
             if (strpos($pin, $prefix) === 0) {
                 $base['serviceable'] = true;
                 $base['zone'] = ['id' => 0, 'name' => 'Indore', 'flat_fee' => 40.0, 'free_above' => 499.0];
-                $base['message'] = 'Good news — we deliver to ' . $pin . ' (Indore).';
+                $base['message'] = DeliveryCustomerMessages::serviceAvailableLine();
 
                 return $base;
             }
