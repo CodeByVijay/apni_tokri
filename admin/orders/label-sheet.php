@@ -162,11 +162,10 @@ if ($showOrderNumber) {
             </tr>
             <tr>
                 <th scope="row">Net Wt.</th>
-                <td><?= Security::escape(
-                    !empty($lb['net_weight_missing'])
-                        ? 'Not set'
-                        : (string) ($lb['net_weight'] ?? '')
-                ) ?></td>
+                <td><?php
+                    $netCell = trim((string) ($lb['net_weight'] ?? ''));
+                    echo Security::escape($netCell !== '' ? $netCell : (!empty($lb['net_weight_missing']) ? 'Not set' : ''));
+                ?></td>
             </tr>
             <tr>
                 <th scope="row">MRP</th>

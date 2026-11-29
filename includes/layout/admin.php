@@ -135,6 +135,7 @@ function layout_admin_start(array $vars): void
 
     echo '<div class="at-admin-main">';
     echo '<header class="at-admin-topbar">';
+    echo '<div class="at-admin-topbar__row">';
     echo '<div class="flex items-center gap-3 min-w-0 flex-1">';
     echo '<button type="button" id="at-admin-menu-toggle" class="at-iconbtn at-focusable lg:hidden" aria-expanded="false" aria-controls="at-admin-mobile-nav" aria-label="Toggle admin menu">' . at_icon('menu') . '</button>';
     echo '<h1 class="text-lg font-bold truncate">' . Security::escape($pageTitle) . '</h1>';
@@ -181,7 +182,9 @@ function layout_admin_start(array $vars): void
     } else {
         echo '<a href="' . Security::escape($base) . '/admin/login.php" class="at-btn at-btn--secondary at-btn--sm at-focusable">Sign in</a>';
     }
-    echo '</div></header>';
+    echo '</div></div>';
+    admin_label_print_render_bar();
+    echo '</header>';
 
     echo '<nav id="at-admin-mobile-nav" class="at-admin-mobile-nav hidden" aria-label="Admin sections">';
     foreach ($items as $item) {
@@ -192,7 +195,6 @@ function layout_admin_start(array $vars): void
 
     echo '<div class="at-admin-content">';
     admin_flash_render();
-    admin_label_print_render_bar();
 }
 
 function layout_admin_end(): void

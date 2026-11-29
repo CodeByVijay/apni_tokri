@@ -38,7 +38,7 @@ Integrated on **Admin → Orders → Order detail** in the **Order items & prici
 ### Printer (Seznik 2in1)
 
 1. Open order detail → **Connect printer** once (user gesture / device picker). The app saves **device id and name** in `localStorage` (`vt_label_ble_device_v1`) and reuses the saved **write channel** (`vt_label_ble_char_v1`).
-2. Use the sticky **Label printer** bar (bottom of admin content) for the one-time **Connect printer** gesture. On later orders or page loads, the session tries **`navigator.bluetooth.getDevices()`** to reconnect without the picker. **Print label** in the modal will also call `ensurePrinterConnected()` if needed.
+2. Use the **Label printer** strip in the admin header for **Connect printer** (one-time picker with `optionalServices`). After a **full page reload**, live GATT is gone — tap **Reconnect** (user gesture). That runs `getDevices()` → fresh `gatt.connect()` → service/characteristic rediscovery. If **Reconnect details** shows authorized devices `0`, use **Connect printer** again. Close OpenLabel or other apps holding the printer if GATT connect fails.
 3. If **getPrimaryServices** fails with “No Services found in device”, the app falls back to **`getPrimaryService(uuid)`** for each Seznik service declared in `optionalServices` (trace shows per-UUID OK/FAIL and characteristic properties). Re-pick the printer in the chooser if services stay unauthorized.
 3. If GATT fails with Chrome’s “Unknown error when connecting to the device”, open **Connection trace**, copy the trace, and check: another app (e.g. OpenLabel) holding the printer, stale pairing, or a concurrent connect attempt (`connectInFlight`).
 3. Use **Retry GATT** (same device, no picker) after closing other Bluetooth apps or **Disconnect** then connect again.
@@ -64,7 +64,7 @@ Integrated on **Admin → Orders → Order detail** in the **Order items & prici
 - CPCL uses ASCII-safe text (Unicode product names may transliterate or drop glyphs).
 - Preview and CPCL share `AtLabelCpcl.buildLabelPlan` (5 or 6 table rows, no brand/batch on thermal).
 - Optional **Print Order Number** uses `order_number` (e.g. `VT-261128-FCC519`), never `order_id`.
-- **Net Wt.** comes from `product_variants.weight_kg` only. Variant titles (e.g. serving packs) appear under **Product**, not Net Wt.
+- **Net Wt.** prefers `product_variants.weight_kg` (e.g. `500 g`). If mass is missing, uses variant/pack text (e.g. `6-serving family pack`) with an admin warning — never silent `Not set` when a pack description exists. **Product** may show a second line for pack description when present; mass-only variants stay one line (Fresh Salad Mix + `500 g` on Net Wt.).
 - CPCL uses font 0 with dot-based width fitting; row heights follow glyph metrics at **203 DPI**.
 - No automatic retry after uncertain failure — use explicit **Retry** on failed queue jobs only.
 - Browsers without **`getDevices()`** require **Connect printer** each session; saved id/name still shows in the UI.

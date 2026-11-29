@@ -56,6 +56,9 @@
     /** Single in-flight ensurePrinterConnected promise (avoids reconnect storms). */
     var ensurePromise = null;
 
+    /** @type {{ getDevicesSupported: boolean, authorizedCount: number, savedId: string, matchedId: string, matchMethod: string, gatt: string, services: string, writable: string, status: string, errorName: string, errorMessage: string }|null} */
+    var lastReconnectDiag = null;
+
     var CONSOLE_TAG = '[vt-ble]';
 
     function isSupported() {
@@ -286,29 +289,80 @@
      * @param {string} deviceId
      * @returns {Promise<BluetoothDevice|null>}
      */
-    function findAuthorizedDeviceById(deviceId) {
+    /**
+     * @returns {Promise<{ device: BluetoothDevice|null, matchMethod: string, authorized: Array<{id: string, name: string}> }>}
+     */
+    function findAuthorizedDeviceById(deviceId, savedName) {
         if (!deviceId) {
-            return Promise.resolve(null);
+            return Promise.resolve({ device: null, matchMethod: 'none', authorized: [] });
         }
         if (!supportsGetDevices()) {
-            return Promise.resolve(null);
+            return Promise.resolve({ device: null, matchMethod: 'unsupported', authorized: [] });
         }
         return navigator.bluetooth.getDevices().then(function (devices) {
+            var list = devices || [];
+            var authorized = list.map(function (d) {
+                return { id: d.id || '', name: d.name || '' };
+            });
             logPhase('getDevices', true, {
-                count: devices ? devices.length : 0,
+                count: list.length,
                 seekId: deviceId,
+                ids: authorized.map(function (a) { return a.id; }),
             }, null);
-            if (!devices || !devices.length) return null;
-            for (var i = 0; i < devices.length; i++) {
-                if (devices[i].id === deviceId) {
-                    return devices[i];
+            if (!list.length) {
+                return { device: null, matchMethod: 'empty', authorized: authorized };
+            }
+            var i;
+            var seek = String(deviceId);
+            for (i = 0; i < list.length; i++) {
+                if (list[i].id === seek) {
+                    return { device: list[i], matchMethod: 'id', authorized: authorized };
                 }
             }
-            return null;
+            for (i = 0; i < list.length; i++) {
+                if (String(list[i].id).toLowerCase() === seek.toLowerCase()) {
+                    return { device: list[i], matchMethod: 'id_case_insensitive', authorized: authorized };
+                }
+            }
+            if (savedName) {
+                var sn = String(savedName).trim().toLowerCase();
+                for (i = 0; i < list.length; i++) {
+                    if (String(list[i].name || '').trim().toLowerCase() === sn) {
+                        return { device: list[i], matchMethod: 'name', authorized: authorized };
+                    }
+                }
+                var partial = list.filter(function (d) {
+                    return String(d.name || '').toLowerCase().indexOf(sn) >= 0;
+                });
+                if (partial.length === 1) {
+                    return { device: partial[0], matchMethod: 'name_partial', authorized: authorized };
+                }
+            }
+            if (list.length === 1) {
+                return { device: list[0], matchMethod: 'single_authorized', authorized: authorized };
+            }
+            return { device: null, matchMethod: 'not_found', authorized: authorized };
         }).catch(function (err) {
             logPhase('getDevices', false, { seekId: deviceId }, err);
-            return null;
+            return { device: null, matchMethod: 'error', authorized: [], error: err };
         });
+    }
+
+    /**
+     * Drop runtime GATT handles after reload/disconnect; keep saved printer in localStorage.
+     * @param {{ dropDevice?: boolean }} [opts]
+     */
+    function clearRuntimeGattSession(opts) {
+        opts = opts || {};
+        state.connectInFlight = false;
+        state.characteristic = null;
+        state.writeCandidates = [];
+        state.gattDiscovery = null;
+        state.server = null;
+        if (opts.dropDevice) {
+            removeDisconnectListener();
+            state.device = null;
+        }
     }
 
     function removeDisconnectListener() {
@@ -333,6 +387,8 @@
         }, null);
         state.characteristic = null;
         state.server = null;
+        state.writeCandidates = [];
+        state.gattDiscovery = null;
         if (state.deviceMeta) {
             state.deviceMeta.gattConnected = false;
         } else {
@@ -697,9 +753,28 @@
                 state.lastError = discoveryErr.message;
                 state.lastErrorDetail = { phase: 'characteristic_discovery', error: serializeError(discoveryErr) };
                 logPhase('characteristic_discovery', false, { writableCandidates: 0 }, discoveryErr);
+                if (lastReconnectDiag) {
+                    lastReconnectDiag.services = 'Failure';
+                    lastReconnectDiag.writable = 'Not found';
+                }
                 return null;
             }
-            return pickSavedOrDefaultCharacteristic();
+            if (lastReconnectDiag) {
+                lastReconnectDiag.services = 'Success';
+            }
+            var selectP = pickSavedOrDefaultCharacteristic();
+            if (selectP && typeof selectP.then === 'function') {
+                return selectP.then(function (ch) {
+                    if (lastReconnectDiag) {
+                        lastReconnectDiag.writable = ch ? 'Found' : 'Not found';
+                    }
+                    return ch;
+                });
+            }
+            if (lastReconnectDiag) {
+                lastReconnectDiag.writable = 'Not found';
+            }
+            return null;
         });
     }
 
@@ -798,16 +873,21 @@
         if (!device || !device.gatt) {
             return Promise.reject(new Error('Device has no GATT interface.'));
         }
+        clearRuntimeGattSession({ dropDevice: false });
         state.device = device;
         state.deviceMeta = deviceSnapshot(device);
         attachDisconnectListener(device);
+        if (device.gatt.connected) {
+            try {
+                device.gatt.disconnect();
+            } catch (e) { /* ignore — fresh connect after reload */ }
+        }
         return gattConnect(device).then(function (server) {
             if (!server || !server.connected) {
                 return failConnect(new Error('GATT server disconnected after connect.'), 'gatt.connected_check');
             }
             state.server = server;
             state.deviceMeta = deviceSnapshot(device);
-            setState(STATE_CONNECTED);
             return discoverWriteCharacteristics();
         }).then(function () {
             if (!state.characteristic) {
@@ -815,6 +895,7 @@
                 noCh.name = 'NoWritableChannelError';
                 return Promise.reject(noCh);
             }
+            setState(STATE_CONNECTED);
             savePrinterDevice(device);
             return device;
         });
@@ -835,9 +916,20 @@
         logPhase('reconnect', true, { device: deviceSnapshot(state.device) }, null);
         return attachGattSession(state.device).then(function (d) {
             state.connectInFlight = false;
+            setState(STATE_CONNECTED);
+            if (lastReconnectDiag) {
+                lastReconnectDiag.gatt = 'Success';
+                lastReconnectDiag.status = 'Connected';
+            }
             return d;
         }).catch(function (err) {
             state.connectInFlight = false;
+            if (lastReconnectDiag) {
+                lastReconnectDiag.gatt = 'Failure';
+                lastReconnectDiag.status = 'Failed';
+                lastReconnectDiag.errorName = serializeError(err).name;
+                lastReconnectDiag.errorMessage = serializeError(err).message;
+            }
             return failConnect(err, 'reconnect');
         });
     }
@@ -850,8 +942,30 @@
         if (state.device && state.device.gatt) {
             return reconnectExistingDevice();
         }
-        return ensurePrinterConnected({ reason: 'reconnect' }).then(function () {
+        return ensurePrinterConnected({ reason: 'reconnect', fresh: true }).then(function () {
             return state.device;
+        });
+    }
+
+    function setReconnectDiag(patch) {
+        if (!lastReconnectDiag) {
+            lastReconnectDiag = {
+                getDevicesSupported: supportsGetDevices(),
+                authorizedCount: 0,
+                savedId: '',
+                matchedId: '',
+                matchMethod: '',
+                matchedName: '',
+                gatt: 'Pending',
+                services: 'Pending',
+                writable: 'Pending',
+                status: 'Pending',
+                errorName: '',
+                errorMessage: '',
+            };
+        }
+        Object.keys(patch || {}).forEach(function (k) {
+            lastReconnectDiag[k] = patch[k];
         });
     }
 
@@ -861,30 +975,47 @@
             logPhase('ensurePrinterConnected', true, { reused: true, reason: options.reason || '' }, null);
             return Promise.resolve({ ok: true, reused: true });
         }
+
+        var saved = loadSavedDevice();
+        setReconnectDiag({
+            getDevicesSupported: supportsGetDevices(),
+            savedId: saved && saved.id ? saved.id : '',
+            matchedName: saved && saved.name ? saved.name : '',
+            status: 'Reconnecting',
+            gatt: 'Pending',
+            services: 'Pending',
+            writable: 'Pending',
+            errorName: '',
+            errorMessage: '',
+        });
+
+        if (options.fresh || !state.device || !state.device.gatt || !state.device.gatt.connected) {
+            clearRuntimeGattSession({ dropDevice: true });
+        }
+
         if (state.device && state.device.gatt && state.device.gatt.connected) {
             return discoverWriteCharacteristics().then(function () {
                 if (!state.characteristic) {
-                    return Promise.reject(new Error('Connected but no write channel. Check Advanced diagnostics.'));
+                    var errCh = new Error('Connected but no write channel. Check Advanced diagnostics.');
+                    setReconnectDiag({ writable: 'Not found', services: 'Failure', status: 'Failed', errorMessage: errCh.message });
+                    return Promise.reject(errCh);
                 }
+                setReconnectDiag({ services: 'Success', writable: 'Found', status: 'Connected', gatt: 'Success' });
+                setState(STATE_CONNECTED);
                 return { ok: true, reused: true };
             });
         }
-        if (state.device && state.device.gatt && !state.device.gatt.connected) {
-            setState(STATE_CONNECTING);
-            return reconnectExistingDevice().then(function () {
-                return { ok: true, reconnected: true };
-            });
-        }
 
-        var saved = loadSavedDevice();
         if (!saved || !saved.id) {
             var errNoSave = new Error('No saved printer. Tap Connect printer to pair once.');
             errNoSave.name = 'NoSavedPrinterError';
+            setReconnectDiag({ status: 'Failed', errorName: errNoSave.name, errorMessage: errNoSave.message });
             return Promise.reject(errNoSave);
         }
         if (!supportsGetDevices()) {
             var errNoApi = new Error('Automatic reconnect is not supported in this browser. Tap Connect printer.');
             errNoApi.name = 'GetDevicesUnsupportedError';
+            setReconnectDiag({ status: 'Failed', errorName: errNoApi.name, errorMessage: errNoApi.message });
             return Promise.reject(errNoApi);
         }
 
@@ -893,31 +1024,76 @@
             savedId: saved.id,
             savedName: saved.name,
             reason: options.reason || 'ensure',
+            fresh: !!options.fresh,
         }, null);
-        return findAuthorizedDeviceById(saved.id).then(function (device) {
+
+        return findAuthorizedDeviceById(saved.id, saved.name).then(function (result) {
+            var device = result.device;
+            setReconnectDiag({
+                authorizedCount: result.authorized ? result.authorized.length : 0,
+                matchMethod: result.matchMethod || '',
+                matchedId: device && device.id ? device.id : '',
+                matchedName: device && device.name ? device.name : (saved.name || ''),
+            });
+            if (result.error) {
+                var errGd = new Error('getDevices() failed: ' + serializeError(result.error).message);
+                errGd.name = 'GetDevicesError';
+                setReconnectDiag({ status: 'Failed', errorName: errGd.name, errorMessage: errGd.message });
+                throw errGd;
+            }
             if (!device) {
                 setState(STATE_DISCONNECTED);
                 applySavedDeviceMeta();
-                var err = new Error('Saved printer not found. Tap Connect printer to authorize again.');
+                var err;
+                if (result.matchMethod === 'empty') {
+                    err = new Error(
+                        'No authorized Bluetooth devices for this site after reload. '
+                        + 'Tap Connect printer and pick the Seznik in the browser dialog.'
+                    );
+                } else {
+                    err = new Error(
+                        'Saved printer not in authorized list (' + (result.authorized ? result.authorized.length : 0)
+                        + ' device(s)). Tap Connect printer to authorize again.'
+                    );
+                }
                 err.name = 'SavedDeviceNotFoundError';
+                setReconnectDiag({ status: 'Failed', errorName: err.name, errorMessage: err.message });
                 return Promise.reject(err);
             }
-            if (state.device && state.device.id && state.device.id !== device.id) {
-                removeDisconnectListener();
-                if (state.device.gatt && state.device.gatt.connected) {
-                    try { state.device.gatt.disconnect(); } catch (e) { /* ignore */ }
-                }
-            }
+
             state.connectInFlight = true;
             return attachGattSession(device).then(function () {
                 state.connectInFlight = false;
+                setState(STATE_CONNECTED);
+                setReconnectDiag({
+                    gatt: 'Success',
+                    services: 'Success',
+                    writable: state.characteristic ? 'Found' : 'Not found',
+                    status: state.characteristic ? 'Connected' : 'Failed',
+                });
+                if (!state.characteristic) {
+                    var errW = new Error('GATT connected but no writable characteristic.');
+                    errW.name = 'NoWritableChannelError';
+                    return Promise.reject(errW);
+                }
                 return { ok: true, reconnected: true };
             }).catch(function (attachErr) {
                 state.connectInFlight = false;
+                clearRuntimeGattSession({ dropDevice: true });
                 if (state.connectionState === STATE_CONNECTING) {
                     setState(STATE_FAILED);
                 }
-                state.lastError = serializeError(attachErr).message;
+                var ser = serializeError(attachErr);
+                state.lastError = ser.message;
+                state.lastErrorDetail = { phase: inferFailurePhase(), error: ser };
+                setReconnectDiag({
+                    gatt: lastReconnectDiag && lastReconnectDiag.gatt === 'Success' ? 'Success' : 'Failure',
+                    services: /characteristic|service/i.test(ser.message) ? 'Failure' : lastReconnectDiag.services,
+                    writable: 'Not found',
+                    status: 'Failed',
+                    errorName: ser.name,
+                    errorMessage: ser.message,
+                });
                 return Promise.reject(attachErr);
             });
         });
@@ -1070,6 +1246,32 @@
         return lines.join('\n').trim();
     }
 
+    function formatReconnectDiagnosticReport() {
+        var saved = loadSavedDevice();
+        var d = lastReconnectDiag || {};
+        var st = getState();
+        var lines = [
+            'Reconnect diagnostic',
+            'getDevices() supported: ' + (supportsGetDevices() ? 'Yes' : 'No'),
+            'Saved printer in localStorage: ' + (saved && saved.id ? 'Yes' : 'No'),
+            'Saved name: ' + (saved && saved.name ? saved.name : '(none)'),
+            'Saved id: ' + (saved && saved.id ? saved.id : '(none)'),
+            'Authorized devices from getDevices(): ' + (d.authorizedCount != null ? d.authorizedCount : '?'),
+            'Match method: ' + (d.matchMethod || '(none)'),
+            'Matched device: ' + (d.matchedName || st.deviceName || '(none)'),
+            'GATT connect: ' + (d.gatt || 'Pending'),
+            'Service discovery: ' + (d.services || 'Pending'),
+            'Writable characteristic: ' + (d.writable || 'Pending'),
+            'Final status: ' + (st.gattConnected && st.hasCharacteristic ? 'Connected' : (d.status || st.connectionState)),
+        ];
+        if (d.errorName || d.errorMessage) {
+            lines.push('Error: ' + (d.errorName || 'Error') + ' — ' + (d.errorMessage || st.lastError || ''));
+        } else if (st.lastError) {
+            lines.push('Last error: ' + st.lastError);
+        }
+        return lines.join('\n');
+    }
+
     function connectionHintForError(err) {
         var msg = (err && err.message) ? err.message : '';
         if (/no services found/i.test(msg) || /no authorized gatt services/i.test(msg)) {
@@ -1112,6 +1314,7 @@
             hasSavedPrinter: !!(saved && saved.id),
             savedPrinterName: saved && saved.name ? saved.name : '',
             supportsGetDevices: supportsGetDevices(),
+            reconnectDiagnostic: lastReconnectDiag,
         };
     }
 
@@ -1138,6 +1341,8 @@
             getState: getState,
             getConnectionLog: getConnectionLog,
             formatConnectionReport: formatConnectionReport,
+            formatReconnectDiagnosticReport: formatReconnectDiagnosticReport,
+            clearRuntimeGattSession: clearRuntimeGattSession,
             connectionHintForError: connectionHintForError,
             serializeError: serializeError,
             onStateChange: onStateChange,

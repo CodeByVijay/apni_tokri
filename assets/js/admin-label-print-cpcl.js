@@ -113,15 +113,12 @@
         var tier;
         for (i = 0; i < FIT_TIERS.length; i++) {
             tier = FIT_TIERS[i];
-            var nameLines = wrapWordsToWidth(name, maxWidthDots, tier, 2);
-            if (nameLines.length > 2) {
-                nameLines = nameLines.slice(0, 2);
+            var nameLine = wrapWordsToWidth(name, maxWidthDots, tier, 1)[0] || asciiSafe(name) || ' ';
+            if (textWidthDots(name, tier) <= maxWidthDots) {
+                nameLine = asciiSafe(name);
             }
-            var lines = nameLines.slice();
-            if (lines.length > 1) {
-                lines = [lines[0]];
-            }
-            lines.push(asciiSafe(pack));
+            var packLine = asciiSafe(pack);
+            var lines = [nameLine, packLine];
             var ok = true;
             var j;
             for (j = 0; j < lines.length; j++) {
@@ -137,7 +134,7 @@
                     lines: lines,
                     fontH: tier.h,
                     fontW: tier.w,
-                    blockH: lines.length * tier.h + Math.max(0, lines.length - 1) * LINE_GAP,
+                    blockH: lines.length * tier.h + (lines.length - 1) * LINE_GAP,
                     limitation: '',
                 };
             }
@@ -146,9 +143,6 @@
         var nameOne = wrapWordsToWidth(name, maxWidthDots, tier, 1)[0] || asciiSafe(name) || ' ';
         var packLine = asciiSafe(pack);
         var linesFinal = [nameOne, packLine];
-        if (textWidthDots(name, tier) <= maxWidthDots && name !== nameOne) {
-            linesFinal[0] = asciiSafe(name);
-        }
         var widest = 0;
         linesFinal.forEach(function (ln) {
             widest = Math.max(widest, textWidthDots(ln, tier));
@@ -222,17 +216,18 @@
     }
 
     function netWeightValue(label) {
-        if (label.net_weight_missing) {
-            return '';
-        }
         return String(label.net_weight == null ? '' : label.net_weight).trim();
     }
 
     function netWeightDisplay(label) {
+        var w = netWeightValue(label);
+        if (w !== '') {
+            return asciiSafe(w);
+        }
         if (label.net_weight_missing) {
             return 'Not set';
         }
-        return netWeightValue(label) || 'Not set';
+        return 'Not set';
     }
 
     function productDisplayLines(label) {
@@ -337,14 +332,17 @@
         var heights = minHeights.slice();
         if (sumMin >= tableH) {
             var scale = tableH / sumMin;
-            heights = minHeights.map(function (h) {
-                return Math.max(labelFontH + 2, Math.floor(h * scale));
+            heights = minHeights.map(function (h, idx) {
+                return Math.max(minHeights[idx], Math.floor(h * scale));
             });
             var used = 0;
             heights.forEach(function (h) { used += h; });
             var fix = tableH - used;
             if (fix !== 0 && heights.length) {
                 heights[heights.length - 1] += fix;
+            }
+            if (heights[heights.length - 1] < minHeights[minHeights.length - 1]) {
+                heights[heights.length - 1] = minHeights[minHeights.length - 1];
             }
             return heights;
         }
@@ -415,16 +413,21 @@
                 rh = yBottom - yTop;
             }
             var valueBlockH = spec.fit.blockH;
+            var valueLines = spec.fit.lines.slice();
             var labelTextY = centerTextY(yTop, rh, labelMetrics.h);
-            var valueTextY = centerTextY(yTop, rh, valueBlockH);
+            var valueTextY;
+            if (valueLines.length > 1) {
+                valueTextY = yTop + CELL_PAD;
+            } else {
+                valueTextY = centerTextY(yTop, rh, valueBlockH);
+            }
             var maxValY = valueTextY + valueBlockH;
             if (maxValY + TEXT_SAFE_BOTTOM > yBottom) {
-                valueTextY = Math.max(yTop + 1, yBottom - TEXT_SAFE_BOTTOM - valueBlockH);
+                valueTextY = Math.max(yTop + CELL_PAD, yBottom - TEXT_SAFE_BOTTOM - valueBlockH);
             }
             if (labelTextY + labelMetrics.h + TEXT_SAFE_BOTTOM > yBottom) {
                 labelTextY = Math.max(yTop + 1, yBottom - TEXT_SAFE_BOTTOM - labelMetrics.h);
             }
-            var valueLines = spec.fit.lines.slice();
             rows.push({
                 label: spec.label,
                 labelCpcl: spec.labelCpcl,

@@ -103,11 +103,26 @@ final class AdminLabelPrintService
         $variantName = trim((string) ($row['variant_name'] ?? ''));
         $weightKg = $row['weight_kg'] ?? null;
         $weightKg = $weightKg !== null && $weightKg !== '' ? (float) $weightKg : null;
-        $netWeight = self::formatNetWeightFromKg($weightKg);
-        $packDescription = self::resolvePackDescription($productName, $variantName, $netWeight);
+        $netWeightFromKg = self::formatNetWeightFromKg($weightKg);
+        $packDescription = self::resolvePackDescription($productName, $variantName, $netWeightFromKg);
         $warnings = [];
-        if ($netWeight === null) {
-            $warnings[] = 'Net weight not configured for this product variant.';
+        $netWeightMissing = false;
+        $netWeight = $netWeightFromKg;
+        if ($netWeightFromKg === null) {
+            if ($packDescription !== '') {
+                $netWeight = $packDescription;
+            } elseif ($variantName !== ''
+                && strcasecmp($variantName, $productName) !== 0
+                && !preg_match('/\d+(\.\d+)?\s*(g|kg|gram)\b/i', $variantName)) {
+                $netWeight = $variantName;
+            } else {
+                $netWeight = '';
+                $netWeightMissing = true;
+                $warnings[] = 'Net weight not configured for this product variant.';
+            }
+            if (!$netWeightMissing && $netWeight !== '') {
+                $warnings[] = 'Net weight shows pack description (no weight_kg on variant).';
+            }
         }
 
         return [
@@ -122,7 +137,7 @@ final class AdminLabelPrintService
             'sku' => trim((string) ($row['sku'] ?? '')),
             'weight_kg' => $weightKg,
             'net_weight' => $netWeight ?? '',
-            'net_weight_missing' => $netWeight === null,
+            'net_weight_missing' => $netWeightMissing,
             'label_warnings' => $warnings,
             'packed_date' => $packDateYmd,
             'packed_date_display' => self::formatDateDisplay($packDateYmd),

@@ -599,27 +599,12 @@
     function trySilentPrinterReconnect() {
         var api = resolveBleApi();
         if (!api) return;
-        if (typeof api.ensurePrinterConnected !== 'function') {
-            syncBleUiFromSession();
-            return;
-        }
         var st = api.getState();
         if (st.gattConnected && st.hasCharacteristic) {
             afterBleSuccess();
             return;
         }
-        if (!st.hasSavedPrinter || !st.supportsGetDevices) {
-            syncBleUiFromSession();
-            return;
-        }
-        if (st.connectInFlight || queue.isRunning()) return;
-        setConnBadge('connecting');
-        api.ensurePrinterConnected({ reason: 'modal_open' })
-            .then(afterBleSuccess)
-            .catch(function () {
-                setConnBadge('disconnected');
-                updateActionButtons();
-            });
+        syncBleUiFromSession();
     }
 
     function syncBleUiFromSession() {
@@ -719,9 +704,14 @@
         if (!api) return;
         renderBleError(null);
         setConnBadge('connecting');
-        var attempt = typeof api.ensurePrinterConnected === 'function'
-            ? api.ensurePrinterConnected({ reason: 'user_reconnect' })
-            : api.reconnect();
+        var attempt;
+        if (global.AtLabelPrintSession && typeof global.AtLabelPrintSession.ensurePrinterConnected === 'function') {
+            attempt = global.AtLabelPrintSession.ensurePrinterConnected({ reason: 'user_reconnect' });
+        } else if (typeof api.ensurePrinterConnected === 'function') {
+            attempt = api.ensurePrinterConnected({ reason: 'user_reconnect', fresh: true });
+        } else {
+            attempt = api.reconnect();
+        }
         Promise.resolve(attempt)
             .then(afterBleSuccess)
             .catch(function (err) {
@@ -812,7 +802,7 @@
         setConnBadge('connecting');
         setPrintStatus('Connecting to printer…', false);
         updateActionButtons();
-        api.ensurePrinterConnected({ reason: 'print' })
+        api.ensurePrinterConnected({ reason: 'print', fresh: !st.gattConnected })
             .then(function () {
                 afterBleSuccess();
                 beginQueue();
