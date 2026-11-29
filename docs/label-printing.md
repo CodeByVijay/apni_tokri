@@ -30,7 +30,8 @@ Integrated on **Admin → Orders → Order detail** in the **Order items & prici
 ### Printer (Seznik 2in1)
 
 1. Open order detail → **Connect printer** (user gesture).
-2. If GATT fails with Chrome’s “Unknown error when connecting to the device”, open **Connection trace** in the modal, copy the trace, and check: another app (e.g. OpenLabel) holding the printer, stale pairing, or a concurrent connect attempt (`connectInFlight`).
+2. If **getPrimaryServices** fails with “No Services found in device”, the app falls back to **`getPrimaryService(uuid)`** for each Seznik service declared in `optionalServices` (trace shows per-UUID OK/FAIL and characteristic properties). Re-pick the printer in the chooser if services stay unauthorized.
+3. If GATT fails with Chrome’s “Unknown error when connecting to the device”, open **Connection trace**, copy the trace, and check: another app (e.g. OpenLabel) holding the printer, stale pairing, or a concurrent connect attempt (`connectInFlight`).
 3. Use **Retry GATT** (same device, no picker) after closing other Bluetooth apps or **Disconnect** then connect again.
 4. Expand **BLE write channel** — select the characteristic that produces output on **Test print** (safe `VT TEST` CPCL only).
 3. Adjust **DPI** if scale is wrong (default 203).

@@ -82,24 +82,59 @@
         els.state.classList.toggle('is-failed', stKey === 'failed' || stKey === 'Connection failed' || textOrKey === 'failed');
     }
 
+    function resolveBleErrorView(err, phase) {
+        if (!window.AtLabelBle) return null;
+        var st = window.AtLabelBle.getState();
+        var resolvedPhase = phase || (st.lastErrorDetail && st.lastErrorDetail.phase) || 'connect';
+        var ser = err ? window.AtLabelBle.serializeError(err) : null;
+        if ((!ser || !ser.message) && st.lastErrorDetail && st.lastErrorDetail.error) {
+            ser = st.lastErrorDetail.error;
+        }
+        if (!ser) {
+            return null;
+        }
+        return { phase: resolvedPhase, ser: ser, err: err };
+    }
+
     function renderBleError(err, phase) {
         if (!els.bleError || !window.AtLabelBle) return;
         if (!err) {
+            var stOnly = window.AtLabelBle.getState();
+            if (!stOnly.lastErrorDetail || !stOnly.lastErrorDetail.error) {
+                els.bleError.classList.add('hidden');
+                els.bleError.innerHTML = '';
+                return;
+            }
+        }
+        var view = resolveBleErrorView(err, phase);
+        if (!view) {
             els.bleError.classList.add('hidden');
             els.bleError.innerHTML = '';
             return;
         }
-        var ser = window.AtLabelBle.serializeError(err);
-        var hint = window.AtLabelBle.connectionHintForError(err);
-        var html = '<strong>' + escapeHtml(phase || ser.name || 'Error') + '</strong>'
-            + '<p class="mt-1 mb-0">' + escapeHtml(ser.message) + '</p>';
-        if (ser.name && ser.name !== 'Error') {
-            html += '<p class="text-xs mt-1 mb-0"><code>name:</code> ' + escapeHtml(ser.name) + '</p>';
+        var ser = view.ser;
+        var hint = view.err ? window.AtLabelBle.connectionHintForError(view.err) : '';
+        var title = view.phase + (ser.name ? ' — ' + ser.name : '');
+        var html = '<strong>' + escapeHtml(title) + '</strong>'
+            + '<p class="mt-1 mb-0"><code>message:</code> ' + escapeHtml(ser.message || '(empty message)') + '</p>';
+        if (ser.name) {
+            html += '<p class="text-xs mt-1 mb-0"><code>DOMException.name:</code> ' + escapeHtml(ser.name) + '</p>';
+        }
+        if (ser.code !== null && ser.code !== undefined && ser.code !== '') {
+            html += '<p class="text-xs mt-1 mb-0"><code>code:</code> ' + escapeHtml(String(ser.code)) + '</p>';
+        }
+        if (ser.cause) {
+            html += '<p class="text-xs mt-1 mb-0"><code>cause:</code> '
+                + escapeHtml((ser.cause.name || 'Error') + ': ' + (ser.cause.message || '')) + '</p>';
+        }
+        if (ser.raw && ser.raw !== ser.message) {
+            html += '<p class="text-xs mt-1 mb-0"><code>toString():</code> ' + escapeHtml(ser.raw) + '</p>';
         }
         if (ser.stack) {
-            html += '<pre class="text-xs mt-1 mb-0" style="white-space:pre-wrap;max-height:4.5rem;overflow:auto">'
-                + escapeHtml(ser.stack.split('\n').slice(0, 6).join('\n')) + '</pre>';
+            html += '<pre class="text-xs mt-1 mb-0 at-label-ble-log" style="max-height:6rem">'
+                + escapeHtml(ser.stack) + '</pre>';
         }
+        html += '<p class="text-xs at-muted mt-1 mb-0">Also logged in DevTools console as <code>[vt-ble]</code> (not Network/XHR).</p>';
         if (hint) {
             html += '<p class="text-xs mt-1 mb-0">' + escapeHtml(hint) + '</p>';
         }
@@ -350,7 +385,10 @@
             setConnBadge('disconnected');
         } else {
             setConnBadge('failed');
-            renderBleError(err || { message: st.lastError || 'Connection failed' }, phase);
+            if (err) {
+                console.error('[vt-ble] UI caught connection failure (original exception):', err);
+            }
+            renderBleError(err, phase);
         }
         renderBleTrace();
         updateActionButtons();

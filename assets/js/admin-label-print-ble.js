@@ -7,15 +7,19 @@
     var STORAGE_KEY_CHAR = 'vt_label_ble_char_v1';
     var STORAGE_KEY_DPI = 'vt_label_ble_dpi_v1';
 
-    var CANDIDATE_SERVICE_HINTS = [
-        '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+    /** Observed on Seznik 2in1 via nRF Connect (16-bit UUIDs as canonical 128-bit). */
+    var SEZNIK_PRIMARY_SERVICES = [
         '0000ff00-0000-1000-8000-00805f9b34fb',
         '0000fee7-0000-1000-8000-00805f9b34fb',
-        'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
         '000018f0-0000-1000-8000-00805f9b34fb',
+        'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+        '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+    ];
+
+    var CANDIDATE_SERVICE_HINTS = SEZNIK_PRIMARY_SERVICES.concat([
         '00001800-0000-1000-8000-00805f9b34fb',
         '00001801-0000-1000-8000-00805f9b34fb',
-    ];
+    ]);
 
     /** @type {'disconnected'|'discovering'|'selected'|'connecting'|'connected'|'failed'|'printing'|'submitted'} */
     var STATE_DISCONNECTED = 'disconnected';
@@ -32,6 +36,8 @@
         server: null,
         characteristic: null,
         writeCandidates: [],
+        /** @type {{ method: string, services: object[] }|null} */
+        gattDiscovery: null,
         connectionState: STATE_DISCONNECTED,
         lastError: '',
         lastErrorDetail: null,
@@ -45,6 +51,8 @@
 
     /** @type {null|function(string, object)} */
     var onStateChangeHook = null;
+
+    var CONSOLE_TAG = '[vt-ble]';
 
     function isSupported() {
         return typeof navigator !== 'undefined' && !!navigator.bluetooth;
@@ -68,19 +76,53 @@
 
     /**
      * @param {unknown} err
-     * @returns {{ name: string, message: string, stack: string, raw: string }}
+     * @returns {{ name: string, message: string, stack: string, raw: string, code: string|number|null, cause: object|null }}
      */
     function serializeError(err) {
         if (!err) {
-            return { name: 'Error', message: 'Unknown error', stack: '', raw: '' };
+            return { name: 'Error', message: '', stack: '', raw: '', code: null, cause: null };
         }
-        var e = /** @type {{ name?: string, message?: string, stack?: string, toString?: function(): string }} */ (err);
+        var e = /** @type {{
+         *   name?: string, message?: string, stack?: string, code?: number,
+         *   cause?: unknown, toString?: function(): string
+         * }} */ (err);
+        var code = null;
+        if (typeof e.code === 'number' || typeof e.code === 'string') {
+            code = e.code;
+        }
+        var cause = null;
+        if (e.cause) {
+            cause = serializeError(e.cause);
+        }
         return {
             name: e.name || 'Error',
             message: e.message || String(err),
             stack: e.stack || '',
             raw: typeof e.toString === 'function' ? e.toString() : String(err),
+            code: code,
+            cause: cause,
         };
+    }
+
+    /**
+     * Browser console diagnostics (Web Bluetooth is not visible in Network tab).
+     * @param {'log'|'info'|'warn'|'error'} level
+     */
+    function bleConsole(level, phase, message, detail, err) {
+        if (typeof console === 'undefined') {
+            return;
+        }
+        var fn = console[level] || console.log;
+        var payload = { phase: phase, detail: detail || {} };
+        if (err) {
+            try {
+                fn.call(console, CONSOLE_TAG, phase + ': ' + message, payload, err);
+            } catch (e) {
+                fn.call(console, CONSOLE_TAG, phase + ': ' + message, payload, serializeError(err));
+            }
+        } else {
+            fn.call(console, CONSOLE_TAG, phase + ': ' + message, payload);
+        }
     }
 
     function logPhase(phase, ok, detail, err) {
@@ -92,10 +134,33 @@
             error: err ? serializeError(err) : null,
         };
         connectionLog.push(entry);
-        if (connectionLog.length > 40) {
+        if (connectionLog.length > 100) {
             connectionLog.shift();
         }
+        if (err) {
+            bleConsole('error', phase, ok ? 'phase note' : 'FAILED', detail, err);
+        } else if (!ok) {
+            bleConsole('warn', phase, 'FAILED (no exception object)', detail, null);
+        } else {
+            bleConsole('info', phase, 'OK', detail, null);
+        }
         return entry;
+    }
+
+    function inferFailurePhase() {
+        if (state.connectionState === STATE_CONNECTING || state.connectionState === STATE_SELECTED) {
+            return 'gatt.connect';
+        }
+        if (state.connectionState === STATE_DISCOVERING) {
+            return 'requestDevice';
+        }
+        if (state.connectionState === STATE_CONNECTED) {
+            return 'getPrimaryServices';
+        }
+        if (state.lastErrorDetail && state.lastErrorDetail.phase) {
+            return state.lastErrorDetail.phase;
+        }
+        return 'connect';
     }
 
     function deviceSnapshot(device) {
@@ -157,8 +222,15 @@
         state.disconnectListener = null;
     }
 
-    function onDeviceDisconnect() {
+    function onDeviceDisconnect(event) {
         logPhase('gattserverdisconnected', true, {
+            device: deviceSnapshot(state.device),
+            reason: 'BluetoothDevice gattserverdisconnected event',
+            priorConnectionState: state.connectionState,
+            eventType: event && event.type ? event.type : 'gattserverdisconnected',
+        }, null);
+        bleConsole('warn', 'gattserverdisconnected', 'device disconnected', {
+            priorConnectionState: state.connectionState,
             device: deviceSnapshot(state.device),
         }, null);
         state.characteristic = null;
@@ -184,6 +256,7 @@
         state.connectInFlight = false;
         state.characteristic = null;
         state.writeCandidates = [];
+        state.gattDiscovery = null;
         state.lastErrorDetail = null;
         state.lastError = '';
         if (state.device && state.device.gatt) {
@@ -208,9 +281,144 @@
     }
 
     function optionalServicesList() {
-        var list = CANDIDATE_SERVICE_HINTS.slice();
-        list.push('battery_service', 'device_information');
+        var seen = {};
+        var list = [];
+        CANDIDATE_SERVICE_HINTS.concat(['battery_service', 'device_information']).forEach(function (u) {
+            var key = normUuid(u);
+            if (!seen[key]) {
+                seen[key] = true;
+                list.push(u);
+            }
+        });
         return list;
+    }
+
+    function charPropsSummary(props) {
+        var flags = [];
+        if (props.read) flags.push('read');
+        if (props.write) flags.push('write');
+        if (props.writeWithoutResponse) flags.push('writeWithoutResponse');
+        if (props.notify) flags.push('notify');
+        if (props.indicate) flags.push('indicate');
+        if (props.broadcast) flags.push('broadcast');
+        if (props.authenticatedSignedWrites) flags.push('authenticatedSignedWrites');
+        return flags;
+    }
+
+    function pushWriteCandidate(service, ch, props) {
+        state.writeCandidates.push({
+            serviceUuid: service.uuid,
+            characteristicUuid: ch.uuid,
+            write: !!props.write,
+            writeWithoutResponse: !!props.writeWithoutResponse,
+            notify: !!(props.notify || props.indicate),
+            key: charKey({ service: service, uuid: ch.uuid }),
+            label: service.uuid.slice(0, 8) + '… / ' + ch.uuid.slice(0, 13) + '…',
+        });
+    }
+
+    /**
+     * @returns {Promise<object>}
+     */
+    function enumerateServiceCharacteristics(service) {
+        return service.getCharacteristics().then(function (chars) {
+            var rows = [];
+            chars.forEach(function (ch) {
+                var props = ch.properties || {};
+                var summary = {
+                    uuid: ch.uuid,
+                    properties: charPropsSummary(props),
+                    write: !!(props.write || props.writeWithoutResponse),
+                    notify: !!(props.notify || props.indicate),
+                };
+                rows.push(summary);
+                if (props.write || props.writeWithoutResponse) {
+                    pushWriteCandidate(service, ch, props);
+                }
+            });
+            var detail = {
+                serviceUuid: service.uuid,
+                count: chars.length,
+                characteristics: rows,
+            };
+            logPhase('getCharacteristics', true, detail, null);
+            bleConsole('info', 'getCharacteristics', 'enumerated', detail, null);
+            return detail;
+        }).catch(function (err) {
+            logPhase('getCharacteristics', false, { serviceUuid: service.uuid }, err);
+            bleConsole('error', 'getCharacteristics', 'failure for service', { serviceUuid: service.uuid }, err);
+            return {
+                serviceUuid: service.uuid,
+                count: 0,
+                characteristics: [],
+                error: serializeError(err),
+            };
+        });
+    }
+
+    /**
+     * Query each known primary service by UUID (authorized via optionalServices).
+     * @returns {Promise<void>}
+     */
+    function discoverServicesByKnownUuids() {
+        if (!state.server) {
+            return Promise.reject(new Error('No GATT server for fallback discovery.'));
+        }
+        state.gattDiscovery = { method: 'getPrimaryService_individual', services: [] };
+        var chain = Promise.resolve();
+        SEZNIK_PRIMARY_SERVICES.forEach(function (uuid) {
+            chain = chain.then(function () {
+                return state.server.getPrimaryService(uuid).then(function (service) {
+                    logPhase('getPrimaryService', true, { serviceUuid: uuid, found: true }, null);
+                    return enumerateServiceCharacteristics(service).then(function (detail) {
+                        state.gattDiscovery.services.push(detail);
+                    });
+                }).catch(function (err) {
+                    logPhase('getPrimaryService', false, { serviceUuid: uuid, found: false }, err);
+                    state.gattDiscovery.services.push({
+                        serviceUuid: uuid,
+                        count: 0,
+                        characteristics: [],
+                        notFound: true,
+                        error: serializeError(err),
+                    });
+                });
+            });
+        });
+        return chain;
+    }
+
+    function assertGattConnected(phase) {
+        var device = state.device;
+        var connected = !!(device && device.gatt && device.gatt.connected);
+        var serverUp = !!(state.server && state.server.connected);
+        logPhase('gatt.connected_check', !!connected, {
+            phase: phase,
+            deviceGattConnected: connected,
+            serverConnected: serverUp,
+            device: deviceSnapshot(device),
+        }, connected ? null : new Error('GATT not connected before ' + phase));
+        if (!connected) {
+            return Promise.reject(new Error('GATT not connected before ' + phase + '.'));
+        }
+        return Promise.resolve();
+    }
+
+    function pickSavedOrDefaultCharacteristic() {
+        var saved = loadSavedCharKey();
+        var picked = null;
+        if (saved) {
+            picked = state.writeCandidates.find(function (c) { return c.key === saved; });
+        }
+        if (!picked && state.writeCandidates.length) {
+            picked = state.writeCandidates.find(function (c) {
+                return normUuid(c.serviceUuid).indexOf('49535343') === 0;
+            }) || state.writeCandidates[0];
+        }
+        if (picked) {
+            return selectCharacteristicByKey(picked.key);
+        }
+        return null;
     }
 
     function failConnect(err, phase) {
@@ -219,6 +427,7 @@
         state.lastErrorDetail = { phase: phase, error: ser };
         setState(STATE_FAILED);
         logPhase(phase, false, { device: deviceSnapshot(state.device) }, err);
+        bleConsole('error', phase, 'failConnect (rethrowing original)', { device: deviceSnapshot(state.device) }, err);
         state.connectInFlight = false;
         return Promise.reject(err);
     }
@@ -241,8 +450,29 @@
         logPhase('gatt.connect', true, { device: deviceSnapshot(device), attempt: 1 }, null);
 
         function attempt(n) {
-            return device.gatt.connect().catch(function (err) {
+            bleConsole('info', 'gatt.connect', 'start', {
+                attempt: n,
+                device: deviceSnapshot(device),
+                gattPresent: !!(device && device.gatt),
+            }, null);
+            return device.gatt.connect().then(function (server) {
+                bleConsole('info', 'gatt.connect', 'success', {
+                    attempt: n,
+                    device: deviceSnapshot(device),
+                    serverConnected: !!(server && server.connected),
+                }, null);
+                logPhase('gatt.connect', true, {
+                    device: deviceSnapshot(device),
+                    attempt: n,
+                    serverConnected: !!(server && server.connected),
+                }, null);
+                return server;
+            }).catch(function (err) {
                 logPhase('gatt.connect', false, { device: deviceSnapshot(device), attempt: n }, err);
+                bleConsole('error', 'gatt.connect', 'failure (original DOMException preserved)', {
+                    attempt: n,
+                    device: deviceSnapshot(device),
+                }, err);
                 if (n < 3 && device.gatt && !device.gatt.connected) {
                     return sleep(400 + n * 350).then(function () {
                         logPhase('gatt.connect', true, { device: deviceSnapshot(device), attempt: n + 1, retry: true }, null);
@@ -260,14 +490,35 @@
         setState(STATE_DISCOVERING);
         logPhase('requestDevice', true, { status: 'start' }, null);
         var optionalServices = optionalServicesList();
-        return navigator.bluetooth.requestDevice({
-            optionalServices: optionalServices,
+        bleConsole('info', 'requestDevice', 'calling navigator.bluetooth.requestDevice', {
             acceptAllDevices: true,
-        }).then(function (device) {
+            optionalServicesCount: optionalServices.length,
+            optionalServices: optionalServices,
+        }, null);
+        logPhase('requestDevice.options', true, {
+            acceptAllDevices: true,
+            optionalServices: optionalServices,
+            note: 'Web Bluetooth requires printer services in optionalServices when using acceptAllDevices',
+        }, null);
+        var requestPromise;
+        try {
+            requestPromise = navigator.bluetooth.requestDevice({
+                optionalServices: optionalServices,
+                acceptAllDevices: true,
+            });
+        } catch (syncErr) {
+            bleConsole('error', 'requestDevice', 'synchronous throw', {}, syncErr);
+            return failConnect(syncErr, 'requestDevice');
+        }
+        return requestPromise.then(function (device) {
+            bleConsole('info', 'requestDevice', 'resolved — user selected device', {
+                device: deviceSnapshot(device),
+            }, null);
             logPhase('requestDevice', true, { device: deviceSnapshot(device) }, null);
             setState(STATE_SELECTED);
             return device;
         }).catch(function (err) {
+            bleConsole('error', 'requestDevice', 'rejected', {}, err);
             if (err && err.name === 'NotFoundError') {
                 logPhase('requestDevice', false, { cancelled: true }, err);
                 setState(STATE_DISCONNECTED);
@@ -280,59 +531,65 @@
 
     function discoverWriteCharacteristics() {
         state.writeCandidates = [];
+        state.gattDiscovery = null;
         if (!state.server) {
             logPhase('getPrimaryServices', false, { reason: 'no_server' }, new Error('No GATT server'));
             return Promise.resolve([]);
         }
-        return state.server.getPrimaryServices().then(function (services) {
+        return assertGattConnected('service_discovery').then(function () {
+            bleConsole('info', 'getPrimaryServices', 'start', { device: deviceSnapshot(state.device) }, null);
+            return state.server.getPrimaryServices();
+        }).then(function (services) {
+            if (!services || services.length === 0) {
+                logPhase('getPrimaryServices', false, {
+                    count: 0,
+                    note: 'empty — trying getPrimaryService per known UUID',
+                }, new Error('No services in getPrimaryServices() result'));
+                return discoverServicesByKnownUuids();
+            }
+            state.gattDiscovery = { method: 'getPrimaryServices', services: [] };
+            bleConsole('info', 'getPrimaryServices', 'success', {
+                count: services.length,
+                uuids: services.map(function (s) { return s.uuid; }),
+            }, null);
             logPhase('getPrimaryServices', true, {
                 count: services.length,
                 uuids: services.map(function (s) { return s.uuid; }),
             }, null);
-            var tasks = services.map(function (service) {
-                return service.getCharacteristics().then(function (chars) {
-                    logPhase('getCharacteristics', true, {
-                        serviceUuid: service.uuid,
-                        count: chars.length,
-                    }, null);
-                    chars.forEach(function (ch) {
-                        var props = ch.properties || {};
-                        if (props.write || props.writeWithoutResponse) {
-                            state.writeCandidates.push({
-                                serviceUuid: service.uuid,
-                                characteristicUuid: ch.uuid,
-                                write: !!props.write,
-                                writeWithoutResponse: !!props.writeWithoutResponse,
-                                key: charKey({ service: service, uuid: ch.uuid }),
-                                label: service.uuid.slice(0, 8) + '… / ' + ch.uuid.slice(0, 8) + '…',
-                            });
-                        }
-                    });
-                }).catch(function (err) {
-                    logPhase('getCharacteristics', false, { serviceUuid: service.uuid }, err);
+            return Promise.all(services.map(function (service) {
+                return enumerateServiceCharacteristics(service).then(function (detail) {
+                    state.gattDiscovery.services.push(detail);
                 });
-            });
-            return Promise.all(tasks);
+            }));
         }).catch(function (err) {
-            return failConnect(err, 'getPrimaryServices');
+            bleConsole('warn', 'getPrimaryServices', 'failed — fallback to getPrimaryService(uuid)', {}, err);
+            logPhase('getPrimaryServices', false, { fallback: 'getPrimaryService_individual' }, err);
+            return discoverServicesByKnownUuids();
         }).then(function () {
+            var svcCount = state.gattDiscovery && state.gattDiscovery.services
+                ? state.gattDiscovery.services.filter(function (s) { return s.count > 0 || (s.characteristics && s.characteristics.length); }).length
+                : 0;
+            bleConsole('info', 'characteristic_discovery', 'complete', {
+                writableCandidates: state.writeCandidates.length,
+                servicesWithChars: svcCount,
+                method: state.gattDiscovery && state.gattDiscovery.method,
+            }, null);
             logPhase('characteristic_discovery', true, {
                 writableCandidates: state.writeCandidates.length,
+                method: state.gattDiscovery && state.gattDiscovery.method,
+                gattDiscovery: state.gattDiscovery,
             }, null);
-            var saved = loadSavedCharKey();
-            var picked = null;
-            if (saved) {
-                picked = state.writeCandidates.find(function (c) { return c.key === saved; });
+            if (!state.writeCandidates.length) {
+                var discoveryErr = new Error(
+                    'No writable characteristics found. Check Connection trace for service UUIDs and properties, '
+                    + 'then pick a write channel manually after Test print.'
+                );
+                state.lastError = discoveryErr.message;
+                state.lastErrorDetail = { phase: 'characteristic_discovery', error: serializeError(discoveryErr) };
+                logPhase('characteristic_discovery', false, { writableCandidates: 0 }, discoveryErr);
+                return null;
             }
-            if (!picked && state.writeCandidates.length) {
-                picked = state.writeCandidates.find(function (c) {
-                    return normUuid(c.serviceUuid).indexOf('49535343') === 0;
-                }) || state.writeCandidates[0];
-            }
-            if (picked) {
-                return selectCharacteristicByKey(picked.key);
-            }
-            return null;
+            return pickSavedOrDefaultCharacteristic();
         });
     }
 
@@ -387,13 +644,25 @@
             attachDisconnectListener(device);
             return gattConnect(device);
         }).then(function (server) {
+            if (!server || !server.connected) {
+                return failConnect(new Error('GATT server.reported as disconnected immediately after connect().'), 'gatt.connected_check');
+            }
             state.server = server;
             state.deviceMeta = deviceSnapshot(state.device);
-            logPhase('gatt.connected', true, { device: state.deviceMeta }, null);
+            if (state.device && state.device.gatt && !state.device.gatt.connected) {
+                return failConnect(new Error('device.gatt.connected is false after connect().'), 'gatt.connected_check');
+            }
+            logPhase('gatt.connected', true, {
+                device: state.deviceMeta,
+                serverConnected: server.connected,
+            }, null);
             setState(STATE_CONNECTED);
             return discoverWriteCharacteristics();
         }).then(function () {
             state.connectInFlight = false;
+            if (state.device && state.device.gatt && state.device.gatt.connected) {
+                setState(STATE_CONNECTED);
+            }
             return state.device;
         }).catch(function (err) {
             if (state.connectInFlight) {
@@ -401,8 +670,7 @@
             }
             if (state.connectionState !== STATE_FAILED && state.connectionState !== STATE_DISCONNECTED) {
                 if (!(err && err.name === 'NotFoundError')) {
-                    failConnect(err, state.lastErrorDetail && state.lastErrorDetail.phase
-                        ? state.lastErrorDetail.phase : 'connect');
+                    return failConnect(err, inferFailurePhase());
                 }
             }
             throw err;
@@ -423,6 +691,9 @@
         setState(STATE_CONNECTING);
         logPhase('reconnect', true, { device: deviceSnapshot(state.device) }, null);
         return gattConnect(state.device).then(function (server) {
+            if (!server || !server.connected) {
+                return failConnect(new Error('GATT server disconnected after reconnect.'), 'gatt.connected_check');
+            }
             state.server = server;
             setState(STATE_CONNECTED);
             return discoverWriteCharacteristics();
@@ -522,12 +793,33 @@
             if (entry.error) {
                 lines.push('  error.name: ' + entry.error.name);
                 lines.push('  error.message: ' + entry.error.message);
+                if (entry.error.code !== null && entry.error.code !== undefined && entry.error.code !== '') {
+                    lines.push('  error.code: ' + entry.error.code);
+                }
+                if (entry.error.cause) {
+                    lines.push('  error.cause: ' + JSON.stringify(entry.error.cause));
+                }
                 if (entry.error.stack) {
-                    lines.push('  stack: ' + entry.error.stack.split('\n').slice(0, 4).join(' | '));
+                    lines.push('  stack: ' + entry.error.stack.split('\n').slice(0, 8).join('\n  ');
                 }
             }
             lines.push('');
         });
+        if (state.gattDiscovery && state.gattDiscovery.services) {
+            lines.push('');
+            lines.push('GATT discovery summary (' + state.gattDiscovery.method + '):');
+            state.gattDiscovery.services.forEach(function (svc) {
+                lines.push('  Service ' + svc.serviceUuid + (svc.notFound ? ' (not found)' : ''));
+                if (svc.error) {
+                    lines.push('    error: ' + svc.error.name + ' — ' + svc.error.message);
+                }
+                (svc.characteristics || []).forEach(function (c) {
+                    lines.push('    Char ' + c.uuid + ' [' + (c.properties || []).join(', ') + ']'
+                        + (c.write ? ' WRITE' : '') + (c.notify ? ' NOTIFY' : ''));
+                });
+            });
+            lines.push('');
+        }
         if (state.lastErrorDetail) {
             lines.push('Last failure phase: ' + state.lastErrorDetail.phase);
             lines.push(JSON.stringify(state.lastErrorDetail.error, null, 2));
@@ -537,6 +829,10 @@
 
     function connectionHintForError(err) {
         var msg = (err && err.message) ? err.message : '';
+        if (/no services found/i.test(msg) || /no authorized gatt services/i.test(msg)) {
+            return 'Service discovery failed: reconnect so the device picker grants optionalServices again. '
+                + 'Connection trace should list getPrimaryService results per UUID.';
+        }
         if (/unknown error when connecting/i.test(msg) || /failed to connect/i.test(msg)) {
             return 'Typical causes: printer connected to OpenLabel or another app, Bluetooth off, or stale pairing. '
                 + 'Close other apps, Disconnect here, toggle phone Bluetooth, and try Connect again.';
@@ -560,6 +856,7 @@
             savedDpi: loadSavedDpi(),
             connectInFlight: state.connectInFlight,
             writableCandidates: state.writeCandidates.length,
+            gattDiscovery: state.gattDiscovery,
         };
     }
 

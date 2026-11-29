@@ -37,7 +37,7 @@ if ($orderId <= 0) {
                     </div>
                     <details class="at-label-print__advanced mt-2">
                         <summary class="text-sm">Connection trace</summary>
-                        <p class="text-xs at-muted">Captured phases: requestDevice, gatt.connect, getPrimaryServices, getCharacteristics.</p>
+                        <p class="text-xs at-muted">Includes requestDevice optionalServices, gatt.connect, getPrimaryServices / getPrimaryService(uuid), and characteristic properties.</p>
                         <div class="at-label-print__actions mt-1">
                             <button type="button" class="at-btn at-btn--ghost at-btn--sm" data-at-label-ble-log-copy>Copy trace</button>
                             <span class="text-xs at-muted" data-at-label-ble-log-copy-status aria-live="polite"></span>
