@@ -420,11 +420,10 @@ $labelJsRoot = APNI_TOKRI_ROOT . '/assets/js/';
 $labelJsV = max(
     @filemtime($labelJsRoot . 'admin-label-print-bootstrap.js') ?: 0,
     @filemtime($labelJsRoot . 'admin-label-print-cpcl.js') ?: 0,
-    @filemtime($labelJsRoot . 'admin-label-print-ble.js') ?: 0,
     @filemtime($labelJsRoot . 'admin-label-print-queue.js') ?: 0,
     @filemtime($labelJsRoot . 'admin-label-print.js') ?: 0,
     @filemtime($labelJsRoot . 'admin-label-print-diagnostics.js') ?: 0,
-    @filemtime($labelJsRoot . 'admin-label-print-native.js') ?: 0
+    @filemtime($labelJsRoot . 'admin-label-print-session.js') ?: 0
 );
 $labelPrintConfig = [
     'orderId' => $orderId,
@@ -448,9 +447,7 @@ $labelScript = static function (string $file) use ($labelJsVQuery): string {
 ?>
 <script src="<?= $labelScript('admin-label-print-bootstrap.js') ?>" <?= Security::cspNonceAttr() ?>></script>
 <script defer src="<?= $labelScript('admin-label-print-cpcl.js') ?>" <?= Security::cspNonceAttr() ?>></script>
-<script defer src="<?= $labelScript('admin-label-print-ble.js') ?>" <?= Security::cspNonceAttr() ?>></script>
 <script defer src="<?= $labelScript('admin-label-print-queue.js') ?>" <?= Security::cspNonceAttr() ?>></script>
-<script defer src="<?= $labelScript('admin-label-print-native.js') ?>" <?= Security::cspNonceAttr() ?>></script>
 <script defer src="<?= $labelScript('admin-label-print.js') ?>" <?= Security::cspNonceAttr() ?>></script>
 <script defer src="<?= $labelScript('admin-label-print-diagnostics.js') ?>" <?= Security::cspNonceAttr() ?>></script>
 </div>

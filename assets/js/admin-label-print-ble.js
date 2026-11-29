@@ -6,6 +6,7 @@
 
     var STORAGE_KEY_CHAR = 'vt_label_ble_char_v1';
     var STORAGE_KEY_DPI = 'vt_label_ble_dpi_v1';
+    var STORAGE_KEY_DEVICE = 'vt_label_ble_device_v1';
 
     /** Observed on Seznik 2in1 via nRF Connect (16-bit UUIDs as canonical 128-bit). */
     var SEZNIK_PRIMARY_SERVICES = [
@@ -51,6 +52,9 @@
 
     /** @type {null|function(string, object)} */
     var onStateChangeHook = null;
+
+    /** Single in-flight ensurePrinterConnected promise (avoids reconnect storms). */
+    var ensurePromise = null;
 
     var CONSOLE_TAG = '[vt-ble]';
 
@@ -213,6 +217,100 @@
         } catch (e) { /* ignore */ }
     }
 
+    /**
+     * @returns {{ id: string, name: string, savedAt?: string }|null}
+     */
+    function loadSavedDevice() {
+        try {
+            var raw = localStorage.getItem(STORAGE_KEY_DEVICE);
+            if (!raw) return null;
+            var parsed = JSON.parse(raw);
+            if (!parsed || !parsed.id) return null;
+            return {
+                id: String(parsed.id),
+                name: parsed.name ? String(parsed.name) : '',
+                savedAt: parsed.savedAt ? String(parsed.savedAt) : '',
+            };
+        } catch (e) {
+            return null;
+        }
+    }
+
+    /**
+     * Persist printer identity for this origin (id + name only).
+     * @param {BluetoothDevice|null} device
+     */
+    function savePrinterDevice(device) {
+        if (!device || !device.id) return;
+        try {
+            localStorage.setItem(STORAGE_KEY_DEVICE, JSON.stringify({
+                id: device.id,
+                name: device.name || '',
+                savedAt: nowIso(),
+            }));
+        } catch (e) { /* ignore */ }
+        applySavedDeviceMeta(device);
+    }
+
+    function supportsGetDevices() {
+        return isSupported() && typeof navigator.bluetooth.getDevices === 'function';
+    }
+
+    function applySavedDeviceMeta(liveDevice) {
+        if (liveDevice) {
+            state.deviceMeta = deviceSnapshot(liveDevice);
+            return;
+        }
+        var saved = loadSavedDevice();
+        if (saved) {
+            state.deviceMeta = {
+                name: saved.name || '',
+                id: saved.id,
+                gattConnected: false,
+            };
+        } else if (!state.device) {
+            state.deviceMeta = null;
+        }
+    }
+
+    function sessionReady() {
+        return !!(
+            state.device
+            && state.device.gatt
+            && state.device.gatt.connected
+            && state.characteristic
+        );
+    }
+
+    /**
+     * @param {string} deviceId
+     * @returns {Promise<BluetoothDevice|null>}
+     */
+    function findAuthorizedDeviceById(deviceId) {
+        if (!deviceId) {
+            return Promise.resolve(null);
+        }
+        if (!supportsGetDevices()) {
+            return Promise.resolve(null);
+        }
+        return navigator.bluetooth.getDevices().then(function (devices) {
+            logPhase('getDevices', true, {
+                count: devices ? devices.length : 0,
+                seekId: deviceId,
+            }, null);
+            if (!devices || !devices.length) return null;
+            for (var i = 0; i < devices.length; i++) {
+                if (devices[i].id === deviceId) {
+                    return devices[i];
+                }
+            }
+            return null;
+        }).catch(function (err) {
+            logPhase('getDevices', false, { seekId: deviceId }, err);
+            return null;
+        });
+    }
+
     function removeDisconnectListener() {
         if (state.device && state.disconnectListener) {
             try {
@@ -235,7 +333,19 @@
         }, null);
         state.characteristic = null;
         state.server = null;
-        if (state.connectionState !== STATE_PRINTING && state.connectionState !== STATE_SUBMITTED) {
+        if (state.deviceMeta) {
+            state.deviceMeta.gattConnected = false;
+        } else {
+            applySavedDeviceMeta();
+        }
+        if (state.connectionState === STATE_PRINTING) {
+            state.lastError = 'Printer disconnected during print.';
+            state.lastErrorDetail = {
+                phase: 'gattserverdisconnected',
+                error: serializeError(new Error(state.lastError)),
+            };
+            setState(STATE_FAILED);
+        } else if (state.connectionState !== STATE_SUBMITTED) {
             setState(STATE_DISCONNECTED);
         }
     }
@@ -271,9 +381,9 @@
         removeDisconnectListener();
         state.device = null;
         state.server = null;
-        state.deviceMeta = null;
+        applySavedDeviceMeta();
         setState(STATE_DISCONNECTED);
-        logPhase('disconnect', true, { cleared: true }, null);
+        logPhase('disconnect', true, { cleared: true, savedPrinterKept: !!loadSavedDevice() }, null);
     }
 
     function sleep(ms) {
@@ -662,6 +772,9 @@
             state.connectInFlight = false;
             if (state.device && state.device.gatt && state.device.gatt.connected) {
                 setState(STATE_CONNECTED);
+                if (state.characteristic) {
+                    savePrinterDevice(state.device);
+                }
             }
             return state.device;
         }).catch(function (err) {
@@ -678,11 +791,41 @@
     }
 
     /**
-     * Re-open GATT on the last selected device without the chooser (user gesture still required to call).
+     * GATT connect + service discovery on a known BluetoothDevice (no picker).
+     * @returns {Promise<BluetoothDevice>}
      */
-    function reconnect() {
+    function attachGattSession(device) {
+        if (!device || !device.gatt) {
+            return Promise.reject(new Error('Device has no GATT interface.'));
+        }
+        state.device = device;
+        state.deviceMeta = deviceSnapshot(device);
+        attachDisconnectListener(device);
+        return gattConnect(device).then(function (server) {
+            if (!server || !server.connected) {
+                return failConnect(new Error('GATT server disconnected after connect.'), 'gatt.connected_check');
+            }
+            state.server = server;
+            state.deviceMeta = deviceSnapshot(device);
+            setState(STATE_CONNECTED);
+            return discoverWriteCharacteristics();
+        }).then(function () {
+            if (!state.characteristic) {
+                var noCh = new Error('No writable characteristic after GATT session.');
+                noCh.name = 'NoWritableChannelError';
+                return Promise.reject(noCh);
+            }
+            savePrinterDevice(device);
+            return device;
+        });
+    }
+
+    /**
+     * @returns {Promise<BluetoothDevice>}
+     */
+    function reconnectExistingDevice() {
         if (!state.device || !state.device.gatt) {
-            return connect();
+            return Promise.reject(new Error('No device in session to reconnect.'));
         }
         if (state.connectInFlight) {
             return Promise.reject(new Error('Connection already in progress.'));
@@ -690,20 +833,120 @@
         state.connectInFlight = true;
         setState(STATE_CONNECTING);
         logPhase('reconnect', true, { device: deviceSnapshot(state.device) }, null);
-        return gattConnect(state.device).then(function (server) {
-            if (!server || !server.connected) {
-                return failConnect(new Error('GATT server disconnected after reconnect.'), 'gatt.connected_check');
-            }
-            state.server = server;
-            setState(STATE_CONNECTED);
-            return discoverWriteCharacteristics();
-        }).then(function () {
+        return attachGattSession(state.device).then(function (d) {
             state.connectInFlight = false;
-            return state.device;
+            return d;
         }).catch(function (err) {
             state.connectInFlight = false;
             return failConnect(err, 'reconnect');
         });
+    }
+
+    /**
+     * Re-open GATT on the last selected or saved authorized device (no requestDevice).
+     * @returns {Promise<BluetoothDevice>}
+     */
+    function reconnect() {
+        if (state.device && state.device.gatt) {
+            return reconnectExistingDevice();
+        }
+        return ensurePrinterConnected({ reason: 'reconnect' }).then(function () {
+            return state.device;
+        });
+    }
+
+    function doEnsurePrinterConnected(options) {
+        options = options || {};
+        if (sessionReady()) {
+            logPhase('ensurePrinterConnected', true, { reused: true, reason: options.reason || '' }, null);
+            return Promise.resolve({ ok: true, reused: true });
+        }
+        if (state.device && state.device.gatt && state.device.gatt.connected) {
+            return discoverWriteCharacteristics().then(function () {
+                if (!state.characteristic) {
+                    return Promise.reject(new Error('Connected but no write channel. Check Advanced diagnostics.'));
+                }
+                return { ok: true, reused: true };
+            });
+        }
+        if (state.device && state.device.gatt && !state.device.gatt.connected) {
+            setState(STATE_CONNECTING);
+            return reconnectExistingDevice().then(function () {
+                return { ok: true, reconnected: true };
+            });
+        }
+
+        var saved = loadSavedDevice();
+        if (!saved || !saved.id) {
+            var errNoSave = new Error('No saved printer. Tap Connect printer to pair once.');
+            errNoSave.name = 'NoSavedPrinterError';
+            return Promise.reject(errNoSave);
+        }
+        if (!supportsGetDevices()) {
+            var errNoApi = new Error('Automatic reconnect is not supported in this browser. Tap Connect printer.');
+            errNoApi.name = 'GetDevicesUnsupportedError';
+            return Promise.reject(errNoApi);
+        }
+
+        setState(STATE_CONNECTING);
+        logPhase('ensurePrinterConnected', true, {
+            savedId: saved.id,
+            savedName: saved.name,
+            reason: options.reason || 'ensure',
+        }, null);
+        return findAuthorizedDeviceById(saved.id).then(function (device) {
+            if (!device) {
+                setState(STATE_DISCONNECTED);
+                applySavedDeviceMeta();
+                var err = new Error('Saved printer not found. Tap Connect printer to authorize again.');
+                err.name = 'SavedDeviceNotFoundError';
+                return Promise.reject(err);
+            }
+            if (state.device && state.device.id && state.device.id !== device.id) {
+                removeDisconnectListener();
+                if (state.device.gatt && state.device.gatt.connected) {
+                    try { state.device.gatt.disconnect(); } catch (e) { /* ignore */ }
+                }
+            }
+            state.connectInFlight = true;
+            return attachGattSession(device).then(function () {
+                state.connectInFlight = false;
+                return { ok: true, reconnected: true };
+            }).catch(function (attachErr) {
+                state.connectInFlight = false;
+                if (state.connectionState === STATE_CONNECTING) {
+                    setState(STATE_FAILED);
+                }
+                state.lastError = serializeError(attachErr).message;
+                return Promise.reject(attachErr);
+            });
+        });
+    }
+
+    /**
+     * Reuse an active GATT session, or reconnect to the saved authorized device via getDevices().
+     * Never calls requestDevice() — user gesture is required for first-time pairing only.
+     * @param {{ reason?: string }} [options]
+     * @returns {Promise<{ ok: boolean, reused?: boolean, reconnected?: boolean }>}
+     */
+    function ensurePrinterConnected(options) {
+        if (!isSupported()) {
+            return Promise.reject(new Error('Web Bluetooth is not available in this browser.'));
+        }
+        if (!isSecureContextOk()) {
+            return Promise.reject(new Error('Bluetooth requires HTTPS.'));
+        }
+        if (ensurePromise) {
+            return ensurePromise;
+        }
+        ensurePromise = doEnsurePrinterConnected(options).then(function (result) {
+            ensurePromise = null;
+            return result;
+        }).catch(function (err) {
+            ensurePromise = null;
+            throw err;
+        });
+        return ensurePromise;
     }
 
     function listCandidates() {
@@ -840,16 +1083,25 @@
         if (err && err.name === 'ConnectionBusyError') {
             return 'Wait for the current attempt to finish before connecting again.';
         }
+        if (err && err.name === 'GetDevicesUnsupportedError') {
+            return 'Tap Connect printer — this browser cannot auto-reconnect.';
+        }
+        if (err && err.name === 'SavedDeviceNotFoundError') {
+            return 'Tap Connect printer to grant Bluetooth access again.';
+        }
         return '';
     }
 
     function getState() {
         var snap = state.device ? deviceSnapshot(state.device) : state.deviceMeta;
+        var saved = loadSavedDevice();
+        var displayName = snap && snap.name ? snap.name : (saved && saved.name ? saved.name : '');
+        var displayId = snap && snap.id ? snap.id : (saved && saved.id ? saved.id : '');
         return {
             connectionState: state.connectionState,
-            deviceName: snap && snap.name ? snap.name : '',
-            deviceId: snap && snap.id ? snap.id : '',
-            gattConnected: !!(snap && snap.gattConnected),
+            deviceName: displayName,
+            deviceId: displayId,
+            gattConnected: !!(state.device && state.device.gatt && state.device.gatt.connected),
             lastError: state.lastError,
             lastErrorDetail: state.lastErrorDetail,
             hasCharacteristic: !!state.characteristic,
@@ -857,12 +1109,17 @@
             connectInFlight: state.connectInFlight,
             writableCandidates: state.writeCandidates.length,
             gattDiscovery: state.gattDiscovery,
+            hasSavedPrinter: !!(saved && saved.id),
+            savedPrinterName: saved && saved.name ? saved.name : '',
+            supportsGetDevices: supportsGetDevices(),
         };
     }
 
     function onStateChange(fn) {
         onStateChangeHook = typeof fn === 'function' ? fn : null;
     }
+
+    applySavedDeviceMeta();
 
     try {
         global.AtLabelBle = {
@@ -871,6 +1128,9 @@
             connect: connect,
             reconnect: reconnect,
             disconnect: disconnect,
+            ensurePrinterConnected: ensurePrinterConnected,
+            supportsGetDevices: supportsGetDevices,
+            loadSavedDevice: loadSavedDevice,
             discoverWriteCharacteristics: discoverWriteCharacteristics,
             listCandidates: listCandidates,
             selectCharacteristicByKey: selectCharacteristicByKey,

@@ -99,9 +99,16 @@ final class AdminLabelPrintService
         $listPrice = (float) ($row['variant_list_price'] ?? 0);
         $mrp = $listPrice > 0 ? $listPrice : $unitPrice;
 
+        $productName = trim((string) ($row['product_name'] ?? ''));
         $variantName = trim((string) ($row['variant_name'] ?? ''));
         $weightKg = $row['weight_kg'] ?? null;
-        $netWeight = self::formatNetWeight($variantName, $weightKg !== null ? (float) $weightKg : null);
+        $weightKg = $weightKg !== null && $weightKg !== '' ? (float) $weightKg : null;
+        $netWeight = self::formatNetWeightFromKg($weightKg);
+        $packDescription = self::resolvePackDescription($productName, $variantName, $netWeight);
+        $warnings = [];
+        if ($netWeight === null) {
+            $warnings[] = 'Net weight not configured for this product variant.';
+        }
 
         return [
             'order_id' => (int) ($row['order_id'] ?? 0),
@@ -109,10 +116,14 @@ final class AdminLabelPrintService
             'order_item_id' => (int) ($row['order_item_id'] ?? 0),
             'product_id' => $row['product_id'] !== null ? (int) $row['product_id'] : null,
             'variant_id' => $row['variant_id'] !== null ? (int) ($row['variant_id'] ?? 0) : null,
-            'product_name' => (string) ($row['product_name'] ?? ''),
+            'product_name' => $productName,
             'variant_name' => $variantName,
+            'pack_description' => $packDescription,
             'sku' => trim((string) ($row['sku'] ?? '')),
-            'net_weight' => $netWeight,
+            'weight_kg' => $weightKg,
+            'net_weight' => $netWeight ?? '',
+            'net_weight_missing' => $netWeight === null,
+            'label_warnings' => $warnings,
             'packed_date' => $packDateYmd,
             'packed_date_display' => self::formatDateDisplay($packDateYmd),
             'best_before' => $bestBefore,
@@ -127,20 +138,41 @@ final class AdminLabelPrintService
         ];
     }
 
-    public static function formatNetWeight(string $variantName, ?float $weightKg): string
+    /**
+     * Mass-only net weight from product_variants.weight_kg (never variant title/description).
+     */
+    public static function formatNetWeightFromKg(?float $weightKg): ?string
     {
-        if ($weightKg !== null && $weightKg > 0) {
-            if ($weightKg >= 1) {
-                return rtrim(rtrim(number_format($weightKg, 2, '.', ''), '0'), '.') . ' kg';
-            }
-
-            return (int) round($weightKg * 1000) . ' g';
+        if ($weightKg === null || $weightKg <= 0) {
+            return null;
         }
-        if ($variantName !== '') {
-            return $variantName;
+        if ($weightKg >= 1) {
+            return rtrim(rtrim(number_format($weightKg, 2, '.', ''), '0'), '.') . ' kg';
         }
 
-        return '—';
+        return (int) round($weightKg * 1000) . ' g';
+    }
+
+    /**
+     * Variant label for Pack line or product sub-line (serving / family pack), not net weight.
+     */
+    public static function resolvePackDescription(string $productName, string $variantName, ?string $netWeight): string
+    {
+        $variantName = trim($variantName);
+        if ($variantName === '') {
+            return '';
+        }
+        if (strcasecmp($variantName, trim($productName)) === 0) {
+            return '';
+        }
+        if ($netWeight !== null && strcasecmp($variantName, $netWeight) === 0) {
+            return '';
+        }
+        if ($netWeight !== null && preg_match('/\d+(\.\d+)?\s*(g|kg|gram)\b/i', $variantName)) {
+            return '';
+        }
+
+        return $variantName;
     }
 
     private static function formatDateDisplay(string $ymd): string

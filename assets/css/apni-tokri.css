@@ -11493,6 +11493,27 @@ body.at-map-viewer-open { overflow: hidden; }
 }
 .at-oi__print { text-align: right; }
 .at-oi__print .at-btn { white-space: nowrap; }
+.at-admin-printer-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 40;
+  margin: 1rem -0.75rem -0.5rem;
+  padding: 0.65rem 0.85rem;
+  border-top: 1px solid var(--at-line);
+  background: color-mix(in srgb, var(--at-surface) 92%, #fff 8%);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.06);
+}
+.at-admin-printer-bar[hidden] { display: none !important; }
+.at-admin-printer-bar__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.at-admin-printer-bar__title { font-weight: 600; }
+.at-admin-printer-bar__device { color: var(--at-muted); flex: 1 1 auto; min-width: 6rem; }
+.at-admin-printer-bar__actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-left: auto; }
+.at-admin-printer-bar__badge.is-failed { background: #fdecec; color: #b42318; }
 body.at-label-print-open { overflow: hidden; }
 .at-label-print { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 1rem; }
 .at-label-print[hidden] { display: none !important; }

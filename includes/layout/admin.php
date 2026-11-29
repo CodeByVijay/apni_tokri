@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/icons.php';
+require_once __DIR__ . '/../admin/label_print_assets.php';
 
 /** @return list<array{href: string, label: string, slug: string, module: string}> */
 function admin_nav_items(): array
@@ -191,11 +192,13 @@ function layout_admin_start(array $vars): void
 
     echo '<div class="at-admin-content">';
     admin_flash_render();
+    admin_label_print_render_bar();
 }
 
 function layout_admin_end(): void
 {
     echo '</div></div></div>';
+    admin_label_print_render_session_scripts();
     echo '<script src="' . Security::escape(asset_url('assets/js/apni-tokri.js')) . '"></script>';
     echo '<script src="' . Security::escape(asset_url('assets/js/admin.js')) . '"></script>';
     echo '</body></html>';

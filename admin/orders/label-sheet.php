@@ -156,11 +156,17 @@ if ($showOrderNumber) {
             <tbody>
             <tr>
                 <th scope="row">Product</th>
-                <td><?= Security::escape((string) ($lb['product_name'] ?? '')) ?></td>
+                <td><?= Security::escape((string) ($lb['product_name'] ?? '')) ?><?php
+                    $pack = trim((string) ($lb['pack_description'] ?? ''));
+                    if ($pack !== ''): ?><br><?= Security::escape($pack) ?><?php endif; ?></td>
             </tr>
             <tr>
                 <th scope="row">Net Wt.</th>
-                <td><?= Security::escape((string) ($lb['net_weight'] ?? '')) ?></td>
+                <td><?= Security::escape(
+                    !empty($lb['net_weight_missing'])
+                        ? 'Not set'
+                        : (string) ($lb['net_weight'] ?? '')
+                ) ?></td>
             </tr>
             <tr>
                 <th scope="row">MRP</th>

@@ -4,7 +4,11 @@ Pre-printed packaging already carries Veggie Tokri / FSSAI / QR branding. Therma
 
 Integrated on **Admin → Orders → Order detail** in the **Order items & pricing** section.
 
-Scripts load in order: `admin-label-print-bootstrap.js` (sync, registers init errors), then deferred `cpcl` → `ble` → `queue` → `ui` → `diagnostics`. **Connect printer** stays disabled until `AtLabelBle` loads; init failures appear in **Connection trace** (`AtLabelPrintInit`).
+**Admin session (all Orders pages):** `admin-label-print-ble.js`, `admin-label-print-native.js`, and `admin-label-print-session.js` load from the admin layout footer. A sticky **Label printer** bar provides **Connect** / **Reconnect** / **Disconnect** for the shared `AtLabelBle` session (`AtLabelPrintSession`).
+
+**Order detail modal:** scripts load `bootstrap` → `cpcl` → `queue` → `ui` → `diagnostics`. The modal reuses the global session (no second connection). Init failures appear in **Connection trace** (`AtLabelPrintInit`).
+
+**Page navigation:** Admin order links use **full page loads**. Live GATT does not survive reload; the session restores the saved Seznik via `getDevices()` + `ensurePrinterConnected()` when supported (no picker). On a single order detail page, the connection stays up across products, Print All, and modal open/close until **Disconnect** or physical loss.
 
 ## Features
 
@@ -33,8 +37,9 @@ Scripts load in order: `admin-label-print-bootstrap.js` (sync, registers init er
 
 ### Printer (Seznik 2in1)
 
-1. Open order detail → **Connect printer** (user gesture).
-2. If **getPrimaryServices** fails with “No Services found in device”, the app falls back to **`getPrimaryService(uuid)`** for each Seznik service declared in `optionalServices` (trace shows per-UUID OK/FAIL and characteristic properties). Re-pick the printer in the chooser if services stay unauthorized.
+1. Open order detail → **Connect printer** once (user gesture / device picker). The app saves **device id and name** in `localStorage` (`vt_label_ble_device_v1`) and reuses the saved **write channel** (`vt_label_ble_char_v1`).
+2. Use the sticky **Label printer** bar (bottom of admin content) for the one-time **Connect printer** gesture. On later orders or page loads, the session tries **`navigator.bluetooth.getDevices()`** to reconnect without the picker. **Print label** in the modal will also call `ensurePrinterConnected()` if needed.
+3. If **getPrimaryServices** fails with “No Services found in device”, the app falls back to **`getPrimaryService(uuid)`** for each Seznik service declared in `optionalServices` (trace shows per-UUID OK/FAIL and characteristic properties). Re-pick the printer in the chooser if services stay unauthorized.
 3. If GATT fails with Chrome’s “Unknown error when connecting to the device”, open **Connection trace**, copy the trace, and check: another app (e.g. OpenLabel) holding the printer, stale pairing, or a concurrent connect attempt (`connectInFlight`).
 3. Use **Retry GATT** (same device, no picker) after closing other Bluetooth apps or **Disconnect** then connect again.
 4. Expand **BLE write channel** — select the characteristic that produces output on **Test print** (safe `VT TEST` CPCL only).
@@ -59,5 +64,7 @@ Scripts load in order: `admin-label-print-bootstrap.js` (sync, registers init er
 - CPCL uses ASCII-safe text (Unicode product names may transliterate or drop glyphs).
 - Preview and CPCL share `AtLabelCpcl.buildLabelPlan` (5 or 6 table rows, no brand/batch on thermal).
 - Optional **Print Order Number** uses `order_number` (e.g. `VT-261128-FCC519`), never `order_id`.
+- **Net Wt.** comes from `product_variants.weight_kg` only. Variant titles (e.g. serving packs) appear under **Product**, not Net Wt.
 - CPCL uses font 0 with dot-based width fitting; row heights follow glyph metrics at **203 DPI**.
 - No automatic retry after uncertain failure — use explicit **Retry** on failed queue jobs only.
+- Browsers without **`getDevices()`** require **Connect printer** each session; saved id/name still shows in the UI.

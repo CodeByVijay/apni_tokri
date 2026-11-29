@@ -27,7 +27,7 @@
 
     var BASE_ROW_DEFS = [
         { key: 'Product', field: 'product_name', fit: 'product' },
-        { key: 'Net Wt.', field: 'net_weight', fit: 'plain' },
+        { key: 'Net Wt.', field: 'net_weight', fit: 'netweight' },
         { key: 'MRP', keyDisplay: 'MRP', field: 'mrp_display', fit: 'mrp', asciiValue: true },
         { key: 'Packed On', field: 'packed_date', fit: 'plain', date: true, displayField: 'packed_date_display' },
         { key: 'Use By', field: 'best_before', fit: 'plain', date: true, displayField: 'best_before_display' },
@@ -103,6 +103,69 @@
         return lines.slice(0, maxLines);
     }
 
+    function fitProductRow(label, maxWidthDots) {
+        var name = String(label.product_name == null ? '' : label.product_name).trim();
+        var pack = String(label.pack_description == null ? '' : label.pack_description).trim();
+        if (!pack) {
+            return fitValueCell(name, maxWidthDots, 'product');
+        }
+        var i;
+        var tier;
+        for (i = 0; i < FIT_TIERS.length; i++) {
+            tier = FIT_TIERS[i];
+            var nameLines = wrapWordsToWidth(name, maxWidthDots, tier, 2);
+            if (nameLines.length > 2) {
+                nameLines = nameLines.slice(0, 2);
+            }
+            var lines = nameLines.slice();
+            if (lines.length > 1) {
+                lines = [lines[0]];
+            }
+            lines.push(asciiSafe(pack));
+            var ok = true;
+            var j;
+            for (j = 0; j < lines.length; j++) {
+                if (textWidthDots(lines[j], tier) > maxWidthDots) {
+                    ok = false;
+                    break;
+                }
+            }
+            if (ok) {
+                return {
+                    font: tier.font,
+                    tierIndex: i,
+                    lines: lines,
+                    fontH: tier.h,
+                    fontW: tier.w,
+                    blockH: lines.length * tier.h + Math.max(0, lines.length - 1) * LINE_GAP,
+                    limitation: '',
+                };
+            }
+        }
+        tier = FIT_TIERS[FIT_TIERS.length - 1];
+        var nameOne = wrapWordsToWidth(name, maxWidthDots, tier, 1)[0] || asciiSafe(name) || ' ';
+        var packLine = asciiSafe(pack);
+        var linesFinal = [nameOne, packLine];
+        if (textWidthDots(name, tier) <= maxWidthDots && name !== nameOne) {
+            linesFinal[0] = asciiSafe(name);
+        }
+        var widest = 0;
+        linesFinal.forEach(function (ln) {
+            widest = Math.max(widest, textWidthDots(ln, tier));
+        });
+        return {
+            font: tier.font,
+            tierIndex: FIT_TIERS.length - 1,
+            lines: linesFinal,
+            fontH: tier.h,
+            fontW: tier.w,
+            blockH: linesFinal.length * tier.h + LINE_GAP,
+            limitation: widest > maxWidthDots
+                ? 'Product/pack may exceed value width at smallest font.'
+                : '',
+        };
+    }
+
     function fitValueCell(text, maxWidthDots, mode) {
         var maxLines = mode === 'product' ? 2 : 1;
         var i;
@@ -158,7 +221,36 @@
         };
     }
 
+    function netWeightValue(label) {
+        if (label.net_weight_missing) {
+            return '';
+        }
+        return String(label.net_weight == null ? '' : label.net_weight).trim();
+    }
+
+    function netWeightDisplay(label) {
+        if (label.net_weight_missing) {
+            return 'Not set';
+        }
+        return netWeightValue(label) || 'Not set';
+    }
+
+    function productDisplayLines(label) {
+        var name = String(label.product_name == null ? '' : label.product_name).trim();
+        var pack = String(label.pack_description == null ? '' : label.pack_description).trim();
+        if (!pack) {
+            return [name];
+        }
+        return [name, pack];
+    }
+
     function fieldValue(label, def) {
+        if (def.fit === 'product') {
+            return String(label.product_name == null ? '' : label.product_name).trim();
+        }
+        if (def.fit === 'netweight') {
+            return netWeightDisplay(label);
+        }
         if (def.date) {
             return compactDate(label[def.field], label[def.displayField || '']);
         }
@@ -170,6 +262,12 @@
     }
 
     function displayValue(label, def) {
+        if (def.fit === 'product') {
+            return productDisplayLines(label).join(' / ');
+        }
+        if (def.fit === 'netweight') {
+            return netWeightDisplay(label);
+        }
         if (def.date) {
             return compactDate(label[def.field], label[def.displayField || '']);
         }
@@ -183,13 +281,20 @@
         var specs = [];
         var limitations = [];
         BASE_ROW_DEFS.forEach(function (def) {
-            var raw = fieldValue(label, def);
-            var fit = fitValueCell(raw, valueColInnerW, def.fit === 'product' ? 'product' : 'plain');
+            var fit;
+            if (def.fit === 'product') {
+                fit = fitProductRow(label, valueColInnerW);
+            } else if (def.fit === 'netweight') {
+                fit = fitValueCell(netWeightDisplay(label), valueColInnerW, 'plain');
+            } else {
+                fit = fitValueCell(fieldValue(label, def), valueColInnerW, 'plain');
+            }
             if (fit.limitation) limitations.push(def.key + ': ' + fit.limitation);
             specs.push({
                 label: def.keyDisplay || def.key,
                 labelCpcl: def.key,
                 value: displayValue(label, def),
+                valueLines: def.fit === 'product' ? fit.lines.slice() : [displayValue(label, def)],
                 fit: fit,
             });
         });
@@ -216,14 +321,39 @@
         };
     }
 
-    /** Equal row heights for layout A (5) or B (6) — independent totals. */
-    function computeUniformRowHeights(tableH, rowCount) {
-        var base = Math.floor(tableH / rowCount);
-        var rem = tableH - base * rowCount;
-        var heights = [];
+    var CELL_PAD = 4;
+
+    /** Min height from glyph block; remaining table height distributed evenly. */
+    function computeRowHeights(tableH, specs, labelFontH) {
+        var minHeights = specs.map(function (spec) {
+            return Math.max(
+                spec.fit.blockH + CELL_PAD * 2,
+                labelFontH + CELL_PAD * 2
+            );
+        });
+        var sumMin = 0;
+        minHeights.forEach(function (h) { sumMin += h; });
+        var rowCount = specs.length;
+        var heights = minHeights.slice();
+        if (sumMin >= tableH) {
+            var scale = tableH / sumMin;
+            heights = minHeights.map(function (h) {
+                return Math.max(labelFontH + 2, Math.floor(h * scale));
+            });
+            var used = 0;
+            heights.forEach(function (h) { used += h; });
+            var fix = tableH - used;
+            if (fix !== 0 && heights.length) {
+                heights[heights.length - 1] += fix;
+            }
+            return heights;
+        }
+        var extra = tableH - sumMin;
+        var bonus = rowCount ? Math.floor(extra / rowCount) : 0;
+        var rem = rowCount ? extra - bonus * rowCount : 0;
         var i;
         for (i = 0; i < rowCount; i++) {
-            heights.push(base + (i < rem ? 1 : 0));
+            heights[i] += bonus + (i < rem ? 1 : 0);
         }
         return heights;
     }
@@ -271,8 +401,8 @@
 
         var specs = built.rows;
         var rowCount = specs.length;
-        var rowHeights = computeUniformRowHeights(tableH, rowCount);
         var labelMetrics = FONT_METRICS[LABEL_FONT];
+        var rowHeights = computeRowHeights(tableH, specs, labelMetrics.h);
 
         var rows = [];
         var yCursor = y0;
@@ -431,6 +561,7 @@
                 layoutRowCount: opts.showOrderNumber ? 6 : 5,
             };
         }
+        var warnings = Array.isArray(label.label_warnings) ? label.label_warnings.slice() : [];
         return {
             rows: plan.rows.map(function (r) {
                 return {
@@ -442,6 +573,7 @@
                     rowH: r.rowH,
                 };
             }),
+            warnings: warnings,
             limitations: plan.limitations,
             mm: LABEL_MM,
             dpi: plan.dpi,

@@ -56,6 +56,12 @@
     var USE_BY_OFFSET_DAYS = 2;
 
     function resolveBleApi() {
+        if (global.AtLabelPrintSession && typeof global.AtLabelPrintSession.resolveApi === 'function') {
+            var shared = global.AtLabelPrintSession.resolveApi();
+            if (shared) {
+                return shared;
+            }
+        }
         if (global.AtLabelPrintNative && typeof global.AtLabelPrintNative.isActive === 'function'
             && global.AtLabelPrintNative.isActive()) {
             return global.AtLabelPrintNative;
@@ -87,7 +93,8 @@
         disconnected: 'Not connected',
         discovering: 'Discovering devices…',
         selected: 'Device selected',
-        connecting: 'Connecting GATT…',
+        connecting: 'Connecting…',
+        reconnecting: 'Reconnecting…',
         connected: 'Connected',
         failed: 'Connection failed',
         printing: 'Printing',
@@ -97,6 +104,14 @@
     function setConnBadge(textOrKey) {
         if (!els.state) return;
         var label = STATE_LABELS[textOrKey] || textOrKey;
+        if (textOrKey === 'connecting') {
+            var api = resolveBleApi();
+            var st = api && api.getState();
+            if (st && st.hasSavedPrinter && !st.gattConnected) {
+                label = STATE_LABELS.reconnecting;
+                textOrKey = 'reconnecting';
+            }
+        }
         els.state.textContent = label;
         var stKey = textOrKey;
         if (STATE_LABELS[textOrKey]) {
@@ -162,12 +177,15 @@
         var api = resolveBleApi();
         if (!api) return;
         var st = api.getState();
-        var connected = st.gattConnected || st.hasCharacteristic;
+        var connected = st.gattConnected && st.hasCharacteristic;
+        var printerLabel = st.deviceName || st.savedPrinterName || '';
         if (els.deviceName) {
-            if (connected && st.deviceName) {
-                els.deviceName.textContent = 'Connected: ' + st.deviceName;
+            if (connected && printerLabel) {
+                els.deviceName.textContent = 'Connected: ' + printerLabel;
             } else if (connected) {
                 els.deviceName.textContent = 'Connected';
+            } else if (printerLabel) {
+                els.deviceName.textContent = 'Printer: ' + printerLabel;
             } else {
                 els.deviceName.textContent = '';
             }
@@ -385,17 +403,27 @@
             ? global.AtLabelCpcl.buildPreviewModel(label, opts)
             : null;
         if (els.previewNote) {
+            var noteParts = [];
             if (model && model.error) {
                 els.previewNote.textContent = model.error;
                 els.previewNote.classList.add('at-label-preview__note--error');
-            } else if (model && model.limitations && model.limitations.length) {
-                els.previewNote.textContent = model.limitations.join(' ');
-                els.previewNote.classList.remove('at-label-preview__note--error');
             } else {
-                els.previewNote.textContent = opts.showOrderNumber
-                    ? 'Using public order number: ' + (label.order_number || '')
-                    : 'Five-row layout (order number hidden).';
-                els.previewNote.classList.remove('at-label-preview__note--error');
+                if (model && model.warnings && model.warnings.length) {
+                    noteParts = noteParts.concat(model.warnings);
+                }
+                if (model && model.limitations && model.limitations.length) {
+                    noteParts = noteParts.concat(model.limitations);
+                }
+                if (!noteParts.length) {
+                    noteParts.push(opts.showOrderNumber
+                        ? 'Using public order number: ' + (label.order_number || '')
+                        : 'Five-row layout (order number hidden).');
+                }
+                els.previewNote.textContent = noteParts.join(' ');
+                els.previewNote.classList.toggle(
+                    'at-label-preview__note--error',
+                    !!(model && model.warnings && model.warnings.length)
+                );
             }
         }
         if (model && model.error) {
@@ -490,8 +518,11 @@
             els.connect.textContent = phase === 'failed' && ble && ble.deviceId ? 'Choose device again' : 'Connect printer';
         }
         if (els.reconnect) {
-            els.reconnect.hidden = !(ble && ble.deviceId && !ble.gattConnected
-                && (phase === 'failed' || phase === 'selected'));
+            var canReconnect = ble && !ble.gattConnected && !ble.hasCharacteristic
+                && (ble.deviceId || ble.hasSavedPrinter)
+                && (phase === 'failed' || phase === 'disconnected');
+            els.reconnect.hidden = !canReconnect;
+            els.reconnect.disabled = !api || queue.isRunning() || printBusy || (ble && ble.connectInFlight);
         }
         renderDeviceMeta();
         if (ble && STATE_LABELS[phase]) {
@@ -554,6 +585,7 @@
                 }
                 syncDateFieldsFromLabel(labels[0]);
                 openModal();
+                trySilentPrinterReconnect();
             })
             .catch(function (err) {
                 window.alert(err && err.message ? err.message : 'Could not prepare labels.');
@@ -562,6 +594,61 @@
                 printBusy = false;
                 updateActionButtons();
             });
+    }
+
+    function trySilentPrinterReconnect() {
+        var api = resolveBleApi();
+        if (!api) return;
+        if (typeof api.ensurePrinterConnected !== 'function') {
+            syncBleUiFromSession();
+            return;
+        }
+        var st = api.getState();
+        if (st.gattConnected && st.hasCharacteristic) {
+            afterBleSuccess();
+            return;
+        }
+        if (!st.hasSavedPrinter || !st.supportsGetDevices) {
+            syncBleUiFromSession();
+            return;
+        }
+        if (st.connectInFlight || queue.isRunning()) return;
+        setConnBadge('connecting');
+        api.ensurePrinterConnected({ reason: 'modal_open' })
+            .then(afterBleSuccess)
+            .catch(function () {
+                setConnBadge('disconnected');
+                updateActionButtons();
+            });
+    }
+
+    function syncBleUiFromSession() {
+        var api = resolveBleApi();
+        if (!api || !api.getState) {
+            setConnBadge('disconnected');
+            updateActionButtons();
+            return;
+        }
+        var st = api.getState();
+        if (st.gattConnected && st.hasCharacteristic) {
+            afterBleSuccess();
+            return;
+        }
+        renderDeviceMeta();
+        var phase = st.connectionState || 'disconnected';
+        if (STATE_LABELS[phase]) {
+            setConnBadge(phase);
+        } else {
+            setConnBadge('disconnected');
+        }
+        updateActionButtons();
+    }
+
+    function applyGlobalPrinterBarUi() {
+        if (!document.querySelector('[data-at-admin-printer-bar]')) return;
+        if (els.connect && els.connect.parentElement) {
+            els.connect.parentElement.hidden = true;
+        }
     }
 
     function populateCharSelect() {
@@ -631,10 +718,14 @@
         var api = resolveBleApi();
         if (!api) return;
         renderBleError(null);
-        api.reconnect()
+        setConnBadge('connecting');
+        var attempt = typeof api.ensurePrinterConnected === 'function'
+            ? api.ensurePrinterConnected({ reason: 'user_reconnect' })
+            : api.reconnect();
+        Promise.resolve(attempt)
             .then(afterBleSuccess)
             .catch(function (err) {
-                afterBleFailure(err, 'gatt.connect');
+                afterBleFailure(err, 'ensurePrinterConnected');
             });
     }
 
@@ -643,8 +734,6 @@
         if (api) api.disconnect();
         setConnBadge('disconnected');
         renderBleError(null);
-        if (els.deviceName) els.deviceName.textContent = '';
-        if (els.deviceMeta) els.deviceMeta.textContent = '';
         renderBleTrace();
         updateActionButtons();
     }
@@ -666,23 +755,14 @@
             .finally(updateActionButtons);
     }
 
-    function onSendQueue() {
-        var api = resolveBleApi();
-        if (queue.isRunning() || !window.AtLabelCpcl || !api) return;
-        var dateCheck = validateSessionDates();
-        if (!dateCheck.ok) {
-            showDateHint(dateCheck.message, true);
-            return;
-        }
-        var dpi = getDpi();
-        if (api.saveDpi) api.saveDpi(dpi);
+    function runPrintQueue(api) {
         var merged = labelsForPrint();
         queue.setJobs(merged.map(function (lb, i) {
             return { id: 'l-' + i, label: lb };
         }));
         queue.prepareForReprint();
         setPrintStatus('Sending to printer…', false);
-        queue.start(function (index, job) {
+        return queue.start(function (index, job) {
             var opts = getLabelPlanOptions();
             var label = materializeLabel(job.label);
             job.label = label;
@@ -698,7 +778,50 @@
             setPrintStatus('Print submitted to printer.', false);
         }).catch(function (err) {
             setPrintStatus(err && err.message ? err.message : 'Print failed', true);
-        }).finally(updateActionButtons);
+            throw err;
+        });
+    }
+
+    function onSendQueue() {
+        var api = resolveBleApi();
+        if (queue.isRunning() || !window.AtLabelCpcl || !api) return;
+        var dateCheck = validateSessionDates();
+        if (!dateCheck.ok) {
+            showDateHint(dateCheck.message, true);
+            return;
+        }
+        var dpi = getDpi();
+        if (api.saveDpi) api.saveDpi(dpi);
+        var st = api.getState ? api.getState() : {};
+        var ready = st.gattConnected && st.hasCharacteristic;
+
+        function beginQueue() {
+            runPrintQueue(api).finally(updateActionButtons);
+        }
+
+        if (ready) {
+            beginQueue();
+            return;
+        }
+
+        if (typeof api.ensurePrinterConnected !== 'function') {
+            setPrintStatus('Connect printer before printing.', true);
+            return;
+        }
+
+        setConnBadge('connecting');
+        setPrintStatus('Connecting to printer…', false);
+        updateActionButtons();
+        api.ensurePrinterConnected({ reason: 'print' })
+            .then(function () {
+                afterBleSuccess();
+                beginQueue();
+            })
+            .catch(function (err) {
+                afterBleFailure(err, 'ensurePrinterConnected');
+                setPrintStatus(err && err.message ? err.message : 'Could not connect to printer.', true);
+                updateActionButtons();
+            });
     }
 
     function onPdf() {
@@ -748,7 +871,22 @@
             });
         });
     }
-    if (window.AtLabelBle) {
+    if (global.AtLabelPrintSession && typeof global.AtLabelPrintSession.registerQueue === 'function') {
+        global.AtLabelPrintSession.registerQueue(queue);
+        global.AtLabelPrintSession.subscribe(function (phase) {
+            if (STATE_LABELS[phase]) {
+                setConnBadge(phase);
+            } else if (phase === 'reconnecting') {
+                setConnBadge('connecting');
+            }
+            renderDeviceMeta();
+            renderBleTrace();
+            updateActionButtons();
+            if (global.AtLabelPrintSession.renderBar) {
+                global.AtLabelPrintSession.renderBar();
+            }
+        });
+    } else if (window.AtLabelBle) {
         window.AtLabelBle.onStateChange(function (phase) {
             if (STATE_LABELS[phase]) setConnBadge(phase);
             renderDeviceMeta();
@@ -793,9 +931,9 @@
     if (els.useBy) els.useBy.addEventListener('change', onUseByChange);
 
     renderBleSupport();
-    setConnBadge('disconnected');
+    applyGlobalPrinterBarUi();
+    syncBleUiFromSession();
     renderBleTrace();
-    updateActionButtons();
     }
 
     global.AtLabelPrintUi = { init: initAdminLabelPrint };

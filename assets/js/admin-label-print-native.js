@@ -152,6 +152,21 @@
         });
     }
 
+    function ensurePrinterConnected() {
+        syncStatus();
+        if (state.gattConnected && state.selectedKey) {
+            return Promise.resolve({ ok: true, reused: true });
+        }
+        if (state.deviceId) {
+            return reconnect().then(function () {
+                return { ok: true, reconnected: true };
+            });
+        }
+        return connect().then(function () {
+            return { ok: true, reconnected: true };
+        });
+    }
+
     function disconnect() {
         return nativeCall('disconnect').then(function () {
             state.connectionState = 'disconnected';
@@ -207,6 +222,7 @@
         isSecureContextOk: function () { return true; },
         connect: connect,
         reconnect: reconnect,
+        ensurePrinterConnected: ensurePrinterConnected,
         disconnect: disconnect,
         listCandidates: listCandidates,
         selectCharacteristicByKey: selectCharacteristicByKey,
@@ -221,6 +237,9 @@
                 lastError: state.lastError,
                 hasCharacteristic: !!state.selectedKey,
                 writableCandidates: state.writeCandidates.length,
+                hasSavedPrinter: !!state.deviceId,
+                savedPrinterName: state.deviceName || '',
+                supportsGetDevices: false,
             };
         },
         formatConnectionReport: formatConnectionReport,
