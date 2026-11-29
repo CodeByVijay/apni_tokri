@@ -6,27 +6,35 @@
 
     var LABEL_MM = { w: 50, h: 30 };
 
-    /**
-     * Dots-per-character budgets for CPCL `T` commands on Seznik @ 203 DPI.
-     * Physical prints run wider than naive 5-dot estimates — use conservative widths.
-     */
+    /** Dot-width budgets for CPCL `T` on Seznik @ 203 DPI (conservative for physical print). */
+    var PRINT_WIDTH_SAFETY = 1.14;
+    var MIN_LABEL_VALUE_GAP = 8;
+    var LABEL_ROW_FONT = 1;
+    var LABEL_ROW_METRICS = { font: 1, h: 11, w: 10 };
     var FONT_METRICS = {
-        0: { h: 15, w: 14 },
-        1: { h: 13, w: 12 },
+        0: { h: 13, w: 13 },
+        1: { h: 11, w: 10 },
     };
-    /** Largest readability first; same CPCL font, stricter width budget on later tiers. */
+    /** ~12% smaller than prior tiers; stricter width on later tiers. */
     var FIT_TIERS = [
-        { font: 1, h: 13, w: 12 },
-        { font: 1, h: 13, w: 11 },
-        { font: 1, h: 13, w: 10 },
+        { font: 1, h: 11, w: 11 },
+        { font: 1, h: 11, w: 10 },
+        { font: 1, h: 10, w: 9 },
+    ];
+    var LABEL_ROW_TIERS = [
+        { font: 1, h: 11, w: 10 },
+        { font: 1, h: 11, w: 9 },
+        { font: 1, h: 10, w: 8 },
     ];
     var CHAR_WIDTH_MULT = {
         'i': 0.72, 'l': 0.72, 'I': 0.75, 'j': 0.72, 't': 0.82, 'f': 0.82,
         'M': 1.12, 'W': 1.12, 'm': 1.05, 'w': 1.05,
         ' ': 0.55, '-': 0.7,
     };
-    var VALUE_RIGHT_INSET = 12;
-    var LABEL_COL_FRAC = 0.28;
+    var VALUE_RIGHT_INSET = 14;
+    var LABEL_COL_FRAC = 0.34;
+    var LABEL_VALUE_GAP = 10;
+    var MIN_WORD_LEN_FOR_CHAR_SPLIT = 6;
     var LABEL_FONT = 1;
     var BORDER_W = 2;
     var LINE_W = 1;
@@ -79,7 +87,7 @@
             var mult = CHAR_WIDTH_MULT[ch];
             sum += base * (mult != null ? mult : 1);
         }
-        return Math.ceil(sum);
+        return Math.ceil(sum * PRINT_WIDTH_SAFETY);
     }
 
     function textWidthDots(text, tier) {
@@ -145,6 +153,16 @@
         }
 
         function splitLongToken(token) {
+            if (token.length < MIN_WORD_LEN_FOR_CHAR_SPLIT) {
+                if (lines.length >= maxLines) {
+                    return false;
+                }
+                if (lineFits(token)) {
+                    cur = token;
+                    return true;
+                }
+                return false;
+            }
             var acc = '';
             var idx;
             for (idx = 0; idx < token.length; idx++) {
@@ -235,12 +253,23 @@
         var safe = asciiSafe(text) || ' ';
         var multi = mode === 'product' || mode === 'netweight';
         var maxLineCap = multi ? 3 : 1;
+        var lineAttempts = [1];
+        if (mode === 'product') {
+            lineAttempts = [2, 3, 1];
+        } else if (mode === 'netweight') {
+            lineAttempts = [1, 2, 3];
+        }
         var ti;
         var tier;
+        var ai;
         var ml;
         for (ti = 0; ti < FIT_TIERS.length; ti++) {
             tier = FIT_TIERS[ti];
-            for (ml = 1; ml <= maxLineCap; ml++) {
+            for (ai = 0; ai < lineAttempts.length; ai++) {
+                ml = lineAttempts[ai];
+                if (ml > maxLineCap) {
+                    continue;
+                }
                 var wrapped;
                 if (multi) {
                     wrapped = wrapWordsDotBased(safe, maxWidthDots, tier, ml);
@@ -425,6 +454,25 @@
         return Math.max(rowTop + 1, y);
     }
 
+    function pickLabelRowMetrics(specs, labelColInnerW) {
+        var longest = '';
+        specs.forEach(function (spec) {
+            var t = String(spec.labelCpcl || spec.label || '');
+            if (t.length > longest.length) {
+                longest = t;
+            }
+        });
+        var i;
+        var tier;
+        for (i = 0; i < LABEL_ROW_TIERS.length; i++) {
+            tier = LABEL_ROW_TIERS[i];
+            if (measureLineWidthDots(longest, tier) <= labelColInnerW) {
+                return tier;
+            }
+        }
+        return LABEL_ROW_TIERS[LABEL_ROW_TIERS.length - 1];
+    }
+
     function buildLabelPlan(label, opts) {
         opts = opts || {};
         var dpi = opts.dpi || label.cpcl_dpi_default || 203;
@@ -442,9 +490,10 @@
         var labelColW = Math.round(innerW * LABEL_COL_FRAC);
         var colSplitX = x0 + labelColW;
         var valueColW = innerW - labelColW;
-        var valueColInnerW = valueColW - pad * 2;
+        var labelColInnerW = Math.max(40, labelColW - pad - 2);
+        var valueColInnerW = Math.max(48, valueColW - LABEL_VALUE_GAP - pad * 2);
         var labelTextX = x0 + pad;
-        var valueTextX = colSplitX + pad;
+        var valueTextX = colSplitX + LABEL_VALUE_GAP + pad;
 
         var tableH = y1 - y0;
 
@@ -463,7 +512,7 @@
 
         var specs = built.rows;
         var rowCount = specs.length;
-        var labelMetrics = FONT_METRICS[LABEL_FONT];
+        var labelMetrics = pickLabelRowMetrics(specs, labelColInnerW);
         var rowHeights = computeRowHeights(tableH, specs, labelMetrics.h);
 
         var rows = [];
@@ -502,7 +551,9 @@
                 valueFontH: spec.fit.fontH,
                 valueFontW: spec.fit.fontW,
                 fitTierIndex: spec.fit.tierIndex,
-                labelFont: LABEL_FONT,
+                labelFont: labelMetrics.font,
+                labelFontH: labelMetrics.h,
+                labelFontW: labelMetrics.w,
                 labelTextY: labelTextY,
                 textY: valueTextY,
                 yTop: yTop,
@@ -536,8 +587,11 @@
             labelColW: labelColW,
             valueColW: valueColW,
             valueColInnerW: valueColInnerW,
-            labelFont: LABEL_FONT,
+            labelFont: labelMetrics.font,
             labelFontH: labelMetrics.h,
+            labelFontW: labelMetrics.w,
+            labelColInnerW: labelColInnerW,
+            labelValueGap: LABEL_VALUE_GAP,
             showOrderNumber: !!opts.showOrderNumber,
             layoutRowCount: rowCount,
             uniformRowH: rowCount ? Math.floor(tableH / rowCount) : 0,
@@ -688,8 +742,18 @@
             Product: fieldValue(label, { fit: 'product' }),
             'Net Wt.': netWeightDisplay(label),
         };
+        var labelTier = {
+            font: plan.labelFont,
+            h: plan.labelFontH,
+            w: plan.labelFontW || LABEL_ROW_METRICS.w,
+        };
         plan.rows.forEach(function (r) {
             var tier = { font: r.valueFont, h: r.valueFontH, w: r.valueFontW };
+            var labelW = measureLineWidthDots(r.labelCpcl || r.label, labelTier);
+            var gap = plan.valueTextX - (plan.labelTextX + labelW);
+            if (gap < MIN_LABEL_VALUE_GAP) {
+                violations.push(r.label + ': label/value gap ' + gap + ' dots < ' + MIN_LABEL_VALUE_GAP);
+            }
             r.valueLines.forEach(function (ln) {
                 var w = measureLineWidthDots(ln, tier);
                 if (w > budget) {

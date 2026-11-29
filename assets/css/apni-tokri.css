@@ -11678,10 +11678,14 @@ body.at-label-print-open { overflow: hidden; }
   word-wrap: break-word; overflow-wrap: anywhere;
 }
 .at-label-preview__cell--label {
-  width: 35%; font-weight: 600; text-align: left;
-  border-left: 0; color: #1a2e1f; font-size: 4.2pt;
+  width: 34%;
+  padding-right: 0.35rem;
+  font-weight: 600; text-align: left;
+  border-left: 0; color: #1a2e1f; font-size: 3.85pt;
 }
-.at-label-preview__cell--value { font-weight: 500; font-size: 4.35pt; }
+.at-label-preview__cell--value {
+  font-weight: 500; font-size: 3.85pt; padding-left: 0.25rem;
+}
 .at-label-preview__cell--compact { font-size: 3.85pt; letter-spacing: -0.015em; }
 .at-label-diag__summary {
   cursor: pointer;

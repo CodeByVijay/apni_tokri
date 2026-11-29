@@ -115,12 +115,15 @@ if ($showOrderNumber) {
         .label__table tr { border-top: 0.12mm solid #1a2e1f; }
         .label__table tr:first-child { border-top: 0; }
         .label__table th, .label__table td {
-            vertical-align: middle; padding: 0.28mm 0.55mm;
+            vertical-align: middle;
+            padding: 0.28mm 0.45mm;
             border-left: 0.12mm solid #1a2e1f; font-weight: 500;
         }
         .label__table th {
-            width: 35%; font-weight: 600; text-align: left; border-left: 0; font-size: 4.45pt;
+            width: 34%; font-weight: 600; text-align: left; border-left: 0;
+            font-size: 4.05pt; padding-right: 0.85mm;
         }
+        .label__table td { font-size: 4.05pt; padding-left: 0.7mm; }
         @media print {
             body { background: #fff; }
             .sheet { padding: 0; gap: 0; }

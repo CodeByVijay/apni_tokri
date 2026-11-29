@@ -65,6 +65,6 @@ Integrated on **Admin → Orders → Order detail** in the **Order items & prici
 - Preview and CPCL share `AtLabelCpcl.buildLabelPlan` (5 or 6 table rows, no brand/batch on thermal).
 - Optional **Print Order Number** uses `order_number` (e.g. `VT-261128-FCC519`), never `order_id`.
 - **Net Wt.** prefers `product_variants.weight_kg` (e.g. `500 g`). If mass is missing, uses variant/pack text (e.g. `6-serving family pack`) — never silent `Not set` when that text exists. **Product** shows the product name only (wrap up to 2 lines); pack text never duplicates under Product.
-- CPCL uses font 0 with dot-based width fitting; row heights follow glyph metrics at **203 DPI**.
+- CPCL uses font **1** (~11×10 dot glyphs), dot-based width with **1.14×** print safety, **34%** label column + **10-dot** label/value gap, and dynamic row heights at **203 DPI** (400×240 dots). Product names prefer **2-line** wrap before a single tight line so words like `Kit` are not clipped on the printer.
 - No automatic retry after uncertain failure — use explicit **Retry** on failed queue jobs only.
 - Browsers without **`getDevices()`** require **Connect printer** each session; saved id/name still shows in the UI.
