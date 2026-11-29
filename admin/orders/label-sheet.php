@@ -105,7 +105,7 @@ if ($showOrderNumber) {
         .toolbar label { display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 0.5rem; }
         .toolbar .error { color: #b42318; font-size: 0.85rem; margin-top: 0.35rem; }
         .label {
-            width: 50mm; height: 30mm; padding: 1.25mm 0.9mm 0.85mm;
+            width: 50mm; height: 30mm; padding: 0.6mm 0.85mm 0.75mm;
             background: #fff; border: 0.18mm solid #1a2e1f; border-radius: 0.4mm;
             font-size: 4.6pt; line-height: 1.08; color: #1a2e1f;
             page-break-after: always; break-after: page;

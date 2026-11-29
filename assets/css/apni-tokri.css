@@ -11560,9 +11560,9 @@ body.at-label-print-open { overflow: hidden; }
 .at-label-preview__card {
   width: 50mm; height: 30mm; margin: 0 auto;
   border: 0.18mm solid #1a2e1f; border-radius: 0.4mm;
-  padding: 1.25mm 0.9mm 0.85mm;
+  padding: 0.6mm 0.85mm 0.75mm;
   display: flex; flex-direction: column;
-  font-size: 4.6pt; line-height: 1.08;
+  font-size: 4.35pt; line-height: 1.06;
   background: #fff; color: #1a2e1f;
   overflow: hidden;
   box-sizing: border-box;
@@ -11579,10 +11579,10 @@ body.at-label-print-open { overflow: hidden; }
 }
 .at-label-preview__cell--label {
   width: 35%; font-weight: 600; text-align: left;
-  border-left: 0; color: #1a2e1f; font-size: 4.45pt;
+  border-left: 0; color: #1a2e1f; font-size: 4.2pt;
 }
-.at-label-preview__cell--value { font-weight: 500; font-size: 4.6pt; }
-.at-label-preview__cell--compact { font-size: 4.05pt; letter-spacing: -0.015em; }
+.at-label-preview__cell--value { font-weight: 500; font-size: 4.35pt; }
+.at-label-preview__cell--compact { font-size: 3.85pt; letter-spacing: -0.015em; }
 .at-label-diag__summary {
   cursor: pointer;
   list-style: none;

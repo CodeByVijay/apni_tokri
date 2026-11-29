@@ -1,34 +1,29 @@
 /**
  * CPCL + shared layout for 50×30 mm dynamic product stickers (paste into branded packaging window).
- * No logo, FSSAI, batch, or marketing — product table only.
  */
 (function (global) {
     'use strict';
 
-    /** Printable area 50×30 mm; ~1.25 mm margin keeps content inside ~52×32 mm reserved void on artwork. */
     var LABEL_MM = { w: 50, h: 30 };
 
-    /**
-     * Measured CPCL monospace metrics (dots @ 203 dpi). Font 1 is narrower/shorter than font 0 on Seznik-class CPCL.
-     */
     var FONT_METRICS = {
-        0: { h: 18, w: 7 },
-        1: { h: 15, w: 6 },
+        0: { h: 15, w: 5 },
+        1: { h: 13, w: 5 },
     };
-    /** Fitting tiers: emit smaller CPCL font when a single-line value does not fit at tier 0. */
     var FIT_TIERS = [
-        { font: 1, h: 15, w: 6 },
-        { font: 1, h: 15, w: 5 },
-        { font: 0, h: 18, w: 5 },
+        { font: 1, h: 13, w: 5 },
+        { font: 1, h: 13, w: 4 },
+        { font: 0, h: 15, w: 4 },
     ];
     var LABEL_FONT = 1;
-    var BORDER_W = 1;
+    var BORDER_W = 2;
     var LINE_W = 1;
     var LINE_GAP = 2;
-    var CELL_PAD_Y = 4;
-    var MM_MARGIN = 1.25;
-    var MM_PAD = 0.9;
-    var MM_BOTTOM = 0.55;
+    var TEXT_SAFE_BOTTOM = 2;
+    var MM_MARGIN_X = 0.85;
+    var MM_MARGIN_TOP = 0.6;
+    var MM_MARGIN_BOTTOM = 0.75;
+    var MM_COL_PAD = 0.75;
 
     var BASE_ROW_DEFS = [
         { key: 'Product', field: 'product_name', fit: 'product' },
@@ -108,9 +103,6 @@
         return lines.slice(0, maxLines);
     }
 
-    /**
-     * Pick CPCL font tier + wrapped lines; width from glyph metrics (len × w).
-     */
     function fitValueCell(text, maxWidthDots, mode) {
         var maxLines = mode === 'product' ? 2 : 1;
         var i;
@@ -199,7 +191,6 @@
                 labelCpcl: def.key,
                 value: displayValue(label, def),
                 fit: fit,
-                minRowH: fit.blockH + CELL_PAD_Y * 2,
             });
         });
         if (opts.showOrderNumber) {
@@ -214,29 +205,47 @@
                 labelCpcl: 'Order No.',
                 value: ord.value,
                 fit: ordFit,
-                minRowH: ordFit.blockH + CELL_PAD_Y * 2,
                 orderNumber: ord.value,
             });
         }
-        return { rows: specs, limitations: limitations, error: null };
+        return {
+            rows: specs,
+            limitations: limitations,
+            error: null,
+            layoutRowCount: specs.length,
+        };
     }
 
-    /**
-     * @param {object} label
-     * @param {{ dpi?: number, showOrderNumber?: boolean }} opts
-     */
+    /** Equal row heights for layout A (5) or B (6) — independent totals. */
+    function computeUniformRowHeights(tableH, rowCount) {
+        var base = Math.floor(tableH / rowCount);
+        var rem = tableH - base * rowCount;
+        var heights = [];
+        var i;
+        for (i = 0; i < rowCount; i++) {
+            heights.push(base + (i < rem ? 1 : 0));
+        }
+        return heights;
+    }
+
+    function centerTextY(rowTop, rowH, blockH) {
+        var y = rowTop + Math.floor((rowH - blockH) / 2);
+        return Math.max(rowTop + 1, y);
+    }
+
     function buildLabelPlan(label, opts) {
         opts = opts || {};
         var dpi = opts.dpi || label.cpcl_dpi_default || 203;
         var width = mmToDots(LABEL_MM.w, dpi);
         var height = mmToDots(LABEL_MM.h, dpi);
-        var margin = Math.max(7, mmToDots(MM_MARGIN, dpi));
-        var pad = Math.max(6, mmToDots(MM_PAD, dpi));
-        var bottomInset = Math.max(4, mmToDots(MM_BOTTOM, dpi));
-        var x0 = margin;
-        var y0 = margin;
-        var x1 = width - margin;
-        var y1 = height - margin - bottomInset;
+        var marginX = Math.max(5, mmToDots(MM_MARGIN_X, dpi));
+        var marginTop = Math.max(4, mmToDots(MM_MARGIN_TOP, dpi));
+        var marginBottom = Math.max(5, mmToDots(MM_MARGIN_BOTTOM, dpi));
+        var pad = Math.max(5, mmToDots(MM_COL_PAD, dpi));
+        var x0 = marginX;
+        var y0 = marginTop;
+        var x1 = width - marginX;
+        var y1 = height - marginBottom;
         var innerW = x1 - x0;
         var labelColW = Math.round(innerW * 0.35);
         var colSplitX = x0 + labelColW;
@@ -245,9 +254,7 @@
         var labelTextX = x0 + pad;
         var valueTextX = colSplitX + pad;
 
-        var tableY0 = y0;
-        var tableY1 = y1;
-        var tableH = tableY1 - tableY0;
+        var tableH = y1 - y0;
 
         var built = buildRowSpecs(label, opts, valueColInnerW);
         if (built.error) {
@@ -258,30 +265,35 @@
                 error: built.error,
                 rows: [],
                 showOrderNumber: !!opts.showOrderNumber,
+                layoutRowCount: opts.showOrderNumber ? 6 : 5,
             };
         }
 
-        var labelMetrics = FONT_METRICS[LABEL_FONT];
         var specs = built.rows;
-        var totalMin = 0;
-        specs.forEach(function (s) {
-            totalMin += Math.max(s.minRowH, s.fit.blockH + labelMetrics.h + CELL_PAD_Y * 2);
-        });
-
-        var extra = Math.max(0, tableH - totalMin);
-        var bonusEach = specs.length ? Math.floor(extra / specs.length) : 0;
-        var bonusRem = specs.length ? extra - bonusEach * specs.length : 0;
+        var rowCount = specs.length;
+        var rowHeights = computeUniformRowHeights(tableH, rowCount);
+        var labelMetrics = FONT_METRICS[LABEL_FONT];
 
         var rows = [];
-        var yCursor = tableY0;
+        var yCursor = y0;
         specs.forEach(function (spec, idx) {
-            var rh = Math.max(
-                spec.minRowH,
-                spec.fit.blockH + labelMetrics.h + CELL_PAD_Y * 2
-            ) + bonusEach + (idx < bonusRem ? 1 : 0);
+            var rh = rowHeights[idx];
+            var yTop = yCursor;
+            var yBottom = yTop + rh;
+            if (idx === rowCount - 1) {
+                yBottom = y1;
+                rh = yBottom - yTop;
+            }
             var valueBlockH = spec.fit.blockH;
-            var labelTextY = yCursor + Math.max(CELL_PAD_Y, Math.floor((rh - labelMetrics.h) / 2));
-            var valueTextY = yCursor + Math.max(CELL_PAD_Y, Math.floor((rh - valueBlockH) / 2));
+            var labelTextY = centerTextY(yTop, rh, labelMetrics.h);
+            var valueTextY = centerTextY(yTop, rh, valueBlockH);
+            var maxValY = valueTextY + valueBlockH;
+            if (maxValY + TEXT_SAFE_BOTTOM > yBottom) {
+                valueTextY = Math.max(yTop + 1, yBottom - TEXT_SAFE_BOTTOM - valueBlockH);
+            }
+            if (labelTextY + labelMetrics.h + TEXT_SAFE_BOTTOM > yBottom) {
+                labelTextY = Math.max(yTop + 1, yBottom - TEXT_SAFE_BOTTOM - labelMetrics.h);
+            }
             var valueLines = spec.fit.lines.slice();
             rows.push({
                 label: spec.label,
@@ -296,12 +308,12 @@
                 labelFont: LABEL_FONT,
                 labelTextY: labelTextY,
                 textY: valueTextY,
-                yTop: yCursor,
-                yBottom: yCursor + rh,
+                yTop: yTop,
+                yBottom: yBottom,
                 rowH: rh,
                 limitation: spec.fit.limitation,
             });
-            yCursor += rh;
+            yCursor = yBottom;
         });
 
         return {
@@ -309,14 +321,17 @@
             width: width,
             height: height,
             labelMm: LABEL_MM,
-            margin: margin,
+            marginX: marginX,
+            marginTop: marginTop,
+            marginBottom: marginBottom,
             pad: pad,
             x0: x0,
             y0: y0,
             x1: x1,
             y1: y1,
-            tableY0: tableY0,
-            tableY1: tableY1,
+            tableH: tableH,
+            tableY0: y0,
+            tableY1: y1,
             colSplitX: colSplitX,
             labelTextX: labelTextX,
             valueTextX: valueTextX,
@@ -326,10 +341,30 @@
             labelFont: LABEL_FONT,
             labelFontH: labelMetrics.h,
             showOrderNumber: !!opts.showOrderNumber,
+            layoutRowCount: rowCount,
+            uniformRowH: rowCount ? Math.floor(tableH / rowCount) : 0,
             rows: rows,
             limitations: built.limitations,
             error: null,
         };
+    }
+
+    function pushLine(L, x1, y1, x2, y2, w) {
+        L.push('LINE ' + x1 + ' ' + y1 + ' ' + x2 + ' ' + y2 + ' ' + w);
+    }
+
+    /** Full rectangle on all four sides (Seznik often needs explicit left/right). */
+    function emitTableFrame(plan, L) {
+        var x0 = plan.x0;
+        var y0 = plan.y0;
+        var x1 = plan.x1;
+        var y1 = plan.y1;
+        var bw = BORDER_W;
+        pushLine(L, x0, y0, x1, y0, bw);
+        pushLine(L, x0, y1, x1, y1, bw);
+        pushLine(L, x0, y0, x0, y1, bw);
+        pushLine(L, x1, y0, x1, y1, bw);
+        pushLine(L, plan.colSplitX, y0, plan.colSplitX, y1, LINE_W);
     }
 
     function buildCpclLines(plan) {
@@ -340,11 +375,10 @@
         L.push('! 0 ' + plan.dpi + ' ' + plan.dpi + ' ' + plan.height + ' 1');
         L.push('PAGE-WIDTH ' + plan.width);
         L.push('LEFT');
-        L.push('BOX ' + plan.x0 + ' ' + plan.y0 + ' ' + plan.x1 + ' ' + plan.y1 + ' ' + BORDER_W);
-        L.push('LINE ' + plan.colSplitX + ' ' + plan.tableY0 + ' ' + plan.colSplitX + ' ' + plan.tableY1 + ' ' + LINE_W);
+        emitTableFrame(plan, L);
         plan.rows.forEach(function (row, idx) {
             if (idx > 0) {
-                L.push('LINE ' + plan.x0 + ' ' + row.yTop + ' ' + plan.x1 + ' ' + row.yTop + ' ' + LINE_W);
+                pushLine(L, plan.x0, row.yTop, plan.x1, row.yTop, LINE_W);
             }
             L.push('T ' + row.labelFont + ' 0 ' + plan.labelTextX + ' ' + row.labelTextY + ' '
                 + asciiSafe(row.labelCpcl || row.label));
@@ -394,6 +428,7 @@
                 mm: LABEL_MM,
                 dpi: plan.dpi,
                 showOrderNumber: !!opts.showOrderNumber,
+                layoutRowCount: opts.showOrderNumber ? 6 : 5,
             };
         }
         return {
@@ -404,12 +439,15 @@
                     valueLines: r.valueLines,
                     compact: r.fitTierIndex >= 1 || r.valueLines.length > 1,
                     valueFont: r.valueFont,
+                    rowH: r.rowH,
                 };
             }),
             limitations: plan.limitations,
             mm: LABEL_MM,
             dpi: plan.dpi,
             showOrderNumber: plan.showOrderNumber,
+            layoutRowCount: plan.layoutRowCount,
+            uniformRowH: plan.uniformRowH,
         };
     }
 
@@ -419,13 +457,13 @@
             return 'PLAN ERROR: ' + plan.error;
         }
         var lines = [
-            'Dynamic sticker ' + LABEL_MM.w + 'x' + LABEL_MM.h + ' mm @ ' + plan.dpi + ' dpi (no branding/batch)',
-            'Dots: ' + plan.width + ' x ' + plan.height + ', margin ' + plan.margin + ' (~' + MM_MARGIN + 'mm), value inner ' + plan.valueColInnerW,
-            'Order No. row: ' + (plan.showOrderNumber ? 'ON' : 'OFF'),
+            'Layout ' + (plan.showOrderNumber ? 'B (6 rows)' : 'A (5 rows)') + ' @ ' + plan.dpi + ' dpi',
+            'Table frame: (' + plan.x0 + ',' + plan.y0 + ')–(' + plan.x1 + ',' + plan.y1 + ') h=' + plan.tableH
+                + ' uniform~' + plan.uniformRowH,
+            'Font label=' + plan.labelFont + ' h=' + plan.labelFontH + ', value tiers ' + FIT_TIERS.length,
         ];
         plan.rows.forEach(function (r, i) {
             lines.push('Row ' + (i + 1) + ' y=' + r.yTop + '..' + r.yBottom + ' h=' + r.rowH
-                + ' valueFont=' + r.valueFont + ' tier=' + r.fitTierIndex
                 + ' | ' + r.label + ' => ' + r.valueLines.join(' / '));
         });
         if (plan.limitations && plan.limitations.length) {
