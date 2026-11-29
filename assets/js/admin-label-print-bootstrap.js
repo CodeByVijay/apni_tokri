@@ -142,7 +142,8 @@
             connect.disabled = true;
             connect.setAttribute('aria-disabled', 'true');
         }
-        if (bleErr && (!reg.modules.ble || !reg.modules.ble.ok)) {
+        var bleOk = (reg.modules.ble && reg.modules.ble.ok) || (reg.modules.ble_native && reg.modules.ble_native.ok);
+        if (bleErr && !bleOk) {
             var last = reg.errors[reg.errors.length - 1];
             var msg = last && last.error ? last.error.message : (reg.modules.ble && reg.modules.ble.message) || 'Unknown init failure';
             var name = last && last.error ? last.error.name : 'ModuleLoadError';
@@ -160,9 +161,15 @@
     function boot() {
         var cpcl = expectModule('cpcl', 'AtLabelCpcl', 'admin-label-print-cpcl.js');
         var ble = expectModule('ble', 'AtLabelBle', 'admin-label-print-ble.js');
+        var nativeBle = !!(global.AtLabelPrintNative && typeof global.AtLabelPrintNative.isActive === 'function'
+            && global.AtLabelPrintNative.isActive());
+        if (nativeBle) {
+            reg.modules.ble_native = { ok: true, file: 'VeggieTokriBluetooth APK bridge' };
+            reg.log.push('[OK] native AtLabelPrintNative');
+        }
         var queue = expectModule('queue', 'AtLabelQueue', 'admin-label-print-queue.js');
         var ui = expectModule('ui', 'AtLabelPrintUi', 'admin-label-print.js');
-        reg.ready = cpcl && ble && queue && ui;
+        reg.ready = cpcl && (ble || nativeBle) && queue && ui;
         if (reg.ready && typeof global.AtLabelPrintUi.init === 'function') {
             try {
                 global.AtLabelPrintUi.init();

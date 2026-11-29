@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Veggie Tokri</string>
+    <string name="printer_setup_title">Bluetooth label printer setup</string>
+    <string name="printer_setup_permissions">Grant Bluetooth permissions</string>
+    <string name="printer_setup_scan">Scan BLE printers</string>
+    <string name="printer_setup_connect">Connect</string>
+    <string name="printer_setup_disconnect">Disconnect</string>
+    <string name="printer_setup_test">Test print (VT TEST)</string>
+    <string name="printer_setup_log">Diagnostic log</string>
+</resources>

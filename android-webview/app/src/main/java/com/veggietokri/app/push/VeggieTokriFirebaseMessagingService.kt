@@ -7,7 +7,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
-import com.veggietokri.app.R
+import com.hexalogic.veggietokri.R
 
 /**
  * Native FCM — independent of WebView Push API.

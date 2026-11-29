@@ -46,6 +46,14 @@
         queueSummary: root.querySelector('[data-at-label-queue-summary]'),
     };
 
+    function resolveBleApi() {
+        if (global.AtLabelPrintNative && typeof global.AtLabelPrintNative.isActive === 'function'
+            && global.AtLabelPrintNative.isActive()) {
+            return global.AtLabelPrintNative;
+        }
+        return global.AtLabelBle;
+    }
+
     var currentLabels = [];
     var currentItemFilter = null;
     var printBusy = false;
@@ -89,10 +97,11 @@
     }
 
     function resolveBleErrorView(err, phase) {
-        if (!window.AtLabelBle) return null;
-        var st = window.AtLabelBle.getState();
+        var api = resolveBleApi();
+        if (!api) return null;
+        var st = api.getState();
         var resolvedPhase = phase || (st.lastErrorDetail && st.lastErrorDetail.phase) || 'connect';
-        var ser = err ? window.AtLabelBle.serializeError(err) : null;
+        var ser = err ? api.serializeError(err) : null;
         if ((!ser || !ser.message) && st.lastErrorDetail && st.lastErrorDetail.error) {
             ser = st.lastErrorDetail.error;
         }
@@ -103,9 +112,10 @@
     }
 
     function renderBleError(err, phase) {
-        if (!els.bleError || !window.AtLabelBle) return;
+        var api = resolveBleApi();
+        if (!els.bleError || !api) return;
         if (!err) {
-            var stOnly = window.AtLabelBle.getState();
+            var stOnly = api.getState();
             if (!stOnly.lastErrorDetail || !stOnly.lastErrorDetail.error) {
                 els.bleError.classList.add('hidden');
                 els.bleError.innerHTML = '';
@@ -119,7 +129,7 @@
             return;
         }
         var ser = view.ser;
-        var hint = view.err ? window.AtLabelBle.connectionHintForError(view.err) : '';
+        var hint = view.err && api.connectionHintForError ? api.connectionHintForError(view.err) : '';
         var title = view.phase + (ser.name ? ' — ' + ser.name : '');
         var html = '<strong>' + escapeHtml(title) + '</strong>'
             + '<p class="mt-1 mb-0"><code>message:</code> ' + escapeHtml(ser.message || '(empty message)') + '</p>';
@@ -154,15 +164,17 @@
         if (global.AtLabelPrintInit && typeof global.AtLabelPrintInit.formatInitReport === 'function') {
             parts.push(global.AtLabelPrintInit.formatInitReport());
         }
-        if (global.AtLabelBle && typeof global.AtLabelBle.formatConnectionReport === 'function') {
-            parts.push(global.AtLabelBle.formatConnectionReport());
+        var api = resolveBleApi();
+        if (api && typeof api.formatConnectionReport === 'function') {
+            parts.push(api.formatConnectionReport());
         }
         els.bleLog.textContent = parts.join('\n\n') || '(no connection attempts yet)';
     }
 
     function renderDeviceMeta() {
-        if (!window.AtLabelBle) return;
-        var st = window.AtLabelBle.getState();
+        var api = resolveBleApi();
+        if (!api) return;
+        var st = api.getState();
         if (els.deviceName) {
             els.deviceName.textContent = st.deviceName ? 'Device: ' + st.deviceName : '';
         }
@@ -193,6 +205,10 @@
 
     function renderBleSupport() {
         if (!els.bleSupport) return;
+        if (global.AtLabelPrintNative && global.AtLabelPrintNative.isActive()) {
+            els.bleSupport.textContent = 'Native Android Bluetooth active (Veggie Tokri APK). Web Bluetooth is not used.';
+            return;
+        }
         if (!global.AtLabelBle) {
             var init = global.AtLabelPrintInit;
             var detail = init && init.modules && init.modules.ble && init.modules.ble.message
@@ -272,7 +288,8 @@
     }
 
     function updateActionButtons() {
-        var ble = window.AtLabelBle && window.AtLabelBle.getState();
+        var api = resolveBleApi();
+        var ble = api && api.getState();
         var canBle = ble && ble.hasCharacteristic && currentLabels.length > 0;
         var phase = ble ? ble.connectionState : 'disconnected';
         if (els.start) {
@@ -282,7 +299,8 @@
         if (els.disconnect) els.disconnect.hidden = !showDisconnect;
         if (els.test) els.test.hidden = !ble || !ble.hasCharacteristic;
         if (els.connect) {
-            var bleReady = !!global.AtLabelBle && typeof global.AtLabelBle.connect === 'function';
+            var bleApi = resolveBleApi();
+            var bleReady = !!bleApi && typeof bleApi.connect === 'function';
             els.connect.disabled = !bleReady || printBusy || queue.isRunning() || (ble && ble.connectInFlight);
             els.connect.setAttribute('aria-disabled', els.connect.disabled ? 'true' : 'false');
             els.connect.textContent = phase === 'failed' && ble && ble.deviceId ? 'Choose device again' : 'Connect printer';
@@ -327,7 +345,8 @@
         if (lb.variant_id) body.set('variant_id', String(lb.variant_id));
         body.set('job_status', status);
         body.set('connection_method', 'ble');
-        var st = window.AtLabelBle && window.AtLabelBle.getState();
+        var api = resolveBleApi();
+        var st = api && api.getState();
         if (st && st.deviceName) body.set('device_name', st.deviceName);
         if (errMsg) body.set('error_message', errMsg);
         fetch(config.apiLog, {
@@ -364,8 +383,9 @@
     }
 
     function populateCharSelect() {
-        if (!els.charSelect || !window.AtLabelBle) return;
-        var list = window.AtLabelBle.listCandidates();
+        var api = resolveBleApi();
+        if (!els.charSelect || !api) return;
+        var list = api.listCandidates();
         els.charSelect.innerHTML = '';
         if (!list.length) {
             var opt = document.createElement('option');
@@ -382,7 +402,7 @@
             els.charSelect.appendChild(o);
         });
         els.charSelect.disabled = false;
-        var st = window.AtLabelBle.getState();
+        var st = api.getState();
         if (st.hasCharacteristic) {
             var saved = localStorage.getItem('vt_label_ble_char_v1');
             if (saved) els.charSelect.value = saved;
@@ -397,7 +417,8 @@
     }
 
     function afterBleFailure(err, fallbackPhase) {
-        var st = window.AtLabelBle.getState();
+        var api = resolveBleApi();
+        var st = api ? api.getState() : {};
         var phase = (st.lastErrorDetail && st.lastErrorDetail.phase) || fallbackPhase || 'connect';
         if (err && err.name === 'NotFoundError') {
             renderBleError(null);
@@ -414,9 +435,10 @@
     }
 
     function onConnect() {
-        if (!window.AtLabelBle) return;
+        var api = resolveBleApi();
+        if (!api) return;
         renderBleError(null);
-        window.AtLabelBle.connect()
+        api.connect()
             .then(afterBleSuccess)
             .catch(function (err) {
                 afterBleFailure(err, 'requestDevice');
@@ -424,9 +446,10 @@
     }
 
     function onReconnect() {
-        if (!window.AtLabelBle) return;
+        var api = resolveBleApi();
+        if (!api) return;
         renderBleError(null);
-        window.AtLabelBle.reconnect()
+        api.reconnect()
             .then(afterBleSuccess)
             .catch(function (err) {
                 afterBleFailure(err, 'gatt.connect');
@@ -434,7 +457,8 @@
     }
 
     function onDisconnect() {
-        if (window.AtLabelBle) window.AtLabelBle.disconnect();
+        var api = resolveBleApi();
+        if (api) api.disconnect();
         setConnBadge('disconnected');
         renderBleError(null);
         if (els.deviceName) els.deviceName.textContent = '';
@@ -444,11 +468,12 @@
     }
 
     function onTestPrint() {
-        if (!window.AtLabelCpcl || !window.AtLabelBle) return;
+        var api = resolveBleApi();
+        if (!window.AtLabelCpcl || !api) return;
         var dpi = getDpi();
-        window.AtLabelBle.saveDpi(dpi);
+        if (api.saveDpi) api.saveDpi(dpi);
         var bytes = window.AtLabelCpcl.encodeCpcl(window.AtLabelCpcl.buildTestCpcl(dpi));
-        window.AtLabelBle.writeCpcl(bytes)
+        api.writeCpcl(bytes)
             .then(function () {
                 setConnBadge('Print submitted (test)');
                 window.alert('Test CPCL submitted. Confirm a small test label on the printer.');
@@ -460,13 +485,14 @@
     }
 
     function onSendQueue() {
-        if (queue.isRunning() || !window.AtLabelCpcl || !window.AtLabelBle) return;
+        var api = resolveBleApi();
+        if (queue.isRunning() || !window.AtLabelCpcl || !api) return;
         var dpi = getDpi();
-        window.AtLabelBle.saveDpi(dpi);
+        if (api.saveDpi) api.saveDpi(dpi);
         queue.start(function (index, job) {
             var cpcl = window.AtLabelCpcl.buildCpcl(job.label, { dpi: dpi });
             var bytes = window.AtLabelCpcl.encodeCpcl(cpcl);
-            return window.AtLabelBle.writeCpcl(bytes).then(function () {
+            return api.writeCpcl(bytes).then(function () {
                 if (index < currentLabels.length - 1) {
                     return new Promise(function (resolve) { setTimeout(resolve, 400); });
                 }
@@ -507,8 +533,9 @@
     if (els.disconnect) els.disconnect.addEventListener('click', onDisconnect);
     if (els.bleLogCopy) {
         els.bleLogCopy.addEventListener('click', function () {
-            if (!window.AtLabelBle || !navigator.clipboard) return;
-            var text = window.AtLabelBle.formatConnectionReport();
+            var api = resolveBleApi();
+            if (!api || !navigator.clipboard) return;
+            var text = api.formatConnectionReport();
             navigator.clipboard.writeText(text).then(function () {
                 if (els.bleLogCopyStatus) els.bleLogCopyStatus.textContent = 'Trace copied.';
             }).catch(function () {
@@ -531,8 +558,9 @@
     if (els.charSelect) {
         els.charSelect.addEventListener('change', function () {
             var key = els.charSelect.value;
-            if (!key || !window.AtLabelBle) return;
-            window.AtLabelBle.selectCharacteristicByKey(key)
+            var api = resolveBleApi();
+            if (!key || !api) return;
+            api.selectCharacteristicByKey(key)
                 .then(function () {
                     renderBleTrace();
                     updateActionButtons();
@@ -546,7 +574,8 @@
     }
     if (els.dpi) {
         els.dpi.addEventListener('change', function () {
-            if (window.AtLabelBle) window.AtLabelBle.saveDpi(getDpi());
+            var api = resolveBleApi();
+            if (api && api.saveDpi) api.saveDpi(getDpi());
         });
     }
 

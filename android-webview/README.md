@@ -1,18 +1,22 @@
-# Veggie Tokri Android WebView (FCM scaffold)
+# Veggie Tokri Android WebView
 
-This folder is a **reference skeleton** for the Android WebView wrapper. It is not wired into CI in this repository.
+**Application ID:** `com.hexalogic.veggietokri` · **minSdk 24** · **targetSdk 35**
 
-- Minimum SDK: **24** (adjust in `app/build.gradle.kts`)
-- Target / compile SDK: **35**
-- Native **Firebase Cloud Messaging** is required; Web Push inside WebView does **not** replace Android notifications.
+Production WebView shell for https://veggietokri.com with:
 
-## Build (local)
+- **Native BLE label printing** (`VeggieTokriBluetooth` JS bridge + `BlePrintManager`)
+- **FCM** stubs (`com.veggietokri.app.push`)
+- **Delivery modal** pull-to-refresh bridge (`VeggieTokriAndroid`)
+
+## Build APK
 
 1. Open `android-webview/` in Android Studio.
-2. Add `app/google-services.json` from the Firebase console (**do not commit**).
-3. Sync Gradle and run **Build → Build Bundle(s) / APK(s) → Build APK(s)** (debug only).
+2. Optional: `app/google-services.json` for FCM.
+3. **Build → Build APK(s)** (debug).
 
-See `docs/firebase-push/ANDROID-SETUP.md` for full integration steps.
+Full BLE + website integration: `docs/android-bluetooth-label-printing.md`
+
+See `docs/firebase-push/ANDROID-SETUP.md` for push registration.
 
 ## Pull-to-refresh while overlays are open
 
