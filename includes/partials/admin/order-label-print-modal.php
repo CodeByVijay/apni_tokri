@@ -14,7 +14,7 @@ if ($orderId <= 0) {
         <header class="at-label-print__head">
             <div>
                 <h2 id="at-label-print-title" class="at-label-print__title">Bluetooth label printing</h2>
-                <p class="at-label-print__subtitle text-sm at-muted">50×30&nbsp;mm CPCL · review queue before sending</p>
+                <p class="at-label-print__subtitle text-sm at-muted">50×30&nbsp;mm product sticker (paste in packaging window) · review queue before sending</p>
             </div>
             <button type="button" class="at-btn at-btn--ghost at-btn--sm" data-at-label-close aria-label="Close">✕</button>
         </header>
@@ -57,6 +57,11 @@ if ($orderId <= 0) {
                 </div>
                 <div class="at-label-print__panel">
                     <h3 class="at-label-print__section-title">Preview</h3>
+                    <label class="at-label-print__option text-sm">
+                        <input type="checkbox" data-at-label-show-order-number value="1">
+                        Print Order Number
+                    </label>
+                    <p class="text-xs at-muted mt-1 mb-2" data-at-label-preview-note></p>
                     <div class="at-label-preview" data-at-label-preview aria-label="Label preview"></div>
                 </div>
             </div>

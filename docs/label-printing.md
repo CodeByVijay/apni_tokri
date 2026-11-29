@@ -1,4 +1,6 @@
-# Admin Bluetooth label printing (50×30 mm)
+# Admin Bluetooth label printing (50×30 mm dynamic product sticker)
+
+Pre-printed packaging already carries Veggie Tokri / FSSAI / QR branding. Thermal output is **product information only** (table), sized to fit the ~52×32&nbsp;mm void on the artwork at **203 DPI**.
 
 Integrated on **Admin → Orders → Order detail** in the **Order items & pricing** section.
 
@@ -55,6 +57,7 @@ Scripts load in order: `admin-label-print-bootstrap.js` (sync, registers init er
 ## Known limitations
 
 - CPCL uses ASCII-safe text (Unicode product names may transliterate or drop glyphs).
-- Preview and CPCL share `AtLabelCpcl.buildLabelPlan` (tabular rows, font 0, fixed row heights).
-- Thermal output is text/table only; brand is a single header line when it fits.
+- Preview and CPCL share `AtLabelCpcl.buildLabelPlan` (5 or 6 table rows, no brand/batch on thermal).
+- Optional **Print Order Number** uses `order_number` (e.g. `VT-261128-FCC519`), never `order_id`.
+- CPCL uses font 0 with dot-based width fitting; row heights follow glyph metrics at **203 DPI**.
 - No automatic retry after uncertain failure — use explicit **Retry** on failed queue jobs only.

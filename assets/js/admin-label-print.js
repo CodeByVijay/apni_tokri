@@ -42,9 +42,13 @@
         charSelect: root.querySelector('[data-at-label-char-select]'),
         dpi: root.querySelector('[data-at-label-dpi]'),
         preview: root.querySelector('[data-at-label-preview]'),
+        previewNote: root.querySelector('[data-at-label-preview-note]'),
+        showOrderNumber: root.querySelector('[data-at-label-show-order-number]'),
         queue: root.querySelector('[data-at-label-queue]'),
         queueSummary: root.querySelector('[data-at-label-queue-summary]'),
     };
+
+    var STORAGE_SHOW_ORDER = 'vt_label_show_order_number_v1';
 
     function resolveBleApi() {
         if (global.AtLabelPrintNative && typeof global.AtLabelPrintNative.isActive === 'function'
@@ -203,6 +207,29 @@
         return v;
     }
 
+    function getLabelPlanOptions() {
+        return {
+            dpi: getDpi(),
+            showOrderNumber: !!(els.showOrderNumber && els.showOrderNumber.checked),
+        };
+    }
+
+    function initShowOrderCheckbox() {
+        if (!els.showOrderNumber) return;
+        try {
+            els.showOrderNumber.checked = localStorage.getItem(STORAGE_SHOW_ORDER) === '1';
+        } catch (e) {
+            els.showOrderNumber.checked = false;
+        }
+    }
+
+    function persistShowOrderCheckbox() {
+        if (!els.showOrderNumber) return;
+        try {
+            localStorage.setItem(STORAGE_SHOW_ORDER, els.showOrderNumber.checked ? '1' : '0');
+        } catch (e) { /* ignore */ }
+    }
+
     function renderBleSupport() {
         if (!els.bleSupport) return;
         if (global.AtLabelPrintNative && global.AtLabelPrintNative.isActive()) {
@@ -232,38 +259,50 @@
     function renderPreview(label) {
         if (!els.preview || !label) {
             if (els.preview) els.preview.innerHTML = '<p class="text-sm at-muted">No preview</p>';
+            if (els.previewNote) els.previewNote.textContent = '';
             return;
         }
+        var opts = getLabelPlanOptions();
         var model = global.AtLabelCpcl && global.AtLabelCpcl.buildPreviewModel
-            ? global.AtLabelCpcl.buildPreviewModel(label, { dpi: getDpi() })
+            ? global.AtLabelCpcl.buildPreviewModel(label, opts)
             : null;
-        var brand = model ? model.brand : (label.brand_name || '');
+        if (els.previewNote) {
+            if (model && model.error) {
+                els.previewNote.textContent = model.error;
+                els.previewNote.classList.add('at-label-preview__note--error');
+            } else if (model && model.limitations && model.limitations.length) {
+                els.previewNote.textContent = model.limitations.join(' ');
+                els.previewNote.classList.remove('at-label-preview__note--error');
+            } else {
+                els.previewNote.textContent = opts.showOrderNumber
+                    ? 'Using public order number: ' + (label.order_number || '')
+                    : 'Five-row layout (order number hidden).';
+                els.previewNote.classList.remove('at-label-preview__note--error');
+            }
+        }
+        if (model && model.error) {
+            els.preview.innerHTML = '<p class="text-sm at-label-preview__error">' + escapeHtml(model.error) + '</p>';
+            updateActionButtons();
+            return;
+        }
         var rows = model ? model.rows : [];
-        var batch = model ? model.batch : (label.batch_number || '');
         var rowHtml = rows.map(function (row) {
             var val = (row.valueLines && row.valueLines.length)
                 ? row.valueLines.map(function (ln) { return escapeHtml(ln); }).join('<br>')
                 : escapeHtml(row.value || '');
+            var compact = row.compact ? ' at-label-preview__cell--compact' : '';
             return '<tr class="at-label-preview__row">'
                 + '<th scope="row" class="at-label-preview__cell at-label-preview__cell--label">' + escapeHtml(row.label) + '</th>'
-                + '<td class="at-label-preview__cell at-label-preview__cell--value">' + val + '</td>'
+                + '<td class="at-label-preview__cell at-label-preview__cell--value' + compact + '">' + val + '</td>'
                 + '</tr>';
         }).join('');
-        var brandHtml = brand
-            ? '<div class="at-label-preview__brand">' + escapeHtml(brand) + '</div>'
-            : '';
-        var batchHtml = batch
-            ? '<div class="at-label-preview__batch"><span class="at-label-preview__batch-label">Batch</span>'
-                + '<span class="at-label-preview__batch-value">' + escapeHtml(batch) + '</span></div>'
-            : '';
         els.preview.innerHTML =
             '<article class="at-label-preview__card">'
-            + brandHtml
             + '<table class="at-label-preview__table" role="presentation"><tbody>'
             + rowHtml
             + '</tbody></table>'
-            + batchHtml
             + '</article>';
+        updateActionButtons();
     }
 
     function escapeHtml(s) {
@@ -308,8 +347,15 @@
         var ble = api && api.getState();
         var canBle = ble && ble.hasCharacteristic && currentLabels.length > 0;
         var phase = ble ? ble.connectionState : 'disconnected';
+        var planOpts = getLabelPlanOptions();
+        var planBlocked = false;
+        if (planOpts.showOrderNumber && currentLabels.length && global.AtLabelCpcl) {
+            var chk = global.AtLabelCpcl.resolvePublicOrderNumber(currentLabels[0]);
+            planBlocked = !chk.ok;
+        }
         if (els.start) {
-            els.start.disabled = printBusy || !canBle || queue.isRunning() || currentLabels.length === 0;
+            els.start.disabled = printBusy || !canBle || queue.isRunning() || currentLabels.length === 0
+                || planBlocked;
         }
         var showDisconnect = ble && phase !== 'disconnected' && phase !== 'discovering' && (ble.deviceId || ble.gattConnected);
         if (els.disconnect) els.disconnect.hidden = !showDisconnect;
@@ -488,7 +534,7 @@
         if (!window.AtLabelCpcl || !api) return;
         var dpi = getDpi();
         if (api.saveDpi) api.saveDpi(dpi);
-        var bytes = window.AtLabelCpcl.encodeCpcl(window.AtLabelCpcl.buildTestCpcl(dpi));
+        var bytes = window.AtLabelCpcl.encodeCpcl(window.AtLabelCpcl.buildTestCpcl(dpi, getLabelPlanOptions()));
         api.writeCpcl(bytes)
             .then(function () {
                 setConnBadge('Print submitted (test)');
@@ -505,8 +551,9 @@
         if (queue.isRunning() || !window.AtLabelCpcl || !api) return;
         var dpi = getDpi();
         if (api.saveDpi) api.saveDpi(dpi);
+        var planOpts = getLabelPlanOptions();
         queue.start(function (index, job) {
-            var cpcl = window.AtLabelCpcl.buildCpcl(job.label, { dpi: dpi });
+            var cpcl = window.AtLabelCpcl.buildCpcl(job.label, planOpts);
             var bytes = window.AtLabelCpcl.encodeCpcl(cpcl);
             return api.writeCpcl(bytes).then(function () {
                 if (index < currentLabels.length - 1) {
@@ -522,6 +569,9 @@
         var url = config.sheetUrl + '?order_id=' + encodeURIComponent(String(config.orderId));
         if (currentItemFilter) {
             url += '&order_item_id=' + encodeURIComponent(String(currentItemFilter));
+        }
+        if (els.showOrderNumber && els.showOrderNumber.checked) {
+            url += '&show_order_number=1';
         }
         window.open(url, '_blank', 'noopener');
     }
@@ -592,9 +642,17 @@
         els.dpi.addEventListener('change', function () {
             var api = resolveBleApi();
             if (api && api.saveDpi) api.saveDpi(getDpi());
+            if (currentLabels.length) renderPreview(currentLabels[0]);
+        });
+    }
+    if (els.showOrderNumber) {
+        els.showOrderNumber.addEventListener('change', function () {
+            persistShowOrderCheckbox();
+            if (currentLabels.length) renderPreview(currentLabels[0]);
         });
     }
 
+    initShowOrderCheckbox();
     renderBleSupport();
     setConnBadge('disconnected');
     renderBleTrace();
