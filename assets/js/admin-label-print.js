@@ -21,6 +21,8 @@
         }
     }
 
+    var dialog = root.querySelector('.at-label-print__dialog');
+
     var els = {
         backdrop: root.querySelector('.at-label-print__backdrop'),
         close: root.querySelectorAll('[data-at-label-close]'),
@@ -497,9 +499,19 @@
             planBlocked = !chk.ok;
         }
         var datesOk = validateSessionDates().ok;
+        var printing = queue.isRunning();
+        if (dialog) {
+            dialog.classList.toggle('is-printing', printing);
+        }
         if (els.start) {
-            els.start.disabled = printBusy || !canBle || queue.isRunning() || currentLabels.length === 0
+            els.start.disabled = printBusy || !canBle || printing || currentLabels.length === 0
                 || planBlocked || !datesOk;
+            els.start.classList.toggle('is-busy', printing);
+            els.start.setAttribute('aria-busy', printing ? 'true' : 'false');
+            els.start.textContent = printing ? 'Printing…' : 'Print label';
+        }
+        if (els.pdf) {
+            els.pdf.disabled = printing || printBusy;
         }
         var showDisconnect = ble && phase !== 'disconnected' && phase !== 'discovering' && (ble.deviceId || ble.gattConnected);
         if (els.disconnect) els.disconnect.hidden = !showDisconnect;
@@ -525,6 +537,7 @@
         if (ble && STATE_LABELS[phase]) {
             setConnBadge(phase);
         }
+        syncConnectWrapVisibility();
     }
 
     function fetchLabels(orderItemId) {
@@ -626,9 +639,26 @@
         updateActionButtons();
     }
 
+    function syncConnectWrapVisibility() {
+        var connectWrap = root.querySelector('.at-label-print__connect-wrap');
+        if (!connectWrap || connectWrap.getAttribute('data-at-bar-managed') === '1') {
+            return;
+        }
+        var api = resolveBleApi();
+        var st = api && api.getState ? api.getState() : null;
+        var phase = st ? st.connectionState : 'disconnected';
+        var connected = !!(st && (st.gattConnected || st.hasCharacteristic)
+            && phase !== 'disconnected' && phase !== 'failed');
+        connectWrap.hidden = connected;
+    }
+
     function applyGlobalPrinterBarUi() {
         if (!document.querySelector('[data-at-admin-printer-bar]')) return;
-        if (els.connect && els.connect.parentElement) {
+        var connectWrap = root.querySelector('.at-label-print__connect-wrap');
+        if (connectWrap) {
+            connectWrap.setAttribute('data-at-bar-managed', '1');
+            connectWrap.hidden = true;
+        } else if (els.connect && els.connect.parentElement) {
             els.connect.parentElement.hidden = true;
         }
     }

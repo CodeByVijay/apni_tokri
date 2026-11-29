@@ -12,53 +12,69 @@ if ($orderId <= 0) {
     <div class="at-label-print__backdrop" data-at-label-close tabindex="-1" aria-hidden="true"></div>
     <section class="at-label-print__dialog at-card" role="dialog" aria-modal="true" aria-labelledby="at-label-print-title">
         <header class="at-label-print__head">
-            <div>
-                <h2 id="at-label-print-title" class="at-label-print__title">Print product label</h2>
-                <p class="at-label-print__subtitle text-sm at-muted">50×30&nbsp;mm sticker for packaging window</p>
+            <div class="at-label-print__head-main">
+                <div class="at-label-print__head-titles">
+                    <h2 id="at-label-print-title" class="at-label-print__title">Print product label</h2>
+                    <p class="at-label-print__subtitle text-sm at-muted">50×30&nbsp;mm sticker for packaging</p>
+                </div>
+                <button type="button" class="at-label-print__close at-btn at-btn--ghost at-btn--sm" data-at-label-close aria-label="Close">✕</button>
             </div>
-            <button type="button" class="at-btn at-btn--ghost at-btn--sm" data-at-label-close aria-label="Close">✕</button>
+            <div class="at-label-print__status-line" aria-live="polite">
+                <span class="at-badge at-label-print__badge" data-at-label-state>Not connected</span>
+                <span class="text-sm at-label-print__device" data-at-label-device-name></span>
+            </div>
         </header>
-        <div class="at-label-print__body">
-            <div class="at-label-print__simple">
-                <div class="at-label-print__status-line" aria-live="polite">
-                    <span class="at-badge" data-at-label-state>Not connected</span>
-                    <span class="text-sm at-label-print__device" data-at-label-device-name></span>
+
+        <div class="at-label-print__scroll">
+            <p class="text-sm at-alert at-alert--error hidden at-label-print__ble-error" data-at-label-ble-error role="alert"></p>
+            <p class="text-sm at-label-print__status-msg" data-at-label-print-status></p>
+
+            <div class="at-label-print__layout">
+                <div class="at-label-print__col at-label-print__col--config">
+                    <div class="at-label-print__connect-wrap at-label-print__actions at-label-print__actions--simple">
+                        <button type="button" class="at-btn at-btn--secondary" data-at-label-connect>Connect printer</button>
+                    </div>
+
+                    <fieldset class="at-label-print__fields at-label-print__card-surface">
+                        <legend class="at-label-print__section-title">Label configuration</legend>
+                        <label class="at-label-print__field text-sm">
+                            <span>Packed On</span>
+                            <input type="date" class="at-input" data-at-label-packed-on required>
+                        </label>
+                        <label class="at-label-print__field text-sm">
+                            <span>Use By</span>
+                            <input type="date" class="at-input" data-at-label-use-by required>
+                        </label>
+                        <p class="text-xs at-muted at-label-print__date-hint" data-at-label-date-hint hidden></p>
+                        <label class="at-label-print__option text-sm">
+                            <input type="checkbox" data-at-label-show-order-number value="1">
+                            <span class="at-label-print__option-text">
+                                <span class="at-label-print__option-label">Print Order Number</span>
+                                <span class="text-xs at-muted at-label-print__option-hint">Shows the public order number on the sticker when enabled.</span>
+                            </span>
+                        </label>
+                    </fieldset>
                 </div>
-                <p class="text-sm at-alert at-alert--error hidden" data-at-label-ble-error role="alert"></p>
-                <p class="text-sm at-label-print__status-msg" data-at-label-print-status></p>
-                <div class="at-label-print__actions at-label-print__actions--simple">
-                    <button type="button" class="at-btn at-btn--primary" data-at-label-connect>Connect printer</button>
+
+                <div class="at-label-print__col at-label-print__col--preview">
+                    <div class="at-label-print__preview-panel at-label-print__card-surface">
+                        <p class="at-label-print__preview-caption text-xs at-muted">Live label preview</p>
+                        <div class="at-label-preview-wrap">
+                            <div class="at-label-preview" data-at-label-preview aria-label="Label preview"></div>
+                        </div>
+                        <p class="text-xs at-muted at-label-print__preview-note" data-at-label-preview-note></p>
+                    </div>
                 </div>
-                <fieldset class="at-label-print__fields">
-                    <legend class="at-label-print__section-title">Label details</legend>
-                    <label class="at-label-print__field text-sm">
-                        <span>Packed On</span>
-                        <input type="date" class="at-input at-input--sm" data-at-label-packed-on required>
-                    </label>
-                    <label class="at-label-print__field text-sm">
-                        <span>Use By</span>
-                        <input type="date" class="at-input at-input--sm" data-at-label-use-by required>
-                    </label>
-                    <p class="text-xs at-muted" data-at-label-date-hint hidden></p>
-                    <label class="at-label-print__option text-sm">
-                        <input type="checkbox" data-at-label-show-order-number value="1">
-                        Print Order Number
-                    </label>
-                </fieldset>
-                <div class="at-label-preview-wrap">
-                    <div class="at-label-preview" data-at-label-preview aria-label="Label preview"></div>
-                    <p class="text-xs at-muted mt-1" data-at-label-preview-note></p>
-                </div>
-                <p class="text-sm at-muted" data-at-label-queue-summary>0 labels</p>
-                <div class="at-label-print__actions at-label-print__actions--print">
-                    <button type="button" class="at-btn at-btn--primary at-btn--lg" data-at-label-start disabled>Print label</button>
-                    <button type="button" class="at-btn at-btn--secondary" data-at-label-pdf>PDF fallback</button>
+
+                <div class="at-label-print__quantity at-label-print__card-surface" aria-live="polite">
+                    <span class="at-label-print__quantity-label text-xs at-muted">Print quantity</span>
+                    <p class="at-label-print__quantity-value text-sm" data-at-label-queue-summary>0 labels</p>
                 </div>
             </div>
 
-            <details class="at-label-print__advanced-wrap mt-3">
+            <details class="at-label-print__advanced-wrap">
                 <summary class="text-sm at-label-print__advanced-toggle">Advanced diagnostics</summary>
-                <div class="at-label-print__advanced-inner mt-2">
+                <div class="at-label-print__advanced-inner">
                     <p class="text-sm at-muted mb-2" data-at-label-ble-support>Checking Web Bluetooth…</p>
                     <p class="text-xs at-muted" data-at-label-device-meta></p>
                     <div class="at-label-print__actions mt-2">
@@ -115,9 +131,16 @@ if ($orderId <= 0) {
                     <ul class="at-label-queue mt-2" data-at-label-queue hidden></ul>
                 </div>
             </details>
-            <p class="text-xs at-muted mt-2" data-at-label-footnote>
+        </div>
+
+        <footer class="at-label-print__foot">
+            <div class="at-label-print__actions at-label-print__actions--print">
+                <button type="button" class="at-btn at-btn--primary at-btn--lg at-label-print__btn-print" data-at-label-start disabled>Print label</button>
+                <button type="button" class="at-btn at-btn--secondary at-label-print__btn-pdf" data-at-label-pdf>PDF fallback</button>
+            </div>
+            <p class="text-xs at-muted at-label-print__footnote" data-at-label-footnote>
                 “Print submitted” means data was sent to Bluetooth, not that printing has finished.
             </p>
-        </div>
+        </footer>
     </section>
 </div>
