@@ -5,8 +5,10 @@
 | Item | Result |
 |------|--------|
 | **Backup** | Owner attestation — `storage/live-config/backup-confirmation-2026-12-01.txt` |
-| **Live raw materials** | **350** active (`Showing … of 350 raw materials`) |
+| **Live raw materials (active)** | **349** (`of 349 raw materials`, status=active, 2026-12-01 evening) |
 | **Master prepared (new)** | **346** rows (`scripts/audit-raw-materials-master.php`: 346 unique `name_key`, 0 duplicates) |
+| **Pack-size packaging defaults** | **All 7 rows ₹10** per packet (100g–1kg + serving rows) — saved live |
+| **Test cleanup** | **`ZZ Test Import 99`** (id 125) **deactivated** — no `product_ingredients` ref in repo dump |
 | **Import method on live** | Resumable **single-create** via `admin/pricing/edit.php` (prior sessions + name-based skip). **Bulk UI not used** — see §Deploy blocker. |
 | **Preserved legacy rates** | Tomato ₹25, Onion ₹50, Bhindi ₹20, Potato (Aloo) ₹9 — verified live |
 | **Cost defaults** | Saved on live 2026-12-01 (labour ₹5/packet, cutting ₹2/kg purchased, other ₹3/packet, wastage 15%, packaging fallback ₹10, utilities/washing ₹0) |
@@ -33,8 +35,9 @@
 |------|--------|
 | **Repo fix** | Commit `849bd1e` — `admin/pricing/raw-materials.php`: activate/deactivate handler gated so `bulk_add` reaches `saveBulk()` |
 | **Local verification** | `scripts/test-raw-materials-bulk-post-routing.php` — **PASS** |
-| **Production (`veggietokri.com`)** | **`bulk_add` still returns `Unknown action.`** on POST probe (2026-12-01) — **production PHP tree does not yet include this file** |
-| **Required owner action** | Upload **only** `admin/pricing/raw-materials.php` from commit `849bd1e` to the **live** document root (FTP/Git deploy on host). Re-test with one duplicate row (e.g. Tomato) — expect skip/success flash, **not** “Unknown action.” |
+| **Production (`veggietokri.com`)** | **Not deployed** from this workspace — live POST probe still expected to fail until upload |
+| **Deploy artifact** | `storage/live-config/deploy/raw-materials-849bd1e.php` + `storage/live-config/deploy/README.md` |
+| **Required owner action** | Upload **only** `admin/pricing/raw-materials.php` from commit `849bd1e`. Re-test duplicate **Tomato** via bulk UI — expect skip/success flash, **not** “Unknown action.” |
 
 No other pending development files were deployed to production in this session.
 
@@ -59,7 +62,7 @@ Prepared batches (for bulk UI after deploy): `storage/live-config/raw-materials-
 | 1–7 | 50/50/50/50/50/50/45 | **Not executed** (bulk broken on host) | Equivalent data loaded via **edit.php** import |
 | Resume probes | — | `created: 0` when re-run | Master names already present |
 
-**Final reconciliation:** 346 master + 4 preserved originals ≈ **350** live (extra ~4 likely test/probe rows from earlier sessions, e.g. `ZZ Test Import 99` — optional deactivate).
+**Final reconciliation (evening):** 345 JSON import rows + 4 preserved originals = **349** active + **1** inactive test (`ZZ Test Import 99`) = **350** total DB rows.
 
 ---
 
@@ -67,7 +70,8 @@ Prepared batches (for bulk UI after deploy): `storage/live-config/raw-materials-
 
 | Check | Result |
 |-------|--------|
-| Live count | **350** |
+| Live active count | **349** |
+| Inactive (confirmed test) | **1** (`ZZ Test Import 99`) |
 | Master audit | **346** unique `name_key`, **0** in-master duplicates, **0** invalid units |
 | Live duplicate names | None observed on preserved keys; imports use `name_key` skip |
 | Ingredient dropdown (product edit) | **351** options including Ajwain, Almonds, … (full master usable in recipes) |
@@ -109,7 +113,7 @@ Prepared batches (for bulk UI after deploy): `storage/live-config/raw-materials-
 | Wastage | **15%** | global `pricing.wastage_pct` |
 | Packaging (fallback) | ₹10 | per packet |
 | Washing / utilities | ₹0 | per kg prepared |
-| Pack-size rows | 3–16 ₹ | **Unchanged** (existing overrides) |
+| Pack-size defaults (100g, 250g, 500g, 1kg, 2/4/6 serving) | **₹10 each** | Saved `action=save_pack_defaults` — see screenshot below |
 
 Saved via authenticated POST to `cost-settings.php` (`action=save_globals`, `margin_pct=10` required by validator).
 
@@ -136,10 +140,15 @@ Rounding unchanged: **round up to .90**.
 
 | Product | Category | What was verified |
 |---------|----------|-------------------|
-| **Chopped Onion** (id 3) | Fresh & Chopped | Ingredient dropdown **351** items; effective globals: labour ₹5/packet, cutting ₹2/kg purchased, other ₹3/packet, wastage 15%, packaging ₹10, margin 10% |
-| Mixed / RTC samples | — | Cost defaults apply by category margin (10% vs 15%); **no Review Prices publish** |
+| **Chopped Tomato** (id 12) | Fresh & Chopped | **Save & calculate** (cost only): 100g total ₹22.94 → ₹23.90; 250g ₹27.35 → ₹27.90; 500g ₹34.71 → ₹34.90; 1kg ₹49.41 → ₹49.90. Effective: wastage 15%, packaging ₹10, margin **10%**, labour ₹5/packet, cutting ₹2/kg purchased, other ₹3/packet |
+| **Veg Pulao Mix** (id 6) | Ready-to-Cook | Multi-ingredient kit; effective margin **15% — Category default**; all charge lines inherit globals including packaging **₹10**; variant packaging fields blank (= global) |
+| **Chopped Onion** (id 3) | Fresh & Chopped | Effective globals verified earlier (wastage 15%, margin 10%) |
 
-**Selling prices, sale prices, stock, and existing recipes were not modified.** `Save & calculate prices` was not completed to publish; storefront prices remain as before.
+**Selling prices, sale prices, stock, and existing recipes were not modified.** No Review Prices publish; storefront prices unchanged.
+
+### Packaging override audit (before changing pack defaults)
+
+Sampled products **3, 6, 12**: product-level packaging inputs empty; effective packaging **₹10 — Global default**. Variant rows show **blank = Global default** (no non-null `packaging_charge` overrides observed on live UI). Stale `apni_tokri_production.sql` has table DDL only — no override INSERT rows.
 
 ---
 
@@ -149,8 +158,9 @@ Captured during this session (browser):
 
 | Screen | Location |
 |--------|----------|
-| Raw materials list (350, per_page=100) | This chat + `docs/pricing-acceptance/live-raw-materials/raw-materials-4-rows-pre-bulk.png` (earlier) |
-| Cost settings (after save — verify labour/wastage on reload) | This chat |
+| Pack-size packaging **all ₹10** | `docs/pricing-acceptance/live-raw-materials/cost-settings-pack-10-2026-12-01.png` |
+| Raw materials **349 active** | This chat (evening) |
+| Cost settings (globals) | Prior session + reload unchanged |
 | Margin settings (global 10%, RTC 15%) | This chat |
 | Product Cost & pricing (Chopped Onion — effective globals) | This chat |
 
@@ -160,12 +170,13 @@ Re-capture after `bulk_add` deploy recommended for bulk success flash.
 
 ## 12. Remaining limitations
 
-1. **Production `bulk_add` fix not on host** — upload `admin/pricing/raw-materials.php` (`849bd1e`); until then, bulk batches 1–7 are documented but not executed via UI.
-2. **Git push** from dev machine may still be required for version control; live deploy is separate from `/var/www/html/veggie_tokri` workspace path.
-3. **340 indicative rates** — mandatory ongoing review in **Purchase Rates**; only 5 mandi-verified in audit file.
-4. **Category margin granularity** — Mixed (12%), leafy (12%), fruit/exotic (15%) collapse to **global 10%** + **RTC 15%** only.
-5. **Pack-size packaging** still 3–16 ₹ on several sizes; only **fallback** set to ₹10 (per scope).
-6. Optional cleanup: deactivate test materials (`ZZ Test Import 99`, `ZZ Bulk Probe Material` if present).
+1. **Production `bulk_add` fix not on host** — upload per `storage/live-config/deploy/README.md`; bulk UI duplicate test pending deploy.
+2. **340 indicative purchase rates** in `storage/live-config/raw-materials-rate-audit.json` are **indicative / owner-review only** — **not** verified supplier rates (5 entries marked `verified`).
+3. **Category margin granularity** — only global **10%** and RTC category **15%** on live (no per-subcategory 12% rows).
+4. **Veg Pulao Mix (id 6)** costing suggestions not recalculated this session (recipe intact; effective settings verified only).
+5. **GitHub push/credentials** unavailable from agent environment — version control separate from hosting upload.
+
+**Completion status:** Live **pricing globals**, **pack defaults ₹10**, **raw material master (349 active)**, and **test row deactivated** are done. **Single-file PHP deploy** remains for bulk-add.
 
 ---
 
@@ -174,9 +185,8 @@ Re-capture after `bulk_add` deploy recommended for bulk success flash.
 | Path | Purpose |
 |------|---------|
 | `scripts/data/live_raw_materials_master.php` | Master list |
-| `storage/live-config/raw-materials-all.json` | 346 import rows |
+| `storage/live-config/raw-materials-all.json` | **345** import rows |
+| `storage/live-config/deploy/raw-materials-849bd1e.php` | Production upload artifact |
 | `storage/live-config/raw-materials-batch-*.json` | Bulk UI batches |
 | `storage/live-config/raw-materials-rate-audit.json` | Verified vs indicative |
 | `scripts/live-admin-resume-import.php` | Resumable live import helper |
-
-**Completion status:** Production **data and pricing defaults configured** on live admin. **One code deploy** (`raw-materials.php`) remains for bulk-add parity and future ≤50 batch imports.
