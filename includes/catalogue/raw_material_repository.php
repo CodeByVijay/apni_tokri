@@ -112,6 +112,26 @@ final class RawMaterialRepository
     }
 
     /**
+     * Every raw material (active and inactive) for select dropdowns —
+     * Phase 2 ingredient mapping needs inactive materials visible so that
+     * existing mappings can still be displayed and removed.
+     * @return array<int, array<string, mixed>>
+     */
+    public static function listAll(): array
+    {
+        if (!Install::isSchemaReady()) {
+            return [];
+        }
+        Install::ensureConnection();
+        $stmt = Database::pdo()->query(
+            'SELECT id, name, code, purchase_unit, purchase_rate, is_active
+             FROM raw_materials ORDER BY name ASC, id ASC'
+        );
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /**
      * @param string|null $status 'active' | 'inactive' | null
      * @return array{rows: list<array<string, mixed>>, total: int, page: int, per_page: int, total_pages: int}
      */
@@ -274,11 +294,21 @@ final class RawMaterialRepository
 
                 $oldRate = (float) ($existing['purchase_rate'] ?? 0);
                 $oldUnit = (string) ($existing['purchase_unit'] ?? '');
+                $pricingInputsChanged = false;
                 if (abs($oldRate - $rate) > 0.000001 || $oldUnit !== $unit) {
                     $pdo->prepare(
                         'INSERT INTO raw_material_rates (raw_material_id, previous_rate, new_rate, purchase_unit, note, admin_user_id)
                          VALUES (?, ?, ?, ?, ?, ?)'
                     )->execute([$id, $oldRate, $rate, $unit, 'Rate updated', $adminId]);
+                    $pricingInputsChanged = true;
+                }
+                if ((int) ($existing['is_active'] ?? 0) !== $isActive) {
+                    $pricingInputsChanged = true;
+                }
+                // Phase 4: price calculations depending on this material are now
+                // outdated — mark open suggestions before anyone can publish them.
+                if ($pricingInputsChanged && class_exists('PricingReview')) {
+                    PricingReview::markAffectedByMaterial($id);
                 }
                 AuditLog::write('raw_material.update', 'raw_material', (string) $id, ['code' => $code]);
 
@@ -317,6 +347,9 @@ final class RawMaterialRepository
                 (string) $id,
                 ['code' => (string) $row['code']]
             );
+            if (class_exists('PricingReview')) {
+                PricingReview::markAffectedByMaterial($id);
+            }
 
             return ['ok' => true, 'message' => $active ? 'Raw material activated.' : 'Raw material deactivated.'];
         } catch (Throwable $e) {

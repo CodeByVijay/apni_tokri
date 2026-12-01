@@ -76,6 +76,105 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    /* Smart Pricing — product-level price review actions (Phase 4).
+       These never touch the main product form fields: prices are only
+       published through PricingReview::publish after explicit approval. */
+    if (str_starts_with($action, 'review_') && $postId) {
+        $pricingTabUrl = url_base() . '/admin/products/edit.php?id=' . $postId . '#pricing';
+        if (!Permission::canModule('pricing')) {
+            admin_flash_set('You do not have permission to review prices.', 'error');
+            header('Location: ' . $pricingTabUrl, true, 302);
+            exit;
+        }
+        if ($action === 'review_calculate') {
+            $r = PricingReview::calculateProduct($postId, (int) AdminAuth::id());
+            $sum = $r['calc']['summary'] ?? ['variants' => 0, 'errors' => 0];
+            $msg = (int) $sum['variants'] . ' variant(s) calculated.';
+            if ((int) $sum['errors'] > 0) {
+                $msg .= ' ' . (int) $sum['errors'] . ' need(s) configuration.';
+            }
+            admin_flash_set($msg);
+        } elseif ($action === 'review_accept_all') {
+            $ids = [];
+            foreach (PricingReview::forProduct($postId) as $revRow) {
+                if ((string) $revRow['status'] === 'pending' && $revRow['suggested_price'] !== null
+                    && !PricingReview::isSaleConflict($revRow)) {
+                    $ids[] = (int) $revRow['id'];
+                }
+            }
+            if ($ids === []) {
+                admin_flash_set('No pending valid suggestions to accept.', 'error');
+            } else {
+                $r = PricingReview::bulkDecide($ids, 'accept', (int) AdminAuth::id());
+                admin_flash_set($r['done'] . ' suggestion(s) accepted — ready to save.');
+            }
+        } elseif ($action === 'review_bulk') {
+            $ids = array_filter(array_map('intval', (array) ($_POST['ids'] ?? [])));
+            $bulkAction = (string) ($_POST['bulk_action'] ?? '');
+            if ($ids === [] || !in_array($bulkAction, ['accept', 'reject', 'undo'], true)) {
+                admin_flash_set('Select variants and choose a valid bulk action.', 'error');
+            } else {
+                $r = PricingReview::bulkDecide($ids, $bulkAction, (int) AdminAuth::id());
+                admin_flash_set($r['done'] . ' row(s) updated.' . ($r['failed'] > 0 ? ' ' . $r['failed'] . ' skipped.' : ''));
+            }
+        } elseif ($action === 'review_publish') {
+            $ids = array_filter(array_map('intval', (array) ($_POST['ids'] ?? [])));
+            $r = PricingReview::publish($ids, (int) AdminAuth::id());
+            if ($r['ok']) {
+                admin_flash_set((string) $r['message']);
+            } else {
+                admin_flash_set((string) $r['message'] . ' ' . implode(' ', array_slice($r['errors'], 0, 4)), 'error');
+            }
+        } elseif ($action === 'review_custom' || $action === 'review_sale_resolution' || str_starts_with($action, 'review_decide_')) {
+            $sid = (int) ($_POST['suggestion_id'] ?? 0);
+            if (str_starts_with($action, 'review_decide_')) {
+                $decision = substr($action, strlen('review_decide_'));
+            } elseif ($action === 'review_custom') {
+                $decision = 'custom';
+            } else {
+                $decision = 'sale_resolution';
+            }
+            $r = PricingReview::decide($sid, $decision, $_POST, (int) AdminAuth::id());
+            if (!empty($r['ok'])) {
+                admin_flash_set((string) ($r['message'] ?? 'Saved.'));
+            } else {
+                admin_flash_set(implode(' ', $r['errors'] ?? ['Action failed.']), 'error');
+            }
+        } else {
+            admin_flash_set('Unknown review action.', 'error');
+        }
+        header('Location: ' . $pricingTabUrl, true, 302);
+        exit;
+    }
+
+    if ($action === 'update_material_rate' && $postId) {
+        $pricingTabUrl = url_base() . '/admin/products/edit.php?id=' . $postId . '#pricing';
+        if (!Permission::canModule('pricing')) {
+            admin_flash_set('You do not have permission to update purchase rates.', 'error');
+        } else {
+            $matId = (int) ($_POST['material_id'] ?? 0);
+            $material = $matId > 0 ? RawMaterialRepository::find($matId) : null;
+            if ($material === null) {
+                admin_flash_set('Raw material not found.', 'error');
+            } else {
+                $save = RawMaterialRepository::save($matId, [
+                    'name' => (string) $material['name'],
+                    'code' => (string) $material['code'],
+                    'purchase_unit' => (string) $material['purchase_unit'],
+                    'purchase_rate' => (string) ($_POST['purchase_rate'] ?? ''),
+                    'is_active' => (int) ($material['is_active'] ?? 0),
+                ]);
+                if (!empty($save['ok'])) {
+                    admin_flash_set('Purchase rate updated for ' . (string) $material['name'] . ' — this rate is shared by every product using it. Affected price suggestions now need recalculation.');
+                } else {
+                    admin_flash_set(implode(' ', $save['errors'] ?? ['Rate update failed.']), 'error');
+                }
+            }
+        }
+        header('Location: ' . $pricingTabUrl, true, 302);
+        exit;
+    }
+
     if ($action === 'save') {
         $catId = $_POST['category_id'] ?? '';
         try {
@@ -117,11 +216,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$vRes['ok']) {
                     $errors['variants'] = $vRes['message'] ?? 'Variant save failed.';
                 } else {
-                    ProductRepository::saveAttributes($savedId, ProductAdminForm::attributesFromPost($_POST));
-                    CatalogueGateway::reset();
-                    admin_flash_set('Product updated successfully.');
-                    header('Location: ' . url_base() . '/admin/products/edit.php?id=' . $savedId, true, 302);
-                    exit;
+                    $pricingErrors = [];
+                    if (!empty($_POST['pricing_present'])) {
+                        if (!Permission::canModule('pricing')) {
+                            $pricingErrors['pricing'] = 'You do not have permission to change pricing settings.';
+                        } else {
+                            $savedVariantIds = [];
+                            foreach (ProductRepository::variants($savedId) as $sv) {
+                                $savedVariantIds[] = (int) ($sv['id'] ?? 0);
+                            }
+                            foreach ([
+                                ProductCosting::saveIngredients($savedId, ProductCosting::ingredientsFromPost($_POST), $savedVariantIds),
+                                ProductCosting::saveVariantCosts($savedId, ProductCosting::variantCostsFromPost($_POST), $savedVariantIds),
+                                PricingCostSettings::saveProductOverrides($savedId, $_POST, (int) AdminAuth::id()),
+                            ] as $pr) {
+                                if (empty($pr['ok'])) {
+                                    $pricingErrors = array_merge($pricingErrors, $pr['errors'] ?? ['pricing' => 'Pricing settings could not be saved.']);
+                                }
+                            }
+                        }
+                    }
+                    if ($pricingErrors === []) {
+                        ProductRepository::saveAttributes($savedId, ProductAdminForm::attributesFromPost($_POST));
+                        CatalogueGateway::reset();
+                        admin_flash_set('Product updated successfully.');
+                        header('Location: ' . url_base() . '/admin/products/edit.php?id=' . $savedId, true, 302);
+                        exit;
+                    }
+                    $errors = array_merge($errors, $pricingErrors);
                 }
             }
             $id = $savedId;
@@ -174,6 +296,51 @@ if (!$product && $_SERVER['REQUEST_METHOD'] === 'POST' && ($errors !== [])) {
 }
 $productTypeOptions = ProductTypeRepository::optionsForProductForm((string) ($defaults['product_type'] ?? ''));
 $nextSkuHint = ($useDb && !$product) ? ProductSkuService::peekNext() : '';
+$canPricing = $useDb && Permission::canModule('pricing');
+$pricingProductId = $product ? (int) $product['id'] : 0;
+$pricingMaterials = [];
+$pricingEffective = ['charges' => [], 'wastage_pct' => ['value' => 0.0, 'source' => 'global'],
+    'packaging_charge' => ['value' => 0.0, 'source' => 'global'], 'margin_pct' => ['value' => 0.0, 'source' => 'global']];
+$pricingOverrides = [];
+$pricingIngredients = [];
+$pricingVariantCosts = [];
+$pricingPackDefaults = [];
+$pricingVariants = $variants;
+$pricingErrors = $errors;
+$pricingReviewRows = [];
+$pricingCanPublish = false;
+if ($canPricing) {
+    $pricingMaterials = RawMaterialRepository::listAll();
+    $pricingEffective = PricingCostSettings::resolveForProduct($pricingProductId);
+    $pricingPackDefaults = PricingCostSettings::packDefaults();
+    $prodRow = $pricingProductId > 0 ? PricingCostSettings::productOverrides($pricingProductId) : null;
+    foreach (PricingCostSettings::CHARGES as $pk => $_pl) {
+        $pricingOverrides[$pk . '_rate'] = $prodRow[$pk . '_rate'] ?? null;
+        $pricingOverrides[$pk . '_basis'] = $prodRow[$pk . '_basis'] ?? null;
+    }
+    foreach (['wastage_pct', 'packaging_charge', 'margin_pct'] as $pk) {
+        $pricingOverrides[$pk] = $prodRow[$pk] ?? null;
+    }
+    $pricingIngredients = ProductCosting::ingredientsForAdmin($pricingProductId);
+    $pricingVariantCosts = ProductCosting::variantCostsForAdmin($pricingProductId);
+    $pricingReviewRows = $pricingProductId > 0 ? PricingReview::forProduct($pricingProductId) : [];
+    $pricingCanPublish = Permission::can('pricing.publish');
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $errors !== [] && (string) ($_POST['action'] ?? '') === 'save') {
+        if (isset($_POST['ing_material'])) {
+            $pricingIngredients = ProductCosting::ingredientsFromPost($_POST);
+        }
+        if (isset($_POST['vcost'])) {
+            $pricingVariantCosts = ProductCosting::variantCostsFromPost($_POST);
+        }
+        foreach (PricingCostSettings::CHARGES as $pk => $_pl) {
+            $pricingOverrides[$pk . '_rate'] = trim((string) ($_POST[$pk . '_rate'] ?? ''));
+            $pricingOverrides[$pk . '_basis'] = (string) ($_POST[$pk . '_basis'] ?? '');
+        }
+        foreach (['wastage_pct', 'packaging_charge', 'margin_pct'] as $pk) {
+            $pricingOverrides[$pk] = trim((string) ($_POST[$pk] ?? ''));
+        }
+    }
+}
 if (!$useDb) {
     $variants = [
         ['id' => 0, 'name' => '500 g', 'sku' => 'VEG-TOM-500', 'price' => 35, 'sale_price' => null, 'stock_qty' => 24, 'low_stock_threshold' => 10],
@@ -198,10 +365,54 @@ if ($errors !== []) {
 <div class="at-admin-tabs">
     <button type="button" class="is-active at-focusable" data-admin-tab="general">General</button>
     <button type="button" class="at-focusable" data-admin-tab="variants">Variants & stock</button>
+    <?php if ($canPricing): ?>
+        <button type="button" class="at-focusable" data-admin-tab="pricing">Cost &amp; pricing</button>
+    <?php endif; ?>
     <button type="button" class="at-focusable" data-admin-tab="attributes">Attributes</button>
     <button type="button" class="at-focusable" data-admin-tab="images">Images</button>
     <button type="button" class="at-focusable" data-admin-tab="seo">SEO</button>
 </div>
+
+<?php if ($canPricing && $product): ?>
+<form method="post" id="at-pricing-calculate">
+    <?= Csrf::field() ?>
+    <input type="hidden" name="action" value="review_calculate">
+    <input type="hidden" name="id" value="<?= (int) $product['id'] ?>">
+</form>
+<form method="post" id="at-review-bulk-form">
+    <?= Csrf::field() ?>
+    <input type="hidden" name="action" value="review_bulk" data-at-review-action-input data-publish-value="review_publish">
+    <input type="hidden" name="id" value="<?= (int) $product['id'] ?>">
+</form>
+<form method="post" id="at-pricing-accept-all">
+    <?= Csrf::field() ?>
+    <input type="hidden" name="action" value="review_accept_all">
+    <input type="hidden" name="id" value="<?= (int) $product['id'] ?>">
+</form>
+<?php
+$pricingLinkedMaterialIds = [];
+foreach ($pricingIngredients as $ingShell) {
+    $ingMid = (int) ($ingShell['raw_material_id'] ?? 0);
+    if ($ingMid > 0) {
+        $pricingLinkedMaterialIds[$ingMid] = true;
+    }
+}
+foreach (array_keys($pricingLinkedMaterialIds) as $rateMid): ?>
+    <form method="post" id="at-rate-form-<?= (int) $rateMid ?>">
+        <?= Csrf::field() ?>
+        <input type="hidden" name="action" value="update_material_rate">
+        <input type="hidden" name="id" value="<?= (int) $product['id'] ?>">
+        <input type="hidden" name="material_id" value="<?= (int) $rateMid ?>">
+    </form>
+<?php endforeach; ?>
+<?php foreach ($pricingReviewRows as $revShell): ?>
+    <form method="post" id="at-review-row-<?= (int) $revShell['id'] ?>">
+        <?= Csrf::field() ?>
+        <input type="hidden" name="id" value="<?= (int) $product['id'] ?>">
+        <input type="hidden" name="suggestion_id" value="<?= (int) $revShell['id'] ?>">
+    </form>
+<?php endforeach; ?>
+<?php endif; ?>
 
 <form method="post" id="at-product-edit-form" class="mt-4" data-at-admin-slug data-at-admin-tabbed-form data-at-product-form data-slug-api="<?= Security::escape(url_base()) ?>/admin/ajax/slug-from-name.php">
     <?= Csrf::field() ?>
@@ -333,6 +544,12 @@ if ($errors !== []) {
         </div>
     </div>
 
+    <?php if ($canPricing): ?>
+    <div data-admin-panel="pricing" class="hidden">
+        <?php require APNI_TOKRI_ROOT . '/includes/partials/admin/product-pricing-panel.php'; ?>
+    </div>
+    <?php endif; ?>
+
     <div data-admin-panel="attributes" class="hidden">
         <div class="at-admin-card">
             <div class="at-admin-card__body space-y-3">
@@ -411,5 +628,25 @@ if ($errors !== []) {
         <a href="<?= Security::escape(url_base()) ?>/admin/products/index.php" class="at-btn at-btn--ghost at-focusable">Cancel</a>
     </div>
 </div>
+
+<?php if ($canPricing && $pricingCanPublish && $product): ?>
+<div id="at-review-save-modal" class="at-modal-backdrop" aria-hidden="true" role="presentation">
+    <div class="at-modal" role="dialog" aria-modal="true" aria-labelledby="at-review-save-title">
+        <div class="at-modal__header">
+            <h2 id="at-review-save-title" class="at-modal__title">Save approved prices?</h2>
+            <button type="button" class="at-close at-focusable" data-at-review-save-close aria-label="Close"><span aria-hidden="true">×</span></button>
+        </div>
+        <div class="at-modal__body space-y-2">
+            <p class="text-sm" data-at-review-save-summary></p>
+            <ul class="text-sm at-muted max-h-48 overflow-y-auto list-disc pl-5 space-y-1" data-at-review-save-list></ul>
+            <p class="text-sm" style="color:var(--at-danger)">These changes will update selling prices on the live website.</p>
+        </div>
+        <div class="at-modal__footer flex gap-2">
+            <button type="button" class="at-btn at-btn--ghost at-focusable" data-at-review-save-close>Cancel</button>
+            <button type="button" class="at-btn at-btn--primary at-focusable" data-at-review-save-confirm>Confirm &amp; save</button>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 
 <?php admin_layout_end(); ?>

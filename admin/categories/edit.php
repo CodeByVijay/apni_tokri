@@ -33,6 +33,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (empty($cover['ok'])) {
                 $errors = ['form' => $cover['message'] ?? 'Cover image could not be saved.'];
                 $category = CategoryRepository::find($savedId);
+            } elseif (!empty($_POST['pricing_present'])) {
+                if (!Permission::canModule('pricing')) {
+                    $errors = ['pricing' => 'You do not have permission to change pricing settings.'];
+                    $category = CategoryRepository::find($savedId);
+                } else {
+                    $pricingResult = PricingCostSettings::saveCategoryOverrides($savedId, $_POST, (int) AdminAuth::id());
+                    if (!empty($pricingResult['ok'])) {
+                        CatalogueGateway::reset();
+                        admin_flash_set('Category saved.');
+                        header('Location: ' . url_base() . '/admin/categories/edit.php?id=' . $savedId, true, 302);
+                        exit;
+                    }
+                    $errors = $pricingResult['errors'] ?? ['pricing' => 'Pricing settings could not be saved.'];
+                    $category = CategoryRepository::find($savedId);
+                }
             } else {
                 CatalogueGateway::reset();
                 admin_flash_set('Category saved.');
@@ -40,7 +55,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
         }
-        $errors = $result['errors'] ?? ['form' => $result['message'] ?? 'Save failed.'];
+        if ($errors === []) {
+            $errors = $result['errors'] ?? ['form' => $result['message'] ?? 'Save failed.'];
+        }
     } else {
         admin_flash_persistence_blocked('Category saved (demo UI only).');
         header('Location: ' . ($_SERVER['REQUEST_URI'] ?? ''), true, 302);
@@ -152,6 +169,86 @@ if ($errors !== []) {
                 <p class="text-xs at-muted mt-1">JPEG, PNG, WebP or GIF · max 5 MB. Used on the homepage category tile when set.</p>
             </div>
         </div>
+        <?php if ($useDb && Permission::canModule('pricing')):
+            $catPricing = $category ? PricingCostSettings::categoryOverrides((int) $category['id']) : null;
+            $pricingGlobals = PricingCostSettings::globalDefaults();
+            $pricingDefaults = [];
+            foreach (PricingCostSettings::CHARGES as $pk => $_pl) {
+                $pricingDefaults[$pk . '_rate'] = $catPricing[$pk . '_rate'] ?? null;
+                $pricingDefaults[$pk . '_basis'] = $catPricing[$pk . '_basis'] ?? null;
+            }
+            foreach (['wastage_pct', 'packaging_charge', 'margin_pct'] as $pk) {
+                $pricingDefaults[$pk] = $catPricing[$pk] ?? null;
+            }
+            if ($_SERVER['REQUEST_METHOD'] === 'POST' && $errors !== []) {
+                foreach (PricingCostSettings::CHARGES as $pk => $_pl) {
+                    $pricingDefaults[$pk . '_rate'] = trim((string) ($_POST[$pk . '_rate'] ?? ''));
+                    $pricingDefaults[$pk . '_basis'] = (string) ($_POST[$pk . '_basis'] ?? '');
+                }
+                foreach (['wastage_pct', 'packaging_charge', 'margin_pct'] as $pk) {
+                    $pricingDefaults[$pk] = trim((string) ($_POST[$pk] ?? ''));
+                }
+            }
+            ?>
+            <div class="pt-3 border-t border-neutral-200">
+                <input type="hidden" name="pricing_present" value="1">
+                <h3 class="font-bold text-sm">Pricing settings</h3>
+                <p class="text-xs at-muted mt-1 mb-3">Optional overrides for products in this category. Leave a field blank to use the global default — enter 0 to set an explicit zero.</p>
+                <?php foreach (PricingCostSettings::CHARGES as $pk => $plabel):
+                    $g = $pricingGlobals['charges'][$pk];
+                    $gBasis = PricingCostSettings::BASES[$g['basis']] ?? $g['basis'];
+                    $oRate = $pricingDefaults[$pk . '_rate'];
+                    $oBasis = $pricingDefaults[$pk . '_basis']; ?>
+                    <div class="grid sm:grid-cols-2 gap-3 mb-3">
+                        <div>
+                            <label class="at-label" for="cat_<?= Security::escape($pk) ?>_rate"><?= Security::escape($plabel) ?> (₹)</label>
+                            <input id="cat_<?= Security::escape($pk) ?>_rate" name="<?= Security::escape($pk) ?>_rate" type="number"
+                                   step="0.01" min="0" inputmode="decimal" class="at-input at-focusable"
+                                   value="<?= $oRate === null || $oRate === '' ? '' : Security::escape((string) $oRate) ?>"
+                                   placeholder="<?= Security::escape((string) $g['rate']) ?> (global)">
+                            <p class="text-xs at-muted mt-1">Global: ₹<?= Security::escape(rtrim(rtrim(number_format((float) $g['rate'], 2, '.', ''), '0'), '.')) ?> · <?= Security::escape($gBasis) ?></p>
+                            <?php if (isset($errors[$pk . '_rate'])): ?><p class="text-xs mt-1" style="color:var(--at-danger)"><?= Security::escape($errors[$pk . '_rate']) ?></p><?php endif; ?>
+                        </div>
+                        <div>
+                            <label class="at-label" for="cat_<?= Security::escape($pk) ?>_basis">Basis</label>
+                            <select id="cat_<?= Security::escape($pk) ?>_basis" name="<?= Security::escape($pk) ?>_basis" class="at-select at-focusable">
+                                <?php foreach (PricingCostSettings::BASES as $bk => $bl):
+                                    $sel = ($oBasis === $bk) || ($oBasis === null && $g['basis'] === $bk) ? ' selected' : ''; ?>
+                                    <option value="<?= Security::escape($bk) ?>"<?= $sel ?>><?= Security::escape($bl) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <?php if (isset($errors[$pk . '_basis'])): ?><p class="text-xs mt-1" style="color:var(--at-danger)"><?= Security::escape($errors[$pk . '_basis']) ?></p><?php endif; ?>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+                <div class="grid sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="at-label" for="cat_wastage_pct">Wastage (%)</label>
+                        <input id="cat_wastage_pct" name="wastage_pct" type="number" step="0.01" min="0" max="100" inputmode="decimal"
+                               class="at-input at-focusable"
+                               value="<?= $pricingDefaults['wastage_pct'] === null || $pricingDefaults['wastage_pct'] === '' ? '' : Security::escape((string) $pricingDefaults['wastage_pct']) ?>"
+                               placeholder="<?= Security::escape((string) $pricingGlobals['wastage_pct']) ?> (global)">
+                        <?php if (isset($errors['wastage_pct'])): ?><p class="text-xs mt-1" style="color:var(--at-danger)"><?= Security::escape($errors['wastage_pct']) ?></p><?php endif; ?>
+                    </div>
+                    <div>
+                        <label class="at-label" for="cat_packaging_charge">Packaging (₹/packet)</label>
+                        <input id="cat_packaging_charge" name="packaging_charge" type="number" step="0.01" min="0" inputmode="decimal"
+                               class="at-input at-focusable"
+                               value="<?= $pricingDefaults['packaging_charge'] === null || $pricingDefaults['packaging_charge'] === '' ? '' : Security::escape((string) $pricingDefaults['packaging_charge']) ?>"
+                               placeholder="<?= Security::escape((string) $pricingGlobals['packaging_charge']) ?> (global)">
+                        <?php if (isset($errors['packaging_charge'])): ?><p class="text-xs mt-1" style="color:var(--at-danger)"><?= Security::escape($errors['packaging_charge']) ?></p><?php endif; ?>
+                    </div>
+                    <div>
+                        <label class="at-label" for="cat_margin_pct">Profit margin (%)</label>
+                        <input id="cat_margin_pct" name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                               class="at-input at-focusable"
+                               value="<?= $pricingDefaults['margin_pct'] === null || $pricingDefaults['margin_pct'] === '' ? '' : Security::escape((string) $pricingDefaults['margin_pct']) ?>"
+                               placeholder="<?= Security::escape((string) $pricingGlobals['margin_pct']) ?> (global)">
+                        <?php if (isset($errors['margin_pct'])): ?><p class="text-xs mt-1" style="color:var(--at-danger)"><?= Security::escape($errors['margin_pct']) ?></p><?php endif; ?>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
         <div class="flex gap-3 pt-2">
             <button type="submit" class="at-btn at-btn--primary at-focusable">Save category</button>
             <a href="<?= Security::escape(url_base()) ?>/admin/categories/index.php" class="at-btn at-btn--ghost at-focusable">Back</a>

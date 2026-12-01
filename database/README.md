@@ -418,3 +418,25 @@ Regenerate consolidated installer after schema bumps:
 php scripts/build-apni-tokri-production-sql.php
 php scripts/validate-apni-tokri-production-sql.php
 ```
+## Upgrade to 1.48.0-pricing-cost-settings (Smart Pricing Engine Phase 2)
+
+**Depends on:** 1.47.0 (raw materials)  
+**Rollback:** `database/migrations/rollback/1.48.0_pricing_cost_settings_rollback.sql` (drops all Phase 2 pricing configuration)
+
+```bash
+mysql -u USER -p apni_tokri < database/migrations/1.48.0_pricing_cost_settings.sql
+php scripts/run-in-disposable-db.php scripts/test-pricing-cost-settings.php
+```
+
+Adds `category_pricing_settings` and `product_pricing_settings` (NULL-able overrides for labour/cutting/washing/utilities/other charges + basis, wastage, packaging, margin — NULL inherits, explicit 0 is kept), `variant_cost_settings` (pack qty/unit, recipe multiplier, packaging/prep/other per variant, cascades with variants), `product_ingredients` (raw material mapping; `variant_scope` 0 = base recipe, a variant id = variant-specific row), `pricing_pack_defaults` (packaging charge per finished pack size), and seeded global defaults in `settings` (`pricing.cost.*`, `pricing.wastage_pct`, `pricing.packaging_charge`, `pricing.margin_pct`). Admin: **Catalogue → Pricing management → Cost settings / Margin settings**, plus a Pricing settings section on category edit and a Cost & pricing tab on product edit. Configuration only — no selling prices are written. Idempotent (safe to re-run).
+## Upgrade to 1.49.0-price-review (Smart Pricing Engine Phase 4)
+
+**Depends on:** 1.48.0 (pricing cost settings)  
+**Rollback:** `database/migrations/rollback/1.49.0_price_review_rollback.sql` (drops review tables — destroys recorded price history)
+
+```bash
+mysql -u USER -p apni_tokri < database/migrations/1.49.0_price_review.sql
+php scripts/run-in-disposable-db.php scripts/test-pricing-review.php
+```
+
+Adds `price_suggestions` (persistent review rows: price/cost snapshot at calculation time, input fingerprint, status pending/accepted/rejected/custom/applied/needs_recalculation/needs_configuration, custom price + reason, sale-resolution choice; cascades with products/variants), `price_history` (append-only structured selling price history, no FKs so rows survive catalogue deletion), and seeds the `pricing.publish` permission granted to `super_admin` and `inventory_manager`. Admin: **Catalogue → Pricing management → Review prices**, plus review actions on the product Cost & pricing tab. Idempotent (safe to re-run).

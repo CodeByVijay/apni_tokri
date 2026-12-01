@@ -75,6 +75,13 @@ require_once APNI_TOKRI_ROOT . '/includes/media/media_library_zip_import.php';
 require_once APNI_TOKRI_ROOT . '/includes/catalogue/product_sku.php';
 require_once APNI_TOKRI_ROOT . '/includes/catalogue/product_type_repository.php';
 require_once APNI_TOKRI_ROOT . '/includes/catalogue/raw_material_repository.php';
+require_once APNI_TOKRI_ROOT . '/includes/pricing/unit_convert.php';
+require_once APNI_TOKRI_ROOT . '/includes/pricing/cost_settings.php';
+require_once APNI_TOKRI_ROOT . '/includes/pricing/product_costing.php';
+require_once APNI_TOKRI_ROOT . '/includes/pricing/margin_admin.php';
+require_once APNI_TOKRI_ROOT . '/includes/catalogue/helpers.php'; // catalogue_variant_prices for the calculator
+require_once APNI_TOKRI_ROOT . '/includes/pricing/price_calculator.php';
+require_once APNI_TOKRI_ROOT . '/includes/pricing/price_review.php';
 require_once APNI_TOKRI_ROOT . '/includes/catalogue/inventory.php';
 require_once APNI_TOKRI_ROOT . '/includes/catalogue/gateway.php';
 require_once APNI_TOKRI_ROOT . '/includes/delivery/config.php';

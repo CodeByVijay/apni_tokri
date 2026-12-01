@@ -77,6 +77,9 @@ if ($useDb): ?>
 </form>
 <?php endif;
 
+$pricingTab = 'materials';
+require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
+
 $columns = [
     ['label' => 'Name', 'label_html' => AdminServerList::sortHeaderLink('name', 'Name', $sort, $dir, $self, $queryBase), 'key' => 'name'],
     ['label' => 'Code', 'key' => 'code'],

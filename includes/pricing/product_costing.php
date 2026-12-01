@@ -1,0 +1,454 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Smart Pricing Engine — Phase 2.
+ *
+ * Product-side costing configuration:
+ *   - product_ingredients  : raw material / combo ingredient mapping.
+ *     variant_id NULL = base recipe (applies to every variant, scaled by the
+ *     variant's recipe_multiplier); a specific variant_id overrides the base
+ *     row for the same material on that variant.
+ *   - variant_cost_settings: finished qty/unit, recipe multiplier, packaging
+ *     and variant-specific charges per variant.
+ *
+ * Configuration only — nothing here touches product selling prices.
+ */
+final class ProductCosting
+{
+    /** Wastage override range (%). */
+    private const WASTAGE_MAX = 100.0;
+    private const NUMERIC_MAX = 999999999.99;
+
+    /* ------------------------------------------------------- ingredients */
+
+    /**
+     * Ingredient rows for the product edit screen, joined with material
+     * details so admins always see the shared purchase rate and status.
+     * @return array<int, array<string, mixed>>
+     */
+    public static function ingredientsForAdmin(int $productId): array
+    {
+        if ($productId <= 0 || !Install::isSchemaReady()) {
+            return [];
+        }
+        Install::ensureConnection();
+        $stmt = Database::pdo()->prepare(
+            'SELECT i.*, rm.name AS material_name, rm.code AS material_code,
+                    rm.purchase_unit AS material_unit, rm.purchase_rate AS material_rate,
+                    rm.is_active AS material_active,
+                    v.name AS scope_variant_name
+             FROM product_ingredients i
+             JOIN raw_materials rm ON rm.id = i.raw_material_id
+             LEFT JOIN product_variants v ON v.id = i.variant_id
+             WHERE i.product_id = ?
+             ORDER BY i.sort_order ASC, i.id ASC'
+        );
+        $stmt->execute([$productId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /**
+     * Parse ingredient rows from POST. Arrays:
+     *   ing_material[], ing_qty[], ing_unit[], ing_wastage[], ing_scope[]
+     * scope is '' for the base recipe or a variant id.
+     * @return array<int, array<string, mixed>>
+     */
+    public static function ingredientsFromPost(array $post): array
+    {
+        $materials = $post['ing_material'] ?? [];
+        if (!is_array($materials)) {
+            return [];
+        }
+        $qtys = self::postArray($post['ing_qty'] ?? []);
+        $units = self::postArray($post['ing_unit'] ?? []);
+        $wastages = self::postArray($post['ing_wastage'] ?? []);
+        $scopes = self::postArray($post['ing_scope'] ?? []);
+        $rows = [];
+        foreach ($materials as $i => $materialId) {
+            $materialId = trim((string) $materialId);
+            $qty = trim((string) ($qtys[$i] ?? ''));
+            $unit = trim((string) ($units[$i] ?? ''));
+            $wastage = trim((string) ($wastages[$i] ?? ''));
+            $scope = trim((string) ($scopes[$i] ?? ''));
+            // Skip untouched template rows (empty first row before cloning).
+            if ($materialId === '' && $qty === '' && $unit === '' && $wastage === '') {
+                continue;
+            }
+            $rows[] = [
+                'raw_material_id' => $materialId === '' ? 0 : (int) $materialId,
+                'qty' => $qty,
+                'qty_unit' => $unit,
+                'wastage_pct' => $wastage,
+                'variant_id' => $scope === '' ? 0 : (int) $scope,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Validate and replace all ingredient rows for a product (transactional).
+     * @param array<int, array<string, mixed>> $rows rows from ingredientsFromPost
+     * @param array<int, int> $allowedVariantIds variant ids owned by the product
+     * @return array{ok: bool, errors?: array<string, string>}
+     */
+    public static function saveIngredients(int $productId, array $rows, array $allowedVariantIds): array
+    {
+        if ($productId <= 0) {
+            return ['ok' => false, 'errors' => ['ingredients' => 'Save the product first.']];
+        }
+        $allowed = array_flip(array_map('intval', $allowedVariantIds));
+        $errors = [];
+        $clean = [];
+        $seen = [];
+
+        if ($rows !== []) {
+            Install::ensureConnection();
+            $materialIds = [];
+            foreach ($rows as $row) {
+                $mid = (int) ($row['raw_material_id'] ?? 0);
+                if ($mid > 0) {
+                    $materialIds[$mid] = true;
+                }
+            }
+            $materials = self::materialsByIds(array_keys($materialIds));
+            $existingKeys = self::existingIngredientKeys($productId);
+
+            foreach ($rows as $i => $row) {
+                $label = 'Ingredient ' . ($i + 1);
+                $mid = (int) ($row['raw_material_id'] ?? 0);
+                if ($mid <= 0) {
+                    $errors['ing_' . $i] = $label . ': choose a raw material.';
+                    continue;
+                }
+                $material = $materials[$mid] ?? null;
+                if ($material === null) {
+                    $errors['ing_' . $i] = $label . ': raw material not found.';
+                    continue;
+                }
+
+                $variantId = (int) ($row['variant_id'] ?? 0);
+                if ($variantId < 0 || ($variantId > 0 && !isset($allowed[$variantId]))) {
+                    $errors['ing_' . $i] = $label . ': invalid variant scope.';
+                    continue;
+                }
+                $key = $mid . '|' . $variantId;
+                if (isset($seen[$key])) {
+                    $errors['ing_' . $i] = $label . ': duplicate ingredient.';
+                    continue;
+                }
+                $seen[$key] = true;
+
+                // New mappings must target active materials; an existing row
+                // mapped to a now-inactive material is kept (shown flagged).
+                if (!(int) $material['is_active'] && !isset($existingKeys[$key])) {
+                    $errors['ing_' . $i] = $label . ': "' . $material['name'] . '" is inactive and cannot be newly mapped.';
+                    continue;
+                }
+
+                [$qty, $qtyErr] = self::num($row['qty'] ?? '', 'quantity', 0.0001);
+                if ($qtyErr !== null) {
+                    $errors['ing_' . $i] = $label . ': ' . $qtyErr;
+                    continue;
+                }
+                $unit = PricingUnits::normalize((string) ($row['qty_unit'] ?? ''));
+                if ($unit === '') {
+                    $errors['ing_' . $i] = $label . ': choose a valid quantity unit.';
+                    continue;
+                }
+                $purchaseUnit = PricingUnits::normalize((string) ($material['purchase_unit'] ?? ''));
+                if ($purchaseUnit !== '' && !PricingUnits::compatible($unit, $purchaseUnit)) {
+                    $errors['ing_' . $i] = $label . ': ' . $unit . ' cannot be converted from the purchase unit ' . $material['purchase_unit'] . '.';
+                    continue;
+                }
+
+                $wastage = $row['wastage_pct'] ?? '';
+                if ($wastage === null || trim((string) $wastage) === '') {
+                    $wastageVal = null;
+                } else {
+                    [$wastageVal, $wErr] = self::num($wastage, 'wastage', 0);
+                    if ($wErr === null && $wastageVal !== null && $wastageVal >= self::WASTAGE_MAX) {
+                        $wErr = 'Wastage must be below ' . rtrim(rtrim(number_format(self::WASTAGE_MAX, 4, '.', ''), '0'), '.') . '%.';
+                    }
+                    if ($wErr !== null) {
+                        $errors['ing_' . $i] = $label . ': ' . $wErr;
+                        continue;
+                    }
+                }
+
+                $clean[] = [
+                    'raw_material_id' => $mid,
+                    'variant_id' => $variantId > 0 ? $variantId : null,
+                    'qty' => $qty,
+                    'qty_unit' => $unit,
+                    'wastage_pct' => $wastageVal,
+                ];
+            }
+        }
+
+        if ($errors !== []) {
+            return ['ok' => false, 'errors' => $errors];
+        }
+
+        Database::transaction(function (PDO $pdo) use ($productId, $clean): void {
+            $pdo->prepare('DELETE FROM product_ingredients WHERE product_id = ?')->execute([$productId]);
+            $stmt = $pdo->prepare(
+                'INSERT INTO product_ingredients
+                    (product_id, raw_material_id, variant_id, variant_scope, qty, qty_unit, wastage_pct, sort_order)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $order = 10;
+            foreach ($clean as $row) {
+                $stmt->execute([
+                    $productId,
+                    $row['raw_material_id'],
+                    $row['variant_id'],
+                    $row['variant_id'] ?? 0,
+                    $row['qty'],
+                    $row['qty_unit'],
+                    $row['wastage_pct'],
+                    $order,
+                ]);
+                $order += 10;
+            }
+        });
+
+        return ['ok' => true];
+    }
+
+    /* ------------------------------------------------------ variant costs */
+
+    /**
+     * Variant cost config keyed by variant_id for the product edit screen.
+     * @return array<int, array<string, mixed>>
+     */
+    public static function variantCostsForAdmin(int $productId): array
+    {
+        if ($productId <= 0 || !Install::isSchemaReady()) {
+            return [];
+        }
+        Install::ensureConnection();
+        $stmt = Database::pdo()->prepare(
+            'SELECT vc.*, v.name AS variant_name
+             FROM variant_cost_settings vc
+             JOIN product_variants v ON v.id = vc.variant_id
+             WHERE v.product_id = ?'
+        );
+        $stmt->execute([$productId]);
+        $out = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+            $out[(int) $row['variant_id']] = $row;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Parse vcost[<variantId>][field] arrays from POST.
+     * @return array<int, array<string, mixed>> keyed by variant id
+     */
+    public static function variantCostsFromPost(array $post): array
+    {
+        $rows = $post['vcost'] ?? [];
+        if (!is_array($rows)) {
+            return [];
+        }
+        $out = [];
+        foreach ($rows as $variantId => $row) {
+            $vid = (int) $variantId;
+            if ($vid <= 0 || !is_array($row)) {
+                continue;
+            }
+            $out[$vid] = [
+                'qty' => trim((string) ($row['qty'] ?? '')),
+                'qty_unit' => trim((string) ($row['qty_unit'] ?? '')),
+                'recipe_multiplier' => trim((string) ($row['recipe_multiplier'] ?? '')),
+                'packaging_charge' => trim((string) ($row['packaging_charge'] ?? '')),
+                'prep_charge' => trim((string) ($row['prep_charge'] ?? '')),
+                'other_charge' => trim((string) ($row['other_charge'] ?? '')),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Upsert variant cost rows for the given posted set. Rows that are fully
+     * blank clear any existing config for that variant. Only variant ids the
+     * product actually owns are accepted — anything else is ignored.
+     * @param array<int, array<string, mixed>> $rows from variantCostsFromPost
+     * @param array<int, int> $allowedVariantIds saved variant ids for the product
+     * @return array{ok: bool, errors?: array<string, string>}
+     */
+    public static function saveVariantCosts(int $productId, array $rows, array $allowedVariantIds): array
+    {
+        if ($productId <= 0) {
+            return ['ok' => false, 'errors' => ['variant_costs' => 'Save the product first.']];
+        }
+        $allowed = array_flip(array_map('intval', $allowedVariantIds));
+        $errors = [];
+        $toWrite = [];
+        foreach ($rows as $variantId => $row) {
+            if (!isset($allowed[$variantId])) {
+                continue;
+            }
+            $blank = true;
+            foreach ($row as $v) {
+                if (trim((string) $v) !== '') {
+                    $blank = false;
+                    break;
+                }
+            }
+            if ($blank) {
+                $toWrite[$variantId] = null;
+                continue;
+            }
+
+            $qtyRaw = trim((string) ($row['qty'] ?? ''));
+            $unitRaw = trim((string) ($row['qty_unit'] ?? ''));
+            if ($qtyRaw === '' && $unitRaw === '') {
+                $qty = null;
+                $unit = null;
+            } else {
+                [$qty, $err] = self::num($qtyRaw, 'quantity', 0.0001);
+                if ($err !== null) {
+                    $errors['vcost_' . $variantId] = 'Variant quantity: ' . $err;
+                    continue;
+                }
+                $unit = PricingUnits::normalize($unitRaw);
+                if ($unit === '') {
+                    $errors['vcost_' . $variantId] = 'Variant quantity unit is invalid.';
+                    continue;
+                }
+            }
+
+            $clean = ['qty' => $qty ?? null, 'qty_unit' => $unit ?? null];
+            $ok = true;
+            foreach ([
+                'recipe_multiplier' => 'Recipe multiplier',
+                'packaging_charge' => 'Packaging charge',
+                'prep_charge' => 'Preparation charge',
+                'other_charge' => 'Other charge',
+            ] as $field => $label) {
+                $raw = trim((string) ($row[$field] ?? ''));
+                if ($raw === '') {
+                    $clean[$field] = null;
+                    continue;
+                }
+                [$num, $err] = self::num($raw, $label, $field === 'recipe_multiplier' ? 0.0001 : 0);
+                if ($err !== null) {
+                    $errors['vcost_' . $variantId] = $label . ': ' . $err;
+                    $ok = false;
+                    break;
+                }
+                $clean[$field] = $num;
+            }
+            if ($ok) {
+                $toWrite[$variantId] = $clean;
+            }
+        }
+
+        if ($errors !== []) {
+            return ['ok' => false, 'errors' => $errors];
+        }
+
+        Install::ensureConnection();
+        Database::transaction(function (PDO $pdo) use ($toWrite): void {
+            $del = $pdo->prepare('DELETE FROM variant_cost_settings WHERE variant_id = ?');
+            $ins = $pdo->prepare(
+                'INSERT INTO variant_cost_settings
+                    (variant_id, qty, qty_unit, recipe_multiplier, packaging_charge, prep_charge, other_charge)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE
+                    qty = VALUES(qty), qty_unit = VALUES(qty_unit),
+                    recipe_multiplier = VALUES(recipe_multiplier),
+                    packaging_charge = VALUES(packaging_charge),
+                    prep_charge = VALUES(prep_charge), other_charge = VALUES(other_charge)'
+            );
+            foreach ($toWrite as $variantId => $row) {
+                if ($row === null) {
+                    $del->execute([$variantId]);
+                } else {
+                    $ins->execute([
+                        $variantId,
+                        $row['qty'],
+                        $row['qty_unit'],
+                        $row['recipe_multiplier'],
+                        $row['packaging_charge'],
+                        $row['prep_charge'],
+                        $row['other_charge'],
+                    ]);
+                }
+            }
+        });
+
+        return ['ok' => true];
+    }
+
+    /* --------------------------------------------------------- internals */
+
+    /** @return array<int, array<string, mixed>> */
+    private static function materialsByIds(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = Database::pdo()->prepare(
+            "SELECT id, name, purchase_unit, purchase_rate, is_active FROM raw_materials WHERE id IN ({$in})"
+        );
+        $stmt->execute($ids);
+        $out = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+            $out[(int) $row['id']] = $row;
+        }
+
+        return $out;
+    }
+
+    /** @return array<string, true> keys "materialId|variantId" currently stored */
+    private static function existingIngredientKeys(int $productId): array
+    {
+        $stmt = Database::pdo()->prepare(
+            'SELECT raw_material_id, variant_scope FROM product_ingredients WHERE product_id = ?'
+        );
+        $stmt->execute([$productId]);
+        $keys = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+            $keys[(int) $row['raw_material_id'] . '|' . (int) $row['variant_scope']] = true;
+        }
+
+        return $keys;
+    }
+
+    /** @return array<int, string> */
+    private static function postArray(mixed $value): array
+    {
+        return is_array($value) ? $value : [];
+    }
+
+    /** @return array{0: ?float, 1: ?string} */
+    private static function num(mixed $raw, string $label, float $min, ?float $max = null): array
+    {
+        $raw = trim((string) $raw);
+        if ($raw === '' || !is_numeric($raw)) {
+            return [null, ucfirst($label) . ' must be a number.'];
+        }
+        $num = (float) $raw;
+        if ($num < $min) {
+            return [null, ucfirst($label) . ' must be at least ' . rtrim(rtrim(number_format($min, 4, '.', ''), '0'), '.') . '.'];
+        }
+        if ($max !== null && $num > $max) {
+            return [null, ucfirst($label) . ' cannot exceed ' . rtrim(rtrim(number_format($max, 4, '.', ''), '0'), '.') . '.'];
+        }
+        if ($num > self::NUMERIC_MAX) {
+            return [null, ucfirst($label) . ' is too large.'];
+        }
+
+        return [$num, null];
+    }
+}

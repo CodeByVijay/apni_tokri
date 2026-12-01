@@ -518,6 +518,195 @@
         attributeReorder.syncUi();
       }
     });
+
+    $form.on('click', '[data-at-add-ingredient]', function () {
+      var $wrap = $('#at-ingredient-rows');
+      var $proto = $wrap.find('[data-at-ingredient-row]').first();
+      if (!$proto.length) return;
+      var $row = $proto.clone();
+      $row.find('input').val('');
+      $row.find('select').prop('selectedIndex', 0);
+      $row.find('[data-at-ingredient-flag]').remove();
+      $wrap.append($row);
+    });
+
+    $form.on('click', '[data-at-remove-ingredient]', function () {
+      var $wrap = $('#at-ingredient-rows');
+      var $rows = $wrap.find('[data-at-ingredient-row]');
+      if ($rows.length <= 1) {
+        $rows.first().find('input').val('');
+        $rows.first().find('select').prop('selectedIndex', 0);
+        $rows.first().find('[data-at-ingredient-flag]').remove();
+        return;
+      }
+      $(this).closest('[data-at-ingredient-row]').remove();
+    });
+  }
+
+  function initAdminPricingDynamicRows() {
+    $(document).on('click', '[data-at-add-pack]', function () {
+      var $wrap = $('#at-pack-rows');
+      var $proto = $wrap.find('[data-at-pack-row]').first();
+      if (!$proto.length) return;
+      var $row = $proto.clone();
+      $row.find('input').val('');
+      $row.find('select').prop('selectedIndex', 0);
+      $wrap.append($row);
+    });
+    $(document).on('click', '[data-at-remove-pack]', function () {
+      var $rows = $('#at-pack-rows [data-at-pack-row]');
+      if ($rows.length <= 1) {
+        $rows.first().find('input').val('');
+        $rows.first().find('select').prop('selectedIndex', 0);
+        return;
+      }
+      $(this).closest('[data-at-pack-row]').remove();
+    });
+  }
+
+
+  /* Smart Pricing — Phase 4 review page + product-level review. */
+  function initAdminPricingReview() {
+    /* Calculate-scope picker: show only the input for the chosen scope. */
+    var $scope = $('[data-at-review-scope]');
+    if ($scope.length) {
+      var syncScope = function () {
+        $('[data-at-scope-pane]').each(function () {
+          $(this).prop('hidden', $(this).data('at-scope-pane') !== $scope.val());
+        });
+      };
+      $scope.on('change', syncScope);
+      syncScope();
+    }
+
+    /* Custom price live preview — advisory only; the server re-validates. */
+    function syncCustomPreview($input) {
+      var $box = $input.closest('[data-at-custom-box]');
+      if (!$box.length) return;
+      var $preview = $box.find('[data-at-custom-preview]');
+      var $confirm = $box.find('[data-at-custom-confirm]');
+      var price = parseFloat($input.val());
+      var cost = parseFloat($input.data('cost')) || 0;
+      var target = parseFloat($input.data('target')) || 0;
+      var current = parseFloat($input.data('current')) || 0;
+      var suggested = parseFloat($input.data('suggested')) || 0;
+      if (!(price > 0)) {
+        $preview.text('Enter a price to preview profit and margin.');
+        $confirm.prop('hidden', true);
+        return;
+      }
+      var profit = price - cost;
+      var margin = price > 0 ? (profit / price) * 100 : 0;
+      var parts = ['Profit ₹' + profit.toFixed(2) + '/packet · margin ' + margin.toFixed(2) + '%'];
+      if (current > 0) {
+        var dCur = price - current;
+        parts.push((dCur >= 0 ? '+' : '\u2212') + '₹' + Math.abs(dCur).toFixed(2) + ' vs current');
+      }
+      if (suggested > 0) {
+        var dSug = price - suggested;
+        parts.push((dSug >= 0 ? '+' : '\u2212') + '₹' + Math.abs(dSug).toFixed(2) + ' vs suggested');
+      }
+      if (profit < 0) {
+        $preview.text('Below total cost — selling at a loss is not allowed. ' + parts.join(' · '));
+      } else if (margin < target - 0.000001) {
+        $preview.text('Below your target margin of ' + target + '% — confirmation and a reason are required. ' + parts.join(' · '));
+      } else {
+        $preview.text(parts.join(' · '));
+      }
+      $confirm.prop('hidden', !(profit >= 0 && margin < target - 0.000001));
+    }
+    $(document).on('input change', '[data-at-custom-input]', function () {
+      syncCustomPreview($(this));
+    });
+    $('[data-at-custom-input]').each(function () {
+      if ($(this).val()) syncCustomPreview($(this));
+    });
+
+    /* Bulk selection state. */
+    var $checks = $('[data-at-review-check]');
+    if (!$checks.length) return;
+
+    function publishableChecks() {
+      return $checks.filter(function () {
+        return $(this).is(':checked') && $(this).data('publishable') == 1;
+      });
+    }
+
+    function syncBulk() {
+      var checked = $checks.filter(':checked').length;
+      $('[data-at-review-count]').text(checked + ' selected');
+      $('[data-at-bulk-submit]').prop('disabled', checked === 0);
+      $('[data-at-review-save]').prop('disabled', publishableChecks().length === 0);
+    }
+    $(document).on('change', '[data-at-review-check]', syncBulk);
+    $('[data-at-review-check-all]').on('change', function () {
+      $checks.prop('checked', $(this).is(':checked'));
+      syncBulk();
+    });
+    syncBulk();
+
+    /* Save Prices confirmation modal. */
+    var $modal = $('#at-review-save-modal');
+    if (!$modal.length) return;
+
+    function openModal() {
+      var $pub = publishableChecks();
+      var excluded = $checks.filter(':checked').length - $pub.length;
+      var up = 0, down = 0, same = 0, custom = 0, belowTarget = 0;
+      var names = [];
+      var products = {};
+      $pub.each(function () {
+        var $c = $(this);
+        var dir = $c.data('direction');
+        if (dir === 'increase') up++;
+        else if (dir === 'decrease') down++;
+        else same++;
+        if ($c.data('custom') == 1) custom++;
+        if ($c.data('below-target') == 1) belowTarget++;
+        names.push($c.data('label'));
+        var product = String($c.data('label')).split(' \u2013 ')[0];
+        products[product] = true;
+      });
+      var summary = 'Save ' + $pub.length + ' approved price' + ($pub.length === 1 ? '' : 's') +
+        ' across ' + Object.keys(products).length + ' product' + (Object.keys(products).length === 1 ? '' : 's') +
+        ': ' + up + ' increase' + (up === 1 ? '' : 's') + ', ' + down + ' decrease' + (down === 1 ? '' : 's') +
+        ', ' + same + ' unchanged.';
+      if (custom > 0) summary += ' ' + custom + ' custom price' + (custom === 1 ? '' : 's') + '.';
+      if (belowTarget > 0) summary += ' \u26a0 ' + belowTarget + ' below target margin.';
+      if (excluded > 0) summary += ' ' + excluded + ' selected row' + (excluded === 1 ? '' : 's') + ' not ready to save will be excluded.';
+      $modal.find('[data-at-review-save-summary]').text(summary);
+      var $list = $modal.find('[data-at-review-save-list]').empty();
+      names.slice(0, 40).forEach(function (n) {
+        $('<li>').text(n).appendTo($list);
+      });
+      if (names.length > 40) {
+        $('<li>').text('\u2026 and ' + (names.length - 40) + ' more').appendTo($list);
+      }
+      $modal.addClass('is-open').attr('aria-hidden', 'false');
+      $('body').addClass('at-modal-open');
+    }
+
+    function closeModal() {
+      $modal.removeClass('is-open').attr('aria-hidden', 'true');
+      $('body').removeClass('at-modal-open');
+    }
+
+    $('[data-at-review-save]').on('click', openModal);
+    $modal.find('[data-at-review-save-close]').on('click', closeModal);
+    $modal.on('click', function (e) {
+      if (e.target === $modal[0]) closeModal();
+    });
+    $modal.find('[data-at-review-save-confirm]').on('click', function () {
+      /* Publish is atomic — submit only publishable rows so pending/rejected
+         selections cannot abort the batch. */
+      $checks.filter(':checked').each(function () {
+        if ($(this).data('publishable') != 1) $(this).prop('disabled', true);
+      });
+      var $actionInput = $('[data-at-review-action-input]');
+      $actionInput.val($actionInput.data('publish-value') || 'publish');
+      closeModal();
+      $('#at-review-bulk-form').trigger('submit');
+    });
   }
 
   function initSettingsTabsNav() {
@@ -1745,8 +1934,11 @@
     });
 
     var $productEdit = $('[data-at-product-edit]');
-    if ($productEdit.length && window.location.hash === '#images') {
-      $productEdit.find('[data-admin-tab="images"]').trigger('click');
+    if ($productEdit.length && window.location.hash.length > 1) {
+      var hashTab = window.location.hash.substring(1);
+      if ($productEdit.find('[data-admin-tab="' + hashTab + '"]').length) {
+        $productEdit.find('[data-admin-tab="' + hashTab + '"]').trigger('click');
+      }
     }
     $('.js-image-sortable li').each(function (i) {
       $(this).attr('data-order', i + 1);
@@ -1759,6 +1951,8 @@
     initAdminSkuFill();
     initAdminTabbedFormValidation();
     initAdminProductDynamicRows();
+    initAdminPricingDynamicRows();
+    initAdminPricingReview();
     initAdminProductImages();
     initAdminMediaLibrary();
     initSubmitOnce();
