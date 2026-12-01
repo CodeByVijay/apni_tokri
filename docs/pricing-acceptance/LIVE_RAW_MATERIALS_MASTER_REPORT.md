@@ -138,13 +138,39 @@ Rounding unchanged: **round up to .90**.
 
 ## 10. Sample pricing / costing checks (no publish)
 
+### 10a. Chopped Tomato margin investigation (product id **12**) — 2026-12-01 live
+
+**Verdict: no calculator bug.** Reported ₹23.90 / ₹27.90 / … mismatch was **stale `price_suggestions`** from an earlier run (likely **0% target margin** at calculation time and/or incomplete cost stack). Current settings show **10% — Global default**; product override fields are blank (inherit).
+
+**Formula** (unchanged): gross margin on selling price — `unrounded = total_cost / (1 - margin/100)`, then **`end90`** round-up (`includes/pricing/price_calculator.php`).
+
+| Pack | Reported (stale) cost → suggested | Your 10% check on stale cost | **Fresh live** (calc **21:57:58** IST) total → unrounded → suggested |
+|------|-----------------------------------|------------------------------|---------------------------------------------------------------------|
+| 100g | ₹22.94 → ₹23.90 | ₹25.49 → **₹25.90** | **₹31.18** → ₹34.64 → **₹34.90** |
+| 250g | ₹27.35 → ₹27.90 | ₹30.39 → **₹30.90** | **₹35.94** → ₹39.93 → **₹40.90** |
+| 500g | ₹34.71 → ₹34.90 | ₹38.57 → **₹38.90** | **₹43.88** → ₹48.76 → **₹48.90** |
+| 1kg | ₹49.41 → ₹49.90 | ₹54.90 → **₹54.90** | **₹59.76** → ₹66.41 → **₹66.90** |
+
+Stale pattern: **suggested ≈ total_cost rounded to .90 only** (unrounded = cost ⇒ **0%** margin at save time). Fresh totals include **packaging ₹10**, labour ₹5, other ₹3, cutting, wastage, Tomato @ **₹25/kg**, 15% wastage. Packaging is in total cost; breakdown list may omit a packaging line.
+
+**Effective charges (live UI):** wastage 15%, packaging ₹10/packet, labour ₹5/packet, cutting ₹2/kg purchased, other ₹3/packet, margin **10% global**, rounding **end90**.
+
+**Minor UI note:** purchased-weight line for grams can display with a **kg** label (e.g. `117.64… kg` for 100g pack); amounts still tie to ~0.1176 kg purchased.
+
+### 10b. Veg Pulao Mix (product id **6**) — 2026-12-01 live
+
+- Effective margin **15% — Category default**; globals for charges confirmed.
+- **Calculate prices** (recipe-preserving `review_calculate` only — no Save & calculate): all three variants **2026-12-01 21:57:45**.
+- **Blocker:** calculator errors **“No raw material has been configured for this product”** — no ingredient rows in production `product_ingredients` (advanced section empty). Suggested price **—**; total cost shows only **₹18.00** (labour + other + packaging, no produce).
+- **Action needed (owner):** restore/link multi-ingredient recipe on live (without agent overwriting). Until then, 15% margin math cannot be acceptance-tested on this SKU.
+
+### 10c. Other samples
+
 | Product | Category | What was verified |
 |---------|----------|-------------------|
-| **Chopped Tomato** (id 12) | Fresh & Chopped | **Save & calculate** (cost only): 100g total ₹22.94 → ₹23.90; 250g ₹27.35 → ₹27.90; 500g ₹34.71 → ₹34.90; 1kg ₹49.41 → ₹49.90. Effective: wastage 15%, packaging ₹10, margin **10%**, labour ₹5/packet, cutting ₹2/kg purchased, other ₹3/packet |
-| **Veg Pulao Mix** (id 6) | Ready-to-Cook | Multi-ingredient kit; effective margin **15% — Category default**; all charge lines inherit globals including packaging **₹10**; variant packaging fields blank (= global) |
 | **Chopped Onion** (id 3) | Fresh & Chopped | Effective globals verified earlier (wastage 15%, margin 10%) |
 
-**Selling prices, sale prices, stock, and existing recipes were not modified.** No Review Prices publish; storefront prices unchanged.
+**Selling prices, sale prices, stock, and existing recipes were not modified** (except read-only calculate on Pulao). No Review Prices publish; storefront prices unchanged.
 
 ### Packaging override audit (before changing pack defaults)
 
@@ -159,24 +185,31 @@ Captured during this session (browser):
 | Screen | Location |
 |--------|----------|
 | Pack-size packaging **all ₹10** | `docs/pricing-acceptance/live-raw-materials/cost-settings-pack-10-2026-12-01.png` |
-| Raw materials **349 active** | This chat (evening) |
+| Raw materials **349 active** (`?status=active&per_page=100`) | Verified 2026-12-01 ~22:00 IST |
+| **Bulk add** duplicate Tomato (no “Unknown action”) | `docs/pricing-acceptance/live-raw-materials/bulk-add-tomato-duplicate-2026-12-01.png` |
+| Margin settings (global **10%**, RTC **15%**, **end90**) | `docs/pricing-acceptance/live-raw-materials/margin-settings-live-2026-12-01.png` |
+| Chopped Tomato suggestions @ 10% | `docs/pricing-acceptance/live-raw-materials/chopped-tomato-suggestions-10pct-2026-12-01.png` |
+| Veg Pulao Mix — no ingredients configured | `docs/pricing-acceptance/live-raw-materials/veg-pulao-mix-no-ingredients-2026-12-01.png` |
 | Cost settings (globals) | Prior session + reload unchanged |
-| Margin settings (global 10%, RTC 15%) | This chat |
-| Product Cost & pricing (Chopped Onion — effective globals) | This chat |
+| Product Cost & pricing (Chopped Onion — effective globals) | Prior session |
 
-Re-capture after `bulk_add` deploy recommended for bulk success flash.
+### Bulk add live test (commit **849bd1e** deployed)
+
+- POST `action=bulk_add` with **Tomato**, kg, ₹99.
+- Response: validation flash — **“A raw material with this name already exists”** (and unit validation on one automated submit); **not** “Unknown action”.
+- **Nothing saved**; **349 active** raw materials unchanged (350 all-status includes 1 inactive test row).
 
 ---
 
 ## 12. Remaining limitations
 
-1. **Production `bulk_add` fix not on host** — upload per `storage/live-config/deploy/README.md`; bulk UI duplicate test pending deploy.
+1. **Veg Pulao Mix (id 6)** — production has **no ingredient/recipe rows**; suggested prices cannot be validated at 15% until owner restores recipe (agent did not overwrite).
 2. **340 indicative purchase rates** in `storage/live-config/raw-materials-rate-audit.json` are **indicative / owner-review only** — **not** verified supplier rates (5 entries marked `verified`).
 3. **Category margin granularity** — only global **10%** and RTC category **15%** on live (no per-subcategory 12% rows).
-4. **Veg Pulao Mix (id 6)** costing suggestions not recalculated this session (recipe intact; effective settings verified only).
+4. **Chopped Tomato breakdown UI** — purchased-quantity label typo for gram packs (cosmetic).
 5. **GitHub push/credentials** unavailable from agent environment — version control separate from hosting upload.
 
-**Completion status:** Live **pricing globals**, **pack defaults ₹10**, **raw material master (349 active)**, and **test row deactivated** are done. **Single-file PHP deploy** remains for bulk-add.
+**Completion status:** Live **pricing globals**, **pack defaults ₹10**, **raw material master (349 active)**, **bulk_add fix verified**, and **Chopped Tomato 10% math verified after recalc**. Pricing module **ready for operational use** subject to: recalc after margin/cost changes, and **Pulao recipe data** on production.
 
 ---
 

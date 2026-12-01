@@ -662,6 +662,33 @@
       if ($(this).val()) syncCustomPreview($(this));
     });
 
+    /* Expandable full-width cost breakdown / custom price detail rows. */
+    $(document).on('click', '[data-at-pricing-detail-toggle]', function () {
+      var $btn = $(this);
+      var targetId = String($btn.data('target') || '');
+      var panel = String($btn.data('panel') || '');
+      if (targetId === '' || panel === '') return;
+      var $detailRow = $('#' + targetId.replace(/([^a-zA-Z0-9_-])/g, '\\$1'));
+      if (!$detailRow.length) return;
+      var openPanel = $detailRow.attr('data-at-open-panel') || '';
+      var isVisible = !$detailRow.prop('hidden');
+      if (isVisible && openPanel === panel) {
+        $detailRow.prop('hidden', true).removeAttr('data-at-open-panel');
+        $('[data-at-pricing-detail-toggle][data-target="' + targetId + '"]').attr('aria-expanded', 'false');
+        return;
+      }
+      $detailRow.prop('hidden', false).attr('data-at-open-panel', panel);
+      $detailRow.find('[data-at-pricing-detail-section]').each(function () {
+        var $sec = $(this);
+        var match = $sec.data('at-pricing-detail-section') === panel;
+        if (this.tagName === 'DETAILS') {
+          this.open = match;
+        }
+      });
+      $('[data-at-pricing-detail-toggle][data-target="' + targetId + '"]').attr('aria-expanded', 'false');
+      $btn.attr('aria-expanded', 'true');
+    });
+
     /* Bulk selection state. */
     var $checks = $('[data-at-review-check]');
     if (!$checks.length) return;

@@ -424,6 +424,24 @@ prOk($orderCount === 0 || $orderCount >= 0, 'order items untouched (none created
 $stock = (float) $pdo->query('SELECT stock_qty FROM product_variants WHERE id = ' . $V1)->fetchColumn();
 prOk($stock === $stockBefore, 'variant stock never modified by review workflow');
 
+// ---------- PricingDisplay (UI quantities — display only) ----------
+$ingSample = [
+    'name' => 'Tomato',
+    'usable_qty' => 100.0,
+    'qty_unit' => 'g',
+    'purchased_qty' => 117.64705882353,
+    'purchase_unit' => 'kg',
+    'purchase_rate' => 40.0,
+    'wastage_pct' => 15.0,
+];
+$line = PricingDisplay::ingredientLine($ingSample);
+prOk(str_contains($line, '100 g usable'), 'ingredient line shows usable in g');
+prOk(str_contains($line, '117.6') && (str_contains($line, ' g ') || str_contains($line, '118 g')), 'purchased qty shown in g not mis-labelled kg');
+prOk(!str_contains($line, '117.64705882353 kg'), 'no raw double-precision kg label on g recipe');
+
+$purch = PricingDisplay::purchasedForDisplay($ingSample);
+prOk($purch['unit'] === 'kg' && $purch['qty'] !== null && abs($purch['qty'] - 0.117647) < 0.001, 'purchasedForDisplay converts g→kg for rate unit');
+
 // cleanup test artifacts from roles
 $pdo->exec("DELETE FROM admin_role_permissions WHERE role_id IN (SELECT id FROM admin_roles WHERE slug = 'at-pricing-manage-only')");
 $pdo->exec("DELETE FROM admin_roles WHERE slug = 'at-pricing-manage-only'");

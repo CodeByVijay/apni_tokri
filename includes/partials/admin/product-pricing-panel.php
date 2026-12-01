@@ -432,15 +432,17 @@ if ($pricingLinkedMaterials !== [] && !($simpleState['eligible'] && $simpleActiv
                 }
             }
             ?>
-            <div class="at-pricing-review-toolbar">
-                <button type="submit" form="at-pricing-calculate" class="at-btn at-btn--secondary at-focusable<?= ($simpleState['eligible'] && $simpleActive) ? ' hidden' : '' ?>" data-at-pricing-calc-only>Calculate prices</button>
+            <div class="at-pricing-review-toolbar at-pricing-review-toolbar--split">
+                <div class="at-pricing-review-toolbar__actions">
+                    <button type="submit" form="at-pricing-calculate" class="at-btn at-btn--secondary at-focusable<?= ($simpleState['eligible'] && $simpleActive) ? ' hidden' : '' ?>" data-at-pricing-calc-only>Calculate prices</button>
+                    <?php if ($pricingReviewRows !== []): ?>
+                        <button type="submit" form="at-pricing-accept-all" class="at-btn at-btn--secondary at-focusable"
+                                onclick="return window.confirm('Accept all valid pending suggestions for this product? This does not change live prices.');">Accept all valid suggestions</button>
+                        <a class="at-btn at-btn--ghost at-focusable" href="<?= Security::escape(url_base()) ?>/admin/pricing/review.php?q=<?= Security::escape(rawurlencode((string) ($pricingReviewRows[0]['product_name'] ?? ''))) ?>">Open in central review</a>
+                    <?php endif; ?>
+                </div>
                 <?php if ($pricingReviewRows !== []): ?>
-                    <button type="submit" form="at-pricing-accept-all" class="at-btn at-btn--secondary at-focusable"
-                            onclick="return window.confirm('Accept all valid pending suggestions for this product? This does not change live prices.');">Accept all valid suggestions</button>
-                    <a class="at-btn at-btn--ghost at-focusable" href="<?= Security::escape(url_base()) ?>/admin/pricing/review.php?q=<?= Security::escape(rawurlencode((string) ($pricingReviewRows[0]['product_name'] ?? ''))) ?>">Open in central review</a>
-                <?php endif; ?>
-                <?php if ($pricingReviewRows !== []): ?>
-                    <span class="text-xs at-muted"><?= count($pricingReviewRows) ?> suggestion(s) · <?= (int) $prPending ?> pending · <strong><?= (int) $prReady ?> ready to save</strong></span>
+                    <span class="at-pricing-review-toolbar__meta text-xs at-muted"><?= count($pricingReviewRows) ?> suggestion(s) · <?= (int) $prPending ?> pending · <strong><?= (int) $prReady ?> ready to save</strong></span>
                 <?php endif; ?>
             </div>
             <?php if ($pricingReviewRows === []): ?>
@@ -451,194 +453,34 @@ if ($pricingLinkedMaterials !== [] && !($simpleState['eligible'] && $simpleActiv
                     <thead><tr>
                         <th scope="col"><span class="sr-only">Select</span></th>
                         <th scope="col">Variant</th>
-                        <th scope="col" class="text-right">Current</th>
-                        <th scope="col" class="text-right">Cost</th>
-                        <th scope="col" class="text-right is-num">Suggested</th>
-                        <th scope="col" class="text-right">Margin</th>
-                        <th scope="col" class="text-right">Difference</th>
+                        <th scope="col" class="text-right at-num">Current</th>
+                        <th scope="col" class="text-right at-num">Cost</th>
+                        <th scope="col" class="text-right at-num">Suggested</th>
+                        <th scope="col" class="text-right at-num">Margin</th>
+                        <th scope="col" class="text-right at-num">Difference</th>
                         <th scope="col" class="is-actions">Actions</th>
                     </tr></thead>
                     <tbody>
-                    <?php foreach ($pricingReviewRows as $pr):
-                        $prSid = (int) $pr['id'];
-                        $prStatus = (string) $pr['status'];
-                        $prIsConfig = $prStatus === 'needs_configuration';
-                        $prIsApplied = $prStatus === 'applied';
-                        $prConflict = !$prIsConfig && PricingReview::isSaleConflict($pr);
-                        $prResolution = (string) ($pr['sale_resolution'] ?? '');
-                        $prPublishable = in_array($prStatus, ['accepted', 'custom'], true) && !($prConflict && $prResolution !== 'regular');
-                        $prReviewable = in_array($prStatus, ['pending', 'accepted', 'rejected', 'custom'], true);
-                        $prSnap = json_decode((string) ($pr['result_json'] ?? ''), true);
-                        $prSnap = is_array($prSnap) ? $prSnap : [];
-                        $prDiff = null;
-                        if ($pr['suggested_price'] !== null && $pr['current_price'] !== null) {
-                            $prDiff = (float) $pr['suggested_price'] - (float) $pr['current_price'];
-                        }
-                        $prDirection = $prDiff === null ? '' : (abs($prDiff) <= 0.004 ? 'unchanged' : ($prDiff > 0 ? 'increase' : 'decrease'));
-                        $prFormId = 'at-review-row-' . $prSid;
-                        ?>
-                        <tr>
-                            <td data-label="Select">
-                                <?php if ($prReviewable): ?>
-                                    <input type="checkbox" name="ids[]" value="<?= $prSid ?>" class="at-focusable" form="at-review-bulk-form"
-                                           data-at-review-check
-                                           data-direction="<?= Security::escape($prDirection) ?>"
-                                           data-status="<?= Security::escape($prStatus) ?>"
-                                           data-publishable="<?= $prPublishable ? '1' : '0' ?>"
-                                           data-custom="<?= $prStatus === 'custom' ? '1' : '0' ?>"
-                                           data-below-target="<?= (int) ($pr['below_target'] ?? 0) === 1 ? '1' : '0' ?>"
-                                           data-conflict="<?= ($prConflict && $prResolution !== 'regular') ? '1' : '0' ?>"
-                                           data-label="<?= Security::escape(trim((string) $pr['product_name'] . ' – ' . (string) $pr['variant_name'], ' –')) ?>">
-                                <?php endif; ?>
-                            </td>
-                            <td data-label="Variant">
-                                <span class="font-semibold"><?= Security::escape((string) $pr['variant_name']) ?></span>
-                                <div class="mt-1">
-                                    <span class="at-status <?= admin_status_class(str_replace('_', ' ', $prStatus)) ?>"><?= Security::escape(PricingReview::STATUSES[$prStatus] ?? $prStatus) ?></span>
-                                    <?php if ((int) ($pr['below_target'] ?? 0) === 1): ?>
-                                        <span class="at-status at-status--warn">Below target</span>
-                                    <?php endif; ?>
-                                </div>
-                                <?php if ($prIsConfig): ?>
-                                    <p class="text-xs mt-1 mb-0" style="color:var(--at-danger)"><?= Security::escape((string) ($pr['error_text'] ?? 'Configuration incomplete.')) ?></p>
-                                <?php endif; ?>
-                                <?php if ($prSnap !== []): ?>
-                                    <details class="mt-1 at-pricing-breakdown">
-                                        <summary>View cost breakdown</summary>
-                                        <ul class="text-xs space-y-1 mt-2 list-none pl-0">
-                                            <?php foreach ((array) ($prSnap['ingredients'] ?? []) as $pri): ?>
-                                                <li><?= Security::escape((string) ($pri['name'] ?? '')) ?>:
-                                                    <?= Security::escape((string) ($pri['usable_qty'] ?? '')) ?> <?= Security::escape((string) ($pri['qty_unit'] ?? '')) ?> usable,
-                                                    → <?= Security::escape((string) ($pri['purchased_qty'] ?? '')) ?> <?= Security::escape((string) ($pri['purchase_unit'] ?? '')) ?> purchased
-                                                    @ <?= $prMoney($pri['purchase_rate'] ?? null) ?> = <strong><?= $prMoney($pri['cost'] ?? null) ?></strong></li>
-                                            <?php endforeach; ?>
-                                            <?php foreach ((array) ($prSnap['charges'] ?? []) as $prChKey => $prCh): if ((float) ($prCh['rate'] ?? 0) === 0.0) { continue; } ?>
-                                                <li><?= Security::escape((string) ($prCh['label'] ?? $prChKey)) ?>: <strong><?= $prMoney($prCh['amount'] ?? null) ?></strong> <span class="at-muted">(<?= Security::escape((string) ($prCh['source'] ?? '')) ?>)</span></li>
-                                            <?php endforeach; ?>
-                                            <?php if ((float) ($prSnap['wastage_cost'] ?? 0) > 0): ?>
-                                                <li class="at-muted">Wastage cost included: <?= $prMoney($prSnap['wastage_cost']) ?></li>
-                                            <?php endif; ?>
-                                            <li class="font-semibold">Total cost: <?= $prMoney($pr['total_cost']) ?></li>
-                                            <li>Unrounded <?= $prMoney($prSnap['unrounded_price'] ?? null) ?> → <strong><?= $prMoney($pr['suggested_price']) ?></strong> <span class="at-muted">(<?= Security::escape((string) ($pr['rounding_mode'] ?? '')) ?>)</span></li>
-                                            <?php foreach ((array) ($prSnap['warnings'] ?? []) as $prWarn): ?>
-                                                <li style="color:var(--at-warning,#b45309)"><?= Security::escape((string) $prWarn) ?></li>
-                                            <?php endforeach; ?>
-                                            <li class="at-muted">Calculated <?= Security::escape((string) ($pr['calculated_at'] ?? '')) ?></li>
-                                        </ul>
-                                    </details>
-                                <?php endif; ?>
-                            </td>
-                            <td data-label="Current" class="text-right">
-                                <?= $prMoney($pr['current_price']) ?>
-                                <?php if ($pr['sale_price'] !== null && (float) $pr['sale_price'] > 0 && (float) $pr['sale_price'] < (float) $pr['regular_price']): ?>
-                                    <div class="text-xs at-muted">on sale</div>
-                                <?php endif; ?>
-                            </td>
-                            <td data-label="Cost" class="text-right"><?= $prMoney($pr['total_cost']) ?></td>
-                            <td data-label="Suggested" class="text-right is-num at-pricing-suggested">
-                                <?php if ($prStatus === 'custom' && $pr['custom_price'] !== null): ?>
-                                    <?= $prMoney($pr['custom_price']) ?>
-                                    <div class="text-xs at-muted font-normal">custom · suggested <?= $prMoney($pr['suggested_price']) ?></div>
-                                <?php else: ?>
-                                    <?= $prMoney($pr['suggested_price']) ?>
-                                <?php endif; ?>
-                            </td>
-                            <td data-label="Margin" class="text-right"><?= $prPct($pr['target_margin_pct']) ?></td>
-                            <td data-label="Difference" class="text-right">
-                                <?php if ($prDiff !== null): ?>
-                                    <?php if (abs($prDiff) <= 0.004): ?>
-                                        <span class="at-pricing-diff--flat">No change</span>
-                                    <?php elseif ($prDiff > 0): ?>
-                                        <span class="at-pricing-diff--up">₹<?= number_format(abs($prDiff), 2) ?></span>
-                                    <?php else: ?>
-                                        <span class="at-pricing-diff--down">₹<?= number_format(abs($prDiff), 2) ?></span>
-                                    <?php endif; ?>
-                                <?php else: ?>—<?php endif; ?>
-                            </td>
-                            <td data-label="Actions" class="is-actions">
-                                <?php if ($prIsApplied): ?>
-                                    <span class="text-xs at-muted">Published <?= Security::escape((string) ($pr['applied_at'] ?? '')) ?></span>
-                                <?php elseif ($prStatus === 'needs_recalculation'): ?>
-                                    <span class="text-xs" style="color:var(--at-warning,#b45309)">Inputs changed — recalculate, then review again.</span>
-                                <?php elseif ($prIsConfig): ?>
-                                    <span class="text-xs at-muted">Fix the configuration above and recalculate.</span>
-                                <?php elseif ($prReviewable): ?>
-                                    <div class="at-pricing-row-actions">
-                                        <?php if ($prStatus !== 'accepted'): ?>
-                                            <button type="submit" class="at-btn at-btn--sm at-btn--primary at-focusable" form="<?= Security::escape($prFormId) ?>"
-                                                    name="action" value="review_decide_accept">Accept</button>
-                                        <?php endif; ?>
-                                        <?php if ($prStatus !== 'rejected'): ?>
-                                            <button type="submit" class="at-btn at-btn--sm at-btn--secondary at-focusable" form="<?= Security::escape($prFormId) ?>"
-                                                    name="action" value="review_decide_reject">Reject</button>
-                                        <?php endif; ?>
-                                        <?php if ($prStatus !== 'pending'): ?>
-                                            <button type="submit" class="at-btn at-btn--sm at-btn--ghost at-focusable" form="<?= Security::escape($prFormId) ?>"
-                                                    name="action" value="review_decide_undo">Undo</button>
-                                        <?php endif; ?>
-                                    </div>
-                                    <details class="mt-2 at-pricing-custom" data-at-custom-box>
-                                        <summary><span class="at-pricing-custom__toggle">Custom price</span></summary>
-                                        <div class="mt-1 space-y-2">
-                                            <div class="flex flex-wrap items-end gap-2">
-                                                <div>
-                                                    <label class="at-label" for="pr_custom_price_<?= $prSid ?>">Selling price (₹)</label>
-                                                    <input id="pr_custom_price_<?= $prSid ?>" name="custom_price" type="number" step="0.01" min="0.01" inputmode="decimal"
-                                                           class="at-input at-focusable" style="max-width:8rem" form="<?= Security::escape($prFormId) ?>"
-                                                           data-at-custom-input
-                                                           data-cost="<?= Security::escape((string) ($pr['total_cost'] ?? '0')) ?>"
-                                                           data-target="<?= Security::escape((string) ($pr['target_margin_pct'] ?? '0')) ?>"
-                                                           data-current="<?= Security::escape((string) ($pr['current_price'] ?? '0')) ?>"
-                                                           data-suggested="<?= Security::escape((string) ($pr['suggested_price'] ?? '0')) ?>"
-                                                           value="<?= $prStatus === 'custom' && $pr['custom_price'] !== null ? Security::escape(number_format((float) $pr['custom_price'], 2, '.', '')) : '' ?>">
-                                                </div>
-                                                <button type="submit" class="at-btn at-btn--sm at-btn--secondary at-focusable" form="<?= Security::escape($prFormId) ?>"
-                                                        name="action" value="review_custom">Save custom</button>
-                                            </div>
-                                            <p class="text-xs at-muted m-0" data-at-custom-preview>Enter a price to preview profit and margin.</p>
-                                            <div data-at-custom-confirm hidden>
-                                                <label class="flex items-center gap-2 text-xs">
-                                                    <input type="checkbox" name="confirm_below_target" value="1" class="at-focusable" form="<?= Security::escape($prFormId) ?>">
-                                                    Confirm below-target-margin price
-                                                </label>
-                                                <input name="custom_reason" class="at-input at-focusable mt-1" style="max-width:18rem" form="<?= Security::escape($prFormId) ?>"
-                                                       placeholder="Reason (required below target)" maxlength="255"
-                                                       value="<?= Security::escape((string) ($pr['custom_reason'] ?? '')) ?>">
-                                            </div>
-                                        </div>
-                                    </details>
-                                    <?php if ($prConflict): ?>
-                                        <div class="mt-2 text-xs space-y-1" style="color:var(--at-warning,#b45309)">
-                                            <p class="m-0">Suggested price is at or above the regular price while a sale is active:</p>
-                                            <label class="flex items-center gap-1">
-                                                <input type="radio" name="sale_resolution" value="regular" form="<?= Security::escape($prFormId) ?>"<?= $prResolution === 'regular' ? ' checked' : '' ?>>
-                                                Update regular price and end the sale
-                                            </label>
-                                            <label class="flex items-center gap-1">
-                                                <input type="radio" name="sale_resolution" value="skip" form="<?= Security::escape($prFormId) ?>"<?= $prResolution === 'skip' ? ' checked' : '' ?>>
-                                                Skip this variant when saving
-                                            </label>
-                                            <button type="submit" class="at-btn at-btn--sm at-btn--secondary at-focusable" form="<?= Security::escape($prFormId) ?>"
-                                                    name="action" value="review_sale_resolution">Save choice</button>
-                                        </div>
-                                    <?php endif; ?>
-                                <?php endif; ?>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
+                    <?php
+                    $reviewRows = $pricingReviewRows;
+                    $reviewContext = 'product';
+                    $reviewMoney = $prMoney;
+                    $reviewPct = $prPct;
+                    require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-review-table-rows.php';
+                    ?>
                     </tbody>
                 </table>
             </div>
 
-            <div class="at-pricing-review-bulk space-y-3">
-                <div class="flex flex-wrap items-center gap-2">
+            <div class="at-pricing-review-bulk">
+                <div class="at-pricing-review-bulk__row at-pricing-review-bulk__row--select">
                     <label class="flex items-center gap-2 text-sm">
                         <input type="checkbox" class="at-focusable" data-at-review-check-all>
                         Select all
                     </label>
                     <span class="text-sm at-muted" data-at-review-count role="status" aria-live="polite">0 selected</span>
                 </div>
-                <div class="flex flex-wrap gap-2">
+                <div class="at-pricing-review-bulk__row at-pricing-review-bulk__row--actions">
                     <button type="submit" form="at-review-bulk-form" name="bulk_action" value="accept" class="at-btn at-btn--secondary at-focusable" data-at-bulk-submit="accept" disabled>Accept selected</button>
                     <button type="submit" form="at-review-bulk-form" name="bulk_action" value="reject" class="at-btn at-btn--ghost at-focusable" data-at-bulk-submit="reject" disabled>Reject selected</button>
                     <button type="submit" form="at-review-bulk-form" name="bulk_action" value="undo" class="at-btn at-btn--ghost at-focusable" data-at-bulk-submit="undo" disabled>Clear decisions</button>
