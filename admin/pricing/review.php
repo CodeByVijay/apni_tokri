@@ -149,6 +149,11 @@ $summary = $useDb ? PricingReview::summaryCounts() : [
     'total' => 0, 'increase' => 0, 'decrease' => 0, 'unchanged' => 0,
     'errors' => 0, 'pending_review' => 0, 'ready' => 0, 'applied' => 0,
 ];
+$covPage = max(1, (int) ($_GET['cov_page'] ?? 1));
+$coverage = $useDb ? PricingCalculator::configurationCoverage($covPage, 10) : [
+    'total' => 0, 'configured' => 0, 'partial' => 0, 'not_configured' => 0,
+    'error_variants' => 0, 'worklist' => [], 'worklist_total' => 0,
+];
 
 $queryBase = array_filter([
     'q' => $fQ !== '' ? $fQ : null,
@@ -229,6 +234,58 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
             <?= (int) $summary['pending_review'] ?> pending review ·
             <strong><?= (int) $summary['ready'] ?> ready to save</strong>
         </p>
+    </div>
+</div>
+<?php endif; ?>
+
+<?php if ($coverage['total'] > 0): ?>
+<div class="at-admin-card mb-4">
+    <div class="at-admin-card__body">
+        <p class="text-sm m-0">
+            Configuration coverage:
+            <strong><?= (int) $coverage['total'] ?></strong> eligible products ·
+            <span style="color:var(--at-success,#15803d)"><?= (int) $coverage['configured'] ?> configured</span> ·
+            <?= (int) $coverage['partial'] ?> need configuration fixes ·
+            <strong><?= (int) $coverage['not_configured'] ?> not configured</strong>
+            <?= (int) $coverage['error_variants'] > 0 ? '· ' . (int) $coverage['error_variants'] . ' variants with calculation errors' : '' ?>
+        </p>
+        <?php if ($coverage['not_configured'] > 0): ?>
+        <details class="mt-2">
+            <summary class="at-focusable text-sm" style="cursor:pointer">Unconfigured products worklist (<?= (int) $coverage['worklist_total'] ?>) — these never produce price suggestions</summary>
+            <div class="at-admin-table-wrap mt-2">
+            <table class="at-admin-table at-admin-table--cards">
+                <thead><tr><th>Product</th><th>Category</th><th class="at-num">Variants</th><th>Status</th><th class="at-actions">Action</th></tr></thead>
+                <tbody>
+                <?php foreach ((array) $coverage['worklist'] as $wp): ?>
+                    <tr>
+                        <td data-label="Product"><?= Security::escape((string) $wp['name']) ?></td>
+                        <td data-label="Category"><?= Security::escape((string) ($wp['category_name'] ?? '—')) ?></td>
+                        <td data-label="Variants" class="at-num"><?= (int) $wp['variant_count'] ?></td>
+                        <td data-label="Status"><span class="at-status at-status--neutral">Not configured</span></td>
+                        <td data-label="Action" class="at-actions">
+                            <a href="<?= Security::escape(url_base()) ?>/admin/products/edit.php?id=<?= (int) $wp['id'] ?>#pricing" class="at-btn at-btn--sm at-btn--secondary at-focusable">Configure pricing</a>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+            </div>
+            <?php
+            $covPages = max(1, (int) ceil($coverage['worklist_total'] / 10));
+            if ($covPages > 1):
+            ?>
+            <div class="flex gap-2 mt-2 text-sm items-center">
+                <?php if ($covPage > 1): ?>
+                    <a class="at-btn at-btn--sm at-btn--ghost at-focusable" href="<?= Security::escape(url_base() . '/admin/pricing/review.php?' . http_build_query(array_merge($queryBase, ['cov_page' => $covPage - 1]))) ?>">← Previous</a>
+                <?php endif; ?>
+                <span>Page <?= (int) $covPage ?> of <?= $covPages ?></span>
+                <?php if ($covPage < $covPages): ?>
+                    <a class="at-btn at-btn--sm at-btn--ghost at-focusable" href="<?= Security::escape(url_base() . '/admin/pricing/review.php?' . http_build_query(array_merge($queryBase, ['cov_page' => $covPage + 1]))) ?>">Next →</a>
+                <?php endif; ?>
+            </div>
+            <?php endif; ?>
+        </details>
+        <?php endif; ?>
     </div>
 </div>
 <?php endif; ?>

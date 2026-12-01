@@ -82,6 +82,8 @@ require_once APNI_TOKRI_ROOT . '/includes/pricing/margin_admin.php';
 require_once APNI_TOKRI_ROOT . '/includes/catalogue/helpers.php'; // catalogue_variant_prices for the calculator
 require_once APNI_TOKRI_ROOT . '/includes/pricing/price_calculator.php';
 require_once APNI_TOKRI_ROOT . '/includes/pricing/price_review.php';
+require_once APNI_TOKRI_ROOT . '/includes/pricing/rate_updates.php';
+require_once APNI_TOKRI_ROOT . '/includes/pricing/price_restore.php';
 require_once APNI_TOKRI_ROOT . '/includes/catalogue/inventory.php';
 require_once APNI_TOKRI_ROOT . '/includes/catalogue/gateway.php';
 require_once APNI_TOKRI_ROOT . '/includes/delivery/config.php';

@@ -43,6 +43,9 @@ $mig47 = disposable_apply_migration_file($pdo, $dbName, $root . '/database/migra
 pcOk(!empty($mig47['ok']), 'migration 1.47.0 applies cleanly');
 $mig = disposable_apply_migration_file($pdo, $dbName, $root . '/database/migrations/1.48.0_pricing_cost_settings.sql');
 pcOk(!empty($mig['ok']), 'migration 1.48.0 applies cleanly' . (empty($mig['ok']) ? ' — ' . (string) ($mig['message'] ?? '') : ''));
+foreach (['1.49.0_price_review.sql', '1.50.0_pricing_bulk_history.sql'] as $mfchain) {
+    disposable_apply_migration_file($pdo, $dbName, $root . '/database/migrations/' . $mfchain);
+}
 
 $superId = (int) ($pdo->query('SELECT id FROM admin_users WHERE is_active = 1 ORDER BY id LIMIT 1')->fetchColumn() ?: 0);
 stage14_p1_session($superId, 'admin@apnitokri.local', 'Super Admin');

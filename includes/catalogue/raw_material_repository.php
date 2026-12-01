@@ -19,7 +19,7 @@ final class RawMaterialRepository
         'piece' => 'Piece',
     ];
 
-    private const RATE_MAX = 999999999.99;
+    public const RATE_MAX = 999999999.99;
 
     /** @return array<string, string> */
     public static function units(): array
@@ -270,7 +270,7 @@ final class RawMaterialRepository
 
         try {
             return Database::transaction(static function () use (
-                $id, $existing, $name, $nameKey, $code, $unit, $rate, $isActive, $adminId, $pdo
+                $id, $existing, $name, $nameKey, $code, $unit, $rate, $isActive, $adminId, $pdo, $input
             ): array {
                 if ($id === null) {
                     $pdo->prepare(
@@ -296,10 +296,18 @@ final class RawMaterialRepository
                 $oldUnit = (string) ($existing['purchase_unit'] ?? '');
                 $pricingInputsChanged = false;
                 if (abs($oldRate - $rate) > 0.000001 || $oldUnit !== $unit) {
+                    // Phase 5: bulk/CSV workflows pass origin metadata; defaults
+                    // keep the original single-material edit behavior unchanged.
+                    $rateSourceRaw = (string) ($input['rate_source'] ?? 'manual');
+                    $rateSource = in_array($rateSourceRaw, ['manual', 'csv'], true) ? $rateSourceRaw : 'manual';
+                    $rateImportId = isset($input['rate_import_id']) && (int) $input['rate_import_id'] > 0
+                        ? (int) $input['rate_import_id'] : null;
+                    $rateNote = trim((string) ($input['rate_note'] ?? '')) !== ''
+                        ? mb_substr(trim((string) $input['rate_note']), 0, 255) : 'Rate updated';
                     $pdo->prepare(
-                        'INSERT INTO raw_material_rates (raw_material_id, previous_rate, new_rate, purchase_unit, note, admin_user_id)
-                         VALUES (?, ?, ?, ?, ?, ?)'
-                    )->execute([$id, $oldRate, $rate, $unit, 'Rate updated', $adminId]);
+                        'INSERT INTO raw_material_rates (raw_material_id, previous_rate, new_rate, purchase_unit, note, source, import_id, admin_user_id)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+                    )->execute([$id, $oldRate, $rate, $unit, $rateNote, $rateSource, $rateImportId, $adminId]);
                     $pricingInputsChanged = true;
                 }
                 if ((int) ($existing['is_active'] ?? 0) !== $isActive) {

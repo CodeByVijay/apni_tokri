@@ -40,6 +40,9 @@ $mig = disposable_apply_migration_file($pdo, $dbName, $root . '/database/migrati
 psOk(!empty($mig['ok']), 'migration 1.48.0 applies cleanly' . (empty($mig['ok']) ? ' — ' . (string) ($mig['message'] ?? '') : ''));
 $mig2 = disposable_apply_migration_file($pdo, $dbName, $root . '/database/migrations/1.48.0_pricing_cost_settings.sql');
 psOk(!empty($mig2['ok']), 'migration 1.48.0 is safe to run twice');
+foreach (['1.49.0_price_review.sql', '1.50.0_pricing_bulk_history.sql'] as $mfx) {
+    disposable_apply_migration_file($pdo, $dbName, $root . '/database/migrations/' . $mfx);
+}
 
 $tables = $pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
 foreach (['category_pricing_settings', 'product_pricing_settings', 'variant_cost_settings', 'product_ingredients', 'pricing_pack_defaults'] as $t) {

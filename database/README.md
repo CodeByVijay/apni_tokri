@@ -440,3 +440,7 @@ php scripts/run-in-disposable-db.php scripts/test-pricing-review.php
 ```
 
 Adds `price_suggestions` (persistent review rows: price/cost snapshot at calculation time, input fingerprint, status pending/accepted/rejected/custom/applied/needs_recalculation/needs_configuration, custom price + reason, sale-resolution choice; cascades with products/variants), `price_history` (append-only structured selling price history, no FKs so rows survive catalogue deletion), and seeds the `pricing.publish` permission granted to `super_admin` and `inventory_manager`. Admin: **Catalogue → Pricing management → Review prices**, plus review actions on the product Cost & pricing tab. Idempotent (safe to re-run).
+
+### 1.50.0 — `1.50.0_pricing_bulk_history.sql` (Phase 5)
+
+Adds `raw_material_rates.source` + `import_id` (manual/CSV origin), `price_history.restored_from_history_id` (restoration self-reference), and `pricing_imports` (minimal CSV import log — individual rate changes stay in `raw_material_rates` and reference the import). Powers **Pricing management → Purchase rates** (daily bulk updates + CSV import/export) and **Pricing management → History** (selling prices with Restore Old Price, purchase rates, CSV imports). Idempotent (INFORMATION_SCHEMA-guarded ALTERs, safe to re-run). Rollback drops the import log and metadata columns — destructive to import/restoration origin data only; rate and price history rows survive.

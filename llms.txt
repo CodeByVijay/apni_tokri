@@ -7,27 +7,21 @@ This file describes the public Veggie Tokri website at https://veggietokri.com/ 
 ## Main Website
 
 - [Homepage](https://veggietokri.com/): Storefront home with category navigation and published products.
-- [FAQs](https://veggietokri.com/faqs.php): Help articles about orders, delivery, and payments (content managed in admin).
+- [FAQs](https://veggietokri.com/faqs): Help articles about orders, delivery, and payments (content managed in admin).
 
 ## Product Categories
 
-- [Fresh & Chopped](https://veggietokri.com/category.php?slug=fresh-chopped): Published category page.
-- [Ready-to-Cook Combos](https://veggietokri.com/category.php?slug=ready-to-cook-combos): Published category page.
+- [Bulk Reset Cat](https://veggietokri.com/category/bulk-reset-cat): Published category page.
+- [Vegetables](https://veggietokri.com/category/tmp-veg): Published category page.
 
 ## Products
 
 Published products allowed for search indexing (active variant, visible category, indexable SEO).
 
-### Fresh & Chopped
-
-- [Cut Lauki (Bottle Gourd)](https://veggietokri.com/product.php?slug=cut-lauki)
-
-### Ready-to-Cook Combos
-
-- [Bharwa Shimla Mirch Kit](https://veggietokri.com/product.php?slug=bharwa-shimla-mirch-kit)
-- [Bhindi Masala Kit](https://veggietokri.com/product.php?slug=bhindi-masala-kit)
-- [Samosa Filling Kit](https://veggietokri.com/product.php?slug=samosa-filling-kit)
-- [Vegetable Handvo Kit](https://veggietokri.com/product.php?slug=vegetable-handvo-kit)
+- [Onion](https://veggietokri.com/product/tmp-onion)
+- [Potato](https://veggietokri.com/product/tmp-potato)
+- [Spinach](https://veggietokri.com/product/tmp-spinach)
+- [Tomato](https://veggietokri.com/product/tmp-tomato)
 
 ## Shopping and Ordering
 
@@ -37,8 +31,8 @@ Published products allowed for search indexing (active variant, visible category
 
 ## Customer Support
 
-- [Contact](https://veggietokri.com/contact.php): Support phone, email, and WhatsApp when configured in business settings.
-- [Support tickets](https://veggietokri.com/support.php): Form to raise help requests; logged-in customers can link an order when applicable.
+- [Contact](https://veggietokri.com/contact): Support phone, email, and WhatsApp when configured in business settings.
+- [Support tickets](https://veggietokri.com/support): Form to raise help requests; logged-in customers can link an order when applicable.
 
 ## Optional
 

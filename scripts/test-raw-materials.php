@@ -53,6 +53,9 @@ rmOk(in_array('super_admin', $grants, true) && in_array('inventory_manager', $gr
 
 $mig2 = disposable_apply_migration_file($pdo, $dbName, dirname(__DIR__) . '/database/migrations/1.47.0_raw_materials.sql');
 rmOk(!empty($mig2['ok']), 'migration is safe to run twice');
+foreach (['1.48.0_pricing_cost_settings.sql', '1.49.0_price_review.sql', '1.50.0_pricing_bulk_history.sql'] as $mfchain) {
+    disposable_apply_migration_file($pdo, $dbName, dirname(__DIR__) . '/database/migrations/' . $mfchain);
+}
 
 // Admin session so created_by / rate history admin_user_id resolve.
 $superId = (int) ($pdo->query('SELECT id FROM admin_users WHERE is_active = 1 ORDER BY id LIMIT 1')->fetchColumn() ?: 0);

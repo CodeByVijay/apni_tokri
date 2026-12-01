@@ -213,6 +213,89 @@ final class PricingCalculator
         return self::forProducts(array_map('intval', $ids ?: []));
     }
 
+    /**
+     * Pricing configuration coverage across the catalogue.
+     *
+     * Eligible products are published products with at least one variant.
+     * "Configured" matches forAllConfigured() semantics (at least one
+     * ingredient row or pricing settings row). "Partial" means configured
+     * but the calculation currently produces errors ("needs configuration").
+     * The worklist lists NOT-configured products — products with zero pricing
+     * configuration never produce suggestions and are excluded from review.
+     *
+     * @return array{total: int, configured: int, partial: int, not_configured: int,
+     *               error_variants: int, worklist: list<array<string, mixed>>, worklist_total: int}
+     */
+    public static function configurationCoverage(int $page = 1, int $perPage = 20): array
+    {
+        $empty = ['total' => 0, 'configured' => 0, 'partial' => 0, 'not_configured' => 0,
+                  'error_variants' => 0, 'worklist' => [], 'worklist_total' => 0];
+        if (!Install::isSchemaReady()) {
+            return $empty;
+        }
+        Install::ensureConnection();
+        $pdo = Database::pdo();
+        $products = $pdo->query(
+            "SELECT p.id, p.name, c.name AS category_name,
+                    (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id = p.id) AS variant_count
+             FROM products p
+             LEFT JOIN categories c ON c.id = p.category_id
+             WHERE p.status = 'published'
+             HAVING variant_count > 0
+             ORDER BY p.name"
+        )->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        if ($products === []) {
+            return $empty;
+        }
+        $configuredIds = array_map('intval', $pdo->query(
+            'SELECT DISTINCT product_id FROM product_ingredients
+             UNION SELECT DISTINCT product_id FROM product_pricing_settings'
+        )->fetchAll(PDO::FETCH_COLUMN) ?: []);
+        $configuredSet = array_fill_keys($configuredIds, true);
+
+        $unconfigured = [];
+        $configuredCount = 0;
+        foreach ($products as $prod) {
+            if (isset($configuredSet[(int) $prod['id']])) {
+                $configuredCount++;
+            } else {
+                $unconfigured[] = $prod;
+            }
+        }
+
+        // Error analysis only for configured products — unconfigured ones
+        // are never calculated, so they cannot have calculation errors.
+        $partial = 0;
+        $errorVariants = 0;
+        if ($configuredIds !== []) {
+            $calc = self::forProducts($configuredIds);
+            $errProducts = [];
+            foreach ((array) $calc['results'] as $pid => $variants) {
+                foreach ((array) $variants as $vr) {
+                    if (($vr['status'] ?? 'error') !== 'ok') {
+                        $errorVariants++;
+                        $errProducts[(int) $pid] = true;
+                    }
+                }
+            }
+            $partial = count($errProducts);
+        }
+
+        $page = max(1, $page);
+        $perPage = min(100, max(5, $perPage));
+        $worklist = array_slice($unconfigured, ($page - 1) * $perPage, $perPage);
+
+        return [
+            'total' => count($products),
+            'configured' => $configuredCount,
+            'partial' => $partial,
+            'not_configured' => count($unconfigured),
+            'error_variants' => $errorVariants,
+            'worklist' => array_values($worklist),
+            'worklist_total' => count($unconfigured),
+        ];
+    }
+
     /* ------------------------------------------------------- the maths */
 
     /**
