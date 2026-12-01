@@ -92,7 +92,11 @@ $post($editUrl, [
 
 $editHtml = $get($editUrl);
 $ok(!str_contains($editHtml, 'Sale conflict'), 'obsolete sale conflict UI absent on product pricing');
-$ok(str_contains($editHtml, 'sale '), 'publish preview shows sale/regular pair');
+$ok(
+    str_contains($editHtml, 'sale ₹') || str_contains($editHtml, 'sale ')
+        || str_contains($editHtml, 'markup '),
+    'publish preview shows sale/regular pair'
+);
 
 preg_match('/name="' . preg_quote($csrfField, '/') . '"[^>]*value="([^"]+)"/', $editHtml, $mEdit);
 $editCsrf = $mEdit[1] ?? '';

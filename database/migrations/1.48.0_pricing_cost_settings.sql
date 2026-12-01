@@ -132,6 +132,8 @@ INSERT IGNORE INTO `settings` (`setting_key`, `setting_value`, `is_encrypted`) V
     ('pricing.cost.other_basis',     'per_kg_finished',  0),
     ('pricing.wastage_pct',          '0',                0),
     ('pricing.packaging_charge',     '0',                0),
-    ('pricing.margin_pct',           '0',                0);
+    ('pricing.margin_pct',           '0',                0),
+    ('pricing.regular_price_markup_pct', '25',          0),
+    ('pricing.rounding_mode',        'end59',            0);
 
 UPDATE `settings` SET `setting_value` = '1.48.0-pricing-cost-settings' WHERE `setting_key` = 'schema_version';

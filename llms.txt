@@ -11,6 +11,7 @@ This file describes the public Apni Tokri website at http://localhost/ for peopl
 
 ## Product Categories
 
+- [Bulk Reset Cat](http://localhost/veggie_tokri/category/bulk-reset-cat): Published category page.
 - [Vegetables](http://localhost/veggie_tokri/category/tmp-veg): Published category page.
 
 ## Products

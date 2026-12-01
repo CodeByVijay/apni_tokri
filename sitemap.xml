@@ -5,23 +5,27 @@
   </url>
   <url>
     <loc>http://localhost/veggie_tokri/product/tmp-tomato</loc>
-    <lastmod>2026-12-01T18:02:52Z</lastmod>
+    <lastmod>2026-12-01T18:07:17Z</lastmod>
   </url>
   <url>
     <loc>http://localhost/veggie_tokri/product/tmp-potato</loc>
-    <lastmod>2026-12-01T18:02:52Z</lastmod>
+    <lastmod>2026-12-01T18:07:17Z</lastmod>
   </url>
   <url>
     <loc>http://localhost/veggie_tokri/product/tmp-onion</loc>
-    <lastmod>2026-12-01T18:02:52Z</lastmod>
+    <lastmod>2026-12-01T18:07:17Z</lastmod>
   </url>
   <url>
     <loc>http://localhost/veggie_tokri/product/tmp-spinach</loc>
-    <lastmod>2026-12-01T18:02:52Z</lastmod>
+    <lastmod>2026-12-01T18:07:17Z</lastmod>
   </url>
   <url>
     <loc>http://localhost/veggie_tokri/category/tmp-veg</loc>
-    <lastmod>2026-12-01T18:02:52Z</lastmod>
+    <lastmod>2026-12-01T18:07:17Z</lastmod>
+  </url>
+  <url>
+    <loc>http://localhost/veggie_tokri/category/bulk-reset-cat</loc>
+    <lastmod>2026-12-01T18:07:17Z</lastmod>
   </url>
   <url>
     <loc>http://localhost/veggie_tokri/faqs</loc>

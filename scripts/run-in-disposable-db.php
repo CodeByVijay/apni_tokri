@@ -114,6 +114,7 @@ register_shutdown_function(static function () use ($db, $fresh, $originalAppDb):
 $mergedDb = array_merge($db, ['name' => $fresh]);
 App::setConfig(array_replace_recursive(App::config(), ['database' => $mergedDb]));
 Database::disconnect();
+AppSettings::resetCache();
 
 putenv('APNI_TOKRI_DISPOSABLE_DB=1');
 putenv('APNI_TOKRI_TEST_DB_NAME=' . $fresh);
