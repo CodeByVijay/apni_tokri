@@ -328,17 +328,24 @@ $pricingDisplayNum = static function ($v): string {
                                    class="at-input at-focusable" style="min-width:5rem"
                                    value="<?= Security::escape((string) ($vc['packaging_charge'] ?? '')) ?>"
                                    placeholder="<?= Security::escape(rtrim(rtrim(number_format((float) $resolvedPack['value'], 2, '.', ''), '0'), '.')) ?>">
-                            <p class="text-xs at-muted mt-1">blank = <?= Security::escape($pricingSourceLabels[$resolvedPack['source']] ?? $resolvedPack['source']) ?></p>
+                            <?php $packOvr = trim((string) ($vc['packaging_charge'] ?? '')); ?>
+                            <p class="text-xs at-muted mt-1"><?= $packOvr === ''
+                                ? 'blank = inherit ' . Security::escape($pricingSourceLabels[$resolvedPack['source']] ?? (string) $resolvedPack['source']) . ' (₹' . Security::escape(rtrim(rtrim(number_format((float) $resolvedPack['value'], 2, '.', ''), '0'), '.')) . ')'
+                                : '<span class="at-status at-status--warn">Override</span> — clear to inherit ' . Security::escape($pricingSourceLabels[$resolvedPack['source']] ?? (string) $resolvedPack['source']) ?></p>
                         </td>
                         <td data-label="Prep ₹" data-at-vcost-charge-cols class="<?= ($simpleState['eligible'] && $simpleActive && !$showAdvancedPricing) ? 'hidden' : '' ?>">
                             <input name="vcost[<?= $pvid ?>][prep_charge]" type="number" step="0.01" min="0" inputmode="decimal"
                                    class="at-input at-focusable" style="min-width:5rem"
                                    value="<?= Security::escape((string) ($vc['prep_charge'] ?? '')) ?>" placeholder="0">
+                            <?php $prepOvr = trim((string) ($vc['prep_charge'] ?? '')); ?>
+                            <p class="text-xs at-muted mt-1"><?= $prepOvr === '' ? 'blank = no extra prep (standard is ₹0)' : '<span class="at-status at-status--warn">Override</span> — added on top of global charges' ?></p>
                         </td>
                         <td data-label="Other ₹" data-at-vcost-charge-cols class="<?= ($simpleState['eligible'] && $simpleActive && !$showAdvancedPricing) ? 'hidden' : '' ?>">
                             <input name="vcost[<?= $pvid ?>][other_charge]" type="number" step="0.01" min="0" inputmode="decimal"
                                    class="at-input at-focusable" style="min-width:5rem"
                                    value="<?= Security::escape((string) ($vc['other_charge'] ?? '')) ?>" placeholder="0">
+                            <?php $otherOvr = trim((string) ($vc['other_charge'] ?? '')); ?>
+                            <p class="text-xs at-muted mt-1"><?= $otherOvr === '' ? 'blank = no variant other (global other applies)' : '<span class="at-status at-status--warn">Override</span> — not the same as global “other charges”' ?></p>
                         </td>
                     </tr>
                 <?php endforeach; ?>

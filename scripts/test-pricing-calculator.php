@@ -438,6 +438,48 @@ PricingCalculator::forCategory($categoryId);
 $after = $pdo->query('SELECT id, price, sale_price, stock_qty FROM product_variants ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
 pcOk($before === $after, 'calculator never modifies price, sale price or stock');
 
+// ---------- Chopped Tomato parity: packaging inheritance (no double count) ----------
+PricingCostSettings::saveGlobals([
+    'labour_rate' => '5', 'labour_basis' => 'per_packet',
+    'cutting_rate' => '2', 'cutting_basis' => 'per_kg_purchased',
+    'washing_rate' => '0', 'washing_basis' => 'per_kg_purchased',
+    'utilities_rate' => '0', 'utilities_basis' => 'per_kg_finished',
+    'other_rate' => '3', 'other_basis' => 'per_packet',
+    'wastage_pct' => '15', 'packaging_charge' => '10', 'margin_pct' => '10',
+]);
+$pdo->exec('DELETE FROM pricing_pack_defaults');
+$packIns = $pdo->prepare('INSERT INTO pricing_pack_defaults (qty, qty_unit, charge, sort_order) VALUES (?,?,?,?)');
+foreach ([[100, 'g', 10, 10], [250, 'g', 10, 20], [500, 'g', 10, 30], [1, 'kg', 10, 40]] as $pd) {
+    $packIns->execute($pd);
+}
+$tomChop = $mkMat('Tomato Chop', 'kg', '25');
+ProductCosting::saveIngredients($P1, [
+    ['raw_material_id' => $tomChop, 'qty' => '100', 'qty_unit' => 'g', 'wastage_pct' => '15', 'variant_id' => 0],
+], [$V1]);
+ProductCosting::saveVariantCosts($P1, [$V1 => [
+    'qty' => '100', 'qty_unit' => 'g', 'recipe_multiplier' => '1',
+    'packaging_charge' => '', 'prep_charge' => '', 'other_charge' => '',
+]], [$V1]);
+$rTom = PricingCalculator::forVariant($V1);
+pcOk($rTom['status'] === 'ok', 'chopped-tomato parity calc ok');
+pcOk($rTom['packaging_charge']['source'] === 'pack_default' && pcClose((float) $rTom['packaging_charge']['value'], 10.0), 'packaging once from pack_default, not global+pack');
+pcClose($rTom['total_cost'], 21.176470588235, 0.0001, '100g total cost (no double packaging)');
+pcClose($rTom['raw_material_cost'], 2.941176470588, 0.0001);
+pcClose($rTom['processing_cost'], 8.235294117647, 0.0001);
+// Constant +₹10 per pack mimics live 31.18 when variant prep or other override is set.
+ProductCosting::saveVariantCosts($P1, [$V1 => [
+    'qty' => '100', 'qty_unit' => 'g', 'recipe_multiplier' => '1',
+    'packaging_charge' => '', 'prep_charge' => '10', 'other_charge' => '',
+]], [$V1]);
+$rTomPrep = PricingCalculator::forVariant($V1);
+pcClose($rTomPrep['total_cost'], 31.176470588235, 0.0001, '+₹10 variant prep explains live total, not double packaging');
+ProductCosting::saveVariantCosts($P1, [$V1 => [
+    'qty' => '100', 'qty_unit' => 'g', 'recipe_multiplier' => '1',
+    'packaging_charge' => '', 'prep_charge' => '', 'other_charge' => '10',
+]], [$V1]);
+$rTomOther = PricingCalculator::forVariant($V1);
+pcClose($rTomOther['total_cost'], 31.176470588235, 0.0001, '+₹10 variant other charge explains live total');
+
 // ---------- Warnings / precision ----------
 // Explicit zero overrides still valid through the calculator.
 PricingCostSettings::saveProductOverrides($P1, ['packaging_charge' => '0', 'margin_pct' => ''], $superId);

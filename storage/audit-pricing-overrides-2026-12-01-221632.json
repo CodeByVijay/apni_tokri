@@ -1,0 +1,145 @@
+{
+    "generated_at": "2026-12-01T22:16:32+05:30",
+    "database": "veggie_tokri",
+    "globals_effective": {
+        "charges": {
+            "labour": {
+                "rate": 5,
+                "basis": "per_packet"
+            },
+            "cutting": {
+                "rate": 0,
+                "basis": "per_packet"
+            },
+            "washing": {
+                "rate": 0,
+                "basis": "per_packet"
+            },
+            "utilities": {
+                "rate": 0,
+                "basis": "per_packet"
+            },
+            "other": {
+                "rate": 0,
+                "basis": "per_packet"
+            }
+        },
+        "wastage_pct": 0,
+        "packaging_charge": 5,
+        "margin_pct": 25
+    },
+    "standard": {
+        "wastage_pct": 15,
+        "packaging_charge": 10,
+        "labour_rate": 5,
+        "labour_basis": "per_packet",
+        "cutting_rate": 2,
+        "cutting_basis": "per_kg_purchased",
+        "washing_rate": 0,
+        "washing_basis": "per_kg_purchased",
+        "utilities_rate": 0,
+        "utilities_basis": "per_kg_finished",
+        "other_rate": 3,
+        "other_basis": "per_packet",
+        "margin_pct": 10,
+        "prep_charge": 0,
+        "variant_other_charge": 0,
+        "variant_packaging_charge": null
+    },
+    "products": [
+        {
+            "product_id": 7,
+            "product_name": "Chopped Tomato",
+            "category_id": 1,
+            "category_name": "Fresh & Chopped",
+            "margin_expected_pct": 10,
+            "margin_resolved": {
+                "value": 25,
+                "source": "global"
+            },
+            "product_level_conflicts": [],
+            "variants": [],
+            "cost_before": [
+                {
+                    "variant_id": 13,
+                    "name": "100g",
+                    "total_cost": 12.941176470588236,
+                    "prep": 0,
+                    "other": 0,
+                    "packaging_source": "pack_default"
+                },
+                {
+                    "variant_id": 14,
+                    "name": "250g",
+                    "total_cost": 22.352941176470587,
+                    "prep": 0,
+                    "other": 0,
+                    "packaging_source": "pack_default"
+                },
+                {
+                    "variant_id": 15,
+                    "name": "500g",
+                    "total_cost": 36.705882352941174,
+                    "prep": 0,
+                    "other": 0,
+                    "packaging_source": "pack_default"
+                },
+                {
+                    "variant_id": 16,
+                    "name": "1kg",
+                    "total_cost": 64.41176470588235,
+                    "prep": 0,
+                    "other": 0,
+                    "packaging_source": "pack_default"
+                }
+            ]
+        },
+        {
+            "product_id": 1,
+            "product_name": "Cut Lauki (Bottle Gourd)",
+            "category_id": 1,
+            "category_name": "Fresh & Chopped",
+            "margin_expected_pct": 10,
+            "margin_resolved": {
+                "value": 25,
+                "source": "global"
+            },
+            "product_level_conflicts": [],
+            "variants": [],
+            "cost_before": [
+                {
+                    "variant_id": 1,
+                    "name": "250 g",
+                    "total_cost": 18.38157894736842,
+                    "prep": 0,
+                    "other": 0,
+                    "packaging_source": "pack_default"
+                },
+                {
+                    "variant_id": 2,
+                    "name": "500 g",
+                    "total_cost": 18.38157894736842,
+                    "prep": 0,
+                    "other": 0,
+                    "packaging_source": "global"
+                },
+                {
+                    "variant_id": 3,
+                    "name": "1 kg",
+                    "total_cost": 18.38157894736842,
+                    "prep": 0,
+                    "other": 0,
+                    "packaging_source": "global"
+                }
+            ]
+        }
+    ],
+    "summary": {
+        "configured_products": 2,
+        "products_with_conflicts": 0,
+        "variants_with_conflicts": 0,
+        "redundant_overrides": 0,
+        "intentional_overrides": 0,
+        "apply_eligible": 0
+    }
+}
