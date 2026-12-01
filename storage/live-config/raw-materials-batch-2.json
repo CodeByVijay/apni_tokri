@@ -1,0 +1,402 @@
+[
+    {
+        "name": "Ivy Gourd (Kundru)",
+        "unit": "kg",
+        "rate": 40,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Snake Gourd",
+        "unit": "kg",
+        "rate": 35,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Drumstick (Sahjan)",
+        "unit": "kg",
+        "rate": 55,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Raw Jackfruit (Kathal)",
+        "unit": "kg",
+        "rate": 45,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Colocasia (Arbi)",
+        "unit": "kg",
+        "rate": 40,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Elephant Foot Yam (Suran)",
+        "unit": "kg",
+        "rate": 35,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Purple Yam (Ratalu)",
+        "unit": "kg",
+        "rate": 38,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Lotus Stem (Kamal Kakdi)",
+        "unit": "kg",
+        "rate": 120,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Indian Gooseberry (Amla)",
+        "unit": "kg",
+        "rate": 55,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Green Chickpeas (Hara Chana)",
+        "unit": "kg",
+        "rate": 55,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Fresh Pigeon Peas (Hara Tuvar)",
+        "unit": "kg",
+        "rate": 65,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Fresh Water Chestnut (Singhara)",
+        "unit": "kg",
+        "rate": 180,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Fresh Bamboo Shoots",
+        "unit": "kg",
+        "rate": 95,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Kachri",
+        "unit": "kg",
+        "rate": 75,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Kohlrabi (Ganth Gobhi)",
+        "unit": "kg",
+        "rate": 35,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Green Papdi",
+        "unit": "kg",
+        "rate": 55,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Surti Papdi",
+        "unit": "kg",
+        "rate": 65,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Fresh Field Beans",
+        "unit": "kg",
+        "rate": 50,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Spinach (Palak)",
+        "unit": "kg",
+        "rate": 32,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Baby Spinach",
+        "unit": "kg",
+        "rate": 32,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Fenugreek Leaves (Methi)",
+        "unit": "kg",
+        "rate": 32,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Coriander Leaves (Dhaniya)",
+        "unit": "kg",
+        "rate": 120,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Mint Leaves (Pudina)",
+        "unit": "kg",
+        "rate": 120,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Curry Leaves (Kadi Patta)",
+        "unit": "kg",
+        "rate": 120,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Mustard Leaves (Sarson)",
+        "unit": "kg",
+        "rate": 32,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Bathua",
+        "unit": "kg",
+        "rate": 32,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Green Amaranth (Chaulai)",
+        "unit": "kg",
+        "rate": 32,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Red Amaranth",
+        "unit": "kg",
+        "rate": 32,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Dill Leaves (Suva Bhaji)",
+        "unit": "kg",
+        "rate": 32,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Sorrel Leaves (Ambadi)",
+        "unit": "kg",
+        "rate": 32,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Colocasia Leaves (Arbi Patta)",
+        "unit": "kg",
+        "rate": 32,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Drumstick Leaves",
+        "unit": "kg",
+        "rate": 32,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Radish Leaves",
+        "unit": "kg",
+        "rate": 32,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Beetroot Leaves",
+        "unit": "kg",
+        "rate": 32,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Celery",
+        "unit": "kg",
+        "rate": 95,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Basil",
+        "unit": "kg",
+        "rate": 120,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Thai Basil",
+        "unit": "kg",
+        "rate": 120,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Parsley",
+        "unit": "kg",
+        "rate": 120,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Rosemary",
+        "unit": "kg",
+        "rate": 120,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Thyme",
+        "unit": "kg",
+        "rate": 120,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Oregano Leaves",
+        "unit": "kg",
+        "rate": 120,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Lemongrass",
+        "unit": "kg",
+        "rate": 120,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Chives",
+        "unit": "kg",
+        "rate": 120,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Iceberg Lettuce",
+        "unit": "kg",
+        "rate": 95,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Romaine Lettuce",
+        "unit": "kg",
+        "rate": 95,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Green Leaf Lettuce",
+        "unit": "kg",
+        "rate": 95,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Red Leaf Lettuce",
+        "unit": "kg",
+        "rate": 95,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Kale",
+        "unit": "kg",
+        "rate": 95,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Bok Choy",
+        "unit": "kg",
+        "rate": 95,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Chinese Cabbage",
+        "unit": "kg",
+        "rate": 95,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    }
+]

@@ -1,0 +1,402 @@
+[
+    {
+        "name": "Samak Rice",
+        "unit": "kg",
+        "rate": 120,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Daliya",
+        "unit": "kg",
+        "rate": 48,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Oats",
+        "unit": "kg",
+        "rate": 75,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Quinoa",
+        "unit": "kg",
+        "rate": 280,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Vermicelli",
+        "unit": "kg",
+        "rate": 65,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Pasta",
+        "unit": "kg",
+        "rate": 85,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Macaroni",
+        "unit": "kg",
+        "rate": 80,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Noodles",
+        "unit": "kg",
+        "rate": 70,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Bread Crumbs",
+        "unit": "kg",
+        "rate": 90,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Flattened Rice",
+        "unit": "kg",
+        "rate": 52,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Puffed Rice (Murmura)",
+        "unit": "kg",
+        "rate": 55,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Papad",
+        "unit": "kg",
+        "rate": 180,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Boondi",
+        "unit": "kg",
+        "rate": 120,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Sev",
+        "unit": "kg",
+        "rate": 140,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Paneer",
+        "unit": "kg",
+        "rate": 320,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Tofu",
+        "unit": "kg",
+        "rate": 180,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Milk",
+        "unit": "litre",
+        "rate": 58,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Curd",
+        "unit": "kg",
+        "rate": 65,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Hung Curd",
+        "unit": "kg",
+        "rate": 120,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Buttermilk",
+        "unit": "litre",
+        "rate": 45,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Fresh Cream",
+        "unit": "litre",
+        "rate": 220,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Butter",
+        "unit": "kg",
+        "rate": 480,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Ghee",
+        "unit": "kg",
+        "rate": 520,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Cheese",
+        "unit": "kg",
+        "rate": 450,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Mozzarella Cheese",
+        "unit": "kg",
+        "rate": 480,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Processed Cheese",
+        "unit": "kg",
+        "rate": 420,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Khoya (Mawa)",
+        "unit": "kg",
+        "rate": 380,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Cumin Seeds (Jeera)",
+        "unit": "kg",
+        "rate": 220,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Mustard Seeds (Rai)",
+        "unit": "kg",
+        "rate": 95,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Black Mustard Seeds",
+        "unit": "kg",
+        "rate": 100,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Coriander Seeds",
+        "unit": "kg",
+        "rate": 75,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Fennel Seeds (Saunf)",
+        "unit": "kg",
+        "rate": 180,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Ajwain",
+        "unit": "kg",
+        "rate": 160,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Fenugreek Seeds",
+        "unit": "kg",
+        "rate": 85,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Nigella Seeds (Kalonji)",
+        "unit": "kg",
+        "rate": 220,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Black Pepper",
+        "unit": "kg",
+        "rate": 550,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "White Pepper",
+        "unit": "kg",
+        "rate": 650,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Cinnamon",
+        "unit": "kg",
+        "rate": 280,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Cloves",
+        "unit": "kg",
+        "rate": 850,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Green Cardamom",
+        "unit": "kg",
+        "rate": 1200,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Black Cardamom",
+        "unit": "kg",
+        "rate": 650,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Bay Leaf",
+        "unit": "kg",
+        "rate": 180,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Star Anise",
+        "unit": "kg",
+        "rate": 450,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Mace",
+        "unit": "kg",
+        "rate": 950,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Nutmeg",
+        "unit": "kg",
+        "rate": 850,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Dry Red Chilli",
+        "unit": "kg",
+        "rate": 180,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Kashmiri Dry Chilli",
+        "unit": "kg",
+        "rate": 220,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Sesame Seeds",
+        "unit": "kg",
+        "rate": 140,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Black Sesame Seeds",
+        "unit": "kg",
+        "rate": 180,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Poppy Seeds",
+        "unit": "kg",
+        "rate": 950,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    }
+]

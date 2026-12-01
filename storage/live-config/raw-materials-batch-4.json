@@ -1,0 +1,402 @@
+[
+    {
+        "name": "Indian Jujube (Ber)",
+        "unit": "kg",
+        "rate": 55,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Star Fruit",
+        "unit": "kg",
+        "rate": 95,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Passion Fruit",
+        "unit": "kg",
+        "rate": 180,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Wood Apple (Bael)",
+        "unit": "kg",
+        "rate": 45,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Fresh Dates",
+        "unit": "kg",
+        "rate": 180,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Jackfruit",
+        "unit": "kg",
+        "rate": 45,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Kabuli Chana",
+        "unit": "kg",
+        "rate": 95,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Kala Chana",
+        "unit": "kg",
+        "rate": 70,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Green Moong",
+        "unit": "kg",
+        "rate": 85,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Whole Black Urad",
+        "unit": "kg",
+        "rate": 110,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Moth Beans",
+        "unit": "kg",
+        "rate": 75,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Rajma",
+        "unit": "kg",
+        "rate": 110,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "White Rajma",
+        "unit": "kg",
+        "rate": 120,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Red Rajma",
+        "unit": "kg",
+        "rate": 115,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Lobia",
+        "unit": "kg",
+        "rate": 75,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Dried Green Peas",
+        "unit": "kg",
+        "rate": 65,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Dried White Peas",
+        "unit": "kg",
+        "rate": 60,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Toor Dal",
+        "unit": "kg",
+        "rate": 115,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Chana Dal",
+        "unit": "kg",
+        "rate": 90,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Moong Dal",
+        "unit": "kg",
+        "rate": 105,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Masoor Dal",
+        "unit": "kg",
+        "rate": 95,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Urad Dal",
+        "unit": "kg",
+        "rate": 110,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Mixed Dal",
+        "unit": "kg",
+        "rate": 100,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Soybean",
+        "unit": "kg",
+        "rate": 55,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Moong Sprouts",
+        "unit": "kg",
+        "rate": 45,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Chana Sprouts",
+        "unit": "kg",
+        "rate": 40,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Moth Sprouts",
+        "unit": "kg",
+        "rate": 42,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Mixed Sprouts",
+        "unit": "kg",
+        "rate": 45,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Soya Chunks",
+        "unit": "kg",
+        "rate": 120,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Soya Granules",
+        "unit": "kg",
+        "rate": 110,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Regular Rice",
+        "unit": "kg",
+        "rate": 45,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Basmati Rice",
+        "unit": "kg",
+        "rate": 95,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Brown Rice",
+        "unit": "kg",
+        "rate": 75,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Poha",
+        "unit": "kg",
+        "rate": 55,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Thick Poha",
+        "unit": "kg",
+        "rate": 58,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Thin Poha",
+        "unit": "kg",
+        "rate": 52,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Semolina (Suji)",
+        "unit": "kg",
+        "rate": 42,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Wheat Flour (Atta)",
+        "unit": "kg",
+        "rate": 38,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Refined Flour (Maida)",
+        "unit": "kg",
+        "rate": 42,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Gram Flour (Besan)",
+        "unit": "kg",
+        "rate": 65,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Rice Flour",
+        "unit": "kg",
+        "rate": 55,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Corn Flour",
+        "unit": "kg",
+        "rate": 48,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Maize Flour",
+        "unit": "kg",
+        "rate": 45,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Jowar Flour",
+        "unit": "kg",
+        "rate": 50,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Bajra Flour",
+        "unit": "kg",
+        "rate": 48,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Ragi Flour",
+        "unit": "kg",
+        "rate": 55,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Buckwheat Flour (Kuttu)",
+        "unit": "kg",
+        "rate": 120,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Singhara Flour",
+        "unit": "kg",
+        "rate": 180,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Rajgira Flour",
+        "unit": "kg",
+        "rate": 140,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Sabudana",
+        "unit": "kg",
+        "rate": 65,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    }
+]

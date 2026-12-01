@@ -1,0 +1,402 @@
+[
+    {
+        "name": "Baby Potato",
+        "unit": "kg",
+        "rate": 11,
+        "confidence": "indicative",
+        "source": "AGMARK median potato scaled",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "White Onion",
+        "unit": "kg",
+        "rate": 35,
+        "confidence": "verified",
+        "source": "Sanwer F&V modal onion ₹3500\/qtl",
+        "source_date": "2026-11-30"
+    },
+    {
+        "name": "Small Onion",
+        "unit": "kg",
+        "rate": 38,
+        "confidence": "indicative",
+        "source": "Sanwer onion modal + variety uplift",
+        "source_date": "2026-11-30"
+    },
+    {
+        "name": "Cherry Tomato",
+        "unit": "kg",
+        "rate": 22,
+        "confidence": "indicative",
+        "source": "Tomato modal Indore + premium",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Green Chilli (Hari Mirch)",
+        "unit": "kg",
+        "rate": 45,
+        "confidence": "indicative",
+        "source": "Regional wholesale Dec 2026",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Fresh Red Chilli",
+        "unit": "kg",
+        "rate": 55,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Ginger (Adrak)",
+        "unit": "kg",
+        "rate": 140,
+        "confidence": "indicative",
+        "source": "MP wholesale spice Dec 2026",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Garlic (Lahsun)",
+        "unit": "kg",
+        "rate": 40,
+        "confidence": "verified",
+        "source": "ZS Commerce Indore APMC aggregate",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Green Garlic",
+        "unit": "kg",
+        "rate": 120,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Fresh Turmeric",
+        "unit": "kg",
+        "rate": 90,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Brinjal (Baingan)",
+        "unit": "kg",
+        "rate": 35,
+        "confidence": "verified",
+        "source": "Sanwer F&V mandi listing Dec 2026",
+        "source_date": "2026-11-30"
+    },
+    {
+        "name": "Small Brinjal",
+        "unit": "kg",
+        "rate": 35,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Long Brinjal",
+        "unit": "kg",
+        "rate": 32,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Cauliflower (Phool Gobhi)",
+        "unit": "kg",
+        "rate": 38,
+        "confidence": "indicative",
+        "source": "Indore F&V Dec 2026",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Cabbage (Patta Gobhi)",
+        "unit": "kg",
+        "rate": 22,
+        "confidence": "indicative",
+        "source": "Indore F&V Dec 2026",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Red Cabbage",
+        "unit": "kg",
+        "rate": 65,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Red Carrot",
+        "unit": "kg",
+        "rate": 35,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Orange Carrot",
+        "unit": "kg",
+        "rate": 32,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Green Peas (Matar)",
+        "unit": "kg",
+        "rate": 62,
+        "confidence": "indicative",
+        "source": "Seasonal MP Dec 2026",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "French Beans",
+        "unit": "kg",
+        "rate": 45,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Cluster Beans (Gawar Phali)",
+        "unit": "kg",
+        "rate": 40,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Broad Beans (Sem Phali)",
+        "unit": "kg",
+        "rate": 42,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Long Beans (Barbati)",
+        "unit": "kg",
+        "rate": 38,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Flat Beans",
+        "unit": "kg",
+        "rate": 40,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Green Capsicum",
+        "unit": "kg",
+        "rate": 55,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Red Capsicum",
+        "unit": "kg",
+        "rate": 75,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Yellow Capsicum",
+        "unit": "kg",
+        "rate": 80,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Cucumber (Kheera)",
+        "unit": "kg",
+        "rate": 28,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Indian Cucumber (Kakdi)",
+        "unit": "kg",
+        "rate": 25,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "White Radish (Mooli)",
+        "unit": "kg",
+        "rate": 22,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Red Radish",
+        "unit": "kg",
+        "rate": 28,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Beetroot (Chukandar)",
+        "unit": "kg",
+        "rate": 30,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Turnip (Shalgam)",
+        "unit": "kg",
+        "rate": 28,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Sweet Potato (Shakarkand)",
+        "unit": "kg",
+        "rate": 35,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Sweet Corn",
+        "unit": "kg",
+        "rate": 35,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Baby Corn",
+        "unit": "kg",
+        "rate": 55,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Spring Onion",
+        "unit": "kg",
+        "rate": 45,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Raw Banana",
+        "unit": "kg",
+        "rate": 28,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Raw Papaya",
+        "unit": "kg",
+        "rate": 22,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Raw Mango",
+        "unit": "kg",
+        "rate": 55,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Lemon",
+        "unit": "kg",
+        "rate": 45,
+        "confidence": "indicative",
+        "source": "Indore fruit Dec 2026",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Lime",
+        "unit": "kg",
+        "rate": 50,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Bottle Gourd (Lauki)",
+        "unit": "kg",
+        "rate": 22,
+        "confidence": "verified",
+        "source": "Sanwer F&V mandi",
+        "source_date": "2026-11-30"
+    },
+    {
+        "name": "Bitter Gourd (Karela)",
+        "unit": "kg",
+        "rate": 40,
+        "confidence": "indicative",
+        "source": "Sanwer regional modal Dec 2026",
+        "source_date": "2026-11-30"
+    },
+    {
+        "name": "Ridge Gourd (Turai)",
+        "unit": "kg",
+        "rate": 30,
+        "confidence": "indicative",
+        "source": "Gourd basket MP Dec 2026",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Sponge Gourd (Gilki)",
+        "unit": "kg",
+        "rate": 40,
+        "confidence": "verified",
+        "source": "Sanwer modal ₹4000\/qtl",
+        "source_date": "2026-11-30"
+    },
+    {
+        "name": "Round Gourd (Tinda)",
+        "unit": "kg",
+        "rate": 32,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Pumpkin (Kaddu)",
+        "unit": "kg",
+        "rate": 20,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Ash Gourd (Petha)",
+        "unit": "kg",
+        "rate": 18,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    },
+    {
+        "name": "Pointed Gourd (Parwal)",
+        "unit": "kg",
+        "rate": 45,
+        "confidence": "indicative_dec2026",
+        "source": "Wholesale benchmark Dec 2026 — review in Purchase Rates",
+        "source_date": "2026-12-01"
+    }
+]

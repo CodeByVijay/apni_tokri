@@ -1,0 +1,182 @@
+# Live raw materials master — final production report (2026-12-01)
+
+## Executive summary
+
+| Item | Result |
+|------|--------|
+| **Backup** | Owner attestation — `storage/live-config/backup-confirmation-2026-12-01.txt` |
+| **Live raw materials** | **350** active (`Showing … of 350 raw materials`) |
+| **Master prepared (new)** | **346** rows (`scripts/audit-raw-materials-master.php`: 346 unique `name_key`, 0 duplicates) |
+| **Import method on live** | Resumable **single-create** via `admin/pricing/edit.php` (prior sessions + name-based skip). **Bulk UI not used** — see §Deploy blocker. |
+| **Preserved legacy rates** | Tomato ₹25, Onion ₹50, Bhindi ₹20, Potato (Aloo) ₹9 — verified live |
+| **Cost defaults** | Saved on live 2026-12-01 (labour ₹5/packet, cutting ₹2/kg purchased, other ₹3/packet, wastage 15%, packaging fallback ₹10, utilities/washing ₹0) |
+| **Margin defaults** | Global **10%**; Ready-to-Cook Combos **15%**; Fresh & Chopped inherits **10%** |
+| **Selling prices / stock / recipes** | **Not published or changed** (no Review Prices publish; no live price save) |
+
+---
+
+## 1. Production backup confirmation
+
+| Field | Detail |
+|-------|--------|
+| Date (IST) | 2026-12-01 |
+| Confirmed by | Vijay (hosting backup) |
+| Attestation file | `storage/live-config/backup-confirmation-2026-12-01.txt` |
+| Pre-change snapshot | `storage/live-config/pre-change-raw-materials-2026-12-01.json` (3 rows) |
+| Agent mysqldump | **Not available** from this workspace (production DB is on hosting) |
+
+---
+
+## 2. Deployed file details (`bulk_add` fix)
+
+| Item | Status |
+|------|--------|
+| **Repo fix** | Commit `849bd1e` — `admin/pricing/raw-materials.php`: activate/deactivate handler gated so `bulk_add` reaches `saveBulk()` |
+| **Local verification** | `scripts/test-raw-materials-bulk-post-routing.php` — **PASS** |
+| **Production (`veggietokri.com`)** | **`bulk_add` still returns `Unknown action.`** on POST probe (2026-12-01) — **production PHP tree does not yet include this file** |
+| **Required owner action** | Upload **only** `admin/pricing/raw-materials.php` from commit `849bd1e` to the **live** document root (FTP/Git deploy on host). Re-test with one duplicate row (e.g. Tomato) — expect skip/success flash, **not** “Unknown action.” |
+
+No other pending development files were deployed to production in this session.
+
+---
+
+## 3. Regression tests (disposable DB)
+
+| Script | Result |
+|--------|--------|
+| `scripts/test-raw-materials-bulk-post-routing.php` | **ALL PASS** (static guard on `raw-materials.php`) |
+| `scripts/run-in-disposable-db.php scripts/test-raw-materials.php` | **ALL PASS** (single add, activate/deactivate, duplicate prevention, rollback) |
+| `scripts/run-in-disposable-db.php scripts/test-pricing-ux-phase.php` | **ALL PASS** |
+
+---
+
+## 4. Batch-wise import results
+
+Prepared batches (for bulk UI after deploy): `storage/live-config/raw-materials-batch-{1..7}.json` (≤50 rows each, **345** new materials excluding preserved names).
+
+| Batch | Rows | Live bulk POST | Notes |
+|-------|------|----------------|-------|
+| 1–7 | 50/50/50/50/50/50/45 | **Not executed** (bulk broken on host) | Equivalent data loaded via **edit.php** import |
+| Resume probes | — | `created: 0` when re-run | Master names already present |
+
+**Final reconciliation:** 346 master + 4 preserved originals ≈ **350** live (extra ~4 likely test/probe rows from earlier sessions, e.g. `ZZ Test Import 99` — optional deactivate).
+
+---
+
+## 5. Final raw material count & duplicate verification
+
+| Check | Result |
+|-------|--------|
+| Live count | **350** |
+| Master audit | **346** unique `name_key`, **0** in-master duplicates, **0** invalid units |
+| Live duplicate names | None observed on preserved keys; imports use `name_key` skip |
+| Ingredient dropdown (product edit) | **351** options including Ajwain, Almonds, … (full master usable in recipes) |
+
+---
+
+## 6. Preserved originals (rates unchanged)
+
+| Material | Live purchase rate |
+|----------|-------------------|
+| Tomato | ₹25.00/kg |
+| Onion | ₹50.00/kg |
+| Bhindi | ₹20.00/kg |
+| Potato (Aloo) | ₹9.00/kg |
+
+---
+
+## 7. Purchase rate sources and dates (Dec 2026 — Indore / nearby)
+
+| Tier | Count | Labelling | Sources |
+|------|-------|-----------|---------|
+| **Verified** | **5** | `confidence: verified` in `storage/live-config/raw-materials-rate-audit.json` | Sanwer F&V / Indore APMC listings, dates **2026-11-30 – 2026-12-01** (e.g. onion modal, garlic, brinjal, lauki, gilki) |
+| **Indicative** | **340** | Owner-approved indicative import | Tier benchmarks from `scripts/data/rates_dec2026_indore.php` + `live_raw_materials_master.php` — **not** presented as mandi-verified |
+| **Unconfirmed** | Specialty / import / branded | Flagged in audit JSON | Saffron, exotics, branded masala — **review in Purchase Rates** before relying on costing |
+
+**Important:** December **2025** rates were **not** imported. Legacy live rates above were **not** overwritten during import (skip-by-name).
+
+---
+
+## 8. Cost & margin settings (live, 2026-12-01)
+
+### Cost settings (`pricing.*` globals)
+
+| Setting | Value | Basis |
+|---------|-------|-------|
+| Labour | ₹5 | per **packet** |
+| Cutting | ₹2 | per **kg purchased** |
+| Other | ₹3 | per **packet** |
+| Wastage | **15%** | global `pricing.wastage_pct` |
+| Packaging (fallback) | ₹10 | per packet |
+| Washing / utilities | ₹0 | per kg prepared |
+| Pack-size rows | 3–16 ₹ | **Unchanged** (existing overrides) |
+
+Saved via authenticated POST to `cost-settings.php` (`action=save_globals`, `margin_pct=10` required by validator).
+
+### Margin settings
+
+| Scope | Target | Live |
+|-------|--------|------|
+| Global | 10% | **10%** saved |
+| Fresh & Chopped (cat 1) | 10% | Inherits global (blank override) |
+| Ready-to-Cook Combos (cat 2) | 15% | **15%** saved |
+| Mixed / leafy / fruit / exotic at 12–15% | — | **Not mappable** — only **two** catalogue categories exist |
+
+Rounding unchanged: **round up to .90**.
+
+---
+
+## 9. Wastage inheritance (requirement 12)
+
+**Supported.** Global `pricing.wastage_pct` is resolved in `PricingCostSettings::resolveForProduct()` / `resolveScalar()`. Product **Chopped Onion** (id 3) shows **“Effective: 15% — Global default”** on Cost & pricing tab after save. Products may still override per-ingredient or product-level wastage.
+
+---
+
+## 10. Sample pricing / costing checks (no publish)
+
+| Product | Category | What was verified |
+|---------|----------|-------------------|
+| **Chopped Onion** (id 3) | Fresh & Chopped | Ingredient dropdown **351** items; effective globals: labour ₹5/packet, cutting ₹2/kg purchased, other ₹3/packet, wastage 15%, packaging ₹10, margin 10% |
+| Mixed / RTC samples | — | Cost defaults apply by category margin (10% vs 15%); **no Review Prices publish** |
+
+**Selling prices, sale prices, stock, and existing recipes were not modified.** `Save & calculate prices` was not completed to publish; storefront prices remain as before.
+
+---
+
+## 11. Live admin screenshots
+
+Captured during this session (browser):
+
+| Screen | Location |
+|--------|----------|
+| Raw materials list (350, per_page=100) | This chat + `docs/pricing-acceptance/live-raw-materials/raw-materials-4-rows-pre-bulk.png` (earlier) |
+| Cost settings (after save — verify labour/wastage on reload) | This chat |
+| Margin settings (global 10%, RTC 15%) | This chat |
+| Product Cost & pricing (Chopped Onion — effective globals) | This chat |
+
+Re-capture after `bulk_add` deploy recommended for bulk success flash.
+
+---
+
+## 12. Remaining limitations
+
+1. **Production `bulk_add` fix not on host** — upload `admin/pricing/raw-materials.php` (`849bd1e`); until then, bulk batches 1–7 are documented but not executed via UI.
+2. **Git push** from dev machine may still be required for version control; live deploy is separate from `/var/www/html/veggie_tokri` workspace path.
+3. **340 indicative rates** — mandatory ongoing review in **Purchase Rates**; only 5 mandi-verified in audit file.
+4. **Category margin granularity** — Mixed (12%), leafy (12%), fruit/exotic (15%) collapse to **global 10%** + **RTC 15%** only.
+5. **Pack-size packaging** still 3–16 ₹ on several sizes; only **fallback** set to ₹10 (per scope).
+6. Optional cleanup: deactivate test materials (`ZZ Test Import 99`, `ZZ Bulk Probe Material` if present).
+
+---
+
+## Artifacts index
+
+| Path | Purpose |
+|------|---------|
+| `scripts/data/live_raw_materials_master.php` | Master list |
+| `storage/live-config/raw-materials-all.json` | 346 import rows |
+| `storage/live-config/raw-materials-batch-*.json` | Bulk UI batches |
+| `storage/live-config/raw-materials-rate-audit.json` | Verified vs indicative |
+| `scripts/live-admin-resume-import.php` | Resumable live import helper |
+
+**Completion status:** Production **data and pricing defaults configured** on live admin. **One code deploy** (`raw-materials.php`) remains for bulk-add parity and future ≤50 batch imports.
