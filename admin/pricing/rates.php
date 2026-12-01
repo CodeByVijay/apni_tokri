@@ -227,11 +227,13 @@ if (!$useDb) {
 }
 ?>
 <?php if ($hasLastUpdated && $lastUpdatedNames !== []): ?>
-<div class="at-admin-card mb-4" style="border-color:var(--at-primary,#1c6b3c)">
+<div class="at-admin-card at-pricing-highlight-card mb-4">
     <div class="at-admin-card__body">
-        <div style="font-weight:700">Next step: calculate affected products</div>
-        <p class="text-sm mt-1 mb-2"><?= count($lastUpdatedNames) ?> rate<?= count($lastUpdatedNames) === 1 ? ' was' : 's were' ?> updated (<?= Security::escape(implode(', ', $lastUpdatedNames)) ?>) — <strong>selling prices have not changed yet</strong>. Calculate to see the products that need a price review.</p>
-        <form method="post" onsubmit="return confirm('Calculate affected products for all rates saved since the last calculation? You will review and approve prices in Review Prices — nothing publishes automatically.');">
+        <div>
+        <div class="at-pricing-link-card__title">Next step: calculate affected products</div>
+        <p class="text-sm mt-1 mb-0"><?= count($lastUpdatedNames) ?> rate<?= count($lastUpdatedNames) === 1 ? ' was' : 's were' ?> updated (<?= Security::escape(implode(', ', $lastUpdatedNames)) ?>) — <strong>selling prices have not changed yet</strong>. Calculate to see the products that need a price review.</p>
+        </div>
+        <form method="post" class="flex-shrink-0" onsubmit="return confirm('Calculate affected products for all rates saved since the last calculation? You will review and approve prices in Review Prices — nothing publishes automatically.');">
             <?= Csrf::field() ?>
             <button type="submit" name="action" value="calculate" class="at-btn at-btn--primary at-focusable">Calculate affected products</button>
         </form>

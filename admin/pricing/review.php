@@ -347,7 +347,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
     <div class="at-admin-card__body space-y-3">
         <p class="text-xs at-muted mb-2">Accept — use the suggested price · Reject — keep the current price · Custom price — enter your own price. <strong>Accepting never changes the website</strong> — only Save Prices publishes approved prices.</p>
 <div class="at-admin-table-wrap">
-            <table class="at-admin-table at-admin-table--cards">
+            <table class="at-admin-table at-admin-table--cards at-pricing-review-table">
                 <thead><tr>
                     <th scope="col"><span class="sr-only">Select</span></th>
                     <th scope="col">Product / Variant</th>
@@ -356,7 +356,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
                     <th scope="col" class="text-right">Suggested price</th>
                     <th scope="col" class="text-right">Target margin</th>
                     <th scope="col" class="text-right">Difference</th>
-                    <th scope="col">Action</th>
+                    <th scope="col" class="is-actions">Actions</th>
                 </tr></thead>
                 <tbody>
                 <?php foreach ($list['rows'] as $row):
@@ -460,13 +460,13 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
                             <?php endif; ?>
                         </td>
                         <td data-label="Total cost" class="text-right"><?= $fmtMoney($row['total_cost']) ?></td>
-                        <td data-label="Suggested price" class="text-right">
+                        <td data-label="Suggested price" class="text-right is-num at-pricing-suggested">
                             <?php if ($status === 'custom' && $row['custom_price'] !== null): ?>
                                 <?= $fmtMoney($row['custom_price']) ?>
-                                <div class="text-xs at-muted">custom · suggested <?= $fmtMoney($row['suggested_price']) ?></div>
+                                <div class="text-xs at-muted font-normal">custom · suggested <?= $fmtMoney($row['suggested_price']) ?></div>
                             <?php elseif ($isApplied && $row['applied_price'] !== null): ?>
                                 <?= $fmtMoney($row['applied_price']) ?>
-                                <div class="text-xs at-muted">applied</div>
+                                <div class="text-xs at-muted font-normal">applied</div>
                             <?php else: ?>
                                 <?= $fmtMoney($row['suggested_price']) ?>
                             <?php endif; ?>
@@ -475,15 +475,15 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
                         <td data-label="Difference" class="text-right">
                             <?php if ($diff !== null): ?>
                                 <?php if (abs($diff) <= 0.004): ?>
-                                    <span class="at-muted">unchanged</span>
+                                    <span class="at-pricing-diff--flat">No change</span>
+                                <?php elseif ($diff > 0): ?>
+                                    <span class="at-pricing-diff--up">₹<?= number_format(abs($diff), 2) ?></span>
                                 <?php else: ?>
-                                    <span style="color:<?= $diff > 0 ? 'var(--at-danger)' : 'var(--at-success,#15803d)' ?>">
-                                        <?= $diff > 0 ? '+' : '−' ?>₹<?= number_format(abs($diff), 2) ?>
-                                    </span>
+                                    <span class="at-pricing-diff--down">₹<?= number_format(abs($diff), 2) ?></span>
                                 <?php endif; ?>
                             <?php else: ?>—<?php endif; ?>
                         </td>
-                        <td data-label="Action">
+                        <td data-label="Actions" class="is-actions">
                             <?php if ($isApplied): ?>
                                 <span class="text-xs at-muted">Published <?= Security::escape((string) ($row['applied_at'] ?? '')) ?></span>
                             <?php elseif ($status === 'needs_recalculation'): ?>
@@ -491,13 +491,13 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
                             <?php elseif ($isConfig): ?>
                                 <a class="at-btn at-btn--sm at-btn--secondary at-focusable" href="<?= Security::escape(url_base()) ?>/admin/products/edit.php?id=<?= (int) $row['product_id'] ?>#pricing">Fix configuration</a>
                             <?php elseif ($reviewable): ?>
-                                <div class="flex flex-wrap gap-1 items-center">
+                                <div class="at-pricing-row-actions">
                                     <?php if ($status !== 'accepted'): ?>
                                         <button type="submit" class="at-btn at-btn--sm at-btn--primary at-focusable" form="<?= Security::escape($rowFormId) ?>"
                                                 name="review_action" value="decide_accept">Accept</button>
                                     <?php endif; ?>
                                     <?php if ($status !== 'rejected'): ?>
-                                        <button type="submit" class="at-btn at-btn--sm at-btn--ghost at-focusable" form="<?= Security::escape($rowFormId) ?>"
+                                        <button type="submit" class="at-btn at-btn--sm at-btn--secondary at-focusable" form="<?= Security::escape($rowFormId) ?>"
                                                 name="review_action" value="decide_reject">Reject</button>
                                     <?php endif; ?>
                                     <?php if ($status !== 'pending'): ?>
@@ -505,8 +505,8 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
                                                 name="review_action" value="decide_undo">Undo</button>
                                     <?php endif; ?>
                                 </div>
-                                <details class="mt-1" data-at-custom-box>
-                                    <summary class="text-xs underline cursor-pointer">Custom price</summary>
+                                <details class="mt-2 at-pricing-custom" data-at-custom-box>
+                                    <summary><span class="at-pricing-custom__toggle">Custom price</span></summary>
                                     <div class="mt-1 space-y-2">
                                         <div class="flex flex-wrap items-end gap-2">
                                             <div>
@@ -555,13 +555,13 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
                     </tr>
                 <?php endforeach; ?>
                 <?php if ($list['rows'] === []): ?>
-                    <tr><td colspan="8" class="text-center at-muted">No suggestions yet — use Calculate prices above.</td></tr>
+                    <tr><td colspan="8"><p class="at-pricing-empty m-0">No suggestions yet — use Calculate prices above.</p></td></tr>
                 <?php endif; ?>
                 </tbody>
             </table>
         </div>
 
-        <form method="post" id="at-review-bulk-form" class="border-t pt-3 mt-3 space-y-3" style="border-color:#e3e8e2">
+        <form method="post" id="at-review-bulk-form" class="at-pricing-review-bulk space-y-3">
             <?= Csrf::field() ?>
             <?php foreach ($queryBase as $qk => $qv): ?>
                 <input type="hidden" name="<?= Security::escape((string) $qk) ?>" value="<?= Security::escape((string) $qv) ?>">

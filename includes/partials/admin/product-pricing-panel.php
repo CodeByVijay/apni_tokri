@@ -79,25 +79,31 @@ foreach ($pricingSavedVariants as $pvid => $pvname) {
         }
     }
 }
+$pricingDisplayNum = static function ($v): string {
+    if ($v === null || $v === '') {
+        return '';
+    }
+    if (!is_numeric($v)) {
+        return (string) $v;
+    }
+
+    return rtrim(rtrim(number_format((float) $v, 3, '.', ''), '0'), '.');
+};
 ?>
 <input type="hidden" name="pricing_present" value="1">
 <input type="hidden" name="pricing_save_mode" value="" data-at-pricing-save-mode form="at-product-edit-form">
-<div class="space-y-4" data-at-product-pricing-panel>
-<?php if ($pricingProductId > 0): ?>
-    <div class="flex flex-wrap items-center gap-2">
-        <button type="submit" name="action" value="save_pricing_calc" class="at-btn at-btn--primary at-focusable" data-at-submit-once data-at-save-pricing-calc form="at-product-edit-form">
-            Save &amp; calculate prices
-        </button>
-        <span class="text-xs at-muted">Saves costing only (not product name or stock). Labour, packaging and margin use your shop defaults unless you open advanced settings.</span>
+<div class="at-pricing-panel" data-at-product-pricing-panel>
+<div class="at-admin-card at-pricing-section">
+    <div class="at-admin-card__head">
+        <h2>Cost configuration</h2>
+        <p class="at-muted">Set up ingredients and pack weights. Defaults apply for labour, packaging and margin unless you open advanced settings.</p>
     </div>
-<?php endif; ?>
-<div class="at-admin-card">
     <div class="at-admin-card__body space-y-3">
         <div>
 <?php if ($simpleState['eligible']): ?>
-            <div class="mb-3 p-3" style="border:1px solid #bbf7d0;background:#f0fdf4;border-radius:8px" data-at-pricing-simple-panel>
-                <div class="font-bold text-sm mb-1">Simple setup — one vegetable (fresh-cut)</div>
-                <p class="text-xs at-muted mb-2">Pick the vegetable and wastage. Pack size names (100g, 250g, 1kg) fill quantities automatically — check them below. Packaging and prep charges use defaults.</p>
+            <div class="at-pricing-simple mb-3" data-at-pricing-simple-panel>
+                <p class="at-pricing-simple__title m-0">Simple setup — one vegetable (fresh-cut)</p>
+                <p class="text-xs at-muted mb-2 mt-1">Pick the vegetable and wastage. Pack names (100g, 250g, 1kg) fill quantities below.</p>
                 <label class="flex items-center gap-2 mb-2 text-sm font-semibold">
                     <input type="checkbox" name="simple_mode" value="1" <?= $simpleActive ? 'checked' : '' ?> class="at-focusable" data-at-simple-mode-toggle>
                     Use simple setup
@@ -111,7 +117,7 @@ foreach ($pricingSavedVariants as $pvid => $pvname) {
                                 <option value="<?= (int) $sm['id'] ?>" data-purchase-rate="<?= Security::escape(number_format((float) $sm['purchase_rate'], 2, '.', '')) ?>" data-purchase-unit="<?= Security::escape((string) $sm['purchase_unit']) ?>"<?= $selectedSimpleMaterial === (int) $sm['id'] ? ' selected' : '' ?>><?= Security::escape((string) $sm['name']) ?></option>
                             <?php endforeach; ?>
                         </select>
-                        <p class="text-sm font-semibold mt-1 m-0" data-at-simple-material-rate aria-live="polite">
+                        <p class="at-pricing-simple__rate" data-at-simple-material-rate aria-live="polite">
                             <?php if ($selectedMaterialRow !== null): ?>
                                 Today&rsquo;s rate: ₹<?= Security::escape(number_format((float) $selectedMaterialRow['purchase_rate'], 2)) ?>/<?= Security::escape((string) $selectedMaterialRow['purchase_unit']) ?>
                             <?php else: ?>
@@ -130,7 +136,7 @@ foreach ($pricingSavedVariants as $pvid => $pvname) {
                     Show advanced ingredient &amp; charge overrides
                 </label>
                 <?php if ($simpleRealRows !== [] && $simpleActive): ?>
-                    <p class="text-xs mt-2" style="color:#b45309">Simple setup will rebuild ingredient rows from pack sizes below. Existing multi-ingredient recipes are not changed unless you turn off simple setup first.</p>
+                    <p class="at-pricing-simple__notice">Simple setup rebuilds ingredient rows from pack sizes. Multi-ingredient recipes stay unchanged unless you turn off simple setup first.</p>
                 <?php endif; ?>
             </div>
 <?php endif; ?>
@@ -271,19 +277,19 @@ foreach ($pricingSavedVariants as $pvid => $pvname) {
     </div>
 </div>
 
-<div class="at-admin-card">
+<div class="at-admin-card at-pricing-section">
+    <div class="at-admin-card__head">
+        <h2><?= ($simpleState['eligible'] && $simpleActive) ? 'Pack sizes for costing' : 'Variant cost configuration' ?></h2>
+        <p class="at-muted"><?= ($simpleState['eligible'] && $simpleActive)
+            ? 'Confirm each pack&rsquo;s weight. Packaging and prep use shop defaults unless you set overrides in advanced settings.'
+            : 'Finished pack details for cost calculation. These do not change variant prices or stock.' ?></p>
+    </div>
     <div class="at-admin-card__body space-y-3">
-        <div>
-            <h3 class="font-bold text-sm"><?= ($simpleState['eligible'] && $simpleActive) ? 'Pack sizes for costing' : 'Variant cost configuration' ?></h3>
-            <p class="text-xs at-muted mt-1"><?= ($simpleState['eligible'] && $simpleActive)
-                ? 'Confirm each pack&rsquo;s weight. Packaging and prep use your shop defaults unless you entered overrides above.'
-                : 'Finished pack details used for cost calculation. These do not change variant prices or stock.' ?></p>
-        </div>
         <?php if ($pricingSavedVariants === []): ?>
-            <p class="text-sm at-muted">Save the product first to configure cost details for its variants.</p>
+            <p class="at-pricing-empty">Save the product first to configure cost details for its variants.</p>
         <?php else: ?>
         <div class="at-admin-table-wrap">
-            <table class="at-admin-table at-admin-table--cards">
+            <table class="at-admin-table at-admin-table--cards at-pricing-table--pack">
                 <thead><tr>
                     <th scope="col">Variant</th>
                     <th scope="col">Pack quantity</th>
@@ -299,10 +305,10 @@ foreach ($pricingSavedVariants as $pvid => $pvname) {
                     $resolvedPack = PricingCostSettings::resolvePackagingCharge($pvid); ?>
                     <tr>
                         <td data-label="Variant" class="font-semibold"><?= Security::escape($pvname) ?></td>
-                        <td data-label="Pack quantity">
+                        <td data-label="Pack quantity" class="is-num">
                             <input name="vcost[<?= $pvid ?>][qty]" type="number" step="0.001" min="0" inputmode="decimal"
-                                   class="at-input at-focusable" style="min-width:6rem"
-                                   value="<?= Security::escape((string) ($vc['qty'] ?? '')) ?>" placeholder="e.g. 250">
+                                   class="at-input at-focusable"
+                                   value="<?= Security::escape($pricingDisplayNum($vc['qty'] ?? '')) ?>" placeholder="e.g. 250">
                         </td>
                         <td data-label="Unit">
                             <select name="vcost[<?= $pvid ?>][qty_unit]" class="at-select at-focusable">
@@ -346,6 +352,15 @@ foreach ($pricingSavedVariants as $pvid => $pvname) {
         <?php endif; endforeach; ?>
     </div>
 </div>
+
+<?php if ($pricingProductId > 0): ?>
+<div class="at-pricing-save-bar">
+    <p class="at-pricing-save-bar__hint">Saves <strong>costing only</strong> — not product name or stock. Calculates suggested selling prices for review below.</p>
+    <button type="submit" name="action" value="save_pricing_calc" class="at-btn at-btn--primary at-focusable" data-at-submit-once data-at-save-pricing-calc form="at-product-edit-form">
+        Save &amp; calculate prices
+    </button>
+</div>
+<?php endif; ?>
 
 <?php
 $pricingLinkedMaterials = [];
@@ -393,16 +408,16 @@ if ($pricingLinkedMaterials !== [] && !($simpleState['eligible'] && $simpleActiv
 </div>
 <?php endif; ?>
 
-<div class="at-admin-card">
+<div class="at-admin-card at-pricing-section">
+    <div class="at-admin-card__head">
+        <h2>Price review &amp; approval</h2>
+        <p class="at-muted"><?= ($simpleState['eligible'] && $simpleActive)
+            ? 'After saving costing above, accept suggestions here. Accepting does not change live prices — use <strong>Save prices</strong> to publish.'
+            : 'Review calculated prices from saved configuration. Only <strong>Save prices</strong> updates the storefront.' ?></p>
+    </div>
     <div class="at-admin-card__body space-y-3">
-        <div>
-            <h3 class="font-bold text-sm">Price review</h3>
-            <p class="text-xs at-muted mt-1"><?= ($simpleState['eligible'] && $simpleActive)
-                ? 'Use <strong>Save &amp; calculate prices</strong> above, then accept rows here. Accepting never changes live prices — only <strong>Save prices</strong> below publishes to the store.'
-                : 'Calculate suggested prices from the <strong>saved</strong> configuration. Accepting never changes live prices; only Save prices publishes approved prices to the store.' ?></p>
-        </div>
         <?php if ($pricingProductId <= 0): ?>
-            <p class="text-sm at-muted">Save the product first to review calculated prices.</p>
+            <p class="at-pricing-empty">Save the product first to review calculated prices.</p>
         <?php else:
             $prMoney = static fn ($v): string => $v === null ? '—' : '₹' . number_format((float) $v, 2);
             $prPct = static fn ($v): string => $v === null ? '—' : rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.') . '%';
@@ -417,7 +432,7 @@ if ($pricingLinkedMaterials !== [] && !($simpleState['eligible'] && $simpleActiv
                 }
             }
             ?>
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="at-pricing-review-toolbar">
                 <button type="submit" form="at-pricing-calculate" class="at-btn at-btn--secondary at-focusable<?= ($simpleState['eligible'] && $simpleActive) ? ' hidden' : '' ?>" data-at-pricing-calc-only>Calculate prices</button>
                 <?php if ($pricingReviewRows !== []): ?>
                     <button type="submit" form="at-pricing-accept-all" class="at-btn at-btn--secondary at-focusable"
@@ -429,19 +444,19 @@ if ($pricingLinkedMaterials !== [] && !($simpleState['eligible'] && $simpleActiv
                 <?php endif; ?>
             </div>
             <?php if ($pricingReviewRows === []): ?>
-                <p class="text-sm at-muted">No suggestions yet — use Calculate prices to generate them.</p>
+                <p class="at-pricing-empty">No suggestions yet — use <strong>Save &amp; calculate prices</strong><?= ($simpleState['eligible'] && $simpleActive) ? '' : ' or Calculate prices' ?> above.</p>
             <?php else: ?>
             <div class="at-admin-table-wrap">
-                <table class="at-admin-table at-admin-table--cards">
+                <table class="at-admin-table at-admin-table--cards at-pricing-review-table">
                     <thead><tr>
                         <th scope="col"><span class="sr-only">Select</span></th>
                         <th scope="col">Variant</th>
                         <th scope="col" class="text-right">Current</th>
                         <th scope="col" class="text-right">Cost</th>
-                        <th scope="col" class="text-right">Suggested</th>
+                        <th scope="col" class="text-right is-num">Suggested</th>
                         <th scope="col" class="text-right">Margin</th>
                         <th scope="col" class="text-right">Difference</th>
-                        <th scope="col">Action</th>
+                        <th scope="col" class="is-actions">Actions</th>
                     </tr></thead>
                     <tbody>
                     <?php foreach ($pricingReviewRows as $pr):
@@ -488,8 +503,8 @@ if ($pricingLinkedMaterials !== [] && !($simpleState['eligible'] && $simpleActiv
                                     <p class="text-xs mt-1 mb-0" style="color:var(--at-danger)"><?= Security::escape((string) ($pr['error_text'] ?? 'Configuration incomplete.')) ?></p>
                                 <?php endif; ?>
                                 <?php if ($prSnap !== []): ?>
-                                    <details class="mt-1">
-                                        <summary class="text-xs underline cursor-pointer">View cost breakdown</summary>
+                                    <details class="mt-1 at-pricing-breakdown">
+                                        <summary>View cost breakdown</summary>
                                         <ul class="text-xs space-y-1 mt-2 list-none pl-0">
                                             <?php foreach ((array) ($prSnap['ingredients'] ?? []) as $pri): ?>
                                                 <li><?= Security::escape((string) ($pri['name'] ?? '')) ?>:
@@ -520,7 +535,7 @@ if ($pricingLinkedMaterials !== [] && !($simpleState['eligible'] && $simpleActiv
                                 <?php endif; ?>
                             </td>
                             <td data-label="Cost" class="text-right"><?= $prMoney($pr['total_cost']) ?></td>
-                            <td data-label="Suggested" class="text-right font-semibold">
+                            <td data-label="Suggested" class="text-right is-num at-pricing-suggested">
                                 <?php if ($prStatus === 'custom' && $pr['custom_price'] !== null): ?>
                                     <?= $prMoney($pr['custom_price']) ?>
                                     <div class="text-xs at-muted font-normal">custom · suggested <?= $prMoney($pr['suggested_price']) ?></div>
@@ -532,15 +547,15 @@ if ($pricingLinkedMaterials !== [] && !($simpleState['eligible'] && $simpleActiv
                             <td data-label="Difference" class="text-right">
                                 <?php if ($prDiff !== null): ?>
                                     <?php if (abs($prDiff) <= 0.004): ?>
-                                        <span class="at-muted">unchanged</span>
+                                        <span class="at-pricing-diff--flat">No change</span>
+                                    <?php elseif ($prDiff > 0): ?>
+                                        <span class="at-pricing-diff--up">₹<?= number_format(abs($prDiff), 2) ?></span>
                                     <?php else: ?>
-                                        <span style="color:<?= $prDiff > 0 ? 'var(--at-danger)' : 'var(--at-success,#15803d)' ?>">
-                                            <?= $prDiff > 0 ? '+' : '−' ?>₹<?= number_format(abs($prDiff), 2) ?>
-                                        </span>
+                                        <span class="at-pricing-diff--down">₹<?= number_format(abs($prDiff), 2) ?></span>
                                     <?php endif; ?>
                                 <?php else: ?>—<?php endif; ?>
                             </td>
-                            <td data-label="Action">
+                            <td data-label="Actions" class="is-actions">
                                 <?php if ($prIsApplied): ?>
                                     <span class="text-xs at-muted">Published <?= Security::escape((string) ($pr['applied_at'] ?? '')) ?></span>
                                 <?php elseif ($prStatus === 'needs_recalculation'): ?>
@@ -548,13 +563,13 @@ if ($pricingLinkedMaterials !== [] && !($simpleState['eligible'] && $simpleActiv
                                 <?php elseif ($prIsConfig): ?>
                                     <span class="text-xs at-muted">Fix the configuration above and recalculate.</span>
                                 <?php elseif ($prReviewable): ?>
-                                    <div class="flex flex-wrap gap-1 items-center">
+                                    <div class="at-pricing-row-actions">
                                         <?php if ($prStatus !== 'accepted'): ?>
                                             <button type="submit" class="at-btn at-btn--sm at-btn--primary at-focusable" form="<?= Security::escape($prFormId) ?>"
                                                     name="action" value="review_decide_accept">Accept</button>
                                         <?php endif; ?>
                                         <?php if ($prStatus !== 'rejected'): ?>
-                                            <button type="submit" class="at-btn at-btn--sm at-btn--ghost at-focusable" form="<?= Security::escape($prFormId) ?>"
+                                            <button type="submit" class="at-btn at-btn--sm at-btn--secondary at-focusable" form="<?= Security::escape($prFormId) ?>"
                                                     name="action" value="review_decide_reject">Reject</button>
                                         <?php endif; ?>
                                         <?php if ($prStatus !== 'pending'): ?>
@@ -562,8 +577,8 @@ if ($pricingLinkedMaterials !== [] && !($simpleState['eligible'] && $simpleActiv
                                                     name="action" value="review_decide_undo">Undo</button>
                                         <?php endif; ?>
                                     </div>
-                                    <details class="mt-1" data-at-custom-box>
-                                        <summary class="text-xs underline cursor-pointer">Custom price</summary>
+                                    <details class="mt-2 at-pricing-custom" data-at-custom-box>
+                                        <summary><span class="at-pricing-custom__toggle">Custom price</span></summary>
                                         <div class="mt-1 space-y-2">
                                             <div class="flex flex-wrap items-end gap-2">
                                                 <div>
@@ -615,7 +630,7 @@ if ($pricingLinkedMaterials !== [] && !($simpleState['eligible'] && $simpleActiv
                 </table>
             </div>
 
-            <div class="border-t pt-3 mt-3 space-y-3" style="border-color:#e3e8e2">
+            <div class="at-pricing-review-bulk space-y-3">
                 <div class="flex flex-wrap items-center gap-2">
                     <label class="flex items-center gap-2 text-sm">
                         <input type="checkbox" class="at-focusable" data-at-review-check-all>
@@ -624,9 +639,9 @@ if ($pricingLinkedMaterials !== [] && !($simpleState['eligible'] && $simpleActiv
                     <span class="text-sm at-muted" data-at-review-count role="status" aria-live="polite">0 selected</span>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <button type="submit" form="at-review-bulk-form" name="bulk_action" value="accept" class="at-btn at-btn--secondary at-btn--sm at-focusable" data-at-bulk-submit="accept" disabled>Accept selected</button>
-                    <button type="submit" form="at-review-bulk-form" name="bulk_action" value="reject" class="at-btn at-btn--ghost at-btn--sm at-focusable" data-at-bulk-submit="reject" disabled>Reject selected</button>
-                    <button type="submit" form="at-review-bulk-form" name="bulk_action" value="undo" class="at-btn at-btn--ghost at-btn--sm at-focusable" data-at-bulk-submit="undo" disabled>Clear decisions</button>
+                    <button type="submit" form="at-review-bulk-form" name="bulk_action" value="accept" class="at-btn at-btn--secondary at-focusable" data-at-bulk-submit="accept" disabled>Accept selected</button>
+                    <button type="submit" form="at-review-bulk-form" name="bulk_action" value="reject" class="at-btn at-btn--ghost at-focusable" data-at-bulk-submit="reject" disabled>Reject selected</button>
+                    <button type="submit" form="at-review-bulk-form" name="bulk_action" value="undo" class="at-btn at-btn--ghost at-focusable" data-at-bulk-submit="undo" disabled>Clear decisions</button>
                     <?php if ($pricingCanPublish): ?>
                         <button type="button" class="at-btn at-btn--primary at-focusable" data-at-review-save disabled>Save prices…</button>
                     <?php endif; ?>

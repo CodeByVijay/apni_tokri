@@ -23,10 +23,11 @@ $setupOpen = !$progress['complete'];
 
 /** Render a compact navigation card row. */
 $linkCard = static function (string $href, string $title, string $desc, bool $primary = false): void {
+    $mod = $primary ? ' at-pricing-link-card--primary' : '';
     ?>
-    <a href="<?= Security::escape($href) ?>" class="at-admin-card at-focusable" style="display:block;text-decoration:none;color:inherit;margin-bottom:0.75rem">
-        <div class="at-admin-card__body" style="padding:0.9rem 1rem">
-            <div style="font-weight:700;<?= $primary ? 'color:var(--at-primary,#1c6b3c)' : '' ?>"><?= Security::escape($title) ?></div>
+    <a href="<?= Security::escape($href) ?>" class="at-admin-card at-pricing-link-card at-focusable<?= $mod ?>">
+        <div class="at-admin-card__body">
+            <div class="at-pricing-link-card__title"><?= Security::escape($title) ?></div>
             <div class="text-sm at-muted"><?= Security::escape($desc) ?></div>
         </div>
     </a>
@@ -36,17 +37,17 @@ $linkCard = static function (string $href, string $title, string $desc, bool $pr
 
 <?php if ($progress['steps'] !== []): ?>
 <details class="at-admin-card mb-4" <?= $setupOpen ? 'open' : '' ?>>
-    <summary class="at-admin-card__body cursor-pointer" style="list-style:none">
-        <div style="font-weight:700">First-time setup — <?= $progress['done_count'] ?> of <?= count($progress['steps']) ?> steps done</div>
+    <summary class="at-admin-card__body cursor-pointer at-pricing-setup-summary">
+        <div class="at-pricing-link-card__title">First-time setup — <?= $progress['done_count'] ?> of <?= count($progress['steps']) ?> steps done</div>
         <div class="text-sm at-muted"><?= $progress['complete'] ? 'Setup complete — open any time to review.' : 'Do these steps once, in order. Everything is saved as you go.' ?></div>
     </summary>
     <div class="at-admin-card__body" style="padding-top:0">
         <?php foreach ($progress['steps'] as $i => $step): ?>
-            <div class="flex items-center gap-2" style="padding:0.45rem 0;border-top:1px solid #edf0ec">
-                <span style="flex-shrink:0;width:1.5rem;height:1.5rem;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:0.8rem;font-weight:700;<?= $step['done'] ? 'background:var(--at-primary,#1c6b3c);color:#fff' : 'background:#e3e8e2;color:var(--at-muted)' ?>">
+            <div class="at-pricing-setup-step">
+                <span class="at-pricing-setup-step__num <?= $step['done'] ? 'is-done' : 'is-todo' ?>">
                     <?= $step['done'] ? '✓' : $i + 1 ?>
                 </span>
-                <div style="flex:1">
+                <div style="flex:1;min-width:0">
                     <a class="underline" href="<?= Security::escape($step['href']) ?>" style="font-weight:<?= $step['done'] ? '400' : '600' ?>"><?= Security::escape($step['label']) ?></a>
                     <div class="text-xs at-muted"><?= Security::escape($step['detail']) ?></div>
                 </div>
@@ -58,7 +59,7 @@ $linkCard = static function (string $href, string $title, string $desc, bool $pr
 
 <div class="at-admin-card mb-4">
     <div class="at-admin-card__body">
-        <h2 class="at-admin-card__title" style="margin-bottom:0.25rem">Daily work</h2>
+        <h2 class="at-admin-card__title">Daily work</h2>
         <p class="text-sm at-muted mt-0">What you do every day or after market purchases.</p>
     </div>
     <div class="at-admin-card__body" style="padding-top:0">
@@ -72,7 +73,7 @@ $linkCard = static function (string $href, string $title, string $desc, bool $pr
 
 <div class="at-admin-card">
     <div class="at-admin-card__body">
-        <h2 class="at-admin-card__title" style="margin-bottom:0.25rem">Setup &amp; settings</h2>
+        <h2 class="at-admin-card__title">Setup &amp; settings</h2>
         <p class="text-sm at-muted mt-0">Needed once, then only when something changes.</p>
     </div>
     <div class="at-admin-card__body" style="padding-top:0">
