@@ -400,6 +400,18 @@ mysql -u USER -p apni_tokri < database/migrations/1.42.0_delivery_zone_min_order
 
 Adds nullable `delivery_zones.minimum_order_amount`. NULL (or a non-positive value) falls back to the existing Marketing tab global minimum order amount — existing areas keep NULL and are unchanged. Idempotent (safe to re-run).
 
+## Upgrade to 1.47.0-raw-materials (Smart Pricing Engine Phase 1)
+
+**Depends on:** 1.46.0 (any install with `admin_roles` / `admin_permissions` / `admin_users`)  
+**Rollback:** `database/migrations/rollback/1.47.0_raw_materials_rollback.sql` (drops all raw material data)
+
+```bash
+mysql -u USER -p apni_tokri < database/migrations/1.47.0_raw_materials.sql
+php scripts/run-in-disposable-db.php scripts/test-raw-materials.php
+```
+
+Adds `raw_materials` (name, unique normalized name key, unique code, purchase unit, current purchase rate, active flag, created/updated audit columns) and `raw_material_rates` (append-only rate history with acting admin). Seeds `pricing.manage` permission granted to `super_admin` and `inventory_manager` roles. Admin: **Catalogue → Pricing management → Raw materials**. Updating a purchase rate never changes product selling prices in Phase 1. Idempotent (safe to re-run).
+
 Regenerate consolidated installer after schema bumps:
 
 ```bash

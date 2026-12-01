@@ -15,6 +15,7 @@ final class Permission
             'orders' => 'orders.manage',
             'invoices' => 'orders.manage',
             'products' => 'products.manage',
+            'pricing' => 'pricing.manage',
             'categories' => 'categories.manage',
             'inventory' => 'inventory.manage',
             'customers' => 'customers.view',

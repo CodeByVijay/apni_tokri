@@ -74,6 +74,7 @@ require_once APNI_TOKRI_ROOT . '/includes/media/media_library.php';
 require_once APNI_TOKRI_ROOT . '/includes/media/media_library_zip_import.php';
 require_once APNI_TOKRI_ROOT . '/includes/catalogue/product_sku.php';
 require_once APNI_TOKRI_ROOT . '/includes/catalogue/product_type_repository.php';
+require_once APNI_TOKRI_ROOT . '/includes/catalogue/raw_material_repository.php';
 require_once APNI_TOKRI_ROOT . '/includes/catalogue/inventory.php';
 require_once APNI_TOKRI_ROOT . '/includes/catalogue/gateway.php';
 require_once APNI_TOKRI_ROOT . '/includes/delivery/config.php';

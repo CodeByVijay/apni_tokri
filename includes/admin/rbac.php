@@ -25,7 +25,7 @@ final class AdminRbacService
                 'support.manage', 'refunds.manage', 'payments.view',
             ],
             'inventory_manager' => [
-                'dashboard.view', 'products.manage', 'categories.manage', 'inventory.manage',
+                'dashboard.view', 'products.manage', 'pricing.manage', 'categories.manage', 'inventory.manage',
             ],
             'support' => [
                 'dashboard.view', 'support.manage', 'reviews.moderate', 'refunds.manage',

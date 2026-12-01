@@ -11,7 +11,7 @@ final class AdminDemoPerms
     private static $matrix = [
         'super_admin' => ['*'],
         'order_manager' => ['orders', 'deliveries', 'customers', 'support', 'refunds', 'payments', 'dashboard'],
-        'inventory_manager' => ['products', 'categories', 'inventory', 'dashboard'],
+        'inventory_manager' => ['products', 'pricing', 'categories', 'inventory', 'dashboard'],
         'support' => ['support', 'reviews', 'refunds', 'customers', 'faqs', 'dashboard'],
         'finance' => ['payments', 'refunds', 'reports', 'coupons', 'offers', 'dashboard'],
     ];
