@@ -26,15 +26,16 @@ final class PricingCalculator
 {
     /** Psychological rounding modes offered in Margin Settings. */
     public const ROUNDING_MODES = [
+        'end59' => 'Round up to whole rupee ending in 5 or 9 (recommended)',
         'none' => 'No psychological rounding (up to nearest paise)',
         'rupee' => 'Round up to next whole rupee',
-        'end90' => 'Round up to price ending in .90',
+        'end90' => 'Round up to price ending in .90 (legacy)',
         'end99' => 'Round up to price ending in .99',
         'end9' => 'Round up to whole-rupee price ending in 9',
         'end5' => 'Round up to whole-rupee price ending in 5',
     ];
 
-    public const DEFAULT_ROUNDING = 'end90';
+    public const DEFAULT_ROUNDING = 'end59';
     private const SETTING_ROUNDING = 'pricing.rounding_mode';
     private const EPS = 1e-9;
 
@@ -61,8 +62,38 @@ final class PricingCalculator
             return ['ok' => false, 'errors' => ['rounding_mode' => 'Choose a valid rounding option.']];
         }
         AppSettings::set(self::SETTING_ROUNDING, $mode);
+        if (Install::isSchemaReady()) {
+            PricingReview::markOpenSuggestionsStale();
+        }
 
-        return ['ok' => true, 'message' => 'Price rounding saved.'];
+        return ['ok' => true, 'message' => 'Price rounding saved — recalculate and review prices before publishing.'];
+    }
+
+    /** True when $amount is a whole rupee (no paise). */
+    public static function isWholeRupee(float $amount): bool
+    {
+        $amount = round(max(0.0, $amount), 2);
+
+        return abs($amount - round($amount)) < self::EPS;
+    }
+
+    /**
+     * Smallest whole rupee ≥ $minPrice whose last digit is 5 or 9.
+     * Never rounds down — preserves margin when used after target-margin price.
+     */
+    public static function roundUpWholeRupee59(float $minPrice): float
+    {
+        if ($minPrice <= 0) {
+            return 0.0;
+        }
+        $rupees = (int) ceil($minPrice - self::EPS);
+        while (true) {
+            $last = $rupees % 10;
+            if ($last === 5 || $last === 9) {
+                return (float) $rupees;
+            }
+            ++$rupees;
+        }
     }
 
     /**
@@ -74,6 +105,9 @@ final class PricingCalculator
     {
         if ($minPrice <= 0) {
             return 0.0;
+        }
+        if ($mode === 'end59') {
+            return self::roundUpWholeRupee59($minPrice);
         }
         $cents = (int) ceil($minPrice * 100 - self::EPS); // whole paise, rounded up
         switch ($mode) {
@@ -553,7 +587,7 @@ final class PricingCalculator
             }
         }
         $fingerprint = hash('sha256', (string) json_encode([
-            'v' => 1,
+            'v' => 2,
             'ingredients' => $rows,
             'vcost' => $vcost,
             'prod_overrides' => $prod,
@@ -561,6 +595,7 @@ final class PricingCalculator
             'globals' => $global,
             'pack_defaults' => $ctx['packDefaults'],
             'rounding' => $ctx['rounding'],
+            'regular_price_markup_pct' => PricingMarginAdmin::regularPriceMarkupPct(),
             'materials' => $fpMaterials,
             'category_id' => $categoryId,
             'variant_price' => (string) ($variant['price'] ?? ''),

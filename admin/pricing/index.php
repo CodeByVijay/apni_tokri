@@ -4,7 +4,6 @@ declare(strict_types=1);
 require_once dirname(__DIR__) . '/_init.php';
 AdminDemoPerms::denyIfCannot('pricing');
 $useDb = Install::isSchemaReady() && AdminAuth::check();
-$base = url_base();
 
 admin_layout_start(['pageTitle' => 'Pricing management', 'activeAdminNav' => 'pricing']);
 $pageHeading = 'Pricing management';
@@ -64,9 +63,9 @@ $linkCard = static function (string $href, string $title, string $desc, bool $pr
     </div>
     <div class="at-admin-card__body" style="padding-top:0">
         <?php
-        $linkCard($base . '/admin/pricing/rates.php', 'Update Purchase Rates', 'Enter today\'s vegetable purchase rates. This never changes website prices by itself.', true);
-        $linkCard($base . '/admin/pricing/review.php', 'Review & Update Prices', 'See suggested selling prices, approve them, then save to the website.', true);
-        $linkCard($base . '/admin/pricing/history.php', 'Price History', 'See old prices and restore a previous price when needed.');
+        $linkCard(url_to('/admin/pricing/rates.php'), 'Update Purchase Rates', 'Enter today\'s vegetable purchase rates. This never changes website prices by itself.', true);
+        $linkCard(url_to('/admin/pricing/review.php'), 'Review & Update Prices', 'See suggested selling prices, approve them, then save to the website.', true);
+        $linkCard(url_to('/admin/pricing/history.php'), 'Price History', 'See old prices and restore a previous price when needed.');
         ?>
     </div>
 </div>
@@ -78,10 +77,10 @@ $linkCard = static function (string $href, string $title, string $desc, bool $pr
     </div>
     <div class="at-admin-card__body" style="padding-top:0">
         <?php
-        $linkCard($base . '/admin/pricing/raw-materials.php', 'Vegetables & Ingredients', 'The vegetables and ingredients you purchase, with their units and rates.');
-        $linkCard($base . '/admin/products/index.php', 'Product Cost Setup', 'Tell us which vegetables go into each product — inside the product\'s Cost & pricing tab.');
-        $linkCard($base . '/admin/pricing/cost-settings.php', 'Labour & Packaging Charges', 'Cutting, washing, packing and other shared charges.');
-        $linkCard($base . '/admin/pricing/margins.php', 'Profit Margin Settings', 'Your profit share in the selling price — default and per category or product.');
+        $linkCard(url_to('/admin/pricing/raw-materials.php'), 'Vegetables & Ingredients', 'The vegetables and ingredients you purchase, with their units and rates.');
+        $linkCard(url_to('/admin/products/index.php'), 'Product Cost Setup', 'Tell us which vegetables go into each product — inside the product\'s Cost & pricing tab.');
+        $linkCard(url_to('/admin/pricing/cost-settings.php'), 'Labour & Packaging Charges', 'Cutting, washing, packing and other shared charges.');
+        $linkCard(url_to('/admin/pricing/margins.php'), 'Profit Margin Settings', 'Your profit share in the selling price — default and per category or product.');
         ?>
     </div>
 </div>

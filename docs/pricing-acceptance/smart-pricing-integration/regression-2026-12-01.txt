@@ -1,0 +1,6 @@
+Smart Pricing regression — 2026-12-01
+Command: ./scripts/run-pricing-regression-suite.sh
+Result: PASSED (all 8 disposable-DB scripts)
+Additional: catalogue.js + cart.js formatMoney alignment (integration turn)
+HTTP verify-smart-pricing-acceptance.php: run manually with admin env creds
+Browser: local product id=7 — 20% markup publish + storefront PDP/cart screenshots in browser/

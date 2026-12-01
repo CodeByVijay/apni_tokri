@@ -35,7 +35,45 @@ final class PricingMarginAdmin
         }
         AppSettings::set('pricing.margin_pct', rtrim(rtrim(number_format($value, 4, '.', ''), '0'), '.'));
 
-        return ['ok' => true];
+        return ['ok' => true, 'message' => 'Global margin saved.'];
+    }
+
+    /** Markup applied above the approved sale price when publishing (display / compare-at). */
+    public static function regularPriceMarkupPct(): float
+    {
+        return max(0.0, (float) AppSettings::get('pricing.regular_price_markup_pct', '25'));
+    }
+
+    /** Regular shelf (compare-at) price from approved sale: whole rupee, rounded up. */
+    public static function regularPriceFromSale(float $salePrice): float
+    {
+        $sale = round(max(0.0, $salePrice), 2);
+        $pct = self::regularPriceMarkupPct();
+        $raw = $sale * (1.0 + $pct / 100.0);
+
+        return (float) (int) ceil($raw - 1e-9);
+    }
+
+    /**
+     * @param array<string, mixed> $input expects regular_price_markup_pct
+     * @return array{ok: bool, errors?: array<string, string>, message?: string}
+     */
+    public static function saveRegularPriceMarkup(array $input): array
+    {
+        $raw = trim((string) ($input['regular_price_markup_pct'] ?? ''));
+        if ($raw === '' || !is_numeric($raw)) {
+            return ['ok' => false, 'errors' => ['regular_price_markup_pct' => 'Markup must be a number.']];
+        }
+        $value = (float) $raw;
+        if ($value < 0 || $value > 500) {
+            return ['ok' => false, 'errors' => ['regular_price_markup_pct' => 'Markup must be between 0% and 500%.']];
+        }
+        AppSettings::set('pricing.regular_price_markup_pct', rtrim(rtrim(number_format($value, 4, '.', ''), '0'), '.'));
+        if (Install::isSchemaReady()) {
+            PricingReview::markOpenSuggestionsStale();
+        }
+
+        return ['ok' => true, 'message' => 'Regular price markup saved — recalculate and review prices before publishing.'];
     }
 
     /**

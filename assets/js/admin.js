@@ -665,6 +665,7 @@
     /* Expandable full-width cost breakdown / custom price detail rows. */
     $(document).on('click', '[data-at-pricing-detail-toggle]', function () {
       var $btn = $(this);
+      $btn.closest('[data-at-pricing-menu]').prop('open', false);
       var targetId = String($btn.data('target') || '');
       var panel = String($btn.data('panel') || '');
       if (targetId === '' || panel === '') return;
@@ -689,6 +690,28 @@
       $btn.attr('aria-expanded', 'true');
     });
 
+    /* Close button inside an expanded panel. */
+    $(document).on('click', '[data-at-pricing-detail-close]', function () {
+      var targetId = String($(this).data('target') || '');
+      var $detailRow = $('#' + targetId.replace(/([^a-zA-Z0-9_-])/g, '\\$1'));
+      $detailRow.prop('hidden', true).removeAttr('data-at-open-panel');
+      $('[data-at-pricing-detail-toggle][data-target="' + targetId + '"]').attr('aria-expanded', 'false');
+    });
+
+    /* Row action menus: one open at a time; close on outside click or Escape. */
+    $(document).on('click', function (e) {
+      $('[data-at-pricing-menu][open]').each(function () {
+        if (!$.contains(this, e.target)) this.open = false;
+      });
+    });
+    $(document).on('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      $('[data-at-pricing-menu][open]').each(function () {
+        this.open = false;
+        $(this).children('summary').trigger('focus');
+      });
+    });
+
     /* Bulk selection state. */
     var $checks = $('[data-at-review-check]');
     if (!$checks.length) return;
@@ -701,9 +724,23 @@
 
     function syncBulk() {
       var checked = $checks.filter(':checked').length;
+      var pubCount = publishableChecks().length;
       $('[data-at-review-count]').text(checked + ' selected');
       $('[data-at-bulk-submit]').prop('disabled', checked === 0);
-      $('[data-at-review-save]').prop('disabled', publishableChecks().length === 0);
+      $('[data-at-review-save]').prop('disabled', pubCount === 0);
+      var $hint = $('[data-at-review-save-hint]');
+      if ($hint.length) {
+        var ready = parseInt(String($hint.data('ready') || '0'), 10) || 0;
+        if (pubCount > 0) {
+          $hint.text('');
+        } else if (ready > 0) {
+          $hint.text('Accepted prices are ready — tick one or more rows above to enable Save prices (accepting alone does not publish).');
+        } else if (checked > 0) {
+          $hint.text('Selected row(s) are not ready to publish (pending, rejected, or needs configuration).');
+        } else {
+          $hint.text('Accept suggestions first, then select rows to publish selling prices.');
+        }
+      }
     }
     $(document).on('change', '[data-at-review-check]', syncBulk);
     $('[data-at-review-check-all]').on('change', function () {
@@ -766,13 +803,31 @@
     $modal.find('[data-at-review-save-confirm]').on('click', function () {
       /* Publish is atomic — submit only publishable rows so pending/rejected
          selections cannot abort the batch. */
+      var $toRestore = $();
       $checks.filter(':checked').each(function () {
-        if ($(this).data('publishable') != 1) $(this).prop('disabled', true);
+        if ($(this).data('publishable') != 1) {
+          $(this).prop('disabled', true);
+          $toRestore = $toRestore.add($(this));
+        }
       });
       var $actionInput = $('[data-at-review-action-input]');
       $actionInput.val($actionInput.data('publish-value') || 'publish');
       closeModal();
-      $('#at-review-bulk-form').trigger('submit');
+      var $form = $('#at-review-bulk-form');
+      $form.one('submit', function () {
+        $toRestore.prop('disabled', false);
+      });
+      $form.trigger('submit');
+    });
+  }
+
+  /** Avoid stale Variants tab prices overwriting Smart Pricing publish on Save product. */
+  function initAdminVariantSellingDirty() {
+    $(document).on('input change', '[data-at-variant-price]', function () {
+      $(this).closest('td').find('[data-at-variant-price-dirty]').val('1');
+    });
+    $(document).on('input change', '[data-at-variant-sale]', function () {
+      $(this).closest('td').find('[data-at-variant-sale-dirty]').val('1');
     });
   }
 
@@ -2021,6 +2076,7 @@
     initAdminProductPricingPanel();
     initAdminPricingDynamicRows();
     initAdminPricingReview();
+    initAdminVariantSellingDirty();
     initAdminProductImages();
     initAdminMediaLibrary();
     initSubmitOnce();

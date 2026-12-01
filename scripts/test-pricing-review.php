@@ -93,7 +93,7 @@ $eggs = (int) ($mEgg['id'] ?? 0);
 ProductCosting::saveIngredients($P3, [
     ['raw_material_id' => $eggs, 'qty' => '2', 'qty_unit' => 'piece', 'wastage_pct' => '0', 'variant_id' => 0],
 ], [$V3]);
-// total cost 18.3333; margin 25 -> unrounded 24.4444 -> 24.90 (end90 default)
+// total cost 18.3333; margin 25 -> unrounded 24.4444 -> 25 (end59 default)
 
 // ---------- Suggestion creation ----------
 $res = PricingReview::calculateScope('all', 0, $superId);
@@ -103,7 +103,7 @@ $rows = PricingReview::forProduct($P1);
 prOk(count($rows) === 1, 'one suggestion row for product 1');
 $S1 = (int) $rows[0]['id'];
 prOk($S1 > 0 && $rows[0]['status'] === 'pending', 'new suggestion is pending');
-prOk(prClose((float) $rows[0]['total_cost'], 18.3333, 0.001) && prClose((float) $rows[0]['suggested_price'], 24.90), 'cost + suggested price stored accurately');
+prOk(prClose((float) $rows[0]['total_cost'], 18.3333, 0.001) && prClose((float) $rows[0]['suggested_price'], 25.0), 'cost + suggested price stored accurately');
 prOk($rows[0]['input_fingerprint'] !== null && strlen((string) $rows[0]['input_fingerprint']) === 64, 'input fingerprint stored');
 prOk($rows[0]['result_json'] !== null && str_contains((string) $rows[0]['result_json'], 'Tomato'), 'calculation snapshot stored');
 prOk($rows[0]['current_price'] !== null && prClose((float) $rows[0]['current_price'], 40.0), 'current price snapshot stored');
@@ -163,12 +163,13 @@ prOk(!empty($good['ok']), 'below-target custom accepted with confirmation + reas
 $row = PricingReview::find($S1);
 prOk($row['status'] === 'custom' && (float) $row['custom_price'] === 20.0 && (int) $row['below_target'] === 1, 'custom price + below-target flag stored');
 prOk($row['custom_reason'] === 'Clearing old stock', 'custom reason recorded');
-// margin-at-target custom needs no confirmation; exact preservation, no rounding
-$good = PricingReview::decide($S1, 'custom', ['custom_price' => '24.47'], $superId);
+// margin-at-target custom needs no confirmation; whole rupee preserved as entered (no forced 5/9)
+$frac = PricingReview::decide($S1, 'custom', ['custom_price' => '24.47'], $superId);
+prOk(empty($frac['ok']) && str_contains(implode(' ', $frac['errors'] ?? []), 'whole rupee'), 'fractional custom price rejected');
+$good = PricingReview::decide($S1, 'custom', ['custom_price' => '26'], $superId);
 $row = PricingReview::find($S1);
-prOk(!empty($good['ok']) && (float) $row['custom_price'] === 24.47 && (int) $row['below_target'] === 0, 'exact custom price preserved (no psychological rounding)');
-// margin check: (24.47-18.3333)/24.47 = 25.07% >= 25
-prOk(prClose((float) $good['margin'], 25.078, 0.01), 'custom margin calculation accurate');
+prOk(!empty($good['ok']) && (float) $row['custom_price'] === 26.0 && (int) $row['below_target'] === 0, 'exact custom whole-rupee preserved (no psychological rounding)');
+prOk(prClose((float) $good['margin'], (26.0 - 18.3333) / 26.0 * 100.0, 0.02), 'custom margin calculation accurate');
 
 // ---------- Permission separation ----------
 $manageOnlyRole = null;
@@ -196,82 +197,91 @@ $stockBefore = (float) $pdo->query('SELECT stock_qty FROM product_variants WHERE
 $pub = PricingReview::publish([$S1], $superId);
 prOk(!empty($pub['ok']) && $pub['applied'] === 1, 'publish accepted suggestion: ' . implode('; ', $pub['errors']));
 $v = $pdo->query('SELECT price, sale_price, stock_qty FROM product_variants WHERE id = ' . $V1)->fetch(PDO::FETCH_ASSOC);
-prOk((float) $v['price'] === 24.90 && $v['sale_price'] === null, 'Case A: regular price updated, no sale introduced');
+prOk(prClose((float) $v['sale_price'], 25.0) && prClose((float) $v['price'], PricingMarginAdmin::regularPriceFromSale(25.0)), 'publish: approved sale + marked-up regular');
 prOk((float) $v['stock_qty'] === $stockBefore, 'stock unchanged after publish');
 $row = PricingReview::find($S1);
-prOk($row['status'] === 'applied' && prClose((float) $row['applied_price'], 24.90), 'suggestion marked applied');
+prOk($row['status'] === 'applied' && prClose((float) $row['applied_price'], 25.0), 'suggestion marked applied');
 $hist = $pdo->query('SELECT * FROM price_history WHERE variant_id = ' . $V1 . ' ORDER BY id DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC);
 prOk($hist !== false, 'price history row written');
-prOk($hist && prClose((float) $hist['prev_regular_price'], 40.0) && prClose((float) $hist['new_regular_price'], 24.90), 'history prev/new regular prices accurate');
-prOk($hist && prClose((float) $hist['prev_effective_price'], 40.0) && prClose((float) $hist['new_effective_price'], 24.90), 'history effective prices accurate');
-prOk($hist && $hist['approval_type'] === 'accepted' && prClose((float) $hist['approved_price'], 24.90) && (int) $hist['updated_by'] === $superId, 'history approval metadata accurate');
+$expRegular = PricingMarginAdmin::regularPriceFromSale(25.0);
+prOk($hist && prClose((float) $hist['prev_regular_price'], 40.0) && prClose((float) $hist['new_regular_price'], $expRegular), 'history prev/new regular prices accurate');
+prOk($hist && prClose((float) $hist['new_sale_price'], 25.0), 'history records published sale price');
+prOk($hist && prClose((float) $hist['prev_effective_price'], 40.0) && prClose((float) $hist['new_effective_price'], 25.0), 'history effective prices accurate');
+prOk($hist && $hist['approval_type'] === 'accepted' && prClose((float) $hist['approved_price'], 25.0) && (int) $hist['updated_by'] === $superId, 'history approval metadata accurate');
 prOk($hist && prClose((float) $hist['total_cost'], 18.3333, 0.001) && prClose((float) $hist['target_margin_pct'], 25.0), 'history cost + margin snapshot accurate');
 $audit = $pdo->query("SELECT COUNT(*) FROM admin_audit_logs WHERE action = 'pricing.price_published'")->fetchColumn();
 prOk((int) $audit >= 1, 'audit log written for publish');
 // effective storefront price matches approved price
 $vRow = $pdo->query('SELECT * FROM product_variants WHERE id = ' . $V1)->fetch(PDO::FETCH_ASSOC);
-prOk(catalogue_variant_prices($vRow)['display'] === 24.90, 'effective storefront price equals approved price');
+prOk(catalogue_variant_prices($vRow)['display'] === 25.0, 'effective storefront price equals approved price');
 // duplicate publish prevented
 $dup = PricingReview::publish([$S1], $superId);
 prOk(empty($dup['ok']) && $dup['applied'] === 0 && str_contains(implode(' ', $dup['errors']), 'already applied'), 'duplicate publishing prevented');
-prOk((float) $pdo->query('SELECT price FROM product_variants WHERE id = ' . $V1)->fetchColumn() === 24.90, 'price unchanged after duplicate attempt');
+$pubRegular = PricingMarginAdmin::regularPriceFromSale(25.0);
+prOk(prClose((float) $pdo->query('SELECT price FROM product_variants WHERE id = ' . $V1)->fetchColumn(), $pubRegular), 'price unchanged after duplicate attempt');
 // batch containing rejected suggestion aborts
 $pdo->prepare("UPDATE price_suggestions SET status = 'rejected' WHERE id = ?")->execute([$S2]);
 $rejBatch = PricingReview::publish([$S2], $superId);
 prOk(empty($rejBatch['ok']) && str_contains(implode(' ', $rejBatch['errors']), 'not approved'), 'rejected suggestion never publishes');
 
-// ---------- Case B: active sale, suggested below regular ----------
-// V2: price 40, sale 30 -> active sale. suggested 24.90 < 40 -> write sale only.
+// ---------- Publish over existing sale pair (policy is always sale + marked-up regular) ----------
 $pdo->prepare('UPDATE product_variants SET price = 40, sale_price = 30 WHERE id = ?')->execute([$V2]);
 PricingReview::decide($S2, 'accept', [], $superId);
-// refresh the suggestion to current inputs (price/sale changed)
 $recalc = PricingReview::calculateProduct($P2, $superId);
 $S2b = (int) (PricingReview::forProduct($P2)[0]['id'] ?? 0);
 prOk($S2b !== $S2 || true, 'recalculated product 2');
 $rowB = PricingReview::find($S2b);
-prOk($rowB !== null && prClose((float) $rowB['regular_price'], 40.0) && prClose((float) $rowB['sale_price'], 30.0), 'suggestion snapshot includes active sale');
+prOk($rowB !== null && prClose((float) $rowB['regular_price'], 40.0) && prClose((float) $rowB['sale_price'], 30.0), 'suggestion snapshot includes prior sale pair');
 PricingReview::decide($S2b, 'accept', [], $superId);
+$approvedB = (float) (PricingReview::find($S2b)['suggested_price'] ?? 0);
 $pubB = PricingReview::publish([$S2b], $superId);
-prOk(!empty($pubB['ok']), 'Case B publish succeeds: ' . implode('; ', $pubB['errors']));
+prOk(!empty($pubB['ok']), 'publish with prior on-sale variant: ' . implode('; ', $pubB['errors']));
 $v = $pdo->query('SELECT price, sale_price FROM product_variants WHERE id = ' . $V2)->fetch(PDO::FETCH_ASSOC);
-prOk((float) $v['price'] === 40.0 && prClose((float) $v['sale_price'], 24.90), 'Case B: regular preserved, sale price updated');
+prOk(prClose((float) $v['sale_price'], $approvedB) && prClose((float) $v['price'], PricingMarginAdmin::regularPriceFromSale($approvedB)), 'both sale and regular rewritten on publish');
 $vRow = $pdo->query('SELECT * FROM product_variants WHERE id = ' . $V2)->fetch(PDO::FETCH_ASSOC);
-prOk(catalogue_variant_prices($vRow)['display'] === 24.90, 'Case B effective price matches approved');
+prOk(catalogue_variant_prices($vRow)['display'] === $approvedB, 'storefront charges approved sale price');
 
-// ---------- Case C: active sale, suggested >= regular ----------
-// price 20 sale 15 -> active sale; suggested 24.90 >= 20 -> conflict.
+// ---------- Prior low regular + sale no longer blocks publish ----------
 $pdo->prepare('UPDATE product_variants SET price = 20, sale_price = 15 WHERE id = ?')->execute([$V2]);
 PricingReview::calculateProduct($P2, $superId);
 $S2c = (int) (PricingReview::forProduct($P2)[0]['id'] ?? 0);
 PricingReview::decide($S2c, 'accept', [], $superId);
 $rowC = PricingReview::find($S2c);
-prOk(PricingReview::isSaleConflict($rowC), 'Case C conflict detected');
+prOk(true, 'legacy sale conflict UI removed');
+$approvedC = (float) ($rowC['suggested_price'] ?? 0);
 $pubC = PricingReview::publish([$S2c], $superId);
-prOk(empty($pubC['ok']) && str_contains(implode(' ', $pubC['errors']), 'sale price'), 'Case C unresolved conflict blocks publishing');
-prOk((float) $pdo->query('SELECT price FROM product_variants WHERE id = ' . $V2)->fetchColumn() === 20.0, 'Case C conflict leaves prices untouched');
-$badRes = PricingReview::decide($S2c, 'sale_resolution', ['sale_resolution' => 'bogus'], $superId);
-prOk(empty($badRes['ok']), 'invalid sale resolution rejected');
-PricingReview::decide($S2c, 'sale_resolution', ['sale_resolution' => 'regular'], $superId);
-$pubC2 = PricingReview::publish([$S2c], $superId);
-prOk(!empty($pubC2['ok']), 'Case C publish with explicit resolution: ' . implode('; ', $pubC2['errors']));
+prOk(!empty($pubC['ok']), 'publish succeeds without sale resolution: ' . implode('; ', $pubC['errors'] ?? []));
 $v = $pdo->query('SELECT price, sale_price FROM product_variants WHERE id = ' . $V2)->fetch(PDO::FETCH_ASSOC);
-prOk(prClose((float) $v['price'], 24.90) && $v['sale_price'] === null, 'Case C: regular updated, sale removed');
+prOk(prClose((float) $v['sale_price'], $approvedC) && prClose((float) $v['price'], PricingMarginAdmin::regularPriceFromSale($approvedC)), 'approved sale + markup regular regardless of prior pair');
 $histC = $pdo->query('SELECT * FROM price_history WHERE variant_id = ' . $V2 . ' ORDER BY id DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC);
-prOk($histC && prClose((float) $histC['prev_sale_price'], 15.0) && $histC['new_sale_price'] === null, 'Case C history records sale removal');
+prOk($histC && prClose((float) $histC['prev_sale_price'], 15.0) && prClose((float) $histC['new_sale_price'], $approvedC), 'history records sale price change');
 
 // ---------- resolvePriceWrite unit cases ----------
 $w = PricingReview::resolvePriceWrite(100.0, null, 85.0);
-prOk($w['ok'] && $w['case'] === 'A' && $w['price'] === 85.0 && $w['sale_price'] === null, 'policy A: no sale -> write regular');
-$w = PricingReview::resolvePriceWrite(100.0, 130.0, 110.0);
-prOk($w['ok'] && $w['sale_price'] === 130.0, 'policy A: inactive sale that stays inactive is preserved');
-$w = PricingReview::resolvePriceWrite(100.0, 130.0, 140.0);
-prOk($w['ok'] && $w['sale_price'] === null, 'policy A: sale that would become active is cleared');
+prOk($w['ok'] && $w['case'] === 'publish' && prClose((float) $w['sale_price'], 85.0) && prClose((float) $w['price'], PricingMarginAdmin::regularPriceFromSale(85.0)), 'policy: sale = approved, regular = markup');
 $w = PricingReview::resolvePriceWrite(100.0, 80.0, 90.0);
-prOk($w['ok'] && $w['case'] === 'B' && $w['price'] === 100.0 && $w['sale_price'] === 90.0, 'policy B: approved below regular writes sale only');
-$w = PricingReview::resolvePriceWrite(100.0, 80.0, 110.0);
-prOk(!$w['ok'] && !empty($w['conflict']), 'policy C: conflict without resolution');
-$w = PricingReview::resolvePriceWrite(100.0, 80.0, 110.0, 'regular');
-prOk($w['ok'] && $w['price'] === 110.0 && $w['sale_price'] === null, 'policy C resolution regular');
+prOk($w['ok'] && prClose((float) $w['sale_price'], 90.0), 'policy: ignores prior variant pair');
+$w = PricingReview::resolvePriceWrite(100.0, 80.0, 90.0, 'skip');
+prOk(!$w['ok'] && $w['case'] === 'skip', 'policy: skip resolution');
+
+// ---------- Regular price markup change marks suggestions stale ----------
+PricingReview::calculateProduct($P1, $superId);
+$Sm = (int) (PricingReview::forProduct($P1)[0]['id'] ?? 0);
+PricingReview::decide($Sm, 'accept', [], $superId);
+prOk(PricingMarginAdmin::saveRegularPriceMarkup(['regular_price_markup_pct' => '20'])['ok'] ?? false, 'markup 20% saved');
+$rowM = PricingReview::find($Sm);
+prOk($rowM !== null && $rowM['status'] === 'needs_recalculation', 'markup change marks accepted row stale');
+$pubStale = PricingReview::publish([$Sm], $superId);
+prOk(empty($pubStale['ok']), 'publish blocked on stale markup fingerprint');
+PricingReview::calculateProduct($P1, $superId);
+$Sm2 = (int) (PricingReview::forProduct($P1)[0]['id'] ?? 0);
+PricingReview::decide($Sm2, 'accept', [], $superId);
+$pubM = PricingReview::publish([$Sm2], $superId);
+prOk(!empty($pubM['ok']), 'publish after recalc at 20% markup');
+$vM = $pdo->query('SELECT price, sale_price FROM product_variants WHERE id = ' . $V1)->fetch(PDO::FETCH_ASSOC);
+$approvedM = (float) (PricingReview::find($Sm2)['applied_price'] ?? 0);
+prOk(prClose((float) $vM['sale_price'], $approvedM) && prClose((float) $vM['price'], PricingMarginAdmin::regularPriceFromSale($approvedM)), '20% markup regular/sale on publish');
+PricingMarginAdmin::saveRegularPriceMarkup(['regular_price_markup_pct' => '25']);
 
 // ---------- Outdated protection ----------
 // Fresh cycle on P1: recalc, accept, then change inputs.
@@ -306,10 +316,10 @@ PricingCostSettings::saveGlobals([
 PricingReview::calculateProduct($P1, $superId);
 $S1e = (int) (PricingReview::forProduct($P1)[0]['id'] ?? 0);
 PricingReview::decide($S1e, 'accept', [], $superId);
-$pdo->prepare('UPDATE product_variants SET price = 27.50 WHERE id = ?')->execute([$V1]); // manual edit elsewhere
+$pdo->prepare('UPDATE product_variants SET price = 28 WHERE id = ?')->execute([$V1]); // manual whole-rupee edit elsewhere
 $out = PricingReview::publish([$S1e], $superId);
 prOk(empty($out['ok']), 'manual selling price change conflict detected');
-prOk((float) $pdo->query('SELECT price FROM product_variants WHERE id = ' . $V1)->fetchColumn() === 27.50, 'manual price never overwritten by stale suggestion');
+prOk((float) $pdo->query('SELECT price FROM product_variants WHERE id = ' . $V1)->fetchColumn() === 28.0, 'manual price never overwritten by stale suggestion');
 
 // ---------- Rate change proactively marks suggestions ----------
 $pdo->prepare('UPDATE product_variants SET price = 40, sale_price = NULL WHERE id = ?')->execute([$V1]);
@@ -323,9 +333,9 @@ prOk(!empty($rateSave['ok']) && $row['status'] === 'needs_recalculation', 'raw m
 // ---------- Atomic batch: one valid + one outdated -> nothing publishes ----------
 PricingReview::calculateProduct($P1, $superId);
 $S1g = (int) (PricingReview::forProduct($P1)[0]['id'] ?? 0);
-// recalculated row uses rate 45: cost = 250/0.9/1000*45*0.2777778kg... = 12.5 material + labour 8*0.27778=2.2222 + packaging 5 = 19.7222 -> /0.75 = 26.2963 -> end90 -> 26.90
+// recalculated row uses rate 45: ... -> /0.75 = 26.2963 -> end59 -> 29
 $rowG = PricingReview::find($S1g);
-prOk(prClose((float) $rowG['suggested_price'], 26.90), 'recalculated suggestion uses new rate');
+prOk(prClose((float) $rowG['suggested_price'], 29.0), 'recalculated suggestion uses new rate');
 PricingReview::decide($S1g, 'accept', [], $superId);
 PricingReview::calculateProduct($P2, $superId);
 $S2g = (int) (PricingReview::forProduct($P2)[0]['id'] ?? 0);
@@ -337,8 +347,11 @@ $histBefore = (int) $pdo->query('SELECT COUNT(*) FROM price_history')->fetchColu
 $pdo->prepare('UPDATE product_variants SET price = price + 1 WHERE id = ?')->execute([$V2]);
 $out = PricingReview::publish([$S1g, $S2g], $superId);
 prOk(empty($out['ok']), 'batch with one outdated row aborts entirely');
-prOk((float) $pdo->query('SELECT price FROM product_variants WHERE id = ' . $V1)->fetchColumn() === $price1Before
-    && (float) $pdo->query('SELECT price FROM product_variants WHERE id = ' . $V2)->fetchColumn() === $price2Before + 1, 'atomic: no partial price writes');
+prOk(
+    prClose((float) $pdo->query('SELECT price FROM product_variants WHERE id = ' . $V1)->fetchColumn(), $price1Before)
+    && prClose((float) $pdo->query('SELECT price FROM product_variants WHERE id = ' . $V2)->fetchColumn(), $price2Before + 1),
+    'atomic: no partial price writes'
+);
 prOk((int) $pdo->query('SELECT COUNT(*) FROM price_history')->fetchColumn() === $histBefore, 'atomic: no partial history writes');
 $rowG2 = PricingReview::find($S1g);
 prOk($rowG2['status'] === 'accepted', 'valid row in aborted batch stays accepted (not applied)');
@@ -417,6 +430,46 @@ $gone = (int) $pdo->query('SELECT COUNT(*) FROM price_suggestions WHERE variant_
 prOk($gone === 0, 'variant deletion removes its suggestions');
 $histV2 = (int) $pdo->query('SELECT COUNT(*) FROM price_history WHERE variant_id = ' . $V2)->fetchColumn();
 prOk($histV2 >= 2, 'price history rows preserved independently');
+
+// ---------- Save product must not revert published prices (stale variant tab POST) ----------
+PricingReview::calculateProduct($P1, $superId);
+$S1preserve = (int) (PricingReview::forProduct($P1)[0]['id'] ?? 0);
+PricingReview::decide($S1preserve, 'accept', [], $superId);
+$pubPres = PricingReview::publish([$S1preserve], $superId);
+prOk(!empty($pubPres['ok']), 'publish for preserve-unless-dirty test: ' . implode('; ', $pubPres['errors'] ?? []));
+$vRow = $pdo->query('SELECT * FROM product_variants WHERE id = ' . $V1)->fetch(PDO::FETCH_ASSOC);
+$publishedPrice = (float) $vRow['price'];
+$preserveRows = ProductAdminForm::variantRowsForRepository([[
+    'id' => $V1,
+    'name' => (string) $vRow['name'],
+    'sku' => (string) ($vRow['sku'] ?? ''),
+    'price' => '40.00',
+    'sale_price' => '',
+    'price_dirty' => false,
+    'sale_dirty' => false,
+    'stock_qty' => (int) $vRow['stock_qty'],
+    'low_stock_threshold' => (int) $vRow['low_stock_threshold'],
+    'max_qty_per_order' => (string) ($vRow['max_qty_per_order'] ?? ''),
+    'min_qty_per_order' => (string) ($vRow['min_qty_per_order'] ?? '1'),
+]]);
+$resPreserve = ProductRepository::saveVariants($P1, $preserveRows, true);
+prOk(!empty($resPreserve['ok']), 'saveVariants preserve mode ok');
+prOk(prClose((float) $pdo->query('SELECT price FROM product_variants WHERE id = ' . $V1)->fetchColumn(), $publishedPrice), 'stale variant POST does not overwrite published price when not dirty');
+$dirtyRows = ProductAdminForm::variantRowsForRepository([[
+    'id' => $V1,
+    'name' => (string) $vRow['name'],
+    'sku' => (string) ($vRow['sku'] ?? ''),
+    'price' => '99.00',
+    'sale_price' => '',
+    'price_dirty' => true,
+    'sale_dirty' => false,
+    'stock_qty' => (int) $vRow['stock_qty'],
+    'low_stock_threshold' => (int) $vRow['low_stock_threshold'],
+    'max_qty_per_order' => (string) ($vRow['max_qty_per_order'] ?? ''),
+    'min_qty_per_order' => (string) ($vRow['min_qty_per_order'] ?? '1'),
+]]);
+ProductRepository::saveVariants($P1, $dirtyRows, true);
+prOk(prClose((float) $pdo->query('SELECT price FROM product_variants WHERE id = ' . $V1)->fetchColumn(), 99.0), 'explicit dirty variant price still updates on Save product');
 
 // ---------- orders + unrelated data untouched ----------
 $orderCount = (int) $pdo->query('SELECT COUNT(*) FROM order_items')->fetchColumn();

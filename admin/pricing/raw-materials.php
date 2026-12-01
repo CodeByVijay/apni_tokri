@@ -85,14 +85,17 @@ $breadcrumbs = [
 $pageActionsHtml = '<a href="' . Security::escape(url_base()) . '/admin/pricing/edit.php" class="at-btn at-btn--primary at-btn--sm at-focusable">Add raw material</a>';
 require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
 
+$pricingTab = 'materials';
+require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
+
 if ($useDb): ?>
-<form method="get" class="at-admin-card mb-4">
-    <div class="at-admin-card__body flex flex-wrap gap-3 items-end">
-        <div class="flex-1 min-w-[10rem]">
+<form method="get" class="at-admin-card at-pricing-filters" aria-label="Search raw materials">
+    <div class="at-pricing-filters__row at-pricing-filters__row--wrap">
+        <div class="at-pricing-field at-pricing-filters__search">
             <label class="at-label" for="q">Search</label>
-            <input id="q" name="q" class="at-input at-focusable" value="<?= Security::escape($listQ) ?>" placeholder="Name or code">
+            <input id="q" name="q" type="search" class="at-input at-focusable" value="<?= Security::escape($listQ) ?>" placeholder="Name or code">
         </div>
-        <div>
+        <div class="at-pricing-field at-pricing-field--select">
             <label class="at-label" for="status">Status</label>
             <select id="status" name="status" class="at-select at-focusable">
                 <option value="">All</option>
@@ -106,52 +109,51 @@ if ($useDb): ?>
 </form>
 <?php endif;
 
-$pricingTab = 'materials';
-require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
-
 $bulkRows = max(1, count((array) $bulkValues['name']));
 if ($bulkErrors !== [] && $bulkRows === 0) {
     $bulkRows = 1;
 }
 $units = RawMaterialRepository::units();
 ?>
-<details class="at-admin-card mb-4" <?= $bulkErrors !== [] ? 'open' : '' ?>>
-    <summary class="at-admin-card__body cursor-pointer" style="list-style:none">
-        <div style="font-weight:700">Add many ingredients at once</div>
-        <div class="text-sm at-muted">Faster first-time setup — add all your vegetables in one go. You can still add them one at a time with Add raw material.</div>
+<details class="at-admin-card at-pricing-section at-pricing-fold" <?= $bulkErrors !== [] ? 'open' : '' ?>>
+    <summary class="at-pricing-section__head at-pricing-fold__summary">
+        <span>
+            <span class="at-pricing-fold__title">Add many ingredients at once</span>
+            <span class="at-pricing-fold__desc">Faster first-time setup — add all your vegetables in one go. You can still add them one at a time with Add raw material.</span>
+        </span>
     </summary>
-    <div class="at-admin-card__body" style="padding-top:0">
+    <form method="post">
+        <?= Csrf::field() ?>
+        <input type="hidden" name="action" value="bulk_add">
+        <div class="at-pricing-section__body">
         <?php if ($bulkErrors !== []): ?>
-            <div class="at-alert at-alert--error mb-3">Nothing was saved — fix the rows below and save again.<br><?= Security::escape(implode(' ', array_map('strval', $bulkErrors))) ?></div>
+            <div class="at-alert at-alert--error">Nothing was saved — fix the rows below and save again.<br><?= Security::escape(implode(' ', array_map('strval', $bulkErrors))) ?></div>
         <?php endif; ?>
-        <form method="post">
-            <?= Csrf::field() ?>
-            <input type="hidden" name="action" value="bulk_add">
-            <div class="at-admin-table-wrap">
+            <div class="at-pricing-tablewrap">
             <table class="at-admin-table at-admin-table--cards">
                 <thead><tr>
-                    <th>Ingredient name</th><th>Purchase unit</th><th class="at-num">Purchase rate (₹)</th><th><span class="sr-only">Remove</span></th>
+                    <th>Ingredient name</th><th>Purchase unit</th><th>Purchase rate (₹)</th><th class="at-pricing-cell--actions"><span class="sr-only">Remove</span></th>
                 </tr></thead>
                 <tbody id="at-bulk-rows">
                 <?php for ($i = 0; $i < $bulkRows; $i++): ?>
                     <tr data-at-bulk-row>
                         <td data-label="Ingredient name">
-                            <input name="bulk_name[]" type="text" maxlength="191" class="at-input at-focusable"
+                            <input name="bulk_name[]" type="text" maxlength="191" class="at-input at-focusable" aria-label="Ingredient name"
                                    value="<?= Security::escape((string) ($bulkValues['name'][$i] ?? '')) ?>" placeholder="e.g. Tomato">
                         </td>
                         <td data-label="Purchase unit">
-                            <select name="bulk_unit[]" class="at-select at-focusable">
+                            <select name="bulk_unit[]" class="at-select at-focusable" aria-label="Purchase unit">
                                 <option value="">Choose…</option>
                                 <?php foreach ($units as $u): ?>
                                     <option value="<?= Security::escape($u) ?>"<?= (string) ($bulkValues['purchase_unit'][$i] ?? '') === $u ? ' selected' : '' ?>><?= Security::escape(RawMaterialRepository::unitLabel($u)) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </td>
-                        <td data-label="Purchase rate (₹)" class="at-num">
-                            <input name="bulk_rate[]" type="number" step="0.01" min="0" inputmode="decimal" class="at-input at-focusable"
+                        <td data-label="Purchase rate (₹)">
+                            <input name="bulk_rate[]" type="number" step="0.01" min="0" inputmode="decimal" class="at-input at-focusable" aria-label="Purchase rate in rupees"
                                    value="<?= Security::escape((string) ($bulkValues['purchase_rate'][$i] ?? '')) ?>" placeholder="e.g. 40">
                         </td>
-                        <td data-label="" class="text-right">
+                        <td data-label="" class="at-pricing-cell--actions">
                             <button type="button" class="at-btn at-btn--sm at-btn--ghost at-focusable" data-at-bulk-remove>Remove</button>
                         </td>
                     </tr>
@@ -159,13 +161,16 @@ $units = RawMaterialRepository::units();
                 </tbody>
             </table>
             </div>
-            <div class="flex flex-wrap gap-2 mt-3">
-                <button type="button" id="at-bulk-add-row" class="at-btn at-btn--secondary at-focusable">+ Add another ingredient</button>
-                <button type="submit" class="at-btn at-btn--primary at-focusable">Save ingredients</button>
+            <div class="at-pricing-inline">
+                <button type="button" id="at-bulk-add-row" class="at-btn at-btn--secondary at-btn--sm at-focusable">+ Add another ingredient</button>
+                <p class="at-pricing-hint">The rate is per purchase unit — for example ₹40 per kg. Blank rows are ignored. If any row has an error, nothing is saved.</p>
             </div>
-            <p class="text-xs at-muted mt-2">The rate you enter is per purchase unit — for example ₹40 per kg. Blank rows are ignored. If any row has an error, nothing is saved.</p>
-        </form>
-    </div>
+        </div>
+        <footer class="at-pricing-section__foot">
+            <p>Saves every filled row together.</p>
+            <button type="submit" class="at-btn at-btn--primary at-focusable">Save ingredients</button>
+        </footer>
+    </form>
 </details>
 <script>
 (function () {

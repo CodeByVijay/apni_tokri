@@ -1,0 +1,46 @@
+{
+    "generated_at": "2026-12-01T17:57:13+00:00",
+    "count": 5,
+    "rows": [
+        {
+            "variant_id": 13,
+            "product_id": 7,
+            "product": "Chopped Tomato",
+            "variant": "100g",
+            "price": 21.48,
+            "sale_price": 17.9
+        },
+        {
+            "variant_id": 14,
+            "product_id": 7,
+            "product": "Chopped Tomato",
+            "variant": "250g",
+            "price": 35.88,
+            "sale_price": 29.9
+        },
+        {
+            "variant_id": 15,
+            "product_id": 7,
+            "product": "Chopped Tomato",
+            "variant": "500g",
+            "price": 59.88,
+            "sale_price": 49.9
+        },
+        {
+            "variant_id": 16,
+            "product_id": 7,
+            "product": "Chopped Tomato",
+            "variant": "1kg",
+            "price": 103.08,
+            "sale_price": 85.9
+        },
+        {
+            "variant_id": 1,
+            "product_id": 1,
+            "product": "Cut Lauki (Bottle Gourd)",
+            "variant": "250 g",
+            "price": 35,
+            "sale_price": 24.9
+        }
+    ]
+}

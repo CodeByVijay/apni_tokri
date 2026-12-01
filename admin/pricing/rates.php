@@ -227,11 +227,11 @@ if (!$useDb) {
 }
 ?>
 <?php if ($hasLastUpdated && $lastUpdatedNames !== []): ?>
-<div class="at-admin-card at-pricing-highlight-card mb-4">
+<div class="at-admin-card at-pricing-highlight-card">
     <div class="at-admin-card__body">
         <div>
-        <div class="at-pricing-link-card__title">Next step: calculate affected products</div>
-        <p class="text-sm mt-1 mb-0"><?= count($lastUpdatedNames) ?> rate<?= count($lastUpdatedNames) === 1 ? ' was' : 's were' ?> updated (<?= Security::escape(implode(', ', $lastUpdatedNames)) ?>) — <strong>selling prices have not changed yet</strong>. Calculate to see the products that need a price review.</p>
+            <div class="at-pricing-link-card__title">Next step: calculate affected products</div>
+            <p class="at-pricing-hint"><?= count($lastUpdatedNames) ?> rate<?= count($lastUpdatedNames) === 1 ? ' was' : 's were' ?> updated (<?= Security::escape(implode(', ', $lastUpdatedNames)) ?>) — <strong>selling prices have not changed yet</strong>. Calculate to see the products that need a price review.</p>
         </div>
         <form method="post" class="flex-shrink-0" onsubmit="return confirm('Calculate affected products for all rates saved since the last calculation? You will review and approve prices in Review Prices — nothing publishes automatically.');">
             <?= Csrf::field() ?>
@@ -240,29 +240,6 @@ if (!$useDb) {
     </div>
 </div>
 <?php endif; ?>
-<div class="at-admin-card mb-4">
-    <div class="at-admin-card__body flex flex-wrap gap-3 items-end">
-        <form method="get" class="flex flex-wrap gap-3 items-end flex-1">
-            <div class="flex-1 min-w-[10rem]">
-                <label class="at-label" for="q">Search</label>
-                <input id="q" name="q" class="at-input at-focusable" value="<?= Security::escape($listQ) ?>" placeholder="Material name or code">
-            </div>
-            <div>
-                <label class="at-label" for="status">Status</label>
-                <select id="status" name="status" class="at-select at-focusable">
-                    <option value="active"<?= $listStatus === 'active' ? ' selected' : '' ?>>Active</option>
-                    <option value="inactive"<?= $listStatus === 'inactive' ? ' selected' : '' ?>>Inactive</option>
-                    <option value=""<?= $listStatus === '' ? ' selected' : '' ?>>All</option>
-                </select>
-            </div>
-            <button type="submit" class="at-btn at-btn--secondary at-focusable">Search</button>
-        </form>
-        <form method="post" class="flex gap-2">
-            <?= Csrf::field() ?>
-            <button type="submit" name="action" value="export" class="at-btn at-btn--secondary at-focusable">Export rates CSV</button>
-        </form>
-    </div>
-</div>
 
 <?php if ($previewEntry !== null):
     $pv = (array) $previewEntry['preview'];
@@ -270,10 +247,10 @@ if (!$useDb) {
     $pvRows = (array) ($pv['rows'] ?? []);
     $blocked = !empty($pv['blocked']);
     ?>
-<div class="at-admin-card mb-4" id="import-preview">
-    <div class="at-admin-card__body">
-        <h2 class="at-admin-card__title">Import preview — <?= Security::escape((string) $previewEntry['filename']) ?></h2>
-        <p class="text-sm mt-1 mb-3">
+<section class="at-admin-card at-pricing-section" id="import-preview" aria-labelledby="at-rates-h-preview">
+    <header class="at-pricing-section__head">
+        <h2 id="at-rates-h-preview">Import preview — <?= Security::escape((string) $previewEntry['filename']) ?></h2>
+        <p>
             <?= (int) ($counts['total'] ?? 0) ?> rows:
             <?= (int) ($counts['changed'] ?? 0) ?> changed ·
             <?= (int) ($counts['unchanged'] ?? 0) ?> unchanged ·
@@ -281,13 +258,15 @@ if (!$useDb) {
             <?= (int) ($counts['invalid'] ?? 0) ?> invalid ·
             <?= (int) ($counts['stale'] ?? 0) ?> outdated
         </p>
+    </header>
+    <div class="at-pricing-section__body">
         <?php if ($blocked): ?>
-            <div class="at-alert at-alert--error mb-3">This file contains errors or rates that no longer match the current rates. Nothing can be imported — export a fresh file, fix it and upload again.</div>
+            <div class="at-alert at-alert--error">This file contains errors or rates that no longer match the current rates. Nothing can be imported — export a fresh file, fix it and upload again.</div>
         <?php endif; ?>
-        <div class="at-admin-table-wrap">
+        <div class="at-pricing-tablewrap">
         <table class="at-admin-table at-admin-table--cards">
             <thead><tr>
-                <th>Material</th><th>Code</th><th class="at-num">Existing rate</th><th class="at-num">Imported rate</th><th class="at-num">Difference</th><th>Status</th>
+                <th>Material</th><th>Code</th><th class="at-pricing-cell--num">Existing rate</th><th class="at-pricing-cell--num">Imported rate</th><th class="at-pricing-cell--num">Difference</th><th>Status</th>
             </tr></thead>
             <tbody>
             <?php foreach ($pvRows as $r):
@@ -298,11 +277,11 @@ if (!$useDb) {
                 $badge = $st === 'changed' ? 'info' : ($st === 'unchanged' || $st === 'blank' ? 'neutral' : 'bad');
                 ?>
                 <tr>
-                    <td data-label="Material"><?= Security::escape((string) ($r['name'] !== '' ? $r['name'] : $r['code'])) ?></td>
+                    <td data-label="Material" class="at-pricing-pack__variant"><?= Security::escape((string) ($r['name'] !== '' ? $r['name'] : $r['code'])) ?></td>
                     <td data-label="Code"><?= Security::escape((string) $r['code']) ?></td>
-                    <td data-label="Existing rate" class="at-num"><?= $cur !== null ? '₹' . number_format($cur, 2) : '—' ?></td>
-                    <td data-label="Imported rate" class="at-num"><?= $imp !== null ? '₹' . number_format($imp, 2) : '—' ?></td>
-                    <td data-label="Difference" class="at-num"><?php
+                    <td data-label="Existing rate" class="at-pricing-cell--num"><?= $cur !== null ? '₹' . number_format($cur, 2) : '—' ?></td>
+                    <td data-label="Imported rate" class="at-pricing-cell--num"><?= $imp !== null ? '₹' . number_format($imp, 2) : '—' ?></td>
+                    <td data-label="Difference" class="at-pricing-cell--num"><?php
                         if ($diff !== null && abs($diff) > 0.000001) {
                             $arrow = $diff > 0 ? '↑' : '↓';
                             echo $arrow . ' ₹' . number_format(abs($diff), 2);
@@ -313,7 +292,7 @@ if (!$useDb) {
                     <td data-label="Status">
                         <span class="at-status at-status--<?= $badge ?>"><?= Security::escape(ucfirst($st)) ?></span>
                         <?php if ((string) ($r['reason'] ?? '') !== '' && $st !== 'blank' && $st !== 'unchanged'): ?>
-                            <div class="text-xs mt-1"><?= Security::escape((string) $r['reason']) ?></div>
+                            <div class="at-pricing-hint"><?= Security::escape((string) $r['reason']) ?></div>
                         <?php endif; ?>
                     </td>
                 </tr>
@@ -321,7 +300,15 @@ if (!$useDb) {
             </tbody>
         </table>
         </div>
-        <div class="flex flex-wrap gap-2 mt-4">
+    </div>
+    <footer class="at-pricing-section__foot">
+        <p>Nothing is saved until you confirm.</p>
+        <div class="at-pricing-inline">
+            <form method="post">
+                <?= Csrf::field() ?>
+                <input type="hidden" name="token" value="<?= Security::escape($previewToken) ?>">
+                <button type="submit" name="action" value="import_cancel" class="at-btn at-btn--ghost at-focusable">Cancel import</button>
+            </form>
             <?php if (!$blocked && (int) ($counts['changed'] ?? 0) > 0): ?>
             <form method="post" onsubmit="return confirm('Import <?= (int) ($counts['changed'] ?? 0) ?> purchase rate<?= (int) ($counts['changed'] ?? 0) === 1 ? '' : 's' ?>? Selling prices will not change automatically.');">
                 <?= Csrf::field() ?>
@@ -329,26 +316,31 @@ if (!$useDb) {
                 <button type="submit" name="action" value="import_confirm" class="at-btn at-btn--primary at-focusable">Confirm and save <?= (int) ($counts['changed'] ?? 0) ?> rate<?= (int) ($counts['changed'] ?? 0) === 1 ? '' : 's' ?></button>
             </form>
             <?php endif; ?>
-            <form method="post">
-                <?= Csrf::field() ?>
-                <input type="hidden" name="token" value="<?= Security::escape($previewToken) ?>">
-                <button type="submit" name="action" value="import_cancel" class="at-btn at-btn--ghost at-focusable">Cancel import</button>
-            </form>
         </div>
-    </div>
-</div>
+    </footer>
+</section>
 <?php endif; ?>
 
-<div class="at-admin-card mb-4">
-    <div class="at-admin-card__body">
-        <h2 class="at-admin-card__title">Import rates CSV</h2>
-        <p class="text-sm mt-1 mb-3">1. Export the current rates CSV · 2. Fill only the <code>new_rate</code> column · 3. Upload · 4. Review the preview · 5. Confirm. Materials are matched by code — names, codes and units are never changed by an import.</p>
-        <form method="post" enctype="multipart/form-data" class="flex flex-wrap gap-3 items-end">
-            <?= Csrf::field() ?>
-            <div class="flex-1 min-w-[12rem]">
-                <input type="file" name="rates_csv" accept=".csv,text/csv" class="at-input at-focusable" required>
+<div class="at-admin-card at-pricing-filters">
+    <div class="at-pricing-filters__row at-pricing-filters__row--wrap">
+        <form method="get" class="at-pricing-filters__form">
+            <div class="at-pricing-field at-pricing-filters__search">
+                <label class="at-label" for="q">Search</label>
+                <input id="q" name="q" type="search" class="at-input at-focusable" value="<?= Security::escape($listQ) ?>" placeholder="Material name or code">
             </div>
-            <button type="submit" name="action" value="import_upload" class="at-btn at-btn--secondary at-focusable">Upload and preview</button>
+            <div class="at-pricing-field at-pricing-field--select">
+                <label class="at-label" for="status">Status</label>
+                <select id="status" name="status" class="at-select at-focusable">
+                    <option value="active"<?= $listStatus === 'active' ? ' selected' : '' ?>>Active</option>
+                    <option value="inactive"<?= $listStatus === 'inactive' ? ' selected' : '' ?>>Inactive</option>
+                    <option value=""<?= $listStatus === '' ? ' selected' : '' ?>>All</option>
+                </select>
+            </div>
+            <button type="submit" class="at-btn at-btn--secondary at-focusable">Search</button>
+        </form>
+        <form method="post" class="at-pricing-filters__export">
+            <?= Csrf::field() ?>
+            <button type="submit" name="action" value="export" class="at-btn at-btn--secondary at-focusable">Export rates CSV</button>
         </form>
     </div>
 </div>
@@ -358,16 +350,19 @@ if (!$useDb) {
 <input type="hidden" name="action" value="save_rates">
 </form>
 
-<div class="at-admin-card">
-    <div class="at-admin-card__body">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h2 class="at-admin-card__title">Daily rate entry</h2>
-            <div class="text-sm" data-rates-summary>Enter new rates — changes are calculated as you type.</div>
+<section class="at-admin-card at-pricing-section" aria-labelledby="at-rates-h-entry">
+    <header class="at-pricing-section__head at-pricing-section__head--split">
+        <div>
+            <h2 id="at-rates-h-entry">Daily rate entry</h2>
+            <p>Type today&rsquo;s purchase rate only for the vegetables that changed.</p>
         </div>
-        <div class="at-admin-table-wrap">
-        <table class="at-admin-table at-admin-table--cards" data-rates-table>
+        <div class="at-pricing-chip" data-rates-summary>Enter new rates — changes are calculated as you type.</div>
+    </header>
+    <div class="at-pricing-section__body">
+        <div class="at-pricing-tablewrap">
+        <table class="at-admin-table at-admin-table--cards at-pricing-rates-entry" data-rates-table>
             <thead><tr>
-                <th>Raw material</th><th>Code</th><th>Unit</th><th class="at-num">Current rate</th><th>Last updated</th><th class="at-num">New rate</th><th class="at-num">Change</th>
+                <th>Raw material</th><th>Code</th><th>Unit</th><th class="at-pricing-cell--num">Current rate</th><th>Last updated</th><th class="at-pricing-cell--num">New rate</th><th class="at-pricing-cell--num">Change</th>
             </tr></thead>
             <tbody>
             <?php foreach ($materials as $m):
@@ -376,37 +371,51 @@ if (!$useDb) {
                 $isActive = (int) $m['is_active'] === 1;
                 ?>
                 <tr data-rate-row data-current="<?= number_format($rate, 2, '.', '') ?>"<?= $isActive ? '' : ' class="opacity-60"' ?>>
-                    <td data-label="Raw material">
+                    <td data-label="Raw material" class="at-pricing-pack__variant">
                         <?= Security::escape((string) $m['name']) ?>
                         <?= $isActive ? '' : ' <span class="at-status at-status--neutral">Inactive</span>' ?>
                     </td>
                     <td data-label="Code"><?= Security::escape((string) $m['code']) ?></td>
                     <td data-label="Unit"><?= Security::escape(RawMaterialRepository::unitLabel((string) $m['purchase_unit'])) ?></td>
-                    <td data-label="Current rate" class="at-num">₹<?= number_format($rate, 2) ?></td>
+                    <td data-label="Current rate" class="at-pricing-cell--num">₹<?= number_format($rate, 2) ?></td>
                     <td data-label="Last updated"><?= Security::escape(admin_format_audit_datetime((string) ($m['updated_at'] ?? ''))) ?></td>
-                    <td data-label="New rate" class="at-num">
+                    <td data-label="New rate" class="at-pricing-cell--num">
                         <input type="hidden" name="expected_rate[<?= $mid ?>]" value="<?= number_format($rate, 2, '.', '') ?>" form="rates-save-form">
                         <input type="number" name="new_rate[<?= $mid ?>]" form="rates-save-form"
-                               class="at-input at-input--sm at-focusable" style="max-width:8rem"
+                               class="at-input at-input--sm at-pricing-rateinput at-focusable"
                                step="0.01" min="0.01" inputmode="decimal" placeholder="<?= number_format($rate, 2, '.', '') ?>"
                                data-rate-input aria-label="New rate for <?= Security::escape((string) $m['name']) ?>"<?= $isActive ? '' : ' disabled' ?>>
                     </td>
-                    <td data-label="Change" class="at-num" data-rate-diff>—</td>
+                    <td data-label="Change" class="at-pricing-cell--num" data-rate-diff>—</td>
                 </tr>
             <?php endforeach; ?>
             <?php if ($materials === []): ?>
-                <tr><td colspan="7">No materials match. Adjust the search or add materials in Raw Materials.</td></tr>
+                <tr><td colspan="7" class="at-pricing-empty at-pricing-empty--cell">No materials match. Adjust the search or add materials in Raw Materials.</td></tr>
             <?php endif; ?>
             </tbody>
         </table>
         </div>
-        <div class="flex flex-wrap gap-2 mt-4">
-            <button type="submit" form="rates-save-form" class="at-btn at-btn--primary at-focusable">Save rates</button>
-
-        </div>
-        <p class="text-xs mt-2 opacity-75">Only changed rates are saved. Inactive materials cannot be updated here — reactivate them in Raw Materials first. Saving never changes selling prices.</p>
     </div>
-</div>
+    <footer class="at-pricing-section__foot">
+        <p>Only changed rates are saved. Inactive materials cannot be updated here — reactivate them in Raw Materials first. Saving never changes selling prices.</p>
+        <button type="submit" form="rates-save-form" class="at-btn at-btn--primary at-focusable">Save rates</button>
+    </footer>
+</section>
+
+<section class="at-admin-card at-pricing-section" aria-labelledby="at-rates-h-import">
+    <header class="at-pricing-section__head">
+        <h2 id="at-rates-h-import">Import rates from CSV</h2>
+        <p>1. Export the current rates CSV · 2. Fill only the <code>new_rate</code> column · 3. Upload · 4. Review the preview · 5. Confirm. Materials are matched by code — names, codes and units are never changed by an import.</p>
+    </header>
+    <form method="post" enctype="multipart/form-data" class="at-pricing-section__body at-pricing-calc__row">
+        <?= Csrf::field() ?>
+        <div class="at-pricing-field at-pricing-filters__search">
+            <label class="sr-only" for="rates_csv">Rates CSV file</label>
+            <input id="rates_csv" type="file" name="rates_csv" accept=".csv,text/csv" class="at-input at-input--file at-focusable" required>
+        </div>
+        <button type="submit" name="action" value="import_upload" class="at-btn at-btn--secondary at-focusable">Upload and preview</button>
+    </form>
+</section>
 
 <script>
 (function () {

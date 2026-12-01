@@ -80,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    if ($action === 'custom' || $action === 'sale_resolution' || str_starts_with($action, 'decide_')) {
+    if ($action === 'custom' || str_starts_with($action, 'decide_')) {
         $sid = (int) ($_POST['suggestion_id'] ?? 0);
         $decision = str_starts_with($action, 'decide_') ? substr($action, 7) : $action;
         $result = PricingReview::decide($sid, $decision, $_POST, $adminId);
@@ -100,9 +100,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             admin_flash_set('Select rows and choose a valid bulk action.', 'error');
         } else {
             $r = PricingReview::bulkDecide($ids, $bulkAction, $adminId);
-            $msg = $r['done'] . ' row' . ($r['done'] === 1 ? '' : 's') . ' updated.';
+            $suffix = $r['failed'] > 0 ? ' ' . $r['failed'] . ' skipped' . ($r['error'] !== null ? ' — ' . $r['error'] : '.') : '';
+            if ($bulkAction === 'accept') {
+                $msg = $r['done'] . ' suggestion(s) accepted for review — not published yet. Select rows and use Save selected prices to publish.' . $suffix;
+            } elseif ($bulkAction === 'reject') {
+                $msg = $r['done'] . ' suggestion(s) rejected — current selling prices unchanged.' . $suffix;
+            } else {
+                $msg = $r['done'] . ' review decision(s) cleared.' . $suffix;
+            }
             if ($r['failed'] > 0) {
-                $msg .= ' ' . $r['failed'] . ' skipped' . ($r['error'] !== null ? ' — ' . $r['error'] : '.');
                 admin_flash_set($msg, 'error');
             } else {
                 admin_flash_set($msg);
@@ -116,7 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ids = array_filter(array_map('intval', (array) ($_POST['ids'] ?? [])));
         $r = PricingReview::publish($ids, $adminId);
         if ($r['ok']) {
-            admin_flash_set((string) $r['message']);
+            admin_flash_set('Selling prices published: ' . (string) $r['message']);
         } else {
             admin_flash_set((string) $r['message'] . ' ' . implode(' ', array_slice($r['errors'], 0, 4)), 'error');
         }
@@ -181,11 +187,11 @@ $pricingTab = 'review';
 require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
 ?>
 
-<form method="post" class="at-admin-card mb-4">
-    <div class="at-admin-card__body flex flex-wrap items-end gap-3">
-        <?= Csrf::field() ?>
-        <input type="hidden" name="review_action" value="calculate">
-        <div class="min-w-[12rem]">
+<form method="post" class="at-admin-card at-pricing-calc" aria-label="Calculate suggested prices">
+    <?= Csrf::field() ?>
+    <input type="hidden" name="review_action" value="calculate">
+    <div class="at-pricing-calc__row">
+        <div class="at-pricing-field at-pricing-calc__scope">
             <label class="at-label" for="scope">Calculate prices for</label>
             <select id="scope" name="scope" class="at-select at-focusable" data-at-review-scope>
                 <option value="all">All configured products</option>
@@ -194,7 +200,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
                 <option value="products">Selected products</option>
             </select>
         </div>
-        <div data-at-scope-pane="category" hidden>
+        <div class="at-pricing-field" data-at-scope-pane="category" hidden>
             <label class="at-label" for="scope_category">Category</label>
             <select id="scope_category" name="scope_category" class="at-select at-focusable">
                 <?php foreach ($categories as $c): ?>
@@ -202,7 +208,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
                 <?php endforeach; ?>
             </select>
         </div>
-        <div data-at-scope-pane="material" hidden>
+        <div class="at-pricing-field" data-at-scope-pane="material" hidden>
             <label class="at-label" for="scope_material">Raw material</label>
             <select id="scope_material" name="scope_material" class="at-select at-focusable">
                 <?php foreach ($materials as $m): ?>
@@ -210,9 +216,9 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
                 <?php endforeach; ?>
             </select>
         </div>
-        <div data-at-scope-pane="products" hidden>
+        <div class="at-pricing-field" data-at-scope-pane="products" hidden>
             <label class="at-label" for="scope_products">Products</label>
-            <select id="scope_products" name="scope_products[]" class="at-select at-focusable" multiple size="4" style="min-width:14rem">
+            <select id="scope_products" name="scope_products[]" class="at-select at-focusable" multiple size="4">
                 <?php foreach ($allProducts as $p): ?>
                     <option value="<?= (int) $p['id'] ?>"><?= Security::escape((string) $p['name']) ?></option>
                 <?php endforeach; ?>
@@ -223,141 +229,131 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
 </form>
 
 <?php if ($summary['total'] > 0): ?>
-<div class="at-admin-card mb-4">
-    <div class="at-admin-card__body">
-        <p class="text-sm m-0">
-            <strong><?= (int) $summary['total'] ?></strong> variants ·
-            <span style="color:var(--at-danger)"><?= (int) $summary['increase'] ?> increases</span> ·
-            <span style="color:var(--at-success,#15803d)"><?= (int) $summary['decrease'] ?> decreases</span> ·
-            <?= (int) $summary['unchanged'] ?> unchanged ·
-            <?= (int) $summary['errors'] ?> need correction ·
-            <?= (int) $summary['pending_review'] ?> pending review ·
-            <strong><?= (int) $summary['ready'] ?> ready to save</strong>
-        </p>
-    </div>
+<div class="at-pricing-stats" role="list" aria-label="Review summary">
+    <div class="at-pricing-stat" role="listitem"><span class="at-pricing-stat__n"><?= (int) $summary['total'] ?></span><span class="at-pricing-stat__l">Variants</span></div>
+    <div class="at-pricing-stat at-pricing-stat--up" role="listitem"><span class="at-pricing-stat__n"><?= (int) $summary['increase'] ?></span><span class="at-pricing-stat__l">Increases</span></div>
+    <div class="at-pricing-stat at-pricing-stat--down" role="listitem"><span class="at-pricing-stat__n"><?= (int) $summary['decrease'] ?></span><span class="at-pricing-stat__l">Decreases</span></div>
+    <div class="at-pricing-stat" role="listitem"><span class="at-pricing-stat__n"><?= (int) $summary['unchanged'] ?></span><span class="at-pricing-stat__l">Unchanged</span></div>
+    <div class="at-pricing-stat<?= (int) $summary['errors'] > 0 ? ' at-pricing-stat--warn' : '' ?>" role="listitem"><span class="at-pricing-stat__n"><?= (int) $summary['errors'] ?></span><span class="at-pricing-stat__l">Need correction</span></div>
+    <div class="at-pricing-stat" role="listitem"><span class="at-pricing-stat__n"><?= (int) $summary['pending_review'] ?></span><span class="at-pricing-stat__l">Pending review</span></div>
+    <div class="at-pricing-stat at-pricing-stat--ok" role="listitem"><span class="at-pricing-stat__n"><?= (int) $summary['ready'] ?></span><span class="at-pricing-stat__l">Ready to save</span></div>
 </div>
 <?php endif; ?>
 
 <?php if ($coverage['total'] > 0): ?>
-<div class="at-admin-card mb-4">
-    <div class="at-admin-card__body">
-        <p class="text-sm m-0">
-            Product setup progress:
-            <span style="color:var(--at-success,#15803d)"><?= (int) $coverage['configured'] ?> ready for pricing</span> ·
-            <?= (int) $coverage['partial'] ?> need corrections ·
-            <strong><?= (int) $coverage['not_configured'] ?> not set up yet</strong>
-            (<?= (int) $coverage['total'] ?> products total)
-        </p>
-        <?php if ($coverage['not_configured'] > 0): ?>
-        <details class="mt-2">
-            <summary class="at-focusable text-sm" style="cursor:pointer">Products not set up yet (<?= (int) $coverage['worklist_total'] ?>) — these never produce price suggestions</summary>
-            <div class="at-admin-table-wrap mt-2">
-            <table class="at-admin-table at-admin-table--cards">
-                <thead><tr><th>Product</th><th>Category</th><th class="at-num">Variants</th><th>Status</th><th class="at-actions">Action</th></tr></thead>
-                <tbody>
-                <?php foreach ((array) $coverage['worklist'] as $wp): ?>
-                    <tr>
-                        <td data-label="Product"><?= Security::escape((string) $wp['name']) ?></td>
-                        <td data-label="Category"><?= Security::escape((string) ($wp['category_name'] ?? '—')) ?></td>
-                        <td data-label="Variants" class="at-num"><?= (int) $wp['variant_count'] ?></td>
-                        <td data-label="Status"><span class="at-status at-status--neutral">Not configured</span></td>
-                        <td data-label="Action" class="at-actions">
-                            <a href="<?= Security::escape(url_base()) ?>/admin/products/edit.php?id=<?= (int) $wp['id'] ?>#pricing" class="at-btn at-btn--sm at-btn--secondary at-focusable">Set up cost</a>
-                        </td>
-                    </tr>
-                <?php endforeach; ?>
-                </tbody>
-            </table>
-            </div>
-            <?php
-            $covPages = max(1, (int) ceil($coverage['worklist_total'] / 10));
-            if ($covPages > 1):
-            ?>
-            <div class="flex gap-2 mt-2 text-sm items-center">
-                <?php if ($covPage > 1): ?>
-                    <a class="at-btn at-btn--sm at-btn--ghost at-focusable" href="<?= Security::escape(url_base() . '/admin/pricing/review.php?' . http_build_query(array_merge($queryBase, ['cov_page' => $covPage - 1]))) ?>">← Previous</a>
-                <?php endif; ?>
-                <span>Page <?= (int) $covPage ?> of <?= $covPages ?></span>
-                <?php if ($covPage < $covPages): ?>
-                    <a class="at-btn at-btn--sm at-btn--ghost at-focusable" href="<?= Security::escape(url_base() . '/admin/pricing/review.php?' . http_build_query(array_merge($queryBase, ['cov_page' => $covPage + 1]))) ?>">Next →</a>
-                <?php endif; ?>
-            </div>
+<div class="at-pricing-note">
+    <p>
+        <strong>Product setup:</strong>
+        <span class="at-pricing-ok"><?= (int) $coverage['configured'] ?> ready for pricing</span> ·
+        <?= (int) $coverage['partial'] ?> need corrections ·
+        <strong><?= (int) $coverage['not_configured'] ?> not set up yet</strong>
+        <span class="at-pricing-hint">(<?= (int) $coverage['total'] ?> products total)</span>
+    </p>
+    <?php if ($coverage['not_configured'] > 0): ?>
+    <details class="at-pricing-disclosure">
+        <summary>Products not set up yet (<?= (int) $coverage['worklist_total'] ?>) — these never produce price suggestions</summary>
+        <div class="at-pricing-tablewrap">
+        <table class="at-admin-table at-admin-table--cards at-pricing-worklist">
+            <thead><tr><th>Product</th><th>Category</th><th class="at-pricing-cell--num">Variants</th><th>Status</th><th class="at-pricing-cell--actions">Action</th></tr></thead>
+            <tbody>
+            <?php foreach ((array) $coverage['worklist'] as $wp): ?>
+                <tr>
+                    <td data-label="Product" class="at-pricing-pack__variant"><?= Security::escape((string) $wp['name']) ?></td>
+                    <td data-label="Category"><?= Security::escape((string) ($wp['category_name'] ?? '—')) ?></td>
+                    <td data-label="Variants" class="at-pricing-cell--num"><?= (int) $wp['variant_count'] ?></td>
+                    <td data-label="Status"><span class="at-status at-status--neutral">Not configured</span></td>
+                    <td data-label="Action" class="at-pricing-cell--actions">
+                        <a href="<?= Security::escape(url_base()) ?>/admin/products/edit.php?id=<?= (int) $wp['id'] ?>#pricing" class="at-btn at-btn--sm at-btn--secondary at-focusable">Set up cost</a>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+        </div>
+        <?php
+        $covPages = max(1, (int) ceil($coverage['worklist_total'] / 10));
+        if ($covPages > 1):
+        ?>
+        <div class="at-pricing-pager">
+            <?php if ($covPage > 1): ?>
+                <a class="at-btn at-btn--sm at-btn--ghost at-focusable" href="<?= Security::escape(url_base() . '/admin/pricing/review.php?' . http_build_query(array_merge($queryBase, ['cov_page' => $covPage - 1]))) ?>">← Previous</a>
             <?php endif; ?>
-        </details>
+            <span>Page <?= (int) $covPage ?> of <?= $covPages ?></span>
+            <?php if ($covPage < $covPages): ?>
+                <a class="at-btn at-btn--sm at-btn--ghost at-focusable" href="<?= Security::escape(url_base() . '/admin/pricing/review.php?' . http_build_query(array_merge($queryBase, ['cov_page' => $covPage + 1]))) ?>">Next →</a>
+            <?php endif; ?>
+        </div>
         <?php endif; ?>
-    </div>
+    </details>
+    <?php endif; ?>
 </div>
 <?php endif; ?>
 
-<form method="get" class="at-admin-card mb-4">
-    <div class="at-admin-card__body flex flex-wrap gap-3 items-end">
-        <div class="flex-1 min-w-[10rem]">
-            <label class="at-label" for="q">Search</label>
-            <input id="q" name="q" class="at-input at-focusable" value="<?= Security::escape($fQ) ?>" placeholder="Product, variant or SKU">
+<form method="get" class="at-admin-card at-pricing-filters" aria-label="Filter suggestions">
+    <div class="at-pricing-filters__row">
+        <div class="at-pricing-field at-pricing-filters__search">
+            <label class="sr-only" for="q">Search</label>
+            <input id="q" name="q" type="search" class="at-input at-focusable" value="<?= Security::escape($fQ) ?>" placeholder="Search product, variant or SKU">
         </div>
-        <details class="w-full"<?= $fCat > 0 || $fMaterial > 0 || $fDirection !== '' || $fStatus !== '' || $fErrOnly ? ' open' : '' ?>>
-            <summary class="text-sm underline cursor-pointer mb-2">More filters</summary>
-        <div>
-            <label class="at-label" for="cat">Category</label>
-            <select id="cat" name="cat" class="at-select at-focusable">
-                <option value="0">All</option>
-                <?php foreach ($categories as $c): ?>
-                    <option value="<?= (int) $c['id'] ?>"<?= $fCat === (int) $c['id'] ? ' selected' : '' ?>><?= Security::escape((string) $c['name']) ?></option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-        <div>
-            <label class="at-label" for="material">Raw material</label>
-            <select id="material" name="material" class="at-select at-focusable">
-                <option value="0">All</option>
-                <?php foreach ($materials as $m): ?>
-                    <option value="<?= (int) $m['id'] ?>"<?= $fMaterial === (int) $m['id'] ? ' selected' : '' ?>><?= Security::escape((string) $m['name']) ?></option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-        <div>
-            <label class="at-label" for="direction">Price direction</label>
-            <select id="direction" name="direction" class="at-select at-focusable">
-                <option value="">All</option>
-                <option value="increase"<?= $fDirection === 'increase' ? ' selected' : '' ?>>Increase</option>
-                <option value="decrease"<?= $fDirection === 'decrease' ? ' selected' : '' ?>>Decrease</option>
-                <option value="unchanged"<?= $fDirection === 'unchanged' ? ' selected' : '' ?>>Unchanged</option>
-            </select>
-        </div>
-        <div>
-            <label class="at-label" for="status">Review status</label>
-            <select id="status" name="status" class="at-select at-focusable">
-                <option value="">All</option>
-                <?php foreach (PricingReview::STATUSES as $stKey => $stLabel): ?>
-                    <option value="<?= Security::escape($stKey) ?>"<?= $fStatus === $stKey ? ' selected' : '' ?>><?= Security::escape($stLabel) ?></option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-        <label class="flex items-center gap-2 text-sm mb-2">
-            <input type="checkbox" name="err" value="1" class="at-focusable"<?= $fErrOnly ? ' checked' : '' ?>>
-            Needing correction only
-        </label>
-        </details>
-        <input type="hidden" name="per_page" value="<?= (int) $fPerPage ?>">
         <button type="submit" class="at-btn at-btn--secondary at-focusable">Filter</button>
     </div>
+    <details class="at-pricing-disclosure"<?= $fCat > 0 || $fMaterial > 0 || $fDirection !== '' || $fStatus !== '' || $fErrOnly ? ' open' : '' ?>>
+        <summary>More filters</summary>
+        <div class="at-pricing-grid at-pricing-grid--4">
+            <div class="at-pricing-field">
+                <label class="at-label" for="cat">Category</label>
+                <select id="cat" name="cat" class="at-select at-focusable">
+                    <option value="0">All</option>
+                    <?php foreach ($categories as $c): ?>
+                        <option value="<?= (int) $c['id'] ?>"<?= $fCat === (int) $c['id'] ? ' selected' : '' ?>><?= Security::escape((string) $c['name']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="at-pricing-field">
+                <label class="at-label" for="material">Raw material</label>
+                <select id="material" name="material" class="at-select at-focusable">
+                    <option value="0">All</option>
+                    <?php foreach ($materials as $m): ?>
+                        <option value="<?= (int) $m['id'] ?>"<?= $fMaterial === (int) $m['id'] ? ' selected' : '' ?>><?= Security::escape((string) $m['name']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="at-pricing-field">
+                <label class="at-label" for="direction">Price direction</label>
+                <select id="direction" name="direction" class="at-select at-focusable">
+                    <option value="">All</option>
+                    <option value="increase"<?= $fDirection === 'increase' ? ' selected' : '' ?>>Increase</option>
+                    <option value="decrease"<?= $fDirection === 'decrease' ? ' selected' : '' ?>>Decrease</option>
+                    <option value="unchanged"<?= $fDirection === 'unchanged' ? ' selected' : '' ?>>Unchanged</option>
+                </select>
+            </div>
+            <div class="at-pricing-field">
+                <label class="at-label" for="status">Review status</label>
+                <select id="status" name="status" class="at-select at-focusable">
+                    <option value="">All</option>
+                    <?php foreach (PricingReview::STATUSES as $stKey => $stLabel): ?>
+                        <option value="<?= Security::escape($stKey) ?>"<?= $fStatus === $stKey ? ' selected' : '' ?>><?= Security::escape($stLabel) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        </div>
+        <label class="at-pricing-check">
+            <input type="checkbox" name="err" value="1" class="at-focusable"<?= $fErrOnly ? ' checked' : '' ?>>
+            <span>Needing correction only</span>
+        </label>
+    </details>
+    <input type="hidden" name="per_page" value="<?= (int) $fPerPage ?>">
 </form>
 
-<div class="at-admin-card mb-4" id="at-review-list">
-    <div class="at-admin-card__body space-y-3">
-        <p class="text-xs at-muted mb-2">Accept — use the suggested price · Reject — keep the current price · Custom price — enter your own price. <strong>Accepting never changes the website</strong> — only Save Prices publishes approved prices.</p>
-<div class="at-admin-table-wrap">
-            <table class="at-admin-table at-admin-table--cards at-pricing-review-table">
-                <thead><tr>
-                    <th scope="col"><span class="sr-only">Select</span></th>
-                    <th scope="col">Product / Variant</th>
-                    <th scope="col" class="text-right">Current price</th>
-                    <th scope="col" class="text-right">Total cost</th>
-                    <th scope="col" class="text-right">Suggested price</th>
-                    <th scope="col" class="text-right">Target margin</th>
-                    <th scope="col" class="text-right">Difference</th>
-                    <th scope="col" class="is-actions">Actions</th>
-                </tr></thead>
+<section class="at-admin-card at-pricing-section" id="at-review-list" aria-labelledby="at-pricing-h-suggestions">
+    <header class="at-pricing-section__head">
+        <h2 id="at-pricing-h-suggestions">Suggested prices</h2>
+        <p><strong>Accept</strong> uses the suggested price · <strong>Reject</strong> keeps the current price · <strong>Custom price</strong> lets you enter your own. Accepting never changes the website — only <strong>Save prices</strong> publishes approved prices.</p>
+    </header>
+    <div class="at-pricing-section__body at-pricing-section__body--flush">
+        <div class="at-pricing-review">
+            <table class="at-pricing-review-table">
+                <?php $reviewContext = 'central'; require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-review-table-head.php'; ?>
                 <tbody>
                 <?php
                 $reviewRows = $list['rows'];
@@ -369,14 +365,14 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
                 $reviewPerPage = $fPerPage;
                 require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-review-table-rows.php';
                 if ($list['rows'] === []) {
-                    echo '<tr><td colspan="8"><p class="at-pricing-empty m-0">No suggestions yet — use Calculate prices above.</p></td></tr>';
+                    echo '<tr class="at-pricing-review-empty"><td colspan="8"><p class="at-pricing-empty at-pricing-empty--inset m-0">No suggestions yet — use Calculate prices above.</p></td></tr>';
                 }
                 ?>
                 </tbody>
             </table>
         </div>
 
-        <form method="post" id="at-review-bulk-form" class="at-pricing-review-bulk">
+        <form method="post" id="at-review-bulk-form" class="at-pricing-bulk-form">
             <?= Csrf::field() ?>
             <?php foreach ($queryBase as $qk => $qv): ?>
                 <input type="hidden" name="<?= Security::escape((string) $qk) ?>" value="<?= Security::escape((string) $qv) ?>">
@@ -384,31 +380,24 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
             <input type="hidden" name="page" value="<?= (int) $fPage ?>">
             <input type="hidden" name="per_page" value="<?= (int) $fPerPage ?>">
             <input type="hidden" name="review_action" value="bulk" data-at-review-action-input data-publish-value="publish">
-            <div class="at-pricing-review-bulk__row at-pricing-review-bulk__row--select">
-                <label class="flex items-center gap-2 text-sm">
-                    <input type="checkbox" class="at-focusable" data-at-review-check-all>
-                    Select all on this page
-                </label>
-                <span class="text-sm at-muted" data-at-review-count role="status" aria-live="polite">0 selected</span>
-            </div>
-            <div class="at-pricing-review-bulk__row at-pricing-review-bulk__row--actions">
-                <button type="submit" name="bulk_action" value="accept" class="at-btn at-btn--secondary at-focusable" data-at-bulk-submit="accept" disabled>Accept selected</button>
-                <button type="submit" name="bulk_action" value="reject" class="at-btn at-btn--ghost at-focusable" data-at-bulk-submit="reject" disabled>Reject selected</button>
-                <button type="submit" name="bulk_action" value="undo" class="at-btn at-btn--ghost at-focusable" data-at-bulk-submit="undo" disabled>Clear decisions</button>
-                <?php if ($canPublish): ?>
-                    <button type="button" class="at-btn at-btn--primary at-focusable" data-at-review-save disabled>Save selected prices…</button>
-                <?php endif; ?>
-            </div>
-            <p class="text-xs at-muted m-0 mt-2">Bulk actions apply only to the rows you ticked. Accepting never changes live prices — use Save selected prices to publish accepted and custom prices.</p>
+            <?php
+            $bulkContext = 'central';
+            $bulkPending = (int) $summary['pending_review'];
+            $bulkReady = (int) $summary['ready'];
+            $bulkCanPublish = !empty($canPublish);
+            require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-review-bulkbar.php';
+            ?>
         </form>
 
+        <div class="at-pricing-pagination">
         <?php admin_list_pagination(
             $fPage, (int) $list['total'], $fPerPage,
             $queryBase, $self . '#at-review-list', AdminServerList::PER_PAGE_OPTIONS,
             'suggestions', true, true
         ); ?>
+        </div>
     </div>
-</div>
+</section>
 
 <?php if ($canPublish): ?>
 <div id="at-review-save-modal" class="at-modal-backdrop" aria-hidden="true" role="presentation">

@@ -1,0 +1,69 @@
+{
+    "product_id": 7,
+    "before": [
+        {
+            "id": 13,
+            "price": "18.50",
+            "sale_price": null
+        },
+        {
+            "id": 14,
+            "price": "29.90",
+            "sale_price": null
+        },
+        {
+            "id": 15,
+            "price": "49.90",
+            "sale_price": null
+        },
+        {
+            "id": 16,
+            "price": "85.90",
+            "sale_price": null
+        }
+    ],
+    "after_publish": [
+        {
+            "id": 13,
+            "price": "18.50",
+            "sale_price": null
+        },
+        {
+            "id": 14,
+            "price": "29.90",
+            "sale_price": null
+        },
+        {
+            "id": 15,
+            "price": "49.90",
+            "sale_price": null
+        },
+        {
+            "id": 16,
+            "price": "85.90",
+            "sale_price": null
+        }
+    ],
+    "after_save_product": [
+        {
+            "id": 13,
+            "price": "18.50",
+            "sale_price": null
+        },
+        {
+            "id": 14,
+            "price": "29.90",
+            "sale_price": null
+        },
+        {
+            "id": 15,
+            "price": "49.90",
+            "sale_price": null
+        },
+        {
+            "id": 16,
+            "price": "85.90",
+            "sale_price": null
+        }
+    ]
+}

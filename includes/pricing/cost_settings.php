@@ -59,6 +59,7 @@ final class PricingCostSettings
         $out['wastage_pct'] = (float) self::setting('pricing.wastage_pct', '0');
         $out['packaging_charge'] = (float) self::setting('pricing.packaging_charge', '0');
         $out['margin_pct'] = (float) self::setting('pricing.margin_pct', '0');
+        $out['regular_price_markup_pct'] = (float) self::setting('pricing.regular_price_markup_pct', '25');
 
         return $out;
     }

@@ -289,17 +289,7 @@ final class PricingReview
             return ['ok' => true, 'message' => 'Decision cleared — back to pending.', 'row' => self::find($id)];
         }
         if ($action === 'sale_resolution') {
-            $choice = (string) ($payload['sale_resolution'] ?? '');
-            if (!in_array($choice, ['regular', 'skip'], true)) {
-                return ['ok' => false, 'errors' => ['sale_resolution' => 'Choose how to handle the sale price conflict.']];
-            }
-            if (!in_array($status, self::OPEN_STATUSES, true)) {
-                return ['ok' => false, 'errors' => ['form' => 'This suggestion can no longer be changed.']];
-            }
-            Database::pdo()->prepare('UPDATE price_suggestions SET sale_resolution = ? WHERE id = ?')
-                ->execute([$choice, $id]);
-
-            return ['ok' => true, 'message' => 'Sale price choice saved.', 'row' => self::find($id)];
+            return ['ok' => false, 'errors' => ['form' => 'Sale price conflict resolution is no longer used — recalculate and publish instead.']];
         }
         if (!in_array($status, self::OPEN_STATUSES, true)) {
             return ['ok' => false, 'errors' => ['form' => 'This suggestion can no longer be reviewed — recalculate first.']];
@@ -315,7 +305,9 @@ final class PricingReview
                  reviewed_by = ?, reviewed_at = NOW() WHERE id = ?'
             )->execute([$new, $adminId, $id]);
 
-            return ['ok' => true, 'message' => $action === 'accept' ? 'Suggestion accepted — ready to save.' : 'Suggestion rejected.', 'row' => self::find($id)];
+            return ['ok' => true, 'message' => $action === 'accept'
+                ? 'Suggestion accepted for review — not published yet. Select this row and use Save prices to publish.'
+                : 'Suggestion rejected — current selling price unchanged.', 'row' => self::find($id)];
         }
 
         if ($action === 'custom') {
@@ -342,6 +334,10 @@ final class PricingReview
         if ($price <= 0.0) {
             return ['ok' => false, 'errors' => ['custom_price' => 'Custom price must be greater than zero.']];
         }
+        if (!PricingCalculator::isWholeRupee($price)) {
+            return ['ok' => false, 'errors' => ['custom_price' => 'Custom selling price must be a whole rupee (no paise), e.g. ₹25 or ₹99.']];
+        }
+        $price = (float) (int) round($price);
         if ($price > 99999999.99) {
             return ['ok' => false, 'errors' => ['custom_price' => 'Custom price is too large.']];
         }
@@ -563,6 +559,22 @@ final class PricingReview
      * material as needs_recalculation. Called when a purchase rate changes.
      * Rejected rows stay rejected — they can never publish anyway.
      */
+    /** Mark interactive suggestions stale after publish inputs change (e.g. regular price markup). */
+    public static function markOpenSuggestionsStale(): int
+    {
+        if (!Install::isSchemaReady()) {
+            return 0;
+        }
+        Install::ensureConnection();
+        $stmt = Database::pdo()->prepare(
+            "UPDATE price_suggestions SET status = 'needs_recalculation'
+             WHERE status IN ('pending','accepted','rejected','custom')"
+        );
+        $stmt->execute();
+
+        return $stmt->rowCount();
+    }
+
     public static function markAffectedByMaterial(int $materialId): int
     {
         if ($materialId <= 0 || !Install::isSchemaReady()) {
@@ -589,54 +601,50 @@ final class PricingReview
     /* ---------------------------------------------- price field policy */
 
     /**
-     * Approved field update policy:
-     *   Case A — no active sale: write approved into regular price. A stored
-     *            sale value is kept only if it stays inactive; cleared when it
-     *            would become active so the effective price is exactly the
-     *            approved price.
-     *   Case B — active sale and approved < regular: write sale price only.
-     *   Case C — active sale and approved >= regular: conflict — caller must
-     *            supply resolution 'regular' (write regular, remove sale).
+     * Approved sale price → regular/sale pair for publication.
+     * Sale price is always the approved selling price; regular price is sale × (1 + markup%).
      *
-     * @return array{ok: bool, case: string, price?: float, sale_price?: ?float, conflict?: bool, error?: string}
+     * @return array{sale_price: float, regular_price: float, markup_pct: float, margin_pct: ?float}
      */
-    public static function resolvePriceWrite(float $regular, ?float $sale, float $approved, ?string $resolution = null): array
+    public static function publicationPair(float $approvedSale, ?float $totalCost = null): array
     {
-        $saleActive = $sale !== null && $sale > 0.0 && $sale < $regular;
-        if (!$saleActive) {
-            $newSale = ($sale !== null && $sale >= $approved) ? $sale : null;
-
-            return ['ok' => true, 'case' => 'A', 'price' => $approved, 'sale_price' => $newSale];
-        }
-        if ($approved < $regular) {
-            return ['ok' => true, 'case' => 'B', 'price' => $regular, 'sale_price' => $approved];
-        }
-        if ($resolution === 'regular') {
-            return ['ok' => true, 'case' => 'C', 'price' => $approved, 'sale_price' => null];
+        $sale = round(max(0.0, $approvedSale), 2);
+        $regular = PricingMarginAdmin::regularPriceFromSale($sale);
+        $markup = PricingMarginAdmin::regularPriceMarkupPct();
+        $margin = null;
+        if ($totalCost !== null && $sale > 0) {
+            $margin = (($sale - $totalCost) / $sale) * 100.0;
         }
 
         return [
-            'ok' => false,
-            'case' => 'C',
-            'conflict' => true,
-            'error' => 'Active sale price conflicts with the approved price — an explicit sale price decision is required.',
+            'sale_price' => $sale,
+            'regular_price' => $regular,
+            'markup_pct' => $markup,
+            'margin_pct' => $margin,
         ];
     }
 
-    /** True when publishing this row would hit the Case C sale conflict. */
-    public static function isSaleConflict(array $row): bool
+    /**
+     * Publication field write policy (replaces legacy Case A/B/C).
+     *
+     * @return array{ok: bool, case: string, price?: float, sale_price?: ?float, error?: string}
+     */
+    public static function resolvePriceWrite(float $regular, ?float $sale, float $approved, ?string $resolution = null): array
     {
-        if ($row['sale_price'] === null || $row['regular_price'] === null) {
-            return false;
+        if ($resolution === 'skip') {
+            return ['ok' => false, 'case' => 'skip', 'error' => 'Skipped by admin choice.'];
         }
-        $sale = (float) $row['sale_price'];
-        $regular = (float) $row['regular_price'];
-        if (!($sale > 0.0 && $sale < $regular)) {
-            return false;
+        $pair = self::publicationPair($approved);
+        if ($pair['regular_price'] + self::ACTIVE_SALE_EPS < $pair['sale_price']) {
+            return ['ok' => false, 'case' => 'invalid', 'error' => 'Regular price markup must be higher than the sale price.'];
         }
-        $approved = self::approvedPrice($row);
 
-        return $approved !== null && $approved >= $regular;
+        return [
+            'ok' => true,
+            'case' => 'publish',
+            'price' => $pair['regular_price'],
+            'sale_price' => $pair['sale_price'],
+        ];
     }
 
     /** The price the admin approved: custom price or suggested price. */
@@ -744,6 +752,9 @@ final class PricingReview
                         $errors[] = "{$label}: custom price is below the current total cost.";
                         continue;
                     }
+                    if ((string) ($row['sale_resolution'] ?? '') === 'skip') {
+                        continue;
+                    }
                     $write = self::resolvePriceWrite(
                         (float) $variant['price'],
                         $variant['sale_price'] !== null ? (float) $variant['sale_price'] : null,
@@ -768,6 +779,11 @@ final class PricingReview
                 }
 
                 return $fail($errors, 'No prices were saved — fix the issues below and try again.');
+            }
+            if ($plan === []) {
+                $pdo->rollBack();
+
+                return $fail(['No publishable prices in the selection (skipped or invalid).'], 'Nothing to save.');
             }
 
             $applied = 0;

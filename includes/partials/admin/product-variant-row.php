@@ -18,8 +18,14 @@ $vname = (string) ($v['name'] ?? '');
         <input name="variant_name[]" class="at-input at-focusable w-full min-w-[5rem]" value="<?= Security::escape($vname) ?>" aria-label="Variant name" placeholder="e.g. 500 g">
     </td>
     <td><input name="variant_sku[]" class="at-input at-focusable" value="<?= Security::escape((string) ($v['sku'] ?? '')) ?>" placeholder="Optional"></td>
-    <td><input name="variant_price[]" type="number" step="0.01" min="0" class="at-input at-focusable" value="<?= Security::escape((string) ($v['price'] ?? '')) ?>" inputmode="decimal"></td>
-    <td><input name="variant_sale[]" type="number" step="0.01" min="0" class="at-input at-focusable" value="<?= isset($v['sale_price']) && $v['sale_price'] !== null && (string) $v['sale_price'] !== '' ? Security::escape((string) $v['sale_price']) : '' ?>" placeholder="—"></td>
+    <td>
+        <input type="hidden" name="variant_price_dirty[]" value="0" data-at-variant-price-dirty>
+        <input name="variant_price[]" type="number" step="0.01" min="0" class="at-input at-focusable" data-at-variant-price value="<?= Security::escape((string) ($v['price'] ?? '')) ?>" inputmode="decimal">
+    </td>
+    <td>
+        <input type="hidden" name="variant_sale_dirty[]" value="0" data-at-variant-sale-dirty>
+        <input name="variant_sale[]" type="number" step="0.01" min="0" class="at-input at-focusable" data-at-variant-sale value="<?= isset($v['sale_price']) && $v['sale_price'] !== null && (string) $v['sale_price'] !== '' ? Security::escape((string) $v['sale_price']) : '' ?>" placeholder="—">
+    </td>
     <td><input name="variant_stock[]" type="number" min="0" class="at-input at-focusable" value="<?= (int) ($v['stock_qty'] ?? 0) ?>"></td>
     <td><input name="variant_low[]" type="number" min="0" class="at-input at-focusable" value="<?= (int) ($v['low_stock_threshold'] ?? 5) ?>"></td>
     <td>

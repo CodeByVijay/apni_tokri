@@ -837,15 +837,21 @@ final class ProductRepository
 
     /**
      * @param list<array<string, mixed>> $variants rows from form
+     * @param bool $preserveSellingUnlessDirty when true, keep DB regular/sale on existing
+     *        variants unless the admin explicitly edited those fields (pricing publish
+     *        uses a separate path — avoids stale variant tab values overwriting publish).
      */
-    public static function saveVariants(int $productId, array $variants): array
+    public static function saveVariants(int $productId, array $variants, bool $preserveSellingUnlessDirty = false): array
     {
         Install::ensureConnection();
         $pdo = Database::pdo();
         $existing = self::variants($productId);
+        $existingById = [];
         $existingIds = [];
         foreach ($existing as $e) {
-            $existingIds[(int) $e['id']] = true;
+            $eid = (int) $e['id'];
+            $existingIds[$eid] = true;
+            $existingById[$eid] = $e;
         }
         $kept = [];
         $seenSkus = [];
@@ -860,12 +866,33 @@ final class ProductRepository
             if ($vname === '') {
                 continue;
             }
-            $price = (float) ($v['price'] ?? 0);
+            $priceDirty = !empty($v['price_dirty']);
+            $saleDirty = !empty($v['sale_dirty']);
+            if ($preserveSellingUnlessDirty && $vid !== null && $vid > 0 && isset($existingById[$vid]) && !$priceDirty && !$saleDirty) {
+                $price = (float) $existingById[$vid]['price'];
+                $sale = $existingById[$vid]['sale_price'] !== null && (string) $existingById[$vid]['sale_price'] !== ''
+                    ? (float) $existingById[$vid]['sale_price']
+                    : null;
+            } else {
+                $price = (float) ($v['price'] ?? 0);
+                $saleRaw = trim((string) ($v['sale_price'] ?? ''));
+                $sale = $saleRaw === '' ? null : (float) $saleRaw;
+            }
+            if ($priceDirty && $price > 0 && !PricingCalculator::isWholeRupee($price)) {
+                return ['ok' => false, 'message' => 'Regular price must be a whole rupee (no paise), e.g. ₹32.'];
+            }
+            if ($saleDirty && $sale !== null && $sale > 0 && !PricingCalculator::isWholeRupee($sale)) {
+                return ['ok' => false, 'message' => 'Sale price must be a whole rupee (no paise), e.g. ₹25.'];
+            }
+            if ($priceDirty && $price > 0) {
+                $price = (float) (int) round($price);
+            }
+            if ($saleDirty && $sale !== null && $sale > 0) {
+                $sale = (float) (int) round($sale);
+            }
             if ($price < 0) {
                 return ['ok' => false, 'message' => 'Variant price cannot be negative.'];
             }
-            $saleRaw = trim((string) ($v['sale_price'] ?? ''));
-            $sale = $saleRaw === '' ? null : (float) $saleRaw;
             $sku = trim((string) ($v['sku'] ?? ''));
             if ($sku !== '') {
                 $sku = ProductSkuService::normalize($sku);

@@ -100,8 +100,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($action === 'review_accept_all') {
             $ids = [];
             foreach (PricingReview::forProduct($postId) as $revRow) {
-                if ((string) $revRow['status'] === 'pending' && $revRow['suggested_price'] !== null
-                    && !PricingReview::isSaleConflict($revRow)) {
+                if ((string) $revRow['status'] === 'pending' && $revRow['suggested_price'] !== null) {
                     $ids[] = (int) $revRow['id'];
                 }
             }
@@ -109,7 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 admin_flash_set('No pending valid suggestions to accept.', 'error');
             } else {
                 $r = PricingReview::bulkDecide($ids, 'accept', (int) AdminAuth::id());
-                admin_flash_set($r['done'] . ' suggestion(s) accepted — ready to save.');
+                admin_flash_set($r['done'] . ' suggestion(s) accepted for review — not published yet. Select rows and use Save prices to publish.');
             }
         } elseif ($action === 'review_bulk') {
             $ids = array_filter(array_map('intval', (array) ($_POST['ids'] ?? [])));
@@ -118,24 +117,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 admin_flash_set('Select variants and choose a valid bulk action.', 'error');
             } else {
                 $r = PricingReview::bulkDecide($ids, $bulkAction, (int) AdminAuth::id());
-                admin_flash_set($r['done'] . ' row(s) updated.' . ($r['failed'] > 0 ? ' ' . $r['failed'] . ' skipped.' : ''));
+                $suffix = $r['failed'] > 0 ? ' ' . $r['failed'] . ' skipped.' : '';
+                if ($bulkAction === 'accept') {
+                    admin_flash_set($r['done'] . ' suggestion(s) accepted for review — not published yet. Select rows and use Save prices to publish.' . $suffix);
+                } elseif ($bulkAction === 'reject') {
+                    admin_flash_set($r['done'] . ' suggestion(s) rejected — current selling prices unchanged.' . $suffix);
+                } else {
+                    admin_flash_set($r['done'] . ' review decision(s) cleared.' . $suffix);
+                }
             }
         } elseif ($action === 'review_publish') {
             $ids = array_filter(array_map('intval', (array) ($_POST['ids'] ?? [])));
             $r = PricingReview::publish($ids, (int) AdminAuth::id());
             if ($r['ok']) {
-                admin_flash_set((string) $r['message']);
+                admin_flash_set('Selling prices published: ' . (string) $r['message'] . ' Check Variants & stock for regular and sale amounts.');
+                $pricingTabUrl = url_base() . '/admin/products/edit.php?id=' . $postId . '#variants';
             } else {
                 admin_flash_set((string) $r['message'] . ' ' . implode(' ', array_slice($r['errors'], 0, 4)), 'error');
             }
-        } elseif ($action === 'review_custom' || $action === 'review_sale_resolution' || str_starts_with($action, 'review_decide_')) {
+        } elseif ($action === 'review_custom' || str_starts_with($action, 'review_decide_')) {
             $sid = (int) ($_POST['suggestion_id'] ?? 0);
             if (str_starts_with($action, 'review_decide_')) {
                 $decision = substr($action, strlen('review_decide_'));
-            } elseif ($action === 'review_custom') {
-                $decision = 'custom';
             } else {
-                $decision = 'sale_resolution';
+                $decision = 'custom';
             }
             $r = PricingReview::decide($sid, $decision, $_POST, (int) AdminAuth::id());
             if (!empty($r['ok'])) {
@@ -200,9 +205,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $sum = $calc['calc']['summary'] ?? ['variants' => 0, 'errors' => 0];
                 $stored = $calc['stored'] ?? ['inserted' => 0, 'superseded' => 0, 'errors' => 0];
                 $persisted = (int) ($stored['inserted'] ?? 0) + (int) ($stored['superseded'] ?? 0) + (int) ($stored['kept'] ?? 0);
-                $msg = 'Costing saved.';
+                $msg = 'Costing saved (selling prices unchanged).';
                 if ($persisted > 0) {
-                    $msg .= ' ' . $persisted . ' suggested price row(s) ready for review.';
+                    $msg .= ' ' . $persisted . ' suggested price row(s) ready for review — accept then Save prices to publish.';
                 } elseif ((int) ($sum['variants'] ?? 0) > 0) {
                     $msg .= ' ' . (int) $sum['variants'] . ' price(s) calculated.';
                 }
@@ -253,6 +258,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ProductAdminForm::validateAttributesFromPost($_POST)
         );
         $wantPricing = !empty($_POST['pricing_present']);
+        $preserveVariantSelling = $wantPricing && $postId > 0 && Permission::canModule('pricing');
         $pricingErrors = [];
         if ($wantPricing && $postId && Permission::canModule('pricing')) {
             $pricingErrors = ProductPricingAdmin::applySimpleModeToPost($postId, $_POST)['errors'];
@@ -266,7 +272,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             try {
                 if ($atomicUpdate) {
                     $adminId = (int) (AdminAuth::id() ?? 0);
-                    Database::transaction(static function () use ($postId, $generalInput, $variantRows, $adminId): void {
+                    Database::transaction(static function () use ($postId, $generalInput, $variantRows, $adminId, $preserveVariantSelling): void {
                         $r = ProductRepository::saveGeneral($postId, $generalInput);
                         if (empty($r['ok'])) {
                             throw new RuntimeException((string) ($r['message'] ?? 'Could not save product.'));
@@ -274,7 +280,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $savedId = (int) $r['id'];
                         $vRes = ProductRepository::saveVariants(
                             $savedId,
-                            ProductAdminForm::variantRowsForRepository($variantRows)
+                            ProductAdminForm::variantRowsForRepository($variantRows),
+                            $preserveVariantSelling
                         );
                         if (empty($vRes['ok'])) {
                             throw new RuntimeException((string) ($vRes['message'] ?? 'Variant save failed.'));
@@ -299,7 +306,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if (!empty($result['ok']) && $atomicUpdate) {
             CatalogueGateway::reset();
-            admin_flash_set('Product and costing saved successfully.');
+            admin_flash_set('Product details and costing saved (selling prices unchanged unless you used Save prices).');
             header('Location: ' . url_base() . '/admin/products/edit.php?id=' . (int) $postId, true, 302);
             exit;
         }
@@ -308,7 +315,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($errors === []) {
                 $vRes = ProductRepository::saveVariants(
                     $savedId,
-                    ProductAdminForm::variantRowsForRepository($variantRows)
+                    ProductAdminForm::variantRowsForRepository($variantRows),
+                    $preserveVariantSelling
                 );
                 if (!$vRes['ok']) {
                     $errors['variants'] = $vRes['message'] ?? 'Variant save failed.';
@@ -323,7 +331,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($errors === []) {
                     ProductRepository::saveAttributes($savedId, ProductAdminForm::attributesFromPost($_POST));
                     CatalogueGateway::reset();
-                    admin_flash_set('Product updated successfully.');
+                    admin_flash_set('Product details saved successfully (variant selling prices unchanged unless you edited Price or Sale on Variants & stock).');
                     header('Location: ' . url_base() . '/admin/products/edit.php?id=' . $savedId, true, 302);
                     exit;
                 }

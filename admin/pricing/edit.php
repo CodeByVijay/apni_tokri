@@ -77,64 +77,73 @@ if ($errors !== []) {
     echo '<div class="at-alert at-alert--error mb-4">' . Security::escape(implode(' ', $errors)) . '</div>';
 }
 ?>
-<form method="post" class="at-admin-card max-w-2xl">
-    <div class="at-admin-card__body space-y-3">
-        <?= Csrf::field() ?>
-        <?php if ($material): ?><input type="hidden" name="id" value="<?= (int) $material['id'] ?>"><?php endif; ?>
-        <div>
-            <label class="at-label" for="name">Raw material name</label>
-            <input id="name" name="name" class="at-input at-focusable" required maxlength="191"
-                   value="<?= Security::escape((string) $defaults['name']) ?>" placeholder="e.g. Onion">
-            <?php if (isset($errors['name'])): ?><p class="text-xs mt-1" style="color:var(--at-danger)"><?= Security::escape($errors['name']) ?></p><?php endif; ?>
-        </div>
-        <div>
-            <label class="at-label" for="code">Raw material code</label>
-            <input id="code" name="code" class="at-input at-focusable" maxlength="64"
-                   value="<?= Security::escape((string) $defaults['code']) ?>" placeholder="<?= $material ? '' : 'Leave blank to auto-generate' ?>">
-            <p class="text-xs at-muted mt-1">Unique code used to identify this material. Letters, numbers, hyphens and underscores only.</p>
-            <?php if (isset($errors['code'])): ?><p class="text-xs mt-1" style="color:var(--at-danger)"><?= Security::escape($errors['code']) ?></p><?php endif; ?>
-        </div>
-        <div class="grid sm:grid-cols-2 gap-3">
-            <div>
+<span class="at-pricing-scope" hidden></span>
+<?php $matErr = static function (?string $m): void { if ($m !== null && $m !== '') { echo '<p class="at-pricing-error">' . Security::escape($m) . '</p>'; } }; ?>
+<form method="post" class="at-admin-card at-pricing-section at-pricing-section--form" aria-labelledby="at-mat-h">
+    <?= Csrf::field() ?>
+    <?php if ($material): ?><input type="hidden" name="id" value="<?= (int) $material['id'] ?>"><?php endif; ?>
+    <header class="at-pricing-section__head">
+        <h2 id="at-mat-h">Raw material details</h2>
+        <p>The purchase rate is what you pay for one purchase unit, for example per kg.</p>
+    </header>
+    <div class="at-pricing-section__body">
+        <div class="at-pricing-grid">
+            <div class="at-pricing-field">
+                <label class="at-label" for="name">Raw material name</label>
+                <input id="name" name="name" class="at-input at-focusable" required maxlength="191"
+                       value="<?= Security::escape((string) $defaults['name']) ?>" placeholder="e.g. Onion">
+                <?php $matErr($errors['name'] ?? null); ?>
+            </div>
+            <div class="at-pricing-field">
+                <label class="at-label" for="code">Raw material code</label>
+                <input id="code" name="code" class="at-input at-focusable" maxlength="64"
+                       value="<?= Security::escape((string) $defaults['code']) ?>" placeholder="<?= $material ? '' : 'Leave blank to auto-generate' ?>">
+                <p class="at-pricing-hint">Unique code. Letters, numbers, hyphens and underscores only.</p>
+                <?php $matErr($errors['code'] ?? null); ?>
+            </div>
+            <div class="at-pricing-field">
                 <label class="at-label" for="purchase_unit">Purchase unit</label>
                 <select id="purchase_unit" name="purchase_unit" class="at-select at-focusable" required>
                     <?php foreach (RawMaterialRepository::units() as $ukey => $ulabel): ?>
                         <option value="<?= Security::escape($ukey) ?>"<?= (string) $defaults['purchase_unit'] === $ukey ? ' selected' : '' ?>><?= Security::escape($ulabel) ?></option>
                     <?php endforeach; ?>
                 </select>
-                <?php if (isset($errors['purchase_unit'])): ?><p class="text-xs mt-1" style="color:var(--at-danger)"><?= Security::escape($errors['purchase_unit']) ?></p><?php endif; ?>
+                <?php $matErr($errors['purchase_unit'] ?? null); ?>
             </div>
-            <div>
+            <div class="at-pricing-field">
                 <label class="at-label" for="purchase_rate">Purchase rate (₹)</label>
                 <input id="purchase_rate" name="purchase_rate" type="number" step="0.01" min="0" inputmode="decimal"
                        class="at-input at-focusable" required
                        value="<?= Security::escape((string) $defaults['purchase_rate']) ?>" placeholder="e.g. 42.50">
-                <p class="text-xs at-muted mt-1">Cost per purchase unit selected above.</p>
-                <?php if (isset($errors['purchase_rate'])): ?><p class="text-xs mt-1" style="color:var(--at-danger)"><?= Security::escape($errors['purchase_rate']) ?></p><?php endif; ?>
+                <p class="at-pricing-hint">Cost per purchase unit selected on the left.</p>
+                <?php $matErr($errors['purchase_rate'] ?? null); ?>
             </div>
         </div>
-        <label class="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="is_active" value="1"<?= !empty($defaults['is_active']) ? ' checked' : '' ?>> Active
+        <label class="at-pricing-switch">
+            <input type="checkbox" name="is_active" value="1" class="at-focusable"<?= !empty($defaults['is_active']) ? ' checked' : '' ?>>
+            <span>Active</span>
         </label>
-        <div class="flex gap-3 pt-2">
-            <button type="submit" class="at-btn at-btn--primary at-focusable">Save</button>
-            <a href="<?= Security::escape(url_base()) ?>/admin/pricing/raw-materials.php" class="at-btn at-btn--ghost at-focusable">Cancel</a>
-        </div>
     </div>
+    <footer class="at-pricing-section__foot at-pricing-section__foot--end">
+        <a href="<?= Security::escape(url_base()) ?>/admin/pricing/raw-materials.php" class="at-btn at-btn--ghost at-focusable">Cancel</a>
+        <button type="submit" class="at-btn at-btn--primary at-focusable">Save</button>
+    </footer>
 </form>
 
 <?php if ($material && $useDb):
     $history = RawMaterialRepository::rateHistory((int) $material['id']);
     if ($history !== []): ?>
-    <div class="at-admin-card max-w-2xl mt-4">
-        <div class="at-admin-card__body">
-            <h3 class="font-bold text-sm mb-2">Purchase rate history</h3>
-            <div class="at-admin-table-wrap">
-                <table class="at-admin-table">
+    <section class="at-admin-card at-pricing-section" aria-labelledby="at-mat-h-hist">
+        <header class="at-pricing-section__head">
+            <h2 id="at-mat-h-hist">Purchase rate history</h2>
+        </header>
+        <div class="at-pricing-section__body">
+            <div class="at-pricing-tablewrap">
+                <table class="at-admin-table at-admin-table--cards">
                     <thead><tr>
                         <th scope="col">Date</th>
-                        <th scope="col">Previous rate</th>
-                        <th scope="col">New rate</th>
+                        <th scope="col" class="at-pricing-cell--num">Previous rate</th>
+                        <th scope="col" class="at-pricing-cell--num">New rate</th>
                         <th scope="col">Unit</th>
                         <th scope="col">Changed by</th>
                     </tr></thead>
@@ -142,8 +151,8 @@ if ($errors !== []) {
                     <?php foreach ($history as $h): ?>
                         <tr>
                             <td data-label="Date"><?= Security::escape(admin_format_audit_datetime((string) ($h['created_at'] ?? ''))) ?></td>
-                            <td data-label="Previous rate"><?= $h['previous_rate'] !== null ? '₹' . number_format((float) $h['previous_rate'], 2) : '—' ?></td>
-                            <td data-label="New rate"><?= '₹' . number_format((float) $h['new_rate'], 2) ?></td>
+                            <td data-label="Previous rate" class="at-pricing-cell--num"><?= $h['previous_rate'] !== null ? '₹' . number_format((float) $h['previous_rate'], 2) : '—' ?></td>
+                            <td data-label="New rate" class="at-pricing-cell--num"><?= '₹' . number_format((float) $h['new_rate'], 2) ?></td>
                             <td data-label="Unit"><?= Security::escape(RawMaterialRepository::unitLabel((string) $h['purchase_unit'])) ?></td>
                             <td data-label="Changed by"><?= Security::escape((string) ($h['admin_name'] ?? '—')) ?></td>
                         </tr>
@@ -152,7 +161,7 @@ if ($errors !== []) {
                 </table>
             </div>
         </div>
-    </div>
+    </section>
 <?php endif; endif; ?>
 
 <?php admin_layout_end(); ?>

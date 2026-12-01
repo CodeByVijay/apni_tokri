@@ -1,6 +1,19 @@
 (function ($) {
   'use strict';
 
+  /** Match PHP catalogue_format_price: whole rupees compact; paise show 2 decimals. */
+  function formatCatalogueMoney(amount) {
+    var n = Math.round((Number(amount) || 0) * 100) / 100;
+    var whole = Math.abs(n - Math.round(n)) < 0.00001;
+    return (
+      '₹' +
+      n.toLocaleString('en-IN', {
+        minimumFractionDigits: whole ? 0 : 2,
+        maximumFractionDigits: whole ? 0 : 2,
+      })
+    );
+  }
+
   function initHomeVariantCards() {
     if (typeof window.matchMedia !== 'function') return;
     var mobile = window.matchMedia('(max-width: 767.98px)');
@@ -576,10 +589,10 @@
         $hint.text(orderMin > 1 ? 'Minimum order: ' + orderMin + ' units.' : '');
       }
 
-      $price.text('₹' + Math.round(price).toLocaleString('en-IN'));
+      $price.text(formatCatalogueMoney(price));
       var variantOnSale = onSale && regular > price && price > 0 && regular > 0;
       if (variantOnSale) {
-        $regular.removeClass('hidden').text('₹' + Math.round(regular).toLocaleString('en-IN'));
+        $regular.removeClass('hidden').text(formatCatalogueMoney(regular));
       } else {
         $regular.addClass('hidden').text('');
       }
@@ -590,8 +603,8 @@
           $saveBadge
             .removeClass('hidden')
             .text(
-              'You save ₹' +
-                Math.round(saveAmt).toLocaleString('en-IN') +
+              'You save ' +
+                formatCatalogueMoney(saveAmt) +
                 ' (' +
                 savePct +
                 '%)'

@@ -50,6 +50,10 @@ foreach (['category_pricing_settings', 'product_pricing_settings', 'variant_cost
 }
 psOk((int) $pdo->query("SELECT COUNT(*) FROM pricing_pack_defaults")->fetchColumn() >= 5, 'pack-size defaults seeded');
 psOk(AppSettings::get('pricing.margin_pct') !== null, 'global margin setting seeded');
+psOk(abs(PricingMarginAdmin::regularPriceMarkupPct() - 25.0) < 0.01, 'default regular price markup is 25%');
+$markupSave = PricingMarginAdmin::saveRegularPriceMarkup(['regular_price_markup_pct' => '20']);
+psOk(!empty($markupSave['ok']) && PricingMarginAdmin::regularPriceMarkupPct() === 20.0, 'regular price markup saves');
+PricingMarginAdmin::saveRegularPriceMarkup(['regular_price_markup_pct' => '25']);
 
 // Admin session (audit columns + permission checks).
 $superId = (int) ($pdo->query('SELECT id FROM admin_users WHERE is_active = 1 ORDER BY id LIMIT 1')->fetchColumn() ?: 0);

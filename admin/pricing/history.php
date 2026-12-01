@@ -118,10 +118,10 @@ if ($tab === 'selling') {
         'direction' => $f['direction'] !== '' ? $f['direction'] : null,
     ]);
     ?>
-<form method="get" class="at-admin-card mb-4">
+<form method="get" class="at-admin-card at-pricing-filters" aria-label="Filter history">
     <input type="hidden" name="tab" value="selling">
-    <div class="at-admin-card__body flex flex-wrap gap-3 items-end">
-        <div class="flex-1 min-w-[10rem]">
+    <div class="at-pricing-filters__row at-pricing-filters__row--wrap">
+        <div class="at-pricing-field at-pricing-filters__search">
             <label class="at-label" for="q">Search</label>
             <input id="q" name="q" class="at-input at-focusable" value="<?= Security::escape((string) $f['q']) ?>" placeholder="Product, variant or SKU">
         </div>
@@ -175,84 +175,87 @@ if ($tab === 'selling') {
     $restSale = $restorePreview['restore_sale'];
     $fmtP = static fn ($v): string => $v !== null ? '₹' . number_format((float) $v, 2) : '—';
     ?>
-<div class="at-admin-card mb-4" id="restore-preview">
-    <div class="at-admin-card__body">
-        <h2 class="at-admin-card__title">Restore preview — <?= Security::escape(trim((string) $hist['product_name'] . ' – ' . (string) $hist['variant_name'], ' –')) ?></h2>
-        <div class="at-admin-table-wrap mt-3">
+<section class="at-admin-card at-pricing-section" id="restore-preview" aria-labelledby="at-hist-h-restore">
+    <header class="at-pricing-section__head">
+        <h2 id="at-hist-h-restore">Restore preview — <?= Security::escape(trim((string) $hist['product_name'] . ' – ' . (string) $hist['variant_name'], ' –')) ?></h2>
+        <p>Review the change before restoring. Restoring never edits the original history record.</p>
+    </header>
+    <div class="at-pricing-section__body">
+        <div class="at-pricing-tablewrap">
         <table class="at-admin-table at-admin-table--cards">
-            <thead><tr><th></th><th class="at-num">Regular</th><th class="at-num">Sale</th><th class="at-num">Customer pays</th></tr></thead>
+            <thead><tr><th></th><th class="at-pricing-cell--num">Regular</th><th class="at-pricing-cell--num">Sale</th><th class="at-pricing-cell--num">Customer pays</th></tr></thead>
             <tbody>
                 <tr>
                     <td data-label=""><strong>Current price</strong></td>
-                    <td data-label="Regular" class="at-num"><?= $fmtP($restorePreview['current_regular']) ?></td>
-                    <td data-label="Sale" class="at-num"><?= $fmtP($curSale) ?></td>
-                    <td data-label="Customer pays" class="at-num"><strong><?= $fmtP($restorePreview['current_effective']) ?></strong></td>
+                    <td data-label="Regular" class="at-pricing-cell--num"><?= $fmtP($restorePreview['current_regular']) ?></td>
+                    <td data-label="Sale" class="at-pricing-cell--num"><?= $fmtP($curSale) ?></td>
+                    <td data-label="Customer pays" class="at-pricing-cell--num"><strong><?= $fmtP($restorePreview['current_effective']) ?></strong></td>
                 </tr>
                 <tr>
                     <td data-label=""><strong>Price to restore</strong> <span class="text-xs opacity-75">(published <?= Security::escape(admin_format_audit_datetime((string) $hist['updated_at'])) ?>)</span></td>
-                    <td data-label="Regular" class="at-num"><?= $fmtP($restorePreview['restore_regular']) ?></td>
-                    <td data-label="Sale" class="at-num"><?= $fmtP($restSale) ?></td>
-                    <td data-label="Customer pays" class="at-num"><strong><?= $fmtP($restorePreview['restore_effective']) ?></strong></td>
+                    <td data-label="Regular" class="at-pricing-cell--num"><?= $fmtP($restorePreview['restore_regular']) ?></td>
+                    <td data-label="Sale" class="at-pricing-cell--num"><?= $fmtP($restSale) ?></td>
+                    <td data-label="Customer pays" class="at-pricing-cell--num"><strong><?= $fmtP($restorePreview['restore_effective']) ?></strong></td>
                 </tr>
             </tbody>
         </table>
         </div>
         <?php if (!empty($restorePreview['deleted'])): ?>
-            <div class="at-alert at-alert--error mt-3">This variant no longer exists — restoration is unavailable. The record stays visible for audit purposes.</div>
+            <div class="at-alert at-alert--error">This variant no longer exists — restoration is unavailable. The record stays visible for audit purposes.</div>
         <?php elseif (!empty($restorePreview['calc_error'])): ?>
-            <div class="at-alert at-alert--error mt-3">Current costing configuration is incomplete — restoration is blocked: <?= Security::escape((string) $restorePreview['calc_error']) ?></div>
+            <div class="at-alert at-alert--error">Current costing configuration is incomplete — restoration is blocked: <?= Security::escape((string) $restorePreview['calc_error']) ?></div>
         <?php else: ?>
-            <p class="text-sm mt-3">
+            <p class="at-pricing-summaryline">
                 Current total cost: <strong><?= $fmtP($restorePreview['cost']) ?></strong>
                 · target margin: <strong><?= number_format((float) $restorePreview['target_margin'], 1) ?>%</strong>
                 · margin after restore: <strong><?= $restorePreview['margin_after'] !== null ? number_format((float) $restorePreview['margin_after'], 1) . '%' : '—' ?></strong>
             </p>
             <?php if (!empty($restorePreview['below_cost'])): ?>
-                <div class="at-alert at-alert--error mt-2">Restoring <?= $fmtP($restorePreview['restore_effective']) ?> would be below the current total cost <?= $fmtP($restorePreview['cost']) ?> — selling at a loss is not allowed.</div>
+                <div class="at-alert at-alert--error">Restoring <?= $fmtP($restorePreview['restore_effective']) ?> would be below the current total cost <?= $fmtP($restorePreview['cost']) ?> — selling at a loss is not allowed.</div>
             <?php elseif (!empty($restorePreview['below_target'])): ?>
-                <div class="at-alert at-alert--warning mt-2">Your target margin is <?= number_format((float) $restorePreview['target_margin'], 1) ?>%, but the restored price provides only <?= number_format((float) $restorePreview['margin_after'], 1) ?>%. Confirmation and a reason are required.</div>
+                <div class="at-alert at-alert--warning">Your target margin is <?= number_format((float) $restorePreview['target_margin'], 1) ?>%, but the restored price provides only <?= number_format((float) $restorePreview['margin_after'], 1) ?>%. Confirmation and a reason are required.</div>
             <?php endif; ?>
         <?php endif; ?>
 
         <?php if ($canRestore): ?>
-        <form method="post" class="mt-4" onsubmit="return confirm('Restore this previous selling price? This will update the live website.');">
+        <form method="post" class="at-pricing-block" onsubmit="return confirm('Restore this previous selling price? This will update the live website.');">
             <?= Csrf::field() ?>
             <input type="hidden" name="action" value="restore_confirm">
             <input type="hidden" name="history_id" value="<?= (int) $hist['id'] ?>">
             <input type="hidden" name="expected_regular" value="<?= number_format((float) $restorePreview['current_regular'], 2, '.', '') ?>">
             <input type="hidden" name="expected_sale" value="<?= $curSale !== null ? number_format((float) $curSale, 2, '.', '') : '' ?>">
             <?php if (!empty($restorePreview['below_target'])): ?>
-                <label class="flex items-center gap-2 mb-2">
+                <label class="at-pricing-check">
                     <input type="checkbox" name="confirm_below_target" value="1" class="at-focusable">
-                    <span class="text-sm">Confirm below-target margin (<?= number_format((float) $restorePreview['margin_after'], 1) ?>% &lt; <?= number_format((float) $restorePreview['target_margin'], 1) ?>%)</span>
+                    <span>Confirm below-target margin (<?= number_format((float) $restorePreview['margin_after'], 1) ?>% &lt; <?= number_format((float) $restorePreview['target_margin'], 1) ?>%)</span>
                 </label>
-                <div class="mb-2">
+                <div class="at-pricing-field at-pricing-field--wide">
                     <label class="at-label" for="restore_reason">Reason (required for below-target restore)</label>
                     <input id="restore_reason" name="reason" class="at-input at-focusable" maxlength="255" placeholder="Why restore this price?">
                 </div>
             <?php else: ?>
-                <div class="mb-2">
+                <div class="at-pricing-field at-pricing-field--wide">
                     <label class="at-label" for="restore_reason">Reason (optional)</label>
                     <input id="restore_reason" name="reason" class="at-input at-focusable" maxlength="255" placeholder="Why restore this price?">
                 </div>
             <?php endif; ?>
-            <div class="flex flex-wrap gap-2">
+            <div class="at-pricing-inline">
                 <button type="submit" class="at-btn at-btn--primary at-focusable">Restore this previous selling price</button>
                 <a href="<?= Security::escape($self) ?>?tab=selling" class="at-btn at-btn--ghost at-focusable">Cancel</a>
             </div>
-            <p class="text-xs mt-2 opacity-75">This will update the live website. Restoration is recorded as a new history entry — the original record is never modified.</p>
+            <p class="at-pricing-hint">This will update the live website. Restoration is recorded as a new history entry — the original record is never modified.</p>
         </form>
         <?php endif; ?>
     </div>
-</div>
+</section>
 <?php endif; ?>
 
-<div class="at-admin-card">
-    <div class="at-admin-card__body">
-        <div class="at-admin-table-wrap">
+<div class="at-admin-card at-pricing-section">
+    <div class="at-pricing-section__body">
+        <div class="at-pricing-tablewrap">
         <table class="at-admin-table at-admin-table--cards">
             <thead><tr>
-                <th>Product / Variant</th><th class="at-num">Previous price</th><th class="at-num">New price</th><th class="at-num">Change</th><th>Updated by</th><th>Date</th><th class="at-actions">Action</th>
+                <th>Product / Variant</th><th class="at-pricing-cell--num">Previous price</th><th class="at-pricing-cell--num">New price</th><th class="at-pricing-cell--num">Change</th><th>Updated by</th><th>Date</th><th class="at-pricing-cell--actions">Action</th>
             </tr></thead>
             <tbody>
             <?php foreach ((array) $list['rows'] as $row):
@@ -286,14 +289,14 @@ if ($tab === 'selling') {
                             </div>
                         </details>
                     </td>
-                    <td data-label="Previous price" class="at-num">₹<?= number_format($prevEff, 2) ?></td>
-                    <td data-label="New price" class="at-num">₹<?= number_format($newEff, 2) ?></td>
-                    <td data-label="Change" class="at-num"<?php if (abs($diff) > 0.004): ?> style="color:var(--at-<?= $diff > 0 ? 'danger' : 'success' ?>)"<?php endif; ?>>
+                    <td data-label="Previous price" class="at-pricing-cell--num">₹<?= number_format($prevEff, 2) ?></td>
+                    <td data-label="New price" class="at-pricing-cell--num">₹<?= number_format($newEff, 2) ?></td>
+                    <td data-label="Change" class="at-pricing-cell--num"<?php if (abs($diff) > 0.004): ?> style="color:var(--at-<?= $diff > 0 ? 'danger' : 'success' ?>)"<?php endif; ?>>
                         <?= abs($diff) > 0.004 ? ($diff > 0 ? '↑ ' : '↓ ') . '₹' . number_format(abs($diff), 2) : '—' ?>
                     </td>
                     <td data-label="Updated by"><?= Security::escape((string) ($row['admin_name'] ?? '—')) ?></td>
                     <td data-label="Date"><?= Security::escape(admin_format_audit_datetime((string) $row['updated_at'])) ?></td>
-                    <td data-label="Action" class="at-actions">
+                    <td data-label="Action" class="at-pricing-cell--actions">
                         <?php if ($live): ?>
                             <a href="<?= Security::escape($self) ?>?tab=selling&restore=<?= $hid ?>#restore-preview" class="at-btn at-btn--sm at-btn--secondary at-focusable">Restore old price</a>
                         <?php else: ?>
@@ -337,9 +340,9 @@ if ($tab === 'rates') {
         'to' => $f['to'] !== '' ? $f['to'] : null,
     ]);
     ?>
-<form method="get" class="at-admin-card mb-4">
+<form method="get" class="at-admin-card at-pricing-filters" aria-label="Filter history">
     <input type="hidden" name="tab" value="rates">
-    <div class="at-admin-card__body flex flex-wrap gap-3 items-end">
+    <div class="at-pricing-filters__row at-pricing-filters__row--wrap">
         <div>
             <label class="at-label" for="material">Material</label>
             <select id="material" name="material" class="at-select at-focusable">
@@ -370,12 +373,12 @@ if ($tab === 'rates') {
     </div>
 </form>
 
-<div class="at-admin-card">
-    <div class="at-admin-card__body">
-        <div class="at-admin-table-wrap">
+<div class="at-admin-card at-pricing-section">
+    <div class="at-pricing-section__body">
+        <div class="at-pricing-tablewrap">
         <table class="at-admin-table at-admin-table--cards">
             <thead><tr>
-                <th>Raw material</th><th class="at-num">Previous rate</th><th class="at-num">New rate</th><th>Unit</th><th class="at-num">Difference</th><th>Source</th><th>Updated by</th><th>Date</th>
+                <th>Raw material</th><th class="at-pricing-cell--num">Previous rate</th><th class="at-pricing-cell--num">New rate</th><th>Unit</th><th class="at-pricing-cell--num">Difference</th><th>Source</th><th>Updated by</th><th>Date</th>
             </tr></thead>
             <tbody>
             <?php foreach ((array) $list['rows'] as $row):
@@ -385,10 +388,10 @@ if ($tab === 'rates') {
                 ?>
                 <tr>
                     <td data-label="Raw material"><?= Security::escape((string) ($row['material_name'] ?? '—')) ?> <span class="text-xs opacity-60"><?= Security::escape((string) ($row['material_code'] ?? '')) ?></span></td>
-                    <td data-label="Previous rate" class="at-num"><?= $prev !== null ? '₹' . number_format($prev, 2) : '—' ?></td>
-                    <td data-label="New rate" class="at-num">₹<?= number_format($new, 2) ?></td>
+                    <td data-label="Previous rate" class="at-pricing-cell--num"><?= $prev !== null ? '₹' . number_format($prev, 2) : '—' ?></td>
+                    <td data-label="New rate" class="at-pricing-cell--num">₹<?= number_format($new, 2) ?></td>
                     <td data-label="Unit"><?= Security::escape(RawMaterialRepository::unitLabel((string) $row['purchase_unit'])) ?></td>
-                    <td data-label="Difference" class="at-num"<?php if ($diff !== null && abs($diff) > 0.004): ?> style="color:var(--at-<?= $diff > 0 ? 'danger' : 'success' ?>)"<?php endif; ?>>
+                    <td data-label="Difference" class="at-pricing-cell--num"<?php if ($diff !== null && abs($diff) > 0.004): ?> style="color:var(--at-<?= $diff > 0 ? 'danger' : 'success' ?>)"<?php endif; ?>>
                         <?= $diff !== null && abs($diff) > 0.004 ? ($diff > 0 ? '↑ ' : '↓ ') . '₹' . number_format(abs($diff), 2) : '—' ?>
                     </td>
                     <td data-label="Source"><span class="at-status at-status--<?= $row['source'] === 'csv' ? 'info' : 'neutral' ?>"><?= $row['source'] === 'csv' ? 'CSV import' : 'Manual' ?></span></td>
@@ -416,12 +419,12 @@ if ($tab === 'imports') {
     $total = (int) $list['total'];
     $queryBase = ['tab' => 'imports'];
     ?>
-<div class="at-admin-card">
-    <div class="at-admin-card__body">
-        <div class="at-admin-table-wrap">
+<div class="at-admin-card at-pricing-section">
+    <div class="at-pricing-section__body">
+        <div class="at-pricing-tablewrap">
         <table class="at-admin-table at-admin-table--cards">
             <thead><tr>
-                <th>File</th><th class="at-num">Total rows</th><th class="at-num">Changed</th><th class="at-num">Unchanged/skipped</th><th>Status</th><th>Imported by</th><th>Date</th>
+                <th>File</th><th class="at-pricing-cell--num">Total rows</th><th class="at-pricing-cell--num">Changed</th><th class="at-pricing-cell--num">Unchanged/skipped</th><th>Status</th><th>Imported by</th><th>Date</th>
             </tr></thead>
             <tbody>
             <?php foreach ((array) $list['rows'] as $row):
@@ -444,9 +447,9 @@ if ($tab === 'imports') {
                             </div>
                         </details>
                     </td>
-                    <td data-label="Total rows" class="at-num"><?= (int) $row['total_rows'] ?></td>
-                    <td data-label="Changed" class="at-num"><?= (int) $row['changed_rows'] ?></td>
-                    <td data-label="Unchanged/skipped" class="at-num"><?= (int) $row['unchanged_rows'] ?></td>
+                    <td data-label="Total rows" class="at-pricing-cell--num"><?= (int) $row['total_rows'] ?></td>
+                    <td data-label="Changed" class="at-pricing-cell--num"><?= (int) $row['changed_rows'] ?></td>
+                    <td data-label="Unchanged/skipped" class="at-pricing-cell--num"><?= (int) $row['unchanged_rows'] ?></td>
                     <td data-label="Status"><span class="at-status <?= admin_status_class((string) $row['status']) ?>"><?= Security::escape(ucfirst((string) $row['status'])) ?></span></td>
                     <td data-label="Imported by"><?= Security::escape((string) ($row['admin_name'] ?? '—')) ?></td>
                     <td data-label="Date"><?= Security::escape(admin_format_audit_datetime((string) $row['created_at'])) ?></td>

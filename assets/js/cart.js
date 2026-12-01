@@ -24,8 +24,15 @@
   }
 
   function formatMoney(amount) {
-    var n = Number(amount) || 0;
-    return '₹' + Math.round(n).toLocaleString('en-IN');
+    var n = Math.round((Number(amount) || 0) * 100) / 100;
+    var whole = Math.abs(n - Math.round(n)) < 0.00001;
+    return (
+      '₹' +
+      n.toLocaleString('en-IN', {
+        minimumFractionDigits: whole ? 0 : 2,
+        maximumFractionDigits: whole ? 0 : 2,
+      })
+    );
   }
 
   function updateHeaderCount(count) {

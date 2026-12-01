@@ -24,6 +24,8 @@ final class ProductAdminForm
         $vLows = $post['variant_low'] ?? [];
         $vMaxes = $post['variant_max'] ?? [];
         $vMins = $post['variant_min'] ?? [];
+        $vPriceDirty = $post['variant_price_dirty'] ?? [];
+        $vSaleDirty = $post['variant_sale_dirty'] ?? [];
         foreach ($vNames as $i => $vname) {
             $maxRaw = is_array($vMaxes) ? ($vMaxes[$i] ?? '') : '';
             $minRaw = is_array($vMins) ? ($vMins[$i] ?? '') : '';
@@ -33,6 +35,8 @@ final class ProductAdminForm
                 'sku' => is_array($vSkus) ? ($vSkus[$i] ?? '') : '',
                 'price' => is_array($vPrices) ? ($vPrices[$i] ?? '') : '',
                 'sale_price' => is_array($vSales) ? ($vSales[$i] ?? '') : '',
+                'price_dirty' => is_array($vPriceDirty) && ((string) ($vPriceDirty[$i] ?? '') === '1'),
+                'sale_dirty' => is_array($vSaleDirty) && ((string) ($vSaleDirty[$i] ?? '') === '1'),
                 'stock_qty' => is_array($vStocks) ? ($vStocks[$i] ?? 0) : 0,
                 'low_stock_threshold' => is_array($vLows) ? ($vLows[$i] ?? 5) : 5,
                 'max_qty_per_order' => $maxRaw,
@@ -123,6 +127,8 @@ final class ProductAdminForm
                 'low_stock_threshold' => $row['low_stock_threshold'] ?? 5,
                 'max_qty_per_order' => $row['max_qty_per_order'] ?? '',
                 'min_qty_per_order' => $row['min_qty_per_order'] ?? '',
+                'price_dirty' => !empty($row['price_dirty']),
+                'sale_dirty' => !empty($row['sale_dirty']),
                 'is_active' => 1,
                 'sort_order' => $i,
             ];

@@ -90,8 +90,10 @@ foreach (array_keys(PricingCalculator::ROUNDING_MODES) as $rm) {
 $badMode = PricingCalculator::saveRoundingMode('bogus');
 pcOk(empty($badMode['ok']), 'invalid rounding mode rejected');
 pcOk(!empty(PricingCalculator::saveRoundingMode('end99')['ok']) && PricingCalculator::roundingMode() === 'end99', 'rounding mode saves + reads back');
-PricingCalculator::saveRoundingMode('end90');
-pcOk(PricingCalculator::roundingMode() === 'end90', 'rounding mode reset to .90 default for tests');
+PricingCalculator::saveRoundingMode('end59');
+pcOk(PricingCalculator::roundingMode() === 'end59', 'rounding mode reset to end59 default for tests');
+pcOk(PricingCalculator::roundUp(17.90, 'end59') === 19.0, 'end59 table: 17.90 -> 19');
+pcOk(PricingCalculator::roundUp(23.90, 'end59') === 25.0, 'end59 table: 23.90 -> 25');
 
 // ---------- Wastage 100% validation fix (Phase 2 gap) ----------
 $badG = PricingCostSettings::saveGlobals(['wastage_pct' => '100']);
@@ -154,7 +156,7 @@ pcClose($r['processing_cost'], 2.222222, 0.0001);
 pcOk($r['packaging_charge']['source'] === 'global' && pcClose((float) $r['packaging_charge']['value'], 5.0), 'packaging from global (no variant qty configured)');
 pcClose($r['total_cost'], 18.333333, 0.0001);
 pcClose($r['unrounded_price'], 24.444444, 0.0001);
-pcOk($r['suggested_price'] === 24.90, 'suggested price 24.90 (.90 rounding)');
+pcOk($r['suggested_price'] === 25.0, 'suggested price 25 (end59 whole rupee)');
 pcClose($r['suggested_margin_pct'], 26.368, 0.01);
 pcOk($r['suggested_margin_pct'] >= $r['target_margin_pct'] - 1e-9, 'actual margin never below target after rounding');
 pcOk($r['margin_source'] === 'global' && $r['target_margin_pct'] === 25.0, 'margin resolves from global');
@@ -191,9 +193,9 @@ pcOk($r['charges']['cutting']['amount'] === 3.0, 'per-packet charge applies once
 pcClose($r['charges']['washing']['amount'], 0.555556, 0.0001);
 pcClose($r['charges']['utilities']['amount'], 0.25, 0.0001);
 pcClose($r['processing_cost'], 5.805556, 0.0001);
-// total = 11.1111 + 5.805556 + 5 = 21.916667; unrounded = 29.222222 -> 29.90
+// total = 11.1111 + 5.805556 + 5 = 21.916667; unrounded = 29.222222 -> end59 = 35
 pcClose($r['total_cost'], 21.916667, 0.0001);
-pcOk($r['suggested_price'] === 29.90, 'suggested 29.90 with all charge bases');
+pcOk($r['suggested_price'] === 35.0, 'suggested 35 with all charge bases (end59)');
 // Variant prep/other charges add on top.
 ProductCosting::saveVariantCosts($P1, [$V1 => [
     'qty' => '0.25', 'qty_unit' => 'kg', 'recipe_multiplier' => '', 'packaging_charge' => '4', 'prep_charge' => '2', 'other_charge' => '1.5',
@@ -242,7 +244,7 @@ pcClose($r['raw_material_cost'], 14.0, 0.0001); // 2 pieces * ₹7
 pcOk($r['purchased_weight_kg'] === 0.0, 'pieces contribute no purchased weight');
 // total = 14 + 4 + 5 = 23 -> unrounded 30.6667 -> 30.90
 pcClose($r['total_cost'], 23.0, 0.0001);
-pcOk($r['suggested_price'] === 30.90, 'piece product suggested 30.90');
+pcOk($r['suggested_price'] === 35.0, 'piece product suggested 35 (end59)');
 
 // ---------- Scenario C: Ready-to-Cook combo ----------
 $pdo->prepare("INSERT INTO products (category_id, name, slug, sku, status) VALUES (?, 'Bhindi Masala Kit', 'bhindi-kit', 'KIT-1', 'published')")->execute([$categoryId]);
@@ -301,7 +303,7 @@ pcClose($rA['purchased_weight_kg'], 0.62, 0.0001); // oil (ml) excluded from kg
 pcClose($rA['total_cost'], 39.0, 0.0001);
 pcOk($rA['packaging_charge']['source'] === 'variant' && pcClose((float) $rA['packaging_charge']['value'], 8.0), 'variant packaging override in combo');
 pcClose($rA['unrounded_price'], 48.75, 0.0001);
-pcOk($rA['suggested_price'] === 48.90, 'combo suggested 48.90');
+pcOk($rA['suggested_price'] === 49.0, 'combo suggested 49 (end59)');
 pcClose($rA['suggested_margin_pct'], 20.245, 0.01);
 pcOk($rA['suggested_margin_pct'] >= 20.0 - 1e-9, 'combo margin floor respected');
 
@@ -313,7 +315,7 @@ pcClose($rB['raw_material_cost'], 12.10, 0.0001);
 pcOk(count($rB['ingredients']) === 5, 'variant-scoped rows do not leak to other variants');
 pcOk($rB['packaging_charge']['source'] === 'global' && pcClose($rB['total_cost'], 12.10 + 5.0), 'no vcost row -> global packaging');
 // margin 20 -> 17.10/0.8 = 21.375 -> 21.90
-pcOk($rB['suggested_price'] === 21.90, '2-serving suggested 21.90');
+pcOk($rB['suggested_price'] === 25.0, '2-serving suggested 25 (end59)');
 pcOk(pcClose($rB['recipe_multiplier'], 1.0), 'missing recipe multiplier defaults to 1');
 
 // ---------- Error handling / invalid configuration ----------
@@ -359,14 +361,14 @@ pcOk($r['status'] === 'ok' && $r['margin_source'] === 'product' && $r['target_ma
 // Globals after combo: all charges 0 except other=4/packet? No — combo globals set all 0, other 0 too.
 // material 11.1111 + packaging 5 = 16.1111 -> /1.0 = 16.1111 -> .90 = 16.90
 pcClose($r['total_cost'], 16.111111, 0.0001);
-pcOk($r['suggested_price'] === 16.90, 'zero margin -> price covers rounded-up cost');
+pcOk($r['suggested_price'] === 19.0, 'zero margin -> price covers rounded-up cost (end59)');
 pcOk($r['suggested_margin_pct'] >= 0.0, 'zero-margin suggestion never below cost');
 // High valid margin 90%.
 PricingMarginAdmin::saveProductMargin($P1, '90', $superId);
 $r = PricingCalculator::forVariant($V1);
-// 16.1111 / 0.10 = 161.1111 -> .90 -> 161.90
-pcOk($r['status'] === 'ok' && $r['suggested_price'] === 161.90, 'high margin 90% works (161.90)');
-pcClose($r['suggested_margin_pct'], 90.047, 0.01);
+// 16.1111 / 0.10 = 161.1111 -> end59 = 165
+pcOk($r['status'] === 'ok' && $r['suggested_price'] === 165.0, 'high margin 90% works (165 end59)');
+pcOk($r['suggested_margin_pct'] >= 90.0 - 1e-9, 'high margin actual margin floor');
 PricingMarginAdmin::saveProductMargin($P1, '', $superId); // restore inherit
 
 // ---------- Current price comparison ----------

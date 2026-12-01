@@ -16,10 +16,13 @@ function storefront_catalogue_coming_soon(): bool
         && !StorefrontReadiness::cataloguePublished();
 }
 
-/** Format INR amounts for display. */
+/** Format INR amounts for display (storefront, cart, checkout, invoices). */
 function catalogue_format_price(float $amount): string
 {
-    return '₹' . number_format($amount, 0, '.', ',');
+    $amount = round(max(0.0, $amount), 2);
+    $whole = abs($amount - round($amount)) < 0.00001;
+
+    return '₹' . number_format($whole ? round($amount) : $amount, $whole ? 0 : 2, '.', ',');
 }
 
 /**

@@ -122,7 +122,7 @@ final class PricingDisplay
    *
    * @param callable(float|string|null): string $money
    */
-  public static function renderBreakdownPanel(array $snap, callable $money, ?string $roundingMode = null, ?float $totalCost = null): void
+  public static function renderBreakdownPanel(array $snap, callable $money, ?string $roundingMode = null, ?float $totalCost = null, ?float $targetMarginPct = null, ?float $suggestedPrice = null, ?float $previewApprovedSale = null): void
   {
     $ingredients = (array) ($snap['ingredients'] ?? []);
     $charges = (array) ($snap['charges'] ?? []);
@@ -134,8 +134,8 @@ final class PricingDisplay
     $rawCost = isset($snap['raw_material_cost']) ? (float) $snap['raw_material_cost'] : null;
     $procCost = isset($snap['processing_cost']) ? (float) $snap['processing_cost'] : null;
     $packSource = (string) ($pack['source'] ?? '');
-    $targetMargin = isset($snap['target_margin_pct']) ? (float) $snap['target_margin_pct'] : null;
-    $suggested = isset($snap['suggested_price']) ? (float) $snap['suggested_price'] : null;
+    $targetMargin = $targetMarginPct ?? (isset($snap['target_margin_pct']) ? (float) $snap['target_margin_pct'] : null);
+    $suggested = $suggestedPrice ?? (isset($snap['suggested_price']) ? (float) $snap['suggested_price'] : null);
     $roundingLabel = $roundingMode !== null && $roundingMode !== ''
       ? (string) (PricingCalculator::ROUNDING_MODES[$roundingMode] ?? $roundingMode)
       : '';
@@ -230,12 +230,24 @@ final class PricingDisplay
             <dd class="is-note"><?= $money($snap['unrounded_price']) ?></dd>
           <?php endif; ?>
           <?php if ($roundingLabel !== ''): ?>
-            <dt class="is-note">Rounding</dt>
-            <dd class="is-note is-text"><?= Security::escape($roundingLabel) ?></dd>
+            <dt class="is-note is-wide">Rounding: <?= Security::escape($roundingLabel) ?></dt>
           <?php endif; ?>
           <?php if ($suggested !== null): ?>
-            <dt class="is-total">Suggested selling price</dt>
+            <dt class="is-total">Calculated selling price</dt>
             <dd class="is-total"><?= $money($suggested) ?></dd>
+          <?php endif; ?>
+          <?php if ($previewApprovedSale !== null && $previewApprovedSale > 0):
+              $pub = PricingReview::publicationPair($previewApprovedSale, $totalCost); ?>
+            <dt class="is-subtotal">On publish — sale price</dt>
+            <dd class="is-subtotal"><?= $money($pub['sale_price']) ?></dd>
+            <dt class="is-subtotal">On publish — regular price</dt>
+            <dd class="is-subtotal"><?= $money($pub['regular_price']) ?></dd>
+            <dt>Regular price markup</dt>
+            <dd><?= Security::escape(self::trimNumber($pub['markup_pct'], 2)) ?>%</dd>
+            <?php if ($pub['margin_pct'] !== null): ?>
+            <dt>Actual profit margin</dt>
+            <dd><?= Security::escape(self::trimNumber($pub['margin_pct'], 2)) ?>%</dd>
+            <?php endif; ?>
           <?php endif; ?>
         </dl>
       </section>
