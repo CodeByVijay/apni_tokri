@@ -543,6 +543,46 @@
     });
   }
 
+  function initAdminProductPricingPanel() {
+    var $panel = $('[data-at-product-pricing-panel]');
+    if (!$panel.length) return;
+
+    var syncMaterialRate = function () {
+      var $sel = $panel.find('[data-at-simple-material-select]');
+      var $out = $panel.find('[data-at-simple-material-rate]');
+      if (!$sel.length || !$out.length) return;
+      var $opt = $sel.find('option:selected');
+      var rate = $opt.attr('data-purchase-rate');
+      var unit = $opt.attr('data-purchase-unit') || '';
+      if (!$opt.val() || !rate) {
+        $out.html('<span class="at-muted font-normal">Choose a vegetable to see today&rsquo;s purchase rate.</span>');
+        return;
+      }
+      $out.text('Today\u2019s rate: \u20B9' + rate + '/' + unit);
+    };
+
+    var syncSimpleUi = function () {
+      var simpleOn = $panel.find('[data-at-simple-mode-toggle]').is(':checked');
+      var advancedOn = $panel.find('[data-at-advanced-pricing-toggle]').is(':checked');
+      $panel.find('[data-at-pricing-advanced]').prop('hidden', simpleOn && !advancedOn);
+      $panel.find('[data-at-vcost-multiplier-col]').toggleClass('hidden', simpleOn && !advancedOn);
+      $panel.find('[data-at-vcost-charge-cols]').toggleClass('hidden', simpleOn && !advancedOn);
+      $panel.find('[data-at-vcost-multiplier-help]').toggleClass('hidden', simpleOn && !advancedOn);
+      $panel.find('[data-at-pricing-calc-only]').toggleClass('hidden', simpleOn);
+    };
+
+    $panel.on('change', '[data-at-simple-material-select]', syncMaterialRate);
+    $panel.on('change', '[data-at-simple-mode-toggle], [data-at-advanced-pricing-toggle]', syncSimpleUi);
+    $panel.on('click', '[data-at-save-pricing-calc]', function () {
+      $('[data-at-pricing-save-mode]').val('save_pricing_calc');
+    });
+    $(document).on('click', '#at-product-edit-form button[type="submit"][name="action"]:not([data-at-save-pricing-calc])', function () {
+      $('[data-at-pricing-save-mode]').val('');
+    });
+    syncMaterialRate();
+    syncSimpleUi();
+  }
+
   function initAdminPricingDynamicRows() {
     $(document).on('click', '[data-at-add-pack]', function () {
       var $wrap = $('#at-pack-rows');
@@ -1951,6 +1991,7 @@
     initAdminSkuFill();
     initAdminTabbedFormValidation();
     initAdminProductDynamicRows();
+    initAdminProductPricingPanel();
     initAdminPricingDynamicRows();
     initAdminPricingReview();
     initAdminProductImages();

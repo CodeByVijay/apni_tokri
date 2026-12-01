@@ -19,6 +19,9 @@ $errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     Csrf::requireValid();
     $action = (string) ($_POST['action'] ?? 'save');
+    if ($action === 'save' && (string) ($_POST['pricing_save_mode'] ?? '') === 'save_pricing_calc') {
+        $action = 'save_pricing_calc';
+    }
 
     if (!$useDb) {
         admin_flash_persistence_blocked('Product saved (demo UI only).');
@@ -175,39 +178,133 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    if ($action === 'save_pricing_calc' && $postId) {
+        $pricingTabUrl = url_base() . '/admin/products/edit.php?id=' . $postId . '#pricing';
+        if (!Permission::canModule('pricing')) {
+            admin_flash_set('You do not have permission to change pricing settings.', 'error');
+            header('Location: ' . $pricingTabUrl, true, 302);
+            exit;
+        }
+        $_POST['pricing_present'] = '1';
+        $existingIng = ProductCosting::ingredientsForAdmin($postId);
+        if (empty($_POST['simple_mode']) && ProductCosting::simpleModeState($existingIng)['eligible'] && $existingIng === []) {
+            $_POST['simple_mode'] = '1';
+        }
+        $adminId = (int) (AdminAuth::id() ?? 0);
+        $prep = ProductPricingAdmin::applySimpleModeToPost($postId, $_POST);
+        $pricingErrors = $prep['errors'];
+        if ($pricingErrors === []) {
+            $save = ProductPricingAdmin::savePricingConfig($postId, $_POST, $adminId);
+            if (!empty($save['ok'])) {
+                $calc = PricingReview::calculateProduct($postId, $adminId);
+                $sum = $calc['calc']['summary'] ?? ['variants' => 0, 'errors' => 0];
+                $stored = $calc['stored'] ?? ['inserted' => 0, 'superseded' => 0, 'errors' => 0];
+                $persisted = (int) ($stored['inserted'] ?? 0) + (int) ($stored['superseded'] ?? 0) + (int) ($stored['kept'] ?? 0);
+                $msg = 'Costing saved.';
+                if ($persisted > 0) {
+                    $msg .= ' ' . $persisted . ' suggested price row(s) ready for review.';
+                } elseif ((int) ($sum['variants'] ?? 0) > 0) {
+                    $msg .= ' ' . (int) $sum['variants'] . ' price(s) calculated.';
+                }
+                if ((int) ($sum['errors'] ?? 0) > 0) {
+                    $msg .= ' ' . (int) $sum['errors'] . ' pack size(s) still need attention.';
+                }
+                admin_flash_set($msg);
+                header('Location: ' . $pricingTabUrl, true, 302);
+                exit;
+            }
+            $pricingErrors = $save['errors'] ?? ['pricing' => 'Costing could not be saved.'];
+        }
+        $errors = array_merge($errors, $pricingErrors);
+        $id = $postId;
+        $product = ProductRepository::find($postId);
+        $variants = ProductRepository::variants($postId);
+        if (isset($_POST['vcost'])) {
+            $pricingVariantCosts = ProductCosting::variantCostsFromPost($_POST);
+        }
+        if (isset($_POST['ing_material'])) {
+            $pricingIngredients = ProductCosting::ingredientsFromPost($_POST);
+        }
+    }
+
     if ($action === 'save') {
         $catId = $_POST['category_id'] ?? '';
-        try {
-            $result = ProductRepository::saveGeneral($postId, [
-                'name' => $_POST['name'] ?? '',
-                'slug' => $_POST['slug'] ?? '',
-                'slug_manual' => !empty($_POST['slug_manual']),
-                'sku' => $_POST['sku'] ?? '',
-                'category_id' => $catId,
-                'short_description' => $_POST['short_description'] ?? '',
-                'description' => $_POST['description'] ?? '',
-                'product_type' => $_POST['product_type'] ?? ProductTypeRepository::defaultCode(),
-                'status' => $_POST['status'] ?? 'draft',
-                'is_featured' => $_POST['is_featured'] ?? null,
-                'is_bestseller' => $_POST['is_bestseller'] ?? null,
-                'is_new_arrival' => $_POST['is_new_arrival'] ?? null,
-                'meta_title' => $_POST['meta_title'] ?? '',
-                'meta_description' => $_POST['meta_description'] ?? '',
-                'robots_index' => $_POST['robots_index'] ?? null,
-            ]);
-        } catch (Throwable $e) {
-            error_log('admin/products/edit.php save: ' . $e->getMessage());
-            $errors = ['form' => 'Could not save product. Please try again or contact support.'];
-            $result = ['ok' => false];
+        $generalInput = [
+            'name' => $_POST['name'] ?? '',
+            'slug' => $_POST['slug'] ?? '',
+            'slug_manual' => !empty($_POST['slug_manual']),
+            'sku' => $_POST['sku'] ?? '',
+            'category_id' => $catId,
+            'short_description' => $_POST['short_description'] ?? '',
+            'description' => $_POST['description'] ?? '',
+            'product_type' => $_POST['product_type'] ?? ProductTypeRepository::defaultCode(),
+            'status' => $_POST['status'] ?? 'draft',
+            'is_featured' => $_POST['is_featured'] ?? null,
+            'is_bestseller' => $_POST['is_bestseller'] ?? null,
+            'is_new_arrival' => $_POST['is_new_arrival'] ?? null,
+            'meta_title' => $_POST['meta_title'] ?? '',
+            'meta_description' => $_POST['meta_description'] ?? '',
+            'robots_index' => $_POST['robots_index'] ?? null,
+        ];
+        $variantRows = ProductAdminForm::variantRowsFromPost($_POST);
+        $errors = array_merge(
+            $errors,
+            ProductAdminForm::validateVariantRows($variantRows),
+            ProductAdminForm::validateAttributesFromPost($_POST)
+        );
+        $wantPricing = !empty($_POST['pricing_present']);
+        $pricingErrors = [];
+        if ($wantPricing && $postId && Permission::canModule('pricing')) {
+            $pricingErrors = ProductPricingAdmin::applySimpleModeToPost($postId, $_POST)['errors'];
+        } elseif ($wantPricing && $postId) {
+            $pricingErrors['pricing'] = 'You do not have permission to change pricing settings.';
+        }
+        $errors = array_merge($errors, $pricingErrors);
+        $atomicUpdate = $wantPricing && $postId && Permission::canModule('pricing') && $errors === [];
+        $result = ['ok' => false];
+        if ($errors === []) {
+            try {
+                if ($atomicUpdate) {
+                    $adminId = (int) (AdminAuth::id() ?? 0);
+                    Database::transaction(static function () use ($postId, $generalInput, $variantRows, $adminId): void {
+                        $r = ProductRepository::saveGeneral($postId, $generalInput);
+                        if (empty($r['ok'])) {
+                            throw new RuntimeException((string) ($r['message'] ?? 'Could not save product.'));
+                        }
+                        $savedId = (int) $r['id'];
+                        $vRes = ProductRepository::saveVariants(
+                            $savedId,
+                            ProductAdminForm::variantRowsForRepository($variantRows)
+                        );
+                        if (empty($vRes['ok'])) {
+                            throw new RuntimeException((string) ($vRes['message'] ?? 'Variant save failed.'));
+                        }
+                        $save = ProductPricingAdmin::savePricingConfig($savedId, $_POST, $adminId);
+                        if (empty($save['ok'])) {
+                            throw new RuntimeException(implode(' ', array_values($save['errors'] ?? ['Cost and pricing could not be saved.'])));
+                        }
+                        ProductRepository::saveAttributes($savedId, ProductAdminForm::attributesFromPost($_POST));
+                    });
+                    $result = ['ok' => true, 'id' => $postId];
+                } else {
+                    $result = ProductRepository::saveGeneral($postId, $generalInput);
+                }
+            } catch (Throwable $e) {
+                error_log('admin/products/edit.php save: ' . $e->getMessage());
+                $errors['form'] = $atomicUpdate
+                    ? 'Could not save product and costing together. Nothing was changed — fix the issues below and try again.'
+                    : 'Could not save product. Please try again or contact support.';
+                $result = ['ok' => false];
+            }
+        }
+        if (!empty($result['ok']) && $atomicUpdate) {
+            CatalogueGateway::reset();
+            admin_flash_set('Product and costing saved successfully.');
+            header('Location: ' . url_base() . '/admin/products/edit.php?id=' . (int) $postId, true, 302);
+            exit;
         }
         if (!empty($result['ok'])) {
             $savedId = (int) $result['id'];
-            $variantRows = ProductAdminForm::variantRowsFromPost($_POST);
-            $errors = array_merge(
-                $errors,
-                ProductAdminForm::validateVariantRows($variantRows),
-                ProductAdminForm::validateAttributesFromPost($_POST)
-            );
             if ($errors === []) {
                 $vRes = ProductRepository::saveVariants(
                     $savedId,
@@ -215,84 +312,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
                 if (!$vRes['ok']) {
                     $errors['variants'] = $vRes['message'] ?? 'Variant save failed.';
-                } else {
-                    $pricingErrors = [];
-                    if (!empty($_POST['pricing_present'])) {
-                        if (!Permission::canModule('pricing')) {
-                            $pricingErrors['pricing'] = 'You do not have permission to change pricing settings.';
-                        } else {
-                            $savedVariantIds = [];
-                            foreach (ProductRepository::variants($savedId) as $sv) {
-                                $savedVariantIds[] = (int) ($sv['id'] ?? 0);
-                            }
-                            // Simple fresh-cut setup: expand the single-material
-                            // simple form into ordinary ingredient rows before saving.
-                            if (!empty($_POST['simple_mode'])) {
-                                $vcostInput = ProductCosting::variantCostsFromPost($_POST);
-                                $svNames = [];
-                                foreach (ProductRepository::variants($savedId) as $sv) {
-                                    $svNames[(int) ($sv['id'] ?? 0)] = (string) ($sv['name'] ?? '');
-                                }
-                                $existingRows = ProductCosting::ingredients($savedId);
-                                $simpleState = ProductCosting::simpleModeState($existingRows);
-                                $simpleMaterial = (int) ($_POST['simple_material'] ?? 0);
-                                if (!$simpleState['eligible']) {
-                                    $pricingErrors['simple_material'] = 'This product uses multiple ingredients — use the advanced ingredient rows below instead. Nothing was overwritten.';
-                                } else {
-                                    $exp = ProductCosting::expandSimpleRows(
-                                        $simpleMaterial,
-                                        trim((string) ($_POST['simple_wastage'] ?? '')),
-                                        $vcostInput,
-                                        $savedVariantIds,
-                                        $svNames
-                                    );
-                                    if (empty($exp['ok'])) {
-                                        $pricingErrors = array_merge($pricingErrors, $exp['errors'] ?? []);
-                                    } else {
-                                        $_POST['ing_material'] = [];
-                                        $_POST['ing_qty'] = [];
-                                        $_POST['ing_unit'] = [];
-                                        $_POST['ing_wastage'] = [];
-                                        $_POST['ing_scope'] = [];
-                                        foreach ((array) $exp['rows'] as $er) {
-                                            $_POST['ing_material'][] = (string) $er['raw_material_id'];
-                                            $_POST['ing_qty'][] = (string) $er['qty'];
-                                            $_POST['ing_unit'][] = (string) $er['qty_unit'];
-                                            $_POST['ing_wastage'][] = (string) $er['wastage_pct'];
-                                            $_POST['ing_scope'][] = (string) $er['variant_id'];
-                                        }
-                                    }
-                                }
-                            }
-                            if ($pricingErrors === []) {
-                                foreach ([
-                                    ProductCosting::saveIngredients($savedId, ProductCosting::ingredientsFromPost($_POST), $savedVariantIds),
-                                    ProductCosting::saveVariantCosts($savedId, ProductCosting::variantCostsFromPost($_POST), $savedVariantIds),
-                                    PricingCostSettings::saveProductOverrides($savedId, $_POST, (int) AdminAuth::id()),
-                                ] as $pr) {
-                                    if (empty($pr['ok'])) {
-                                        $pricingErrors = array_merge($pricingErrors, $pr['errors'] ?? ['pricing' => 'Pricing settings could not be saved.']);
-                                    }
-                                }
-                            }
-                        }
+                } elseif ($wantPricing && Permission::canModule('pricing')) {
+                    $save = ProductPricingAdmin::savePricingConfig($savedId, $_POST, (int) (AdminAuth::id() ?? 0));
+                    if (empty($save['ok'])) {
+                        $errors = array_merge($errors, $save['errors'] ?? ['pricing' => 'Pricing settings could not be saved.']);
                     }
-                    if ($pricingErrors === []) {
-                        ProductRepository::saveAttributes($savedId, ProductAdminForm::attributesFromPost($_POST));
-                        CatalogueGateway::reset();
-                        admin_flash_set('Product updated successfully.');
-                        header('Location: ' . url_base() . '/admin/products/edit.php?id=' . $savedId, true, 302);
-                        exit;
-                    }
-                    $errors = array_merge($errors, $pricingErrors);
+                } elseif ($wantPricing) {
+                    $errors['pricing'] = 'You do not have permission to change pricing settings.';
+                }
+                if ($errors === []) {
+                    ProductRepository::saveAttributes($savedId, ProductAdminForm::attributesFromPost($_POST));
+                    CatalogueGateway::reset();
+                    admin_flash_set('Product updated successfully.');
+                    header('Location: ' . url_base() . '/admin/products/edit.php?id=' . $savedId, true, 302);
+                    exit;
                 }
             }
             $id = $savedId;
             $product = ProductRepository::find($savedId);
             $variants = ProductAdminForm::variantsForDisplay($_POST);
             $attributes = ProductAdminForm::attributesForDisplay($_POST);
+        } elseif ($errors !== [] && $postId) {
+            $id = $postId;
+            $product = ProductRepository::find($postId);
+            $variants = ProductAdminForm::variantsForDisplay($_POST);
+            $attributes = ProductAdminForm::attributesForDisplay($_POST);
         }
-        if ($errors === [] && empty($result['ok'])) {
+        if ($errors === [] && empty($result['ok']) && !$atomicUpdate) {
             $errors = $result['errors'] ?? ['form' => $result['message'] ?? 'Save failed.'];
         }
     }
@@ -317,7 +363,7 @@ $defaults = [
 if ($product) {
     $defaults = array_merge($defaults, $product);
 }
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($errors !== []) && (string) ($_POST['action'] ?? '') === 'save') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($errors !== []) && in_array((string) ($_POST['action'] ?? ''), ['save', 'save_pricing_calc'], true)) {
     if ($variants === [] || isset($_POST['variant_name'])) {
         $variants = ProductAdminForm::variantsForDisplay($_POST);
     }
@@ -366,7 +412,7 @@ if ($canPricing) {
     $pricingVariantCosts = ProductCosting::variantCostsForAdmin($pricingProductId);
     $pricingReviewRows = $pricingProductId > 0 ? PricingReview::forProduct($pricingProductId) : [];
     $pricingCanPublish = Permission::can('pricing.publish');
-    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $errors !== [] && (string) ($_POST['action'] ?? '') === 'save') {
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $errors !== [] && in_array((string) ($_POST['action'] ?? ''), ['save', 'save_pricing_calc'], true)) {
         if (isset($_POST['ing_material'])) {
             $pricingIngredients = ProductCosting::ingredientsFromPost($_POST);
         }

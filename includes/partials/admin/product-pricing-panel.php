@@ -27,7 +27,6 @@ foreach ($simpleRealRows as $si) {
     $tw = trim((string) ($si['wastage_pct'] ?? ''));
     if ($tw !== '') { $simpleWastage = $tw; break; }
 }
-$simpleActive = !empty($_POST['simple_mode']) || ($simpleMaterial > 0 && $simpleRealRows !== []);
 $pricingSourceLabels = [
     'global' => 'Global default',
     'category' => 'Category default',
@@ -57,46 +56,88 @@ if ($pricingIngredients === []) {
         'raw_material_id' => '', 'qty' => '', 'qty_unit' => '', 'wastage_pct' => '', 'variant_id' => 0,
     ]];
 }
+$simpleActive = !empty($_POST['simple_mode'])
+    || ($_SERVER['REQUEST_METHOD'] !== 'POST' && $simpleState['eligible'] && $simpleRealRows === [])
+    || ($simpleMaterial > 0 && $simpleRealRows !== [] && count(array_unique(array_map(static fn ($r) => (int) ($r['raw_material_id'] ?? 0), $simpleRealRows))) === 1);
+$showAdvancedPricing = !$simpleState['eligible']
+    || !empty($_POST['advanced_pricing'])
+    || (!$simpleActive && $simpleRealRows !== []);
+$hideAdvancedUi = $simpleState['eligible'] && $simpleActive && !$showAdvancedPricing;
+$selectedSimpleMaterial = (int) ($_POST['simple_material'] ?? ($simpleActive ? $simpleMaterial : 0));
+$selectedMaterialRow = $pricingMaterialOptions[$selectedSimpleMaterial] ?? null;
+foreach ($pricingSavedVariants as $pvid => $pvname) {
+    if (!isset($pricingVariantCosts[$pvid])) {
+        $pricingVariantCosts[$pvid] = [];
+    }
+    $guess = ProductPricingAdmin::guessPackFromVariantName($pvname);
+    if ($guess !== null) {
+        if (trim((string) ($pricingVariantCosts[$pvid]['qty'] ?? '')) === '') {
+            $pricingVariantCosts[$pvid]['qty'] = $guess['qty'];
+        }
+        if (trim((string) ($pricingVariantCosts[$pvid]['qty_unit'] ?? '')) === '') {
+            $pricingVariantCosts[$pvid]['qty_unit'] = $guess['unit'];
+        }
+    }
+}
 ?>
 <input type="hidden" name="pricing_present" value="1">
-<div class="space-y-4">
+<input type="hidden" name="pricing_save_mode" value="" data-at-pricing-save-mode form="at-product-edit-form">
+<div class="space-y-4" data-at-product-pricing-panel>
+<?php if ($pricingProductId > 0): ?>
+    <div class="flex flex-wrap items-center gap-2">
+        <button type="submit" name="action" value="save_pricing_calc" class="at-btn at-btn--primary at-focusable" data-at-submit-once data-at-save-pricing-calc form="at-product-edit-form">
+            Save &amp; calculate prices
+        </button>
+        <span class="text-xs at-muted">Saves costing only (not product name or stock). Labour, packaging and margin use your shop defaults unless you open advanced settings.</span>
+    </div>
+<?php endif; ?>
 <div class="at-admin-card">
     <div class="at-admin-card__body space-y-3">
         <div>
 <?php if ($simpleState['eligible']): ?>
-            <div class="mb-3 p-3" style="border:1px solid #bbf7d0;background:#f0fdf4;border-radius:8px">
-                <div class="font-bold text-sm mb-1">Quick setup — made from one vegetable or ingredient</div>
-                <p class="text-xs at-muted mb-2">For simple fresh-cut products like Chopped Tomato: pick the vegetable and its cutting wastage. We use each pack size&rsquo;s finished quantity as the ingredient quantity — a 250&nbsp;g pack uses 250&nbsp;g of tomato before wastage. Fill in the finished pack quantity for every pack size below before saving.</p>
+            <div class="mb-3 p-3" style="border:1px solid #bbf7d0;background:#f0fdf4;border-radius:8px" data-at-pricing-simple-panel>
+                <div class="font-bold text-sm mb-1">Simple setup — one vegetable (fresh-cut)</div>
+                <p class="text-xs at-muted mb-2">Pick the vegetable and wastage. Pack size names (100g, 250g, 1kg) fill quantities automatically — check them below. Packaging and prep charges use defaults.</p>
                 <label class="flex items-center gap-2 mb-2 text-sm font-semibold">
-                    <input type="checkbox" name="simple_mode" value="1" <?= $simpleActive ? 'checked' : '' ?> class="at-focusable">
-                    Use simple setup — fill the ingredient rows for me
+                    <input type="checkbox" name="simple_mode" value="1" <?= $simpleActive ? 'checked' : '' ?> class="at-focusable" data-at-simple-mode-toggle>
+                    Use simple setup
                 </label>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" data-at-simple-fields>
                     <div>
                         <label class="at-label">Vegetable / ingredient</label>
-                        <select name="simple_material" class="at-select at-focusable">
+                        <select name="simple_material" class="at-select at-focusable" data-at-simple-material-select>
                             <option value="">Choose…</option>
                             <?php foreach ((array) $pricingMaterials as $sm): ?>
-                                <option value="<?= (int) $sm['id'] ?>"<?= (int) ($_POST['simple_material'] ?? $simpleMaterial) === (int) $sm['id'] ? ' selected' : '' ?>><?= Security::escape((string) $sm['name']) ?> (per <?= Security::escape((string) $sm['purchase_unit']) ?>)</option>
+                                <option value="<?= (int) $sm['id'] ?>" data-purchase-rate="<?= Security::escape(number_format((float) $sm['purchase_rate'], 2, '.', '')) ?>" data-purchase-unit="<?= Security::escape((string) $sm['purchase_unit']) ?>"<?= $selectedSimpleMaterial === (int) $sm['id'] ? ' selected' : '' ?>><?= Security::escape((string) $sm['name']) ?></option>
                             <?php endforeach; ?>
                         </select>
+                        <p class="text-sm font-semibold mt-1 m-0" data-at-simple-material-rate aria-live="polite">
+                            <?php if ($selectedMaterialRow !== null): ?>
+                                Today&rsquo;s rate: ₹<?= Security::escape(number_format((float) $selectedMaterialRow['purchase_rate'], 2)) ?>/<?= Security::escape((string) $selectedMaterialRow['purchase_unit']) ?>
+                            <?php else: ?>
+                                <span class="at-muted font-normal">Choose a vegetable to see today&rsquo;s purchase rate.</span>
+                            <?php endif; ?>
+                        </p>
                     </div>
                     <div>
                         <label class="at-label">Cleaning &amp; cutting wastage %</label>
                         <input type="number" name="simple_wastage" step="0.01" min="0" max="90" inputmode="decimal" class="at-input at-focusable"
-                               value="<?= Security::escape((string) ($_POST['simple_wastage'] ?? $simpleWastage)) ?>" placeholder="e.g. 10">
-                        <div class="text-xs at-muted mt-1">Example: 10 means 10 of every 100 grams is lost to peeling and cutting.</div>
+                               value="<?= Security::escape((string) ($_POST['simple_wastage'] ?? ($simpleWastage !== '' ? $simpleWastage : (string) ($pricingEffective['wastage_pct']['value'] ?? '')))) ?>" placeholder="e.g. 15">
                     </div>
                 </div>
-                <?php if ($simpleRealRows !== []): ?>
-                    <p class="text-xs mt-2" style="color:#b45309">Saving with simple setup re-creates the ingredient rows below from your pack quantities. Packaging, labour and margin settings are not affected. For mixed-ingredient recipes, untick simple setup and edit the rows below directly.</p>
+                <label class="flex items-center gap-2 mt-3 text-xs at-muted">
+                    <input type="checkbox" name="advanced_pricing" value="1" class="at-focusable" data-at-advanced-pricing-toggle<?= $showAdvancedPricing ? ' checked' : '' ?>>
+                    Show advanced ingredient &amp; charge overrides
+                </label>
+                <?php if ($simpleRealRows !== [] && $simpleActive): ?>
+                    <p class="text-xs mt-2" style="color:#b45309">Simple setup will rebuild ingredient rows from pack sizes below. Existing multi-ingredient recipes are not changed unless you turn off simple setup first.</p>
                 <?php endif; ?>
             </div>
 <?php endif; ?>
-            <h3 class="font-bold text-sm">Raw materials &amp; ingredients</h3>
-            <p class="text-xs at-muted mt-1">Link this product to the materials it is made from. The purchase rate shown is shared by every product using that material — change it under Pricing management → Raw materials.</p>
-        </div>
-        <?php if ($pricingMaterials === []): ?>
+        <div data-at-pricing-advanced class="<?= $hideAdvancedUi ? 'hidden' : '' ?>"<?= $hideAdvancedUi ? ' hidden' : '' ?>>
+        <h3 class="font-bold text-sm">Raw materials &amp; ingredients (advanced)</h3>
+        <p class="text-xs at-muted mt-1">For combo kits and custom recipes.</p>
+        <?php if ($pricingMaterials === []) : ?>
             <p class="text-sm at-muted">No raw materials yet. <a class="underline" href="<?= Security::escape(url_base()) ?>/admin/pricing/edit.php">Add a raw material</a> first.</p>
         <?php else: ?>
         <div class="at-admin-table-wrap">
@@ -172,13 +213,8 @@ if ($pricingIngredients === []) {
         <?php foreach ($pricingErrors as $peKey => $peMsg): if (str_starts_with((string) $peKey, 'ing_')): ?>
             <p class="text-xs" style="color:var(--at-danger)"><?= Security::escape($peMsg) ?></p>
         <?php endif; endforeach; ?>
-    </div>
-</div>
-
-<div class="at-admin-card">
-    <div class="at-admin-card__body">
-        <details>
-            <summary class="font-bold text-sm cursor-pointer">Cost &amp; margin overrides <span class="at-muted font-normal">(optional — blank fields inherit)</span></summary>
+        <details class="mt-3">
+            <summary class="font-bold text-sm cursor-pointer">Cost &amp; margin overrides <span class="at-muted font-normal">(optional)</span></summary>
             <div class="space-y-3 mt-3">
                 <?php foreach (PricingCostSettings::CHARGES as $pk => $plabel):
                     $eff = $pricingEffective['charges'][$pk];
@@ -231,14 +267,17 @@ if ($pricingIngredients === []) {
                 </div>
             </div>
         </details>
+        </div>
     </div>
 </div>
 
 <div class="at-admin-card">
     <div class="at-admin-card__body space-y-3">
         <div>
-            <h3 class="font-bold text-sm">Variant cost configuration</h3>
-            <p class="text-xs at-muted mt-1">Finished pack details used for cost calculation. These do not change variant prices or stock.</p>
+            <h3 class="font-bold text-sm"><?= ($simpleState['eligible'] && $simpleActive) ? 'Pack sizes for costing' : 'Variant cost configuration' ?></h3>
+            <p class="text-xs at-muted mt-1"><?= ($simpleState['eligible'] && $simpleActive)
+                ? 'Confirm each pack&rsquo;s weight. Packaging and prep use your shop defaults unless you entered overrides above.'
+                : 'Finished pack details used for cost calculation. These do not change variant prices or stock.' ?></p>
         </div>
         <?php if ($pricingSavedVariants === []): ?>
             <p class="text-sm at-muted">Save the product first to configure cost details for its variants.</p>
@@ -249,10 +288,10 @@ if ($pricingIngredients === []) {
                     <th scope="col">Variant</th>
                     <th scope="col">Pack quantity</th>
                     <th scope="col">Unit</th>
-                    <th scope="col">Qty multiplier</th>
-                    <th scope="col">Packaging ₹</th>
-                    <th scope="col">Prep ₹</th>
-                    <th scope="col">Other ₹</th>
+                    <th scope="col" data-at-vcost-multiplier-col class="<?= ($simpleState['eligible'] && $simpleActive && !$showAdvancedPricing) ? 'hidden' : '' ?>">Qty multiplier</th>
+                    <th scope="col" data-at-vcost-charge-cols class="<?= ($simpleState['eligible'] && $simpleActive && !$showAdvancedPricing) ? 'hidden' : '' ?>">Packaging ₹</th>
+                    <th scope="col" data-at-vcost-charge-cols class="<?= ($simpleState['eligible'] && $simpleActive && !$showAdvancedPricing) ? 'hidden' : '' ?>">Prep ₹</th>
+                    <th scope="col" data-at-vcost-charge-cols class="<?= ($simpleState['eligible'] && $simpleActive && !$showAdvancedPricing) ? 'hidden' : '' ?>">Other ₹</th>
                 </tr></thead>
                 <tbody>
                 <?php foreach ($pricingSavedVariants as $pvid => $pvname):
@@ -273,24 +312,24 @@ if ($pricingIngredients === []) {
                                 <?php endforeach; ?>
                             </select>
                         </td>
-                        <td data-label="Qty multiplier">
+                        <td data-label="Qty multiplier" data-at-vcost-multiplier-col class="<?= ($simpleState['eligible'] && $simpleActive && !$showAdvancedPricing) ? 'hidden' : '' ?>">
                             <input name="vcost[<?= $pvid ?>][recipe_multiplier]" type="number" step="0.001" min="0" inputmode="decimal"
                                    class="at-input at-focusable" style="min-width:4.5rem"
                                    value="<?= Security::escape((string) ($vc['recipe_multiplier'] ?? '')) ?>" placeholder="1">
                         </td>
-                        <td data-label="Packaging ₹">
+                        <td data-label="Packaging ₹" data-at-vcost-charge-cols class="<?= ($simpleState['eligible'] && $simpleActive && !$showAdvancedPricing) ? 'hidden' : '' ?>">
                             <input name="vcost[<?= $pvid ?>][packaging_charge]" type="number" step="0.01" min="0" inputmode="decimal"
                                    class="at-input at-focusable" style="min-width:5rem"
                                    value="<?= Security::escape((string) ($vc['packaging_charge'] ?? '')) ?>"
                                    placeholder="<?= Security::escape(rtrim(rtrim(number_format((float) $resolvedPack['value'], 2, '.', ''), '0'), '.')) ?>">
                             <p class="text-xs at-muted mt-1">blank = <?= Security::escape($pricingSourceLabels[$resolvedPack['source']] ?? $resolvedPack['source']) ?></p>
                         </td>
-                        <td data-label="Prep ₹">
+                        <td data-label="Prep ₹" data-at-vcost-charge-cols class="<?= ($simpleState['eligible'] && $simpleActive && !$showAdvancedPricing) ? 'hidden' : '' ?>">
                             <input name="vcost[<?= $pvid ?>][prep_charge]" type="number" step="0.01" min="0" inputmode="decimal"
                                    class="at-input at-focusable" style="min-width:5rem"
                                    value="<?= Security::escape((string) ($vc['prep_charge'] ?? '')) ?>" placeholder="0">
                         </td>
-                        <td data-label="Other ₹">
+                        <td data-label="Other ₹" data-at-vcost-charge-cols class="<?= ($simpleState['eligible'] && $simpleActive && !$showAdvancedPricing) ? 'hidden' : '' ?>">
                             <input name="vcost[<?= $pvid ?>][other_charge]" type="number" step="0.01" min="0" inputmode="decimal"
                                    class="at-input at-focusable" style="min-width:5rem"
                                    value="<?= Security::escape((string) ($vc['other_charge'] ?? '')) ?>" placeholder="0">
@@ -300,7 +339,7 @@ if ($pricingIngredients === []) {
                 </tbody>
             </table>
         </div>
-        <p class="text-xs at-muted">Qty multiplier scales the ingredient quantities above for this pack size — leave blank for no scaling, enter 2 for double, 0.5 for half. Pack sizes added in the Variants &amp; stock tab appear here after saving.</p>
+        <p class="text-xs at-muted<?= ($simpleState['eligible'] && $simpleActive && !$showAdvancedPricing) ? ' hidden' : '' ?>" data-at-vcost-multiplier-help>Qty multiplier scales the ingredient quantities above for this pack size — leave blank for no scaling, enter 2 for double, 0.5 for half. Pack sizes added in the Variants &amp; stock tab appear here after saving.</p>
         <?php endif; ?>
         <?php foreach ($pricingErrors as $peKey => $peMsg): if (str_starts_with((string) $peKey, 'vcost_')): ?>
             <p class="text-xs" style="color:var(--at-danger)"><?= Security::escape($peMsg) ?></p>
@@ -316,7 +355,7 @@ foreach ($pricingIngredients as $ingLink) {
         $pricingLinkedMaterials[$ingLinkMid] = $pricingMaterialOptions[$ingLinkMid];
     }
 }
-if ($pricingLinkedMaterials !== []): ?>
+if ($pricingLinkedMaterials !== [] && !($simpleState['eligible'] && $simpleActive && !$showAdvancedPricing)): ?>
 <div class="at-admin-card">
     <div class="at-admin-card__body space-y-3">
         <div>
@@ -358,7 +397,9 @@ if ($pricingLinkedMaterials !== []): ?>
     <div class="at-admin-card__body space-y-3">
         <div>
             <h3 class="font-bold text-sm">Price review</h3>
-            <p class="text-xs at-muted mt-1">Calculate suggested prices from the <strong>saved</strong> configuration — save the product first if this form has unsaved changes. Accepting never changes live prices; only Save Prices publishes approved prices to the store. Decisions are shared with Pricing management → Review Prices.</p>
+            <p class="text-xs at-muted mt-1"><?= ($simpleState['eligible'] && $simpleActive)
+                ? 'Use <strong>Save &amp; calculate prices</strong> above, then accept rows here. Accepting never changes live prices — only <strong>Save prices</strong> below publishes to the store.'
+                : 'Calculate suggested prices from the <strong>saved</strong> configuration. Accepting never changes live prices; only Save prices publishes approved prices to the store.' ?></p>
         </div>
         <?php if ($pricingProductId <= 0): ?>
             <p class="text-sm at-muted">Save the product first to review calculated prices.</p>
@@ -377,7 +418,7 @@ if ($pricingLinkedMaterials !== []): ?>
             }
             ?>
             <div class="flex flex-wrap items-center gap-2">
-                <button type="submit" form="at-pricing-calculate" class="at-btn at-btn--secondary at-focusable">Calculate prices</button>
+                <button type="submit" form="at-pricing-calculate" class="at-btn at-btn--secondary at-focusable<?= ($simpleState['eligible'] && $simpleActive) ? ' hidden' : '' ?>" data-at-pricing-calc-only>Calculate prices</button>
                 <?php if ($pricingReviewRows !== []): ?>
                     <button type="submit" form="at-pricing-accept-all" class="at-btn at-btn--secondary at-focusable"
                             onclick="return window.confirm('Accept all valid pending suggestions for this product? This does not change live prices.');">Accept all valid suggestions</button>

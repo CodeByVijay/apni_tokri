@@ -159,6 +159,34 @@ $calcAdvanced = PricingCalculator::forVariant($VA);
 uxOk(abs((float) $calcSimple['total_cost'] - (float) $calcAdvanced['total_cost']) < 0.000001, 'simple vs advanced: identical rows produce identical results');
 uxOk((float) PricingCalculator::forVariant($VB)['total_cost'] > (float) $calcAdvanced['total_cost'], 'simple: larger pack scales cost up proportionally');
 
+// Regression: admin product save with Quick Setup must not call a missing loader
+// (admin/products/edit.php loads existing rows before simpleModeState).
+$existingForSimple = ProductCosting::ingredientsForAdmin($P);
+uxOk(is_array($existingForSimple), 'product quick-setup save: ingredientsForAdmin loads existing rows');
+uxOk(ProductCosting::simpleModeState($existingForSimple)['eligible'] === true, 'product quick-setup save: simpleModeState runs on ingredientsForAdmin rows');
+$fourPackQty = [$VA => ['qty' => '100', 'qty_unit' => 'g'], $VB => ['qty' => '250', 'qty_unit' => 'g']];
+$fourVids = [$VA, $VB];
+$fourNames = [$VA => '100 g', $VB => '250 g'];
+$expFour = ProductCosting::expandSimpleRows($tom, '15', $fourPackQty, $fourVids, $fourNames);
+uxOk(!empty($expFour['ok']), 'product quick-setup save: expansion for Chopped-Tomato-style packs succeeds');
+$ingRows = [];
+foreach ((array) ($expFour['rows'] ?? []) as $er) {
+    $ingRows[] = [
+        'raw_material_id' => (int) $er['raw_material_id'],
+        'qty' => (string) $er['qty'],
+        'qty_unit' => (string) $er['qty_unit'],
+        'wastage_pct' => (string) $er['wastage_pct'],
+        'variant_id' => (int) $er['variant_id'],
+    ];
+}
+$saveFour = ProductCosting::saveIngredients($P, $ingRows, $fourVids);
+uxOk(!empty($saveFour['ok']), 'product quick-setup save: ingredients persist after expansion');
+$vcSave = ProductCosting::saveVariantCosts($P, $fourPackQty + [
+    $VA => ['qty' => '100', 'qty_unit' => 'g', 'recipe_multiplier' => '1', 'packaging_charge' => '10', 'prep_charge' => '5', 'other_charge' => ''],
+    $VB => ['qty' => '250', 'qty_unit' => 'g', 'recipe_multiplier' => '1', 'packaging_charge' => '10', 'prep_charge' => '5', 'other_charge' => ''],
+], $fourVids);
+uxOk(!empty($vcSave['ok']), 'product quick-setup save: variant packaging/prep charges save with pack qty');
+
 // explicit zero values stay zero, not "missing"
 PricingCostSettings::saveGlobals([
     'labour_rate' => '0', 'labour_basis' => 'per_packet',
