@@ -13,19 +13,21 @@ $self = url_base() . '/admin/pricing/raw-materials.php';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $useDb) {
     Csrf::requireValid();
     $action = (string) ($_POST['action'] ?? '');
-    $id = (int) ($_POST['id'] ?? 0);
-    $result = ['ok' => false, 'message' => 'Unknown action.'];
-    if ($action === 'activate' && $id > 0) {
-        $result = RawMaterialRepository::setActive($id, true);
-    } elseif ($action === 'deactivate' && $id > 0) {
-        $result = RawMaterialRepository::setActive($id, false);
+    if ($action === 'activate' || $action === 'deactivate') {
+        $id = (int) ($_POST['id'] ?? 0);
+        $result = ['ok' => false, 'message' => 'Unknown action.'];
+        if ($action === 'activate' && $id > 0) {
+            $result = RawMaterialRepository::setActive($id, true);
+        } elseif ($action === 'deactivate' && $id > 0) {
+            $result = RawMaterialRepository::setActive($id, false);
+        }
+        admin_flash_set(
+            (string) ($result['message'] ?? 'Done.'),
+            !empty($result['ok']) ? 'success' : 'error'
+        );
+        header('Location: ' . $self, true, 302);
+        exit;
     }
-    admin_flash_set(
-        (string) ($result['message'] ?? 'Done.'),
-        !empty($result['ok']) ? 'success' : 'error'
-    );
-    header('Location: ' . $self, true, 302);
-    exit;
 }
 $bulkErrors = [];
 $bulkValues = ['name' => [], 'purchase_unit' => [], 'purchase_rate' => []];
