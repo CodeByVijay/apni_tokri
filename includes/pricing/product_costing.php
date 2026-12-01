@@ -193,7 +193,11 @@ final class ProductCosting
             return ['ok' => false, 'errors' => $errors];
         }
 
-        Database::transaction(function (PDO $pdo) use ($productId, $clean): void {
+        Install::ensureConnection();
+        $lpdo = Database::pdo();
+        PricingWriteLock::acquire($lpdo);
+        try {
+            Database::transaction(function (PDO $pdo) use ($productId, $clean): void {
             $pdo->prepare('DELETE FROM product_ingredients WHERE product_id = ?')->execute([$productId]);
             $stmt = $pdo->prepare(
                 'INSERT INTO product_ingredients
@@ -215,6 +219,9 @@ final class ProductCosting
                 $order += 10;
             }
         });
+        } finally {
+            PricingWriteLock::release($lpdo);
+        }
 
         return ['ok' => true];
     }
@@ -356,7 +363,10 @@ final class ProductCosting
         }
 
         Install::ensureConnection();
-        Database::transaction(function (PDO $pdo) use ($toWrite): void {
+        $lpdo = Database::pdo();
+        PricingWriteLock::acquire($lpdo);
+        try {
+            Database::transaction(function (PDO $pdo) use ($toWrite): void {
             $del = $pdo->prepare('DELETE FROM variant_cost_settings WHERE variant_id = ?');
             $ins = $pdo->prepare(
                 'INSERT INTO variant_cost_settings
@@ -384,6 +394,9 @@ final class ProductCosting
                 }
             }
         });
+        } finally {
+            PricingWriteLock::release($lpdo);
+        }
 
         return ['ok' => true];
     }

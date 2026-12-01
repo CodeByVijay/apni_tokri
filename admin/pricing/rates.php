@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $useDb) {
         } else {
             $res = PricingRateUpdates::bulkSave($rates, $exp, $adminId, 'manual');
             if (!empty($res['ok'])) {
-                $_SESSION['pricing_rates_last_updated'] = $res['material_ids'];
+                $_SESSION['pricing_rates_last_updated'] = array_values(array_unique(array_merge((array) ($_SESSION['pricing_rates_last_updated'] ?? []), (array) $res['material_ids'])));
                 $msg = $res['updated'] . ' rate' . ($res['updated'] === 1 ? '' : 's') . ' updated. Selling prices were not changed.';
                 admin_flash_set($msg, 'success');
             } else {
@@ -114,7 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $useDb) {
         $result = PricingRateUpdates::commitImport((array) ($preview['rows'] ?? []), (string) $entry['filename'], $adminId);
         if (!empty($result['ok'])) {
             PricingRateUpdates::dropPreview($token);
-            $_SESSION['pricing_rates_last_updated'] = $result['material_ids'] ?? [];
+            $_SESSION['pricing_rates_last_updated'] = array_values(array_unique(array_merge((array) ($_SESSION['pricing_rates_last_updated'] ?? []), (array) ($result['material_ids'] ?? []))));
             admin_flash_set((string) $result['message'] . ' Selling prices were not changed.', 'success');
         } else {
             admin_flash_set((string) $result['message'], 'error');
@@ -134,6 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $useDb) {
             exit;
         }
         $calc = PricingRateUpdates::calculateAffected($ids, $adminId);
+        unset($_SESSION['pricing_rates_last_updated']);
         if ($calc['products'] === 0) {
             admin_flash_set('No configured products use the updated materials — nothing to calculate.', 'info');
             header('Location: ' . $self, true, 302);
@@ -195,6 +196,16 @@ if ($previewToken !== '' && $useDb) {
     }
 }
 $hasLastUpdated = !empty($_SESSION['pricing_rates_last_updated']);
+$lastUpdatedNames = [];
+if ($hasLastUpdated) {
+    $luIds = array_filter(array_map('intval', (array) $_SESSION['pricing_rates_last_updated']));
+    if ($luIds !== []) {
+        $luIn = implode(',', array_fill(0, count($luIds), '?'));
+        $luStmt = Database::pdo()->prepare("SELECT name FROM raw_materials WHERE id IN ({$luIn}) ORDER BY name");
+        $luStmt->execute(array_values($luIds));
+        $lastUpdatedNames = array_map('strval', $luStmt->fetchAll(PDO::FETCH_COLUMN) ?: []);
+    }
+}
 
 admin_layout_start(['pageTitle' => 'Purchase rates', 'activeAdminNav' => 'pricing']);
 $pageHeading = 'Purchase rates';
@@ -378,9 +389,10 @@ if (!$useDb) {
         <div class="flex flex-wrap gap-2 mt-4">
             <button type="submit" form="rates-save-form" class="at-btn at-btn--primary at-focusable">Save rates</button>
             <?php if ($hasLastUpdated): ?>
-            <form method="post" onsubmit="return confirm('Calculate affected products using the saved rates? You will review and approve prices in Review Prices — nothing publishes automatically.');">
+            <form method="post" onsubmit="return confirm('Calculate affected products for all rates saved since the last calculation? You will review and approve prices in Review Prices — nothing publishes automatically.');">
                 <?= Csrf::field() ?>
                 <button type="submit" name="action" value="calculate" class="at-btn at-btn--secondary at-focusable">Calculate affected products</button>
+                <p class="text-xs mt-1 opacity-75">Includes every rate saved since the last calculation: <?= Security::escape(implode(', ', $lastUpdatedNames)) ?>.</p>
             </form>
             <?php endif; ?>
         </div>

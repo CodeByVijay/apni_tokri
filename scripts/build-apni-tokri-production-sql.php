@@ -18,7 +18,7 @@ require_once dirname(__DIR__) . '/includes/bootstrap.php';
 require_once __DIR__ . '/includes/disposable_db_runner.php';
 
 /** Target schema label after full migration chain (must match last migration UPDATE). */
-const PRODUCTION_INSTALL_SCHEMA_VERSION = '1.39.4-firebase-platform-flags';
+const PRODUCTION_INSTALL_SCHEMA_VERSION = '1.50.0-pricing-bulk-history';
 
 /**
  * Canonical forward migration order (see database/README.md + 1.8.0 delivery track).
@@ -91,6 +91,19 @@ function production_migration_sequence(): array
         'database/migrations/1.39.2_push_subscription_templates.sql',
         'database/migrations/1.39.3_push_coupon_template.sql',
         'database/migrations/1.39.4_firebase_project_platform_flags.sql',
+        'database/migrations/1.40.0_admin_assisted_orders.sql',
+        'database/migrations/1.41.0_admin_assisted_offline_payment.sql',
+        'database/migrations/1.42.0_delivery_zone_min_order.sql',
+        'database/migrations/1.42.1_admin_min_order_override.sql',
+        'database/migrations/1.43.0_geocoding_usage.sql',
+        'database/migrations/1.43.0_otp_sms_security.sql',
+        'database/migrations/1.44.0_meta_ads.sql',
+        'database/migrations/1.45.0_meta_capi.sql',
+        'database/migrations/1.46.0_order_label_print_logs.sql',
+        'database/migrations/1.47.0_raw_materials.sql',
+        'database/migrations/1.48.0_pricing_cost_settings.sql',
+        'database/migrations/1.49.0_price_review.sql',
+        'database/migrations/1.50.0_pricing_bulk_history.sql',
     ];
 }
 

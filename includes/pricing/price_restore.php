@@ -116,6 +116,11 @@ final class PricingPriceRestore
         }
 
         try {
+            PricingWriteLock::acquire($pdo);
+        } catch (RuntimeException $e) {
+            return $fail($e->getMessage());
+        }
+        try {
             $pdo->beginTransaction();
 
             // Lock the variant — concurrent price changes serialize here.
@@ -270,6 +275,8 @@ final class PricingPriceRestore
             error_log('PricingPriceRestore::restore: ' . $e->getMessage());
 
             return $fail('Restore failed — no price was changed.');
+        } finally {
+            PricingWriteLock::release($pdo);
         }
     }
 

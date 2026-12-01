@@ -113,7 +113,14 @@ final class PricingCostSettings
         if ($errors !== []) {
             return ['ok' => false, 'errors' => $errors];
         }
-        AppSettings::setMany($batch);
+        Install::ensureConnection();
+        $lpdo = Database::pdo();
+        PricingWriteLock::acquire($lpdo);
+        try {
+            AppSettings::setMany($batch);
+        } finally {
+            PricingWriteLock::release($lpdo);
+        }
 
         return ['ok' => true];
     }
@@ -456,7 +463,11 @@ final class PricingCostSettings
             return ['ok' => false, 'errors' => $errors];
         }
 
-        Database::transaction(function (PDO $pdo) use ($clean): void {
+        Install::ensureConnection();
+        $lpdo = Database::pdo();
+        PricingWriteLock::acquire($lpdo);
+        try {
+            Database::transaction(function (PDO $pdo) use ($clean): void {
             $pdo->exec('DELETE FROM pricing_pack_defaults');
             $stmt = $pdo->prepare(
                 'INSERT INTO pricing_pack_defaults (qty, qty_unit, charge, sort_order) VALUES (?, ?, ?, ?)'
@@ -467,6 +478,9 @@ final class PricingCostSettings
                 $order += 10;
             }
         });
+        } finally {
+            PricingWriteLock::release($lpdo);
+        }
 
         return ['ok' => true];
     }
@@ -568,27 +582,32 @@ final class PricingCostSettings
             }
         }
         $pdo = Database::pdo();
-        if ($allNull) {
-            $pdo->prepare("DELETE FROM {$table} WHERE {$ownerCol} = ?")->execute([$ownerId]);
+        PricingWriteLock::acquire($pdo);
+        try {
+            if ($allNull) {
+                $pdo->prepare("DELETE FROM {$table} WHERE {$ownerCol} = ?")->execute([$ownerId]);
+
+                return ['ok' => true];
+            }
+
+            $cols = array_keys($values);
+            $insertCols = implode(', ', array_map(static fn (string $c): string => '`' . $c . '`', $cols));
+            $placeholders = implode(', ', array_fill(0, count($cols), '?'));
+            $updates = implode(', ', array_map(
+                static fn (string $c): string => '`' . $c . '` = VALUES(`' . $c . '`)',
+                $cols
+            ));
+            $stmt = $pdo->prepare(
+                "INSERT INTO {$table} ({$ownerCol}, {$insertCols}, updated_by) VALUES (?, {$placeholders}, ?)
+                 ON DUPLICATE KEY UPDATE {$updates}, updated_by = VALUES(updated_by)"
+            );
+            $params = array_merge([$ownerId], array_values($values), [$adminId]);
+            $stmt->execute($params);
 
             return ['ok' => true];
+        } finally {
+            PricingWriteLock::release($pdo);
         }
-
-        $cols = array_keys($values);
-        $insertCols = implode(', ', array_map(static fn (string $c): string => '`' . $c . '`', $cols));
-        $placeholders = implode(', ', array_fill(0, count($cols), '?'));
-        $updates = implode(', ', array_map(
-            static fn (string $c): string => '`' . $c . '` = VALUES(`' . $c . '`)',
-            $cols
-        ));
-        $stmt = $pdo->prepare(
-            "INSERT INTO {$table} ({$ownerCol}, {$insertCols}, updated_by) VALUES (?, {$placeholders}, ?)
-             ON DUPLICATE KEY UPDATE {$updates}, updated_by = VALUES(updated_by)"
-        );
-        $params = array_merge([$ownerId], array_values($values), [$adminId]);
-        $stmt->execute($params);
-
-        return ['ok' => true];
     }
 
     /** @return array{ok: bool, errors?: array<string, string>} */

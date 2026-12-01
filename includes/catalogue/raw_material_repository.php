@@ -269,6 +269,8 @@ final class RawMaterialRepository
         $pdo = Database::pdo();
 
         try {
+            PricingWriteLock::acquire($pdo);
+
             return Database::transaction(static function () use (
                 $id, $existing, $name, $nameKey, $code, $unit, $rate, $isActive, $adminId, $pdo, $input
             ): array {
@@ -332,6 +334,8 @@ final class RawMaterialRepository
             }
 
             return ['ok' => false, 'message' => 'Could not save raw material.'];
+        } finally {
+            PricingWriteLock::release($pdo);
         }
     }
 

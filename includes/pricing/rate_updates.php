@@ -73,6 +73,13 @@ final class PricingRateUpdates
         // (CSV import wraps the rate writes + import log atomically).
         $ownTx = !$pdo->inTransaction();
         try {
+            PricingWriteLock::acquire($pdo);
+        } catch (RuntimeException $e) {
+            $out['errors'][] = $e->getMessage();
+
+            return $out;
+        }
+        try {
             if ($ownTx) {
                 $pdo->beginTransaction();
             }
@@ -162,6 +169,8 @@ final class PricingRateUpdates
             }
 
             return $out;
+        } finally {
+            PricingWriteLock::release($pdo);
         }
     }
 

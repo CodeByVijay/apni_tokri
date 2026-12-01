@@ -218,7 +218,10 @@ final class PricingMarginAdmin
                 return ['ok' => false, 'errors' => ['category_ids' => 'Select at least one category.']];
             }
             $affected = 0;
-            Database::transaction(function (PDO $pdo) use ($categoryIds, $margin, $input, $adminId, &$affected): void {
+            $lpdo = Database::pdo();
+            PricingWriteLock::acquire($lpdo);
+            try {
+                Database::transaction(function (PDO $pdo) use ($categoryIds, $margin, $input, $adminId, &$affected): void {
                 foreach ($categoryIds as $cid) {
                     self::upsertMarginOnly('category_pricing_settings', 'category_id', $cid, $margin, $adminId, $pdo);
                     $affected++;
@@ -233,6 +236,9 @@ final class PricingMarginAdmin
                     );
                 }
             });
+            } finally {
+                PricingWriteLock::release($lpdo);
+            }
 
             return [
                 'ok' => true,
@@ -255,7 +261,10 @@ final class PricingMarginAdmin
         $overwrite = !empty($input['overwrite']);
         $affected = 0;
         $skipped = 0;
-        Database::transaction(function (PDO $pdo) use ($productIds, $margin, $clearing, $overwrite, $adminId, &$affected, &$skipped): void {
+        $lpdo = Database::pdo();
+        PricingWriteLock::acquire($lpdo);
+        try {
+            Database::transaction(function (PDO $pdo) use ($productIds, $margin, $clearing, $overwrite, $adminId, &$affected, &$skipped): void {
             $existing = self::productMarginOverrides($productIds, $pdo);
             foreach ($productIds as $pid) {
                 $hasOverride = array_key_exists($pid, $existing) && $existing[$pid] !== null;
@@ -271,6 +280,9 @@ final class PricingMarginAdmin
                 $affected++;
             }
         });
+        } finally {
+            PricingWriteLock::release($lpdo);
+        }
 
         $verb = $margin === null ? 'cleared for' : 'applied to';
         $msg = 'Margin ' . $verb . ' ' . $affected . ' product' . ($affected === 1 ? '' : 's') . '.';

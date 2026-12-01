@@ -681,6 +681,11 @@ final class PricingReview
         $in = implode(',', array_fill(0, count($ids), '?'));
 
         try {
+            PricingWriteLock::acquire($pdo);
+        } catch (RuntimeException $e) {
+            return $fail([$e->getMessage()], 'Another pricing update is in progress.');
+        }
+        try {
             $pdo->beginTransaction();
 
             // Lock the suggestion rows so two admins cannot publish twice.
@@ -849,6 +854,8 @@ final class PricingReview
             error_log('PricingReview::publish failed: ' . $e->getMessage());
 
             return $fail(['Unexpected error — no prices were saved.'], 'Save failed.');
+        } finally {
+            PricingWriteLock::release($pdo);
         }
     }
 }
