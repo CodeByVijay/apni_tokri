@@ -95,6 +95,92 @@ final class ProductCosting
      * @param array<int, int> $allowedVariantIds variant ids owned by the product
      * @return array{ok: bool, errors?: array<string, string>}
      */
+    /**
+     * Whether the ingredient rows represent a single-material product that is
+     * eligible for simple fresh-cut setup. Zero rows = eligible (fresh setup).
+     *
+     * @param array<int, array<string, mixed>> $rows rows from self::ingredients()
+     * @return array{eligible: bool, material_id: int|null}
+     */
+    public static function simpleModeState(array $rows): array
+    {
+        $materials = [];
+        foreach ($rows as $row) {
+            $materials[(int) ($row['raw_material_id'] ?? 0)] = true;
+        }
+        if (count($materials) > 1) {
+            return ['eligible' => false, 'material_id' => null];
+        }
+        $mid = $materials === [] ? null : (int) array_key_first($materials);
+
+        return ['eligible' => true, 'material_id' => $mid];
+    }
+
+    /**
+     * Expand simple fresh-cut input into ordinary variant-scope ingredient rows.
+     * Business rule (approved): for a single-ingredient fresh-cut product the
+     * usable ingredient quantity equals the confirmed finished pack quantity;
+     * the calculator then applies wastage to determine the purchased quantity.
+     * Pack quantities are never guessed — every variant must have an explicit
+     * pack quantity in the same submission.
+     *
+     * @param array<int, array<string, mixed>> $vcostRows variant_id => vcost input rows (qty, qty_unit, ...)
+     * @param list<int> $variantIds all variant ids of the product
+     * @return array{ok: bool, rows?: list<array<string, mixed>>, errors?: array<string, string>}
+     */
+    public static function expandSimpleRows(int $materialId, string $wastageRaw, array $vcostRows, array $variantIds, array $variantNames = []): array
+    {
+        if ($materialId <= 0) {
+            return ['ok' => false, 'errors' => ['simple_material' => 'Choose the vegetable or ingredient this product is made from.']];
+        }
+        $material = null;
+        try {
+            Install::ensureConnection();
+            $stmt = Database::pdo()->prepare('SELECT id, name, purchase_unit, is_active FROM raw_materials WHERE id = ?');
+            $stmt->execute([$materialId]);
+            $material = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+        } catch (Throwable $e) {
+            $material = null;
+        }
+        if ($material === null) {
+            return ['ok' => false, 'errors' => ['simple_material' => 'Choose a valid vegetable or ingredient.']];
+        }
+        if ((int) $material['is_active'] !== 1) {
+            return ['ok' => false, 'errors' => ['simple_material' => (string) $material['name'] . ' is inactive — reactivate it in Raw Materials first.']];
+        }
+        $errors = [];
+        $rows = [];
+        foreach ($variantIds as $vid) {
+            $vid = (int) $vid;
+            $vc = $vcostRows[$vid] ?? [];
+            $pqty = trim((string) ($vc['qty'] ?? ''));
+            $punit = trim((string) ($vc['qty_unit'] ?? ''));
+            $vname = trim((string) ($variantNames[$vid] ?? ('pack size #' . $vid)));
+            if ($pqty === '' || (float) $pqty <= 0.0) {
+                $errors['simple_qty_' . $vid] = 'Enter the finished pack quantity for ' . $vname . ' — simple setup needs the actual pack quantity.';
+                continue;
+            }
+            $conv = PricingUnits::convert((float) $pqty, $punit, (string) $material['purchase_unit']);
+            if ($conv === null) {
+                $errors['simple_qty_' . $vid] = $vname . ': pack quantity is in ' . $punit . ' but ' . (string) $material['name'] . ' is purchased by ' . (string) $material['purchase_unit'] . ' — use matching units or update the purchase unit in Raw Materials.';
+                continue;
+            }
+            $rows[] = [
+                'raw_material_id' => $materialId,
+                'qty' => (float) $pqty,
+                'qty_unit' => $punit,
+                'wastage_pct' => $wastageRaw,
+                'scope' => 'variant',
+                'variant_id' => $vid,
+            ];
+        }
+        if ($errors !== []) {
+            return ['ok' => false, 'errors' => $errors];
+        }
+
+        return ['ok' => true, 'rows' => $rows];
+    }
+
     public static function saveIngredients(int $productId, array $rows, array $allowedVariantIds): array
     {
         if ($productId <= 0) {
@@ -161,7 +247,7 @@ final class ProductCosting
                 }
                 $purchaseUnit = PricingUnits::normalize((string) ($material['purchase_unit'] ?? ''));
                 if ($purchaseUnit !== '' && !PricingUnits::compatible($unit, $purchaseUnit)) {
-                    $errors['ing_' . $i] = $label . ': ' . $unit . ' cannot be converted from the purchase unit ' . $material['purchase_unit'] . '.';
+                    $errors['ing_' . $i] = $label . ': ' . (string) $material['name'] . ' is purchased by ' . $material['purchase_unit'] . ' — enter its quantity in ' . $material['purchase_unit'] . ', or update its purchase unit in Raw Materials if you buy it by weight or volume.';
                     continue;
                 }
 

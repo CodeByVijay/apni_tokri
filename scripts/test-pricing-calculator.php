@@ -330,7 +330,7 @@ $pdo->prepare('UPDATE product_ingredients SET wastage_pct = NULL WHERE product_i
 // Incompatible units injected directly -> calc error.
 $pdo->prepare("UPDATE product_ingredients SET qty_unit = 'piece' WHERE product_id = ?")->execute([$P1]);
 $r = PricingCalculator::forVariant($V1);
-pcOk($r['status'] === 'error' && str_contains(implode(' ', $r['errors']), 'cannot be converted'), 'incompatible units error in calculator');
+pcOk($r['status'] === 'error' && str_contains(implode(' ', $r['errors']), 'purchased by'), 'incompatible units error in calculator');
 $pdo->prepare("UPDATE product_ingredients SET qty_unit = 'g' WHERE product_id = ?")->execute([$P1]);
 
 // Invalid stored margin -> calc error.

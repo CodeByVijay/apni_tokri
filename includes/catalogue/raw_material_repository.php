@@ -339,6 +339,91 @@ final class RawMaterialRepository
         }
     }
 
+    /**
+     * Atomically create multiple raw materials in one transaction.
+     * Every row is validated by the same save() logic used for individual
+     * creation — if any row is invalid, nothing is written at all.
+     * In-batch duplicate names are detected because validation queries see
+     * the uncommitted inserts of earlier rows inside the outer transaction.
+     *
+     * @param list<array<string, mixed>> $rows each: name, purchase_unit, purchase_rate
+     * @return array{ok: bool, created?: int, errors?: array<string, string>, message?: string}
+     */
+    public static function saveBulk(array $rows): array
+    {
+        if (!Permission::can('pricing.manage')) {
+            return ['ok' => false, 'message' => 'You do not have permission to manage raw materials.'];
+        }
+        // Drop fully blank rows up front.
+        $clean = [];
+        foreach ($rows as $i => $row) {
+            $name = trim((string) ($row['name'] ?? ''));
+            $unit = trim((string) ($row['purchase_unit'] ?? ''));
+            $rate = trim((string) ($row['purchase_rate'] ?? ''));
+            if ($name === '' && $unit === '' && $rate === '') {
+                continue;
+            }
+            $clean[] = ['index' => $i, 'name' => $name, 'purchase_unit' => $unit, 'purchase_rate' => $rate, 'is_active' => 1];
+        }
+        if ($clean === []) {
+            return ['ok' => false, 'errors' => ['form' => 'Add at least one ingredient with a name, unit and rate.']];
+        }
+        if (count($clean) > 50) {
+            return ['ok' => false, 'errors' => ['form' => 'Add at most 50 ingredients at a time.']];
+        }
+        Install::ensureConnection();
+        $pdo = Database::pdo();
+        PricingWriteLock::acquire($pdo);
+        $ownTx = !$pdo->inTransaction();
+        try {
+            if ($ownTx) {
+                $pdo->beginTransaction();
+            }
+            $errors = [];
+            $created = 0;
+            foreach ($clean as $pos => $row) {
+                $label = 'Ingredient ' . ($pos + 1);
+                $res = self::save(null, [
+                    'name' => $row['name'],
+                    'purchase_unit' => $row['purchase_unit'],
+                    'purchase_rate' => $row['purchase_rate'],
+                    'is_active' => $row['is_active'],
+                    'rate_source' => 'manual',
+                    'rate_note' => 'Initial rate',
+                ]);
+                if (empty($res['ok'])) {
+                    foreach ((array) ($res['errors'] ?? []) as $field => $msg) {
+                        $errors['row_' . $row['index'] . '_' . $field] = $label . ': ' . $msg;
+                    }
+                    if (isset($res['message']) && (array) ($res['errors'] ?? []) === []) {
+                        $errors['row_' . $row['index']] = $label . ': ' . (string) $res['message'];
+                    }
+                    break;
+                }
+                $created++;
+            }
+            if ($errors !== []) {
+                if ($ownTx && $pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                return ['ok' => false, 'errors' => $errors];
+            }
+            if ($ownTx) {
+                $pdo->commit();
+            }
+            AuditLog::write('raw_material.bulk_create', 'raw_material', '', ['count' => $created]);
+            return ['ok' => true, 'created' => $created];
+        } catch (Throwable $e) {
+            if ($ownTx && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('RawMaterialRepository::saveBulk: ' . $e->getMessage());
+            return ['ok' => false, 'message' => 'Could not save the ingredients — nothing was added.'];
+        } finally {
+            PricingWriteLock::release($pdo);
+        }
+    }
+
     /** @return array{ok: bool, message: string} */
     public static function setActive(int $id, bool $active): array
     {

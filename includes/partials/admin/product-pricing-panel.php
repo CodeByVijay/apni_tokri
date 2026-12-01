@@ -19,6 +19,15 @@ declare(strict_types=1);
  *   $pricingCanPublish    bool                            pricing.publish permission
  */
 
+$simpleRealRows = array_values(array_filter((array) $pricingIngredients, static fn ($r): bool => (int) ($r['raw_material_id'] ?? 0) > 0));
+$simpleState = class_exists('ProductCosting') ? ProductCosting::simpleModeState($simpleRealRows) : ['eligible' => false, 'material_id' => null];
+$simpleMaterial = (int) ($simpleState['material_id'] ?? 0);
+$simpleWastage = '';
+foreach ($simpleRealRows as $si) {
+    $tw = trim((string) ($si['wastage_pct'] ?? ''));
+    if ($tw !== '') { $simpleWastage = $tw; break; }
+}
+$simpleActive = !empty($_POST['simple_mode']) || ($simpleMaterial > 0 && $simpleRealRows !== []);
 $pricingSourceLabels = [
     'global' => 'Global default',
     'category' => 'Category default',
@@ -54,6 +63,36 @@ if ($pricingIngredients === []) {
 <div class="at-admin-card">
     <div class="at-admin-card__body space-y-3">
         <div>
+<?php if ($simpleState['eligible']): ?>
+            <div class="mb-3 p-3" style="border:1px solid #bbf7d0;background:#f0fdf4;border-radius:8px">
+                <div class="font-bold text-sm mb-1">Quick setup — made from one vegetable or ingredient</div>
+                <p class="text-xs at-muted mb-2">For simple fresh-cut products like Chopped Tomato: pick the vegetable and its cutting wastage. We use each pack size&rsquo;s finished quantity as the ingredient quantity — a 250&nbsp;g pack uses 250&nbsp;g of tomato before wastage. Fill in the finished pack quantity for every pack size below before saving.</p>
+                <label class="flex items-center gap-2 mb-2 text-sm font-semibold">
+                    <input type="checkbox" name="simple_mode" value="1" <?= $simpleActive ? 'checked' : '' ?> class="at-focusable">
+                    Use simple setup — fill the ingredient rows for me
+                </label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="at-label">Vegetable / ingredient</label>
+                        <select name="simple_material" class="at-select at-focusable">
+                            <option value="">Choose…</option>
+                            <?php foreach ((array) $pricingMaterials as $sm): ?>
+                                <option value="<?= (int) $sm['id'] ?>"<?= (int) ($_POST['simple_material'] ?? $simpleMaterial) === (int) $sm['id'] ? ' selected' : '' ?>><?= Security::escape((string) $sm['name']) ?> (per <?= Security::escape((string) $sm['purchase_unit']) ?>)</option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="at-label">Cleaning &amp; cutting wastage %</label>
+                        <input type="number" name="simple_wastage" step="0.01" min="0" max="90" inputmode="decimal" class="at-input at-focusable"
+                               value="<?= Security::escape((string) ($_POST['simple_wastage'] ?? $simpleWastage)) ?>" placeholder="e.g. 10">
+                        <div class="text-xs at-muted mt-1">Example: 10 means 10 of every 100 grams is lost to peeling and cutting.</div>
+                    </div>
+                </div>
+                <?php if ($simpleRealRows !== []): ?>
+                    <p class="text-xs mt-2" style="color:#b45309">Saving with simple setup re-creates the ingredient rows below from your pack quantities. Packaging, labour and margin settings are not affected. For mixed-ingredient recipes, untick simple setup and edit the rows below directly.</p>
+                <?php endif; ?>
+            </div>
+<?php endif; ?>
             <h3 class="font-bold text-sm">Raw materials &amp; ingredients</h3>
             <p class="text-xs at-muted mt-1">Link this product to the materials it is made from. The purchase rate shown is shared by every product using that material — change it under Pricing management → Raw materials.</p>
         </div>
@@ -112,7 +151,7 @@ if ($pricingIngredients === []) {
                         </td>
                         <td data-label="Applies to">
                             <select name="ing_scope[]" class="at-select at-focusable">
-                                <option value="">All variants (base recipe)</option>
+                                <option value="">All pack sizes</option>
                                 <?php foreach ($pricingSavedVariants as $pvid => $pvname): ?>
                                     <option value="<?= $pvid ?>"<?= $ingVariant === $pvid ? ' selected' : '' ?>><?= Security::escape($pvname) ?></option>
                                 <?php endforeach; ?>
@@ -208,9 +247,9 @@ if ($pricingIngredients === []) {
             <table class="at-admin-table at-admin-table--cards">
                 <thead><tr>
                     <th scope="col">Variant</th>
-                    <th scope="col">Pack qty</th>
+                    <th scope="col">Pack quantity</th>
                     <th scope="col">Unit</th>
-                    <th scope="col">Recipe ×</th>
+                    <th scope="col">Qty multiplier</th>
                     <th scope="col">Packaging ₹</th>
                     <th scope="col">Prep ₹</th>
                     <th scope="col">Other ₹</th>
@@ -221,7 +260,7 @@ if ($pricingIngredients === []) {
                     $resolvedPack = PricingCostSettings::resolvePackagingCharge($pvid); ?>
                     <tr>
                         <td data-label="Variant" class="font-semibold"><?= Security::escape($pvname) ?></td>
-                        <td data-label="Pack qty">
+                        <td data-label="Pack quantity">
                             <input name="vcost[<?= $pvid ?>][qty]" type="number" step="0.001" min="0" inputmode="decimal"
                                    class="at-input at-focusable" style="min-width:6rem"
                                    value="<?= Security::escape((string) ($vc['qty'] ?? '')) ?>" placeholder="e.g. 250">
@@ -234,7 +273,7 @@ if ($pricingIngredients === []) {
                                 <?php endforeach; ?>
                             </select>
                         </td>
-                        <td data-label="Recipe ×">
+                        <td data-label="Qty multiplier">
                             <input name="vcost[<?= $pvid ?>][recipe_multiplier]" type="number" step="0.001" min="0" inputmode="decimal"
                                    class="at-input at-focusable" style="min-width:4.5rem"
                                    value="<?= Security::escape((string) ($vc['recipe_multiplier'] ?? '')) ?>" placeholder="1">
@@ -261,7 +300,7 @@ if ($pricingIngredients === []) {
                 </tbody>
             </table>
         </div>
-        <p class="text-xs at-muted">Recipe multiplier scales the base recipe above for this variant (blank = 1). Variants added in the Variants &amp; stock tab appear here after saving.</p>
+        <p class="text-xs at-muted">Qty multiplier scales the ingredient quantities above for this pack size — leave blank for no scaling, enter 2 for double, 0.5 for half. Pack sizes added in the Variants &amp; stock tab appear here after saving.</p>
         <?php endif; ?>
         <?php foreach ($pricingErrors as $peKey => $peMsg): if (str_starts_with((string) $peKey, 'vcost_')): ?>
             <p class="text-xs" style="color:var(--at-danger)"><?= Security::escape($peMsg) ?></p>

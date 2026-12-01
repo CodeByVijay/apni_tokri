@@ -31,8 +31,8 @@ final class PricingCostSettings
 
     /** Calculation basis for weight/processing charges. */
     public const BASES = [
-        'per_kg_purchased' => 'Per kg of purchased raw weight',
-        'per_kg_finished' => 'Per kg of finished product weight',
+        'per_kg_purchased' => 'Per kg purchased',
+        'per_kg_finished' => 'Per kg prepared',
         'per_packet' => 'Per packet',
     ];
 

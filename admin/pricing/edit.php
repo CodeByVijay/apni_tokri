@@ -11,7 +11,7 @@ $id = isset($_GET['id']) ? (int) $_GET['id'] : null;
 $material = ($useDb && $id) ? RawMaterialRepository::find($id) : null;
 if ($id !== null && $useDb && $material === null) {
     admin_flash_set('Raw material not found.', 'error');
-    header('Location: ' . url_base() . '/admin/pricing/index.php', true, 302);
+    header('Location: ' . url_base() . '/admin/pricing/raw-materials.php', true, 302);
     exit;
 }
 $errors = [];
@@ -68,7 +68,7 @@ $pageDescription = 'The purchase rate is the price you pay for one purchase unit
 $breadcrumbs = [
     ['label' => 'Catalogue'],
     ['label' => 'Pricing management'],
-    ['label' => 'Raw materials', 'href' => url_base() . '/admin/pricing/index.php'],
+    ['label' => 'Raw materials', 'href' => url_base() . '/admin/pricing/raw-materials.php'],
     ['label' => $material ? 'Edit' : 'Add'],
 ];
 require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
@@ -118,7 +118,7 @@ if ($errors !== []) {
         </label>
         <div class="flex gap-3 pt-2">
             <button type="submit" class="at-btn at-btn--primary at-focusable">Save</button>
-            <a href="<?= Security::escape(url_base()) ?>/admin/pricing/index.php" class="at-btn at-btn--ghost at-focusable">Cancel</a>
+            <a href="<?= Security::escape(url_base()) ?>/admin/pricing/raw-materials.php" class="at-btn at-btn--ghost at-focusable">Cancel</a>
         </div>
     </div>
 </form>

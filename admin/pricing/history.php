@@ -65,7 +65,7 @@ if ($tab === 'selling' && $useDb && isset($_GET['restore'])) {
 
 admin_layout_start(['pageTitle' => 'Pricing history', 'activeAdminNav' => 'pricing']);
 $pageHeading = 'Pricing history';
-$pageDescription = 'Append-only pricing audit trail. Cost and margin values are historical — recorded at the time of publication, not current values.';
+$pageDescription = 'Price change history — records are never deleted or changed. Cost and margin values are recorded at the time of the price change, not current values.';
 $breadcrumbs = [
     ['label' => 'Catalogue'],
     ['label' => 'Pricing management'],
@@ -179,20 +179,20 @@ if ($tab === 'selling') {
     <div class="at-admin-card__body">
         <h2 class="at-admin-card__title">Restore preview — <?= Security::escape(trim((string) $hist['product_name'] . ' – ' . (string) $hist['variant_name'], ' –')) ?></h2>
         <div class="at-admin-table-wrap mt-3">
-        <table class="at-admin-table">
-            <thead><tr><th></th><th class="at-num">Regular</th><th class="at-num">Sale</th><th class="at-num">Effective</th></tr></thead>
+        <table class="at-admin-table at-admin-table--cards">
+            <thead><tr><th></th><th class="at-num">Regular</th><th class="at-num">Sale</th><th class="at-num">Customer pays</th></tr></thead>
             <tbody>
                 <tr>
-                    <td>Current price</td>
-                    <td class="at-num"><?= $fmtP($restorePreview['current_regular']) ?></td>
-                    <td class="at-num"><?= $fmtP($curSale) ?></td>
-                    <td class="at-num"><strong><?= $fmtP($restorePreview['current_effective']) ?></strong></td>
+                    <td data-label=""><strong>Current price</strong></td>
+                    <td data-label="Regular" class="at-num"><?= $fmtP($restorePreview['current_regular']) ?></td>
+                    <td data-label="Sale" class="at-num"><?= $fmtP($curSale) ?></td>
+                    <td data-label="Customer pays" class="at-num"><strong><?= $fmtP($restorePreview['current_effective']) ?></strong></td>
                 </tr>
                 <tr>
-                    <td>Price to restore <span class="text-xs opacity-75">(published <?= Security::escape(admin_format_audit_datetime((string) $hist['updated_at'])) ?> — replaced by this record)</span></td>
-                    <td class="at-num"><?= $fmtP($restorePreview['restore_regular']) ?></td>
-                    <td class="at-num"><?= $fmtP($restSale) ?></td>
-                    <td class="at-num"><strong><?= $fmtP($restorePreview['restore_effective']) ?></strong></td>
+                    <td data-label=""><strong>Price to restore</strong> <span class="text-xs opacity-75">(published <?= Security::escape(admin_format_audit_datetime((string) $hist['updated_at'])) ?>)</span></td>
+                    <td data-label="Regular" class="at-num"><?= $fmtP($restorePreview['restore_regular']) ?></td>
+                    <td data-label="Sale" class="at-num"><?= $fmtP($restSale) ?></td>
+                    <td data-label="Customer pays" class="at-num"><strong><?= $fmtP($restorePreview['restore_effective']) ?></strong></td>
                 </tr>
             </tbody>
         </table>

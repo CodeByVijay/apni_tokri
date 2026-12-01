@@ -74,7 +74,7 @@ $globalMarginText = rtrim(rtrim(number_format($globalMargin, 2, '.', ''), '0'), 
 
 admin_layout_start(['pageTitle' => 'Margin settings', 'activeAdminNav' => 'pricing']);
 $pageHeading = 'Margin settings';
-$pageDescription = 'Profit margin as a share of the selling price. Product margin overrides category margin, which overrides the global margin. A blank override always inherits.';
+$pageDescription = 'Profit margin as a share of the selling price. Example: if total cost is ₹75 and selling price is ₹100, profit is ₹25 — a 25% margin. You can set a default margin for all products and a different margin for a category or a single product. A blank field always uses the default.';
 $breadcrumbs = [
     ['label' => 'Catalogue'],
     ['label' => 'Pricing management'],
@@ -90,8 +90,8 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
         <?= Csrf::field() ?>
         <input type="hidden" name="margin_action" value="save_global">
         <div>
-            <h3 class="font-bold text-sm">Global margin</h3>
-            <p class="text-xs at-muted mt-1">Default profit margin for every product. Selling price will later be cost / (1 − margin%).</p>
+            <h3 class="font-bold text-sm">Default margin for all products</h3>
+            <p class="text-xs at-muted mt-1">Default margin for all products. Example: cost ₹75 + 25% margin → selling price ₹100 (profit ₹25).</p>
         </div>
         <div class="flex flex-wrap items-end gap-3">
             <div class="min-w-[10rem]">
@@ -130,7 +130,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
 <div class="at-admin-card mb-4">
     <div class="at-admin-card__body space-y-3">
         <div>
-            <h3 class="font-bold text-sm">Category margins</h3>
+            <h3 class="font-bold text-sm">Different margin for a category</h3>
             <p class="text-xs at-muted mt-1">Leave blank to use the global margin (<?= Security::escape($globalMarginText) ?>%).</p>
         </div>
         <div class="at-admin-table-wrap">
@@ -138,7 +138,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
                 <thead><tr>
                     <th scope="col">Category</th>
                     <th scope="col" class="text-right">Products</th>
-                    <th scope="col">Margin override (%) — blank inherits</th>
+                    <th scope="col">Margin (%) — blank uses default</th>
                 </tr></thead>
                 <tbody>
                 <?php foreach ($categories as $c):
@@ -197,8 +197,8 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
 <div class="at-admin-card mb-4" id="product-margins">
     <div class="at-admin-card__body space-y-3">
         <div>
-            <h3 class="font-bold text-sm">Product margins</h3>
-            <p class="text-xs at-muted mt-1">Blank inherits the category margin when set, otherwise the global margin. Tick products to apply a bulk margin below.</p>
+            <h3 class="font-bold text-sm">Different margin for a product</h3>
+            <p class="text-xs at-muted mt-1">Leave blank to use the category margin when set, otherwise the default margin. Tick products to apply a bulk margin below.</p>
         </div>
         <div class="at-admin-table-wrap">
             <table class="at-admin-table at-admin-table--cards">
@@ -207,7 +207,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
                     <th scope="col">Product</th>
                     <th scope="col">Category</th>
                     <th scope="col">Effective margin</th>
-                    <th scope="col">Override (%) — blank inherits</th>
+                    <th scope="col">Margin (%) — blank uses default</th>
                 </tr></thead>
                 <tbody>
                 <?php foreach ($products['rows'] as $p):

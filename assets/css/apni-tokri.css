@@ -12606,3 +12606,20 @@ body.at-label-print-open { overflow: hidden; }
   .at-offers-sheet .at-offers-modal { max-width: 46rem; max-height: 85vh; border-radius: 1.25rem; }
   .at-offers-sheet__list { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 1.25rem; }
 }
+/* Review prices: product identity cell stacks cleanly in card mode */
+@media (max-width: 640px) {
+  .at-admin-table--cards td.at-cell-block {
+    display: block;
+    text-align: left;
+  }
+  .at-admin-table--cards td.at-cell-block::before {
+    content: none;
+  }
+  .at-admin-table--cards .at-review-ident {
+    margin-bottom: 0.15rem;
+  }
+  .at-admin-table--cards .at-review-ident a {
+    font-size: 0.95rem;
+    word-break: break-word;
+  }
+}

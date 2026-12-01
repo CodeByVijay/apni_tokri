@@ -226,6 +226,18 @@ if (!$useDb) {
     exit;
 }
 ?>
+<?php if ($hasLastUpdated && $lastUpdatedNames !== []): ?>
+<div class="at-admin-card mb-4" style="border-color:var(--at-primary,#1c6b3c)">
+    <div class="at-admin-card__body">
+        <div style="font-weight:700">Next step: calculate affected products</div>
+        <p class="text-sm mt-1 mb-2"><?= count($lastUpdatedNames) ?> rate<?= count($lastUpdatedNames) === 1 ? ' was' : 's were' ?> updated (<?= Security::escape(implode(', ', $lastUpdatedNames)) ?>) — <strong>selling prices have not changed yet</strong>. Calculate to see the products that need a price review.</p>
+        <form method="post" onsubmit="return confirm('Calculate affected products for all rates saved since the last calculation? You will review and approve prices in Review Prices — nothing publishes automatically.');">
+            <?= Csrf::field() ?>
+            <button type="submit" name="action" value="calculate" class="at-btn at-btn--primary at-focusable">Calculate affected products</button>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
 <div class="at-admin-card mb-4">
     <div class="at-admin-card__body flex flex-wrap gap-3 items-end">
         <form method="get" class="flex flex-wrap gap-3 items-end flex-1">
@@ -265,10 +277,10 @@ if (!$useDb) {
             <?= (int) ($counts['unchanged'] ?? 0) ?> unchanged ·
             <?= (int) ($counts['blank'] ?? 0) ?> blank (skipped) ·
             <?= (int) ($counts['invalid'] ?? 0) ?> invalid ·
-            <?= (int) ($counts['stale'] ?? 0) ?> stale
+            <?= (int) ($counts['stale'] ?? 0) ?> outdated
         </p>
         <?php if ($blocked): ?>
-            <div class="at-alert at-alert--error mb-3">This file contains validation errors or stale-rate conflicts. Nothing can be imported — fix the file and upload it again.</div>
+            <div class="at-alert at-alert--error mb-3">This file contains errors or rates that no longer match the current rates. Nothing can be imported — export a fresh file, fix it and upload again.</div>
         <?php endif; ?>
         <div class="at-admin-table-wrap">
         <table class="at-admin-table at-admin-table--cards">
@@ -388,13 +400,7 @@ if (!$useDb) {
         </div>
         <div class="flex flex-wrap gap-2 mt-4">
             <button type="submit" form="rates-save-form" class="at-btn at-btn--primary at-focusable">Save rates</button>
-            <?php if ($hasLastUpdated): ?>
-            <form method="post" onsubmit="return confirm('Calculate affected products for all rates saved since the last calculation? You will review and approve prices in Review Prices — nothing publishes automatically.');">
-                <?= Csrf::field() ?>
-                <button type="submit" name="action" value="calculate" class="at-btn at-btn--secondary at-focusable">Calculate affected products</button>
-                <p class="text-xs mt-1 opacity-75">Includes every rate saved since the last calculation: <?= Security::escape(implode(', ', $lastUpdatedNames)) ?>.</p>
-            </form>
-            <?php endif; ?>
+
         </div>
         <p class="text-xs mt-2 opacity-75">Only changed rates are saved. Inactive materials cannot be updated here — reactivate them in Raw Materials first. Saving never changes selling prices.</p>
     </div>

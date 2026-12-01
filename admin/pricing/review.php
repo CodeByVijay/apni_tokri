@@ -230,7 +230,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
             <span style="color:var(--at-danger)"><?= (int) $summary['increase'] ?> increases</span> ·
             <span style="color:var(--at-success,#15803d)"><?= (int) $summary['decrease'] ?> decreases</span> ·
             <?= (int) $summary['unchanged'] ?> unchanged ·
-            <?= (int) $summary['errors'] ?> configuration errors ·
+            <?= (int) $summary['errors'] ?> need correction ·
             <?= (int) $summary['pending_review'] ?> pending review ·
             <strong><?= (int) $summary['ready'] ?> ready to save</strong>
         </p>
@@ -242,16 +242,15 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
 <div class="at-admin-card mb-4">
     <div class="at-admin-card__body">
         <p class="text-sm m-0">
-            Configuration coverage:
-            <strong><?= (int) $coverage['total'] ?></strong> eligible products ·
-            <span style="color:var(--at-success,#15803d)"><?= (int) $coverage['configured'] ?> configured</span> ·
-            <?= (int) $coverage['partial'] ?> need configuration fixes ·
-            <strong><?= (int) $coverage['not_configured'] ?> not configured</strong>
-            <?= (int) $coverage['error_variants'] > 0 ? '· ' . (int) $coverage['error_variants'] . ' variants with calculation errors' : '' ?>
+            Product setup progress:
+            <span style="color:var(--at-success,#15803d)"><?= (int) $coverage['configured'] ?> ready for pricing</span> ·
+            <?= (int) $coverage['partial'] ?> need corrections ·
+            <strong><?= (int) $coverage['not_configured'] ?> not set up yet</strong>
+            (<?= (int) $coverage['total'] ?> products total)
         </p>
         <?php if ($coverage['not_configured'] > 0): ?>
         <details class="mt-2">
-            <summary class="at-focusable text-sm" style="cursor:pointer">Unconfigured products worklist (<?= (int) $coverage['worklist_total'] ?>) — these never produce price suggestions</summary>
+            <summary class="at-focusable text-sm" style="cursor:pointer">Products not set up yet (<?= (int) $coverage['worklist_total'] ?>) — these never produce price suggestions</summary>
             <div class="at-admin-table-wrap mt-2">
             <table class="at-admin-table at-admin-table--cards">
                 <thead><tr><th>Product</th><th>Category</th><th class="at-num">Variants</th><th>Status</th><th class="at-actions">Action</th></tr></thead>
@@ -263,7 +262,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
                         <td data-label="Variants" class="at-num"><?= (int) $wp['variant_count'] ?></td>
                         <td data-label="Status"><span class="at-status at-status--neutral">Not configured</span></td>
                         <td data-label="Action" class="at-actions">
-                            <a href="<?= Security::escape(url_base()) ?>/admin/products/edit.php?id=<?= (int) $wp['id'] ?>#pricing" class="at-btn at-btn--sm at-btn--secondary at-focusable">Configure pricing</a>
+                            <a href="<?= Security::escape(url_base()) ?>/admin/products/edit.php?id=<?= (int) $wp['id'] ?>#pricing" class="at-btn at-btn--sm at-btn--secondary at-focusable">Set up cost</a>
                         </td>
                     </tr>
                 <?php endforeach; ?>
@@ -296,6 +295,8 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
             <label class="at-label" for="q">Search</label>
             <input id="q" name="q" class="at-input at-focusable" value="<?= Security::escape($fQ) ?>" placeholder="Product, variant or SKU">
         </div>
+        <details class="w-full"<?= $fCat > 0 || $fMaterial > 0 || $fDirection !== '' || $fStatus !== '' || $fErrOnly ? ' open' : '' ?>>
+            <summary class="text-sm underline cursor-pointer mb-2">More filters</summary>
         <div>
             <label class="at-label" for="cat">Category</label>
             <select id="cat" name="cat" class="at-select at-focusable">
@@ -334,8 +335,9 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
         </div>
         <label class="flex items-center gap-2 text-sm mb-2">
             <input type="checkbox" name="err" value="1" class="at-focusable"<?= $fErrOnly ? ' checked' : '' ?>>
-            Configuration errors only
+            Needing correction only
         </label>
+        </details>
         <input type="hidden" name="per_page" value="<?= (int) $fPerPage ?>">
         <button type="submit" class="at-btn at-btn--secondary at-focusable">Filter</button>
     </div>
@@ -343,7 +345,8 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
 
 <div class="at-admin-card mb-4" id="at-review-list">
     <div class="at-admin-card__body space-y-3">
-        <div class="at-admin-table-wrap">
+        <p class="text-xs at-muted mb-2">Accept — use the suggested price · Reject — keep the current price · Custom price — enter your own price. <strong>Accepting never changes the website</strong> — only Save Prices publishes approved prices.</p>
+<div class="at-admin-table-wrap">
             <table class="at-admin-table at-admin-table--cards">
                 <thead><tr>
                     <th scope="col"><span class="sr-only">Select</span></th>
@@ -399,14 +402,16 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
                                 <input type="hidden" name="per_page" value="<?= (int) $fPerPage ?>">
                             </form>
                         </td>
-                        <td data-label="Product / Variant">
-                            <a class="underline" href="<?= Security::escape(url_base()) ?>/admin/products/edit.php?id=<?= (int) $row['product_id'] ?>#pricing"><?= Security::escape((string) $row['product_name']) ?></a>
-                            <?php if ((string) ($row['variant_name'] ?? '') !== ''): ?>
-                                <span class="at-muted">– <?= Security::escape((string) $row['variant_name']) ?></span>
-                            <?php endif; ?>
-                            <?php if (trim((string) ($row['sku'] ?? '')) !== ''): ?>
-                                <span class="at-muted text-xs">(<?= Security::escape((string) $row['sku']) ?>)</span>
-                            <?php endif; ?>
+                        <td data-label="" class="at-cell-block">
+                            <div class="at-review-ident">
+                                <a class="underline" style="font-weight:700" href="<?= Security::escape(url_base()) ?>/admin/products/edit.php?id=<?= (int) $row['product_id'] ?>#pricing"><?= Security::escape((string) $row['product_name']) ?></a>
+                                <?php if ((string) ($row['variant_name'] ?? '') !== ''): ?>
+                                    <div class="text-sm" style="font-weight:600"><?= Security::escape((string) $row['variant_name']) ?></div>
+                                <?php endif; ?>
+                                <?php if (trim((string) ($row['sku'] ?? '')) !== ''): ?>
+                                    <div class="at-muted text-xs"><?= Security::escape((string) $row['sku']) ?></div>
+                                <?php endif; ?>
+                            </div>
                             <div class="mt-1">
                                 <span class="at-status <?= admin_status_class(str_replace('_', ' ', $status)) ?>"><?= Security::escape(PricingReview::STATUSES[$status] ?? $status) ?></span>
                                 <?php if ((int) ($row['below_target'] ?? 0) === 1): ?>
@@ -438,7 +443,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
                                             <div>Wastage cost: <?= $fmtMoney($snap['wastage_cost']) ?></div>
                                         <?php endif; ?>
                                         <div>Unrounded: <?= $fmtMoney($snap['unrounded_price'] ?? null) ?>
-                                            · margin source: <?= Security::escape((string) ($snap['margin_source'] ?? '')) ?>
+                                            · margin from: <?= Security::escape((string) ($snap['margin_source'] ?? '')) ?>
                                             · rounding: <?= Security::escape((string) ($row['rounding_mode'] ?? '—')) ?></div>
                                         <?php foreach ((array) ($snap['warnings'] ?? []) as $warn): ?>
                                             <div style="color:var(--at-warning,#b45309)"><?= Security::escape((string) $warn) ?></div>

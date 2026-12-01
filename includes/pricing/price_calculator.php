@@ -247,9 +247,10 @@ final class PricingCalculator
         if ($products === []) {
             return $empty;
         }
+        // "Configured" means ingredient-mapped — a product with only margin or
+        // cost overrides but no ingredients cannot be costed, so it is NOT set up.
         $configuredIds = array_map('intval', $pdo->query(
-            'SELECT DISTINCT product_id FROM product_ingredients
-             UNION SELECT DISTINCT product_id FROM product_pricing_settings'
+            'SELECT DISTINCT product_id FROM product_ingredients'
         )->fetchAll(PDO::FETCH_COLUMN) ?: []);
         $configuredSet = array_fill_keys($configuredIds, true);
 
@@ -410,7 +411,7 @@ final class PricingCalculator
                 $purchaseUnit = PricingUnits::normalize((string) $material['purchase_unit']);
                 $usablePu = PricingUnits::convert($usableQty, $unit, $purchaseUnit);
                 if ($usablePu === null) {
-                    $ing['errors'][] = $iname . ': ' . $unit . ' cannot be converted to purchase unit ' . (string) $material['purchase_unit'] . '.';
+                    $ing['errors'][] = $iname . ': quantity is in ' . $unit . ' but this material is purchased by ' . (string) $material['purchase_unit'] . ' — update the quantity unit or the purchase unit so they match.';
                 } else {
                     $purchasedPu = $usablePu / (1.0 - $wastage / 100.0);
                     $purchaseQty = PricingUnits::convert($purchasedPu, $purchaseUnit, $unit);

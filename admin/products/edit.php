@@ -225,13 +225,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             foreach (ProductRepository::variants($savedId) as $sv) {
                                 $savedVariantIds[] = (int) ($sv['id'] ?? 0);
                             }
-                            foreach ([
-                                ProductCosting::saveIngredients($savedId, ProductCosting::ingredientsFromPost($_POST), $savedVariantIds),
-                                ProductCosting::saveVariantCosts($savedId, ProductCosting::variantCostsFromPost($_POST), $savedVariantIds),
-                                PricingCostSettings::saveProductOverrides($savedId, $_POST, (int) AdminAuth::id()),
-                            ] as $pr) {
-                                if (empty($pr['ok'])) {
-                                    $pricingErrors = array_merge($pricingErrors, $pr['errors'] ?? ['pricing' => 'Pricing settings could not be saved.']);
+                            // Simple fresh-cut setup: expand the single-material
+                            // simple form into ordinary ingredient rows before saving.
+                            if (!empty($_POST['simple_mode'])) {
+                                $vcostInput = ProductCosting::variantCostsFromPost($_POST);
+                                $svNames = [];
+                                foreach (ProductRepository::variants($savedId) as $sv) {
+                                    $svNames[(int) ($sv['id'] ?? 0)] = (string) ($sv['name'] ?? '');
+                                }
+                                $existingRows = ProductCosting::ingredients($savedId);
+                                $simpleState = ProductCosting::simpleModeState($existingRows);
+                                $simpleMaterial = (int) ($_POST['simple_material'] ?? 0);
+                                if (!$simpleState['eligible']) {
+                                    $pricingErrors['simple_material'] = 'This product uses multiple ingredients — use the advanced ingredient rows below instead. Nothing was overwritten.';
+                                } else {
+                                    $exp = ProductCosting::expandSimpleRows(
+                                        $simpleMaterial,
+                                        trim((string) ($_POST['simple_wastage'] ?? '')),
+                                        $vcostInput,
+                                        $savedVariantIds,
+                                        $svNames
+                                    );
+                                    if (empty($exp['ok'])) {
+                                        $pricingErrors = array_merge($pricingErrors, $exp['errors'] ?? []);
+                                    } else {
+                                        $_POST['ing_material'] = [];
+                                        $_POST['ing_qty'] = [];
+                                        $_POST['ing_unit'] = [];
+                                        $_POST['ing_wastage'] = [];
+                                        $_POST['ing_scope'] = [];
+                                        foreach ((array) $exp['rows'] as $er) {
+                                            $_POST['ing_material'][] = (string) $er['raw_material_id'];
+                                            $_POST['ing_qty'][] = (string) $er['qty'];
+                                            $_POST['ing_unit'][] = (string) $er['qty_unit'];
+                                            $_POST['ing_wastage'][] = (string) $er['wastage_pct'];
+                                            $_POST['ing_scope'][] = (string) $er['variant_id'];
+                                        }
+                                    }
+                                }
+                            }
+                            if ($pricingErrors === []) {
+                                foreach ([
+                                    ProductCosting::saveIngredients($savedId, ProductCosting::ingredientsFromPost($_POST), $savedVariantIds),
+                                    ProductCosting::saveVariantCosts($savedId, ProductCosting::variantCostsFromPost($_POST), $savedVariantIds),
+                                    PricingCostSettings::saveProductOverrides($savedId, $_POST, (int) AdminAuth::id()),
+                                ] as $pr) {
+                                    if (empty($pr['ok'])) {
+                                        $pricingErrors = array_merge($pricingErrors, $pr['errors'] ?? ['pricing' => 'Pricing settings could not be saved.']);
+                                    }
                                 }
                             }
                         }

@@ -90,11 +90,23 @@ if ($errors !== []) {
         <?= Csrf::field() ?>
         <input type="hidden" name="action" value="save_globals">
         <div>
-            <h3 class="font-bold text-sm">Processing charges</h3>
+            <h3 class="font-bold text-sm">Labour and preparation charges</h3>
             <p class="text-xs at-muted mt-1">Charges to make the product ready for sale. Zero means no charge.
-               If cutting or washing work is already covered inside labour charges, keep those charges at zero here so they are not counted twice.</p>
+               <strong>Important:</strong> if cutting or washing work is already covered inside your labour charge, keep those charges at zero here so they are not counted twice.</p>
+            <p class="text-xs at-muted mt-1"><strong>Per kg purchased vs per kg prepared:</strong> if you buy 1 kg of vegetables and get 900 g after cleaning and cutting, a charge per kg <em>purchased</em> applies to the full 1 kg, while a charge per kg <em>prepared</em> applies only to the 900 g you actually sell.</p>
         </div>
-        <?php foreach (PricingCostSettings::CHARGES as $key => $label): ?>
+        <?php
+        $chargeGroups = [
+            'labour' => null, 'cutting' => null, 'washing' => null,
+            'utilities' => 'Electricity, water and other charges', 'other' => null,
+        ];
+        $groupHeaded = [];
+        foreach (PricingCostSettings::CHARGES as $key => $label):
+            if ($key === 'utilities' && !isset($groupHeaded['utilities'])):
+                $groupHeaded['utilities'] = true;
+                ?>
+                <h4 class="font-bold text-sm mt-2 mb-0">Electricity, water and other charges</h4>
+            <?php endif; ?>
             <div class="grid sm:grid-cols-2 gap-3">
                 <div>
                     <label class="at-label" for="<?= Security::escape($key) ?>_rate"><?= Security::escape($label) ?> (₹)</label>
@@ -104,7 +116,7 @@ if ($errors !== []) {
                     <?php if (isset($errors[$key . '_rate'])): ?><p class="text-xs mt-1" style="color:var(--at-danger)"><?= Security::escape($errors[$key . '_rate']) ?></p><?php endif; ?>
                 </div>
                 <div>
-                    <label class="at-label" for="<?= Security::escape($key) ?>_basis">Calculation basis</label>
+                    <label class="at-label" for="<?= Security::escape($key) ?>_basis">Charged per</label>
                     <select id="<?= Security::escape($key) ?>_basis" name="<?= Security::escape($key) ?>_basis" class="at-select at-focusable" required>
                         <?php foreach (PricingCostSettings::BASES as $bkey => $blabel): ?>
                             <option value="<?= Security::escape($bkey) ?>"<?= (string) $globals['charges'][$key]['basis'] === $bkey ? ' selected' : '' ?>><?= Security::escape($blabel) ?></option>
@@ -114,13 +126,14 @@ if ($errors !== []) {
                 </div>
             </div>
         <?php endforeach; ?>
+        <h4 class="font-bold text-sm mt-2 mb-0">Cleaning and cutting wastage</h4>
         <div class="grid sm:grid-cols-2 gap-3">
             <div>
                 <label class="at-label" for="wastage_pct">Wastage (%)</label>
                 <input id="wastage_pct" name="wastage_pct" type="number" step="0.01" min="0" max="100" inputmode="decimal"
                        class="at-input at-focusable" required
                        value="<?= Security::escape((string) $globals['wastage_pct']) ?>">
-                <p class="text-xs at-muted mt-1">Percentage of purchased material lost during cleaning, peeling or cutting.</p>
+                <p class="text-xs at-muted mt-1">Percentage of purchased material lost during cleaning, peeling or cutting. Example: 10% wastage means 1 kg purchased gives 900 g to sell.</p>
                 <?php if (isset($errors['wastage_pct'])): ?><p class="text-xs mt-1" style="color:var(--at-danger)"><?= Security::escape($errors['wastage_pct']) ?></p><?php endif; ?>
             </div>
             <div>
@@ -132,8 +145,9 @@ if ($errors !== []) {
                 <?php if (isset($errors['packaging_charge'])): ?><p class="text-xs mt-1" style="color:var(--at-danger)"><?= Security::escape($errors['packaging_charge']) ?></p><?php endif; ?>
             </div>
         </div>
-        <div class="flex gap-3 pt-1">
-            <button type="submit" class="at-btn at-btn--primary at-focusable">Save cost settings</button>
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+            <button type="submit" class="at-btn at-btn--primary at-focusable">Save charges &amp; wastage</button>
+            <span class="text-xs at-muted">Saves everything above — not the pack-size table below.</span>
         </div>
     </div>
 </form>
