@@ -375,9 +375,18 @@
     var $bar = $('#at-sticky-buy');
     var $anchor = $('#at-add-cart');
     if (!$bar.length || !$anchor.length || !('IntersectionObserver' in window)) return;
+    var stickyRaf = 0;
+    var stickyVisible = null;
     new IntersectionObserver(function (entries) {
-      $bar.toggleClass('is-visible', !entries[0].isIntersecting);
-    }, { rootMargin: '0px 0px -70px 0px' }).observe($anchor[0]);
+      var show = !entries[0].isIntersecting;
+      if (show === stickyVisible) return;
+      stickyVisible = show;
+      if (stickyRaf) window.cancelAnimationFrame(stickyRaf);
+      stickyRaf = window.requestAnimationFrame(function () {
+        stickyRaf = 0;
+        $bar.toggleClass('is-visible', show);
+      });
+    }, { rootMargin: '0px 0px -70px 0px', threshold: 0 }).observe($anchor[0]);
     $bar.find('[data-sticky-add]').on('click', function () { $anchor.trigger('click'); });
   }
 

@@ -260,15 +260,23 @@
       d.bridgePresent && d.lastBridgeCallReturnedOk ? '#245c3a' : '#b42318';
   }
 
+  var diagScrollBound = false;
+
   function onDiagScrollOrResize() {
     if (diagEnabled()) {
       renderDiagPanel();
     }
   }
 
-  window.addEventListener('scroll', onDiagScrollOrResize, { passive: true, capture: true });
-  window.addEventListener('resize', onDiagScrollOrResize, { passive: true });
-  document.addEventListener('scroll', onDiagScrollOrResize, { passive: true, capture: true });
+  function ensureDiagScrollListeners() {
+    if (!diagEnabled() || diagScrollBound) {
+      return;
+    }
+    diagScrollBound = true;
+    window.addEventListener('scroll', onDiagScrollOrResize, { passive: true, capture: true });
+    window.addEventListener('resize', onDiagScrollOrResize, { passive: true });
+    document.addEventListener('scroll', onDiagScrollOrResize, { passive: true, capture: true });
+  }
 
   window.addEventListener('pageshow', function (ev) {
     navCount += 1;
@@ -297,6 +305,7 @@
   startBridgeRetry();
 
   if (diagEnabled()) {
+    ensureDiagScrollListeners();
     if (document.body) {
       renderDiagPanel();
     } else {
