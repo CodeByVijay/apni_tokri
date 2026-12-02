@@ -662,6 +662,211 @@ final class PricingReview
 
     /* ------------------------------------------------------- publishing */
 
+    /** @param array<string, mixed> $row */
+    private static function rowLabel(array $row): string
+    {
+        $label = trim((string) ($row['product_name'] ?? '') . ' – ' . (string) ($row['variant_name'] ?? ''), ' –');
+
+        return $label !== '' ? $label : 'Suggestion #' . (int) ($row['id'] ?? 0);
+    }
+
+    /** @param array<string, mixed> $row */
+    private static function nonPublishableReason(array $row): string
+    {
+        $status = (string) ($row['status'] ?? '');
+
+        return match ($status) {
+            'rejected' => 'rejected by admin',
+            'applied' => 'already applied',
+            'needs_recalculation' => 'inputs changed since review — recalculate first',
+            'needs_configuration' => 'configuration is incomplete or invalid',
+            default => 'not approved (status ' . (self::STATUSES[$status] ?? $status) . ')',
+        };
+    }
+
+    /**
+     * Record an invalid publication row either as a batch error (explicit
+     * selection semantics) or as a skipped row (dynamic one-click semantics).
+     *
+     * @param array<int, string> $errors
+     * @param array<int, array{id: int, label: string, reason: string}> $skipped
+     */
+    private static function publicationIssue(array &$errors, array &$skipped, bool $skipInvalid, int $id, string $label, string $reason): void
+    {
+        if ($skipInvalid) {
+            $skipped[] = ['id' => $id, 'label' => $label, 'reason' => $reason];
+            return;
+        }
+        $errors[] = $label . ': ' . $reason;
+    }
+
+    /**
+     * Validate locked suggestion rows and prepare the shared write plan.
+     * Every input is re-verified against the current calculator fingerprint.
+     *
+     * @param array<int, array<string, mixed>> $rows keyed by suggestion id
+     * @param array<int, int> $outdatedIds
+     * @return array{plan: array<int, array<string, mixed>>, errors: array<int, string>, skipped: array<int, array{id: int, label: string, reason: string}>}
+     */
+    private static function buildPublicationPlan(PDO $pdo, array $rows, bool $skipInvalid, array &$outdatedIds): array
+    {
+        $errors = [];
+        $skipped = [];
+        $plan = [];
+        foreach ($rows as $id => $row) {
+            $id = (int) $id;
+            $label = self::rowLabel($row);
+            $status = (string) $row['status'];
+            if ($status === 'applied') {
+                self::publicationIssue($errors, $skipped, $skipInvalid, $id, $label, 'already applied.');
+                continue;
+            }
+            if (!in_array($status, ['accepted', 'custom'], true)) {
+                self::publicationIssue($errors, $skipped, $skipInvalid, $id, $label, 'not approved (status ' . (self::STATUSES[$status] ?? $status) . ').');
+                continue;
+            }
+            $approved = self::approvedPrice($row);
+            if ($approved === null || $approved <= 0.0) {
+                self::publicationIssue($errors, $skipped, $skipInvalid, $id, $label, 'no valid approved price.');
+                continue;
+            }
+            // Lock the variant row — concurrent manual price edits wait here.
+            $vStmt = $pdo->prepare('SELECT * FROM product_variants WHERE id = ? FOR UPDATE');
+            $vStmt->execute([(int) $row['variant_id']]);
+            $variant = $vStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$variant) {
+                self::publicationIssue($errors, $skipped, $skipInvalid, $id, $label, 'variant no longer exists.');
+                continue;
+            }
+            // Re-verify inputs server-side: fingerprint must match.
+            $recalc = PricingCalculator::forVariant((int) $row['variant_id']);
+            $fresh = (string) ($recalc['input_fingerprint'] ?? '');
+            if ($fresh === '' || $fresh !== (string) $row['input_fingerprint']) {
+                $outdatedIds[] = $id;
+                self::publicationIssue($errors, $skipped, $skipInvalid, $id, $label, 'inputs changed since review — marked Needs Recalculation.');
+                continue;
+            }
+            if (($recalc['status'] ?? 'error') !== 'ok') {
+                self::publicationIssue($errors, $skipped, $skipInvalid, $id, $label, 'current configuration is invalid.');
+                continue;
+            }
+            if ((float) $recalc['total_cost'] > $approved && (string) $row['status'] === 'custom') {
+                self::publicationIssue($errors, $skipped, $skipInvalid, $id, $label, 'custom price is below the current total cost.');
+                continue;
+            }
+            if ((string) ($row['sale_resolution'] ?? '') === 'skip') {
+                if ($skipInvalid) {
+                    $skipped[] = ['id' => $id, 'label' => $label, 'reason' => 'skipped by admin choice.'];
+                }
+                continue;
+            }
+            $write = self::resolvePriceWrite(
+                (float) $variant['price'],
+                $variant['sale_price'] !== null ? (float) $variant['sale_price'] : null,
+                $approved,
+                $row['sale_resolution'] !== null && $row['sale_resolution'] !== '' ? (string) $row['sale_resolution'] : null
+            );
+            if (empty($write['ok'])) {
+                self::publicationIssue($errors, $skipped, $skipInvalid, $id, $label, (string) ($write['error'] ?? 'price conflict.'));
+                continue;
+            }
+            $plan[$id] = ['row' => $row, 'variant' => $variant, 'write' => $write, 'approved' => $approved, 'recalc' => $recalc];
+        }
+
+        return ['plan' => $plan, 'errors' => $errors, 'skipped' => $skipped];
+    }
+
+    /**
+     * Apply a validated publication plan inside the caller's transaction.
+     * Price fields only — stock, sku, limits and product data are never touched.
+     *
+     * @param array<int, array<string, mixed>> $plan
+     */
+    private static function applyPublicationPlan(PDO $pdo, array $plan, int $adminId): int
+    {
+        $applied = 0;
+        foreach ($plan as $id => $p) {
+            $row = $p['row'];
+            $variant = $p['variant'];
+            $write = $p['write'];
+            $approved = (float) $p['approved'];
+            $cost = (float) $row['total_cost'];
+            $approvedMargin = $approved > 0 ? (($approved - $cost) / $approved) * 100.0 : null;
+
+            $newRegular = round((float) $write['price'], 2);
+            $newSale = $write['sale_price'] !== null ? round((float) $write['sale_price'], 2) : null;
+            $saleActive = $newSale !== null && $newSale > 0.0 && $newSale < $newRegular;
+            $newEffective = $saleActive ? $newSale : $newRegular;
+            if (abs($newEffective - $approved) > 0.005) {
+                throw new RuntimeException('Effective price mismatch for variant ' . (int) $row['variant_id']);
+            }
+
+            $pdo->prepare('UPDATE product_variants SET price = ?, sale_price = ? WHERE id = ?')
+                ->execute([$newRegular, $newSale, (int) $row['variant_id']]);
+
+            $prevPrices = catalogue_variant_prices($variant);
+            $pdo->prepare(
+                'INSERT INTO price_history
+                 (product_id, variant_id, suggestion_id, product_name, variant_name, sku,
+                  prev_regular_price, prev_sale_price, prev_effective_price,
+                  new_regular_price, new_sale_price, new_effective_price,
+                  total_cost, target_margin_pct, approved_margin_pct, suggested_price, approved_price,
+                  approval_type, custom_reason, updated_by)
+                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+            )->execute([
+                (int) $row['product_id'],
+                (int) $row['variant_id'],
+                $id,
+                mb_substr((string) $row['product_name'], 0, 191),
+                mb_substr((string) $row['variant_name'], 0, 191),
+                $row['sku'] !== null && $row['sku'] !== '' ? mb_substr((string) $row['sku'], 0, 64) : null,
+                round((float) $variant['price'], 2),
+                $variant['sale_price'] !== null ? round((float) $variant['sale_price'], 2) : null,
+                round((float) $prevPrices['display'], 2),
+                $newRegular,
+                $newSale,
+                round($newEffective, 2),
+                round($cost, 4),
+                $row['target_margin_pct'] !== null ? round((float) $row['target_margin_pct'], 2) : null,
+                $approvedMargin !== null ? round($approvedMargin, 4) : null,
+                $row['suggested_price'] !== null ? round((float) $row['suggested_price'], 2) : null,
+                round($approved, 2),
+                (string) $row['status'] === 'custom' ? 'custom' : 'accepted',
+                $row['custom_reason'] !== null && $row['custom_reason'] !== '' ? mb_substr((string) $row['custom_reason'], 0, 255) : null,
+                $adminId,
+            ]);
+
+            $pdo->prepare("UPDATE price_suggestions SET status = 'applied', applied_at = NOW(), applied_price = ? WHERE id = ?")
+                ->execute([round($approved, 2), $id]);
+            $applied++;
+        }
+
+        return $applied;
+    }
+
+    /** @param array<int, array<string, mixed>> $plan */
+    private static function auditPublicationPlan(array $plan, int $adminId): void
+    {
+        foreach ($plan as $id => $p) {
+            AuditLog::write('pricing.price_published', 'product_variant', (string) $p['row']['variant_id'], [
+                'suggestion_id' => $id,
+                'product_id' => (int) $p['row']['product_id'],
+                'approved_price' => $p['approved'],
+                'case' => $p['write']['case'],
+                'approval_type' => (string) $p['row']['status'] === 'custom' ? 'custom' : 'accepted',
+            ], $adminId);
+        }
+    }
+
+    /** @param array<int, int> $outdatedIds */
+    private static function markOutdatedSuggestions(PDO $pdo, array $outdatedIds): void
+    {
+        foreach (array_unique($outdatedIds) as $oid) {
+            $pdo->prepare("UPDATE price_suggestions SET status = 'needs_recalculation' WHERE id = ? AND status IN ('accepted','custom','pending')")
+                ->execute([(int) $oid]);
+        }
+    }
+
     /**
      * Publish approved suggestions. Atomic: any invalid/outdated row aborts
      * the whole batch. Requires the pricing.publish permission.
@@ -704,79 +909,24 @@ final class PricingReview
                 $rows[(int) $row['id']] = $row;
             }
             $errors = [];
-            $outdatedIds = [];
             foreach ($ids as $id) {
                 if (!isset($rows[$id])) {
                     $errors[] = "Suggestion #{$id} no longer exists.";
                 }
             }
             $plan = [];
+            $outdatedIds = [];
             if ($errors === []) {
-                foreach ($rows as $id => $row) {
-                    $label = trim((string) $row['product_name'] . ' – ' . (string) $row['variant_name'], ' –');
-                    $status = (string) $row['status'];
-                    if ($status === 'applied') {
-                        $errors[] = "{$label}: already applied.";
-                        continue;
-                    }
-                    if (!in_array($status, ['accepted', 'custom'], true)) {
-                        $errors[] = "{$label}: not approved (status " . (self::STATUSES[$status] ?? $status) . ').';
-                        continue;
-                    }
-                    $approved = self::approvedPrice($row);
-                    if ($approved === null || $approved <= 0.0) {
-                        $errors[] = "{$label}: no valid approved price.";
-                        continue;
-                    }
-                    // Lock the variant row — concurrent manual price edits wait here.
-                    $vStmt = $pdo->prepare('SELECT * FROM product_variants WHERE id = ? FOR UPDATE');
-                    $vStmt->execute([(int) $row['variant_id']]);
-                    $variant = $vStmt->fetch(PDO::FETCH_ASSOC);
-                    if (!$variant) {
-                        $errors[] = "{$label}: variant no longer exists.";
-                        continue;
-                    }
-                    // Re-verify inputs server-side: fingerprint must match.
-                    $recalc = PricingCalculator::forVariant((int) $row['variant_id']);
-                    $fresh = (string) ($recalc['input_fingerprint'] ?? '');
-                    if ($fresh === '' || $fresh !== (string) $row['input_fingerprint']) {
-                        $outdatedIds[] = $id;
-                        $errors[] = "{$label}: inputs changed since review — marked Needs Recalculation.";
-                        continue;
-                    }
-                    if (($recalc['status'] ?? 'error') !== 'ok') {
-                        $errors[] = "{$label}: current configuration is invalid.";
-                        continue;
-                    }
-                    if ((float) $recalc['total_cost'] > $approved && (string) $row['status'] === 'custom') {
-                        $errors[] = "{$label}: custom price is below the current total cost.";
-                        continue;
-                    }
-                    if ((string) ($row['sale_resolution'] ?? '') === 'skip') {
-                        continue;
-                    }
-                    $write = self::resolvePriceWrite(
-                        (float) $variant['price'],
-                        $variant['sale_price'] !== null ? (float) $variant['sale_price'] : null,
-                        $approved,
-                        $row['sale_resolution'] !== null && $row['sale_resolution'] !== '' ? (string) $row['sale_resolution'] : null
-                    );
-                    if (empty($write['ok'])) {
-                        $errors[] = "{$label}: " . (string) ($write['error'] ?? 'price conflict.');
-                        continue;
-                    }
-                    $plan[$id] = ['row' => $row, 'variant' => $variant, 'write' => $write, 'approved' => $approved, 'recalc' => $recalc];
-                }
+                $prepared = self::buildPublicationPlan($pdo, $rows, false, $outdatedIds);
+                $plan = $prepared['plan'];
+                $errors = $prepared['errors'];
             }
 
             if ($errors !== []) {
                 $pdo->rollBack();
                 // The outdated marking must survive the rollback — it is the
                 // protection, not part of the aborted write batch.
-                foreach (array_unique($outdatedIds) as $oid) {
-                    $pdo->prepare("UPDATE price_suggestions SET status = 'needs_recalculation' WHERE id = ? AND status IN ('accepted','custom','pending')")
-                        ->execute([$oid]);
-                }
+                self::markOutdatedSuggestions($pdo, $outdatedIds);
 
                 return $fail($errors, 'No prices were saved — fix the issues below and try again.');
             }
@@ -786,75 +936,10 @@ final class PricingReview
                 return $fail(['No publishable prices in the selection (skipped or invalid).'], 'Nothing to save.');
             }
 
-            $applied = 0;
-            foreach ($plan as $id => $p) {
-                $row = $p['row'];
-                $variant = $p['variant'];
-                $write = $p['write'];
-                $approved = (float) $p['approved'];
-                $cost = (float) $row['total_cost'];
-                $approvedMargin = $approved > 0 ? (($approved - $cost) / $approved) * 100.0 : null;
-
-                $newRegular = round((float) $write['price'], 2);
-                $newSale = $write['sale_price'] !== null ? round((float) $write['sale_price'], 2) : null;
-                $saleActive = $newSale !== null && $newSale > 0.0 && $newSale < $newRegular;
-                $newEffective = $saleActive ? $newSale : $newRegular;
-                if (abs($newEffective - $approved) > 0.005) {
-                    throw new RuntimeException('Effective price mismatch for variant ' . (int) $row['variant_id']);
-                }
-
-                // Price fields only — stock, sku, limits are never touched.
-                $pdo->prepare('UPDATE product_variants SET price = ?, sale_price = ? WHERE id = ?')
-                    ->execute([$newRegular, $newSale, (int) $row['variant_id']]);
-
-                $prevPrices = catalogue_variant_prices($variant);
-                $pdo->prepare(
-                    'INSERT INTO price_history
-                     (product_id, variant_id, suggestion_id, product_name, variant_name, sku,
-                      prev_regular_price, prev_sale_price, prev_effective_price,
-                      new_regular_price, new_sale_price, new_effective_price,
-                      total_cost, target_margin_pct, approved_margin_pct, suggested_price, approved_price,
-                      approval_type, custom_reason, updated_by)
-                     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
-                )->execute([
-                    (int) $row['product_id'],
-                    (int) $row['variant_id'],
-                    $id,
-                    mb_substr((string) $row['product_name'], 0, 191),
-                    mb_substr((string) $row['variant_name'], 0, 191),
-                    $row['sku'] !== null && $row['sku'] !== '' ? mb_substr((string) $row['sku'], 0, 64) : null,
-                    round((float) $variant['price'], 2),
-                    $variant['sale_price'] !== null ? round((float) $variant['sale_price'], 2) : null,
-                    round((float) $prevPrices['display'], 2),
-                    $newRegular,
-                    $newSale,
-                    round($newEffective, 2),
-                    round($cost, 4),
-                    $row['target_margin_pct'] !== null ? round((float) $row['target_margin_pct'], 2) : null,
-                    $approvedMargin !== null ? round($approvedMargin, 4) : null,
-                    $row['suggested_price'] !== null ? round((float) $row['suggested_price'], 2) : null,
-                    round($approved, 2),
-                    (string) $row['status'] === 'custom' ? 'custom' : 'accepted',
-                    $row['custom_reason'] !== null && $row['custom_reason'] !== '' ? mb_substr((string) $row['custom_reason'], 0, 255) : null,
-                    $adminId,
-                ]);
-
-                $pdo->prepare("UPDATE price_suggestions SET status = 'applied', applied_at = NOW(), applied_price = ? WHERE id = ?")
-                    ->execute([round($approved, 2), $id]);
-                $applied++;
-            }
-
+            $applied = self::applyPublicationPlan($pdo, $plan, $adminId);
             $pdo->commit();
 
-            foreach ($plan as $id => $p) {
-                AuditLog::write('pricing.price_published', 'product_variant', (string) $p['row']['variant_id'], [
-                    'suggestion_id' => $id,
-                    'product_id' => (int) $p['row']['product_id'],
-                    'approved_price' => $p['approved'],
-                    'case' => $p['write']['case'],
-                    'approval_type' => (string) $p['row']['status'] === 'custom' ? 'custom' : 'accepted',
-                ], $adminId);
-            }
+            self::auditPublicationPlan($plan, $adminId);
             CatalogueGateway::reset();
 
             return [
@@ -870,6 +955,164 @@ final class PricingReview
             error_log('PricingReview::publish failed: ' . $e->getMessage());
 
             return $fail(['Unexpected error — no prices were saved.'], 'Save failed.');
+        } finally {
+            PricingWriteLock::release($pdo);
+        }
+    }
+
+    /**
+     * One-click product workflow: accept every valid pending suggestion and
+     * publish it together with already approved accepted/custom suggestions.
+     * Non-eligible rows are skipped with reasons; the accepted/published subset
+     * is written in one transaction, so a publication failure also rolls back
+     * the acceptance metadata.
+     *
+     * @return array{ok: bool, applied: int, accepted: int, eligible: int,
+     *               errors: array<int, string>, skipped: array<int, array{id: int, label: string, reason: string}>, message: string}
+     */
+    public static function acceptAndPublishProduct(int $productId, int $adminId): array
+    {
+        $fail = static function (array $errors, string $message, array $skipped = []): array {
+            return ['ok' => false, 'applied' => 0, 'accepted' => 0, 'eligible' => 0, 'errors' => $errors, 'skipped' => $skipped, 'message' => $message];
+        };
+        if (!Permission::canModule('pricing') || !Permission::can('pricing.publish')) {
+            return $fail(['You do not have permission to accept and publish selling prices.'], 'Permission denied.');
+        }
+        if ($productId <= 0 || !Install::isSchemaReady()) {
+            return $fail(['Product or pricing database is not available.'], 'Nothing to save.');
+        }
+        Install::ensureConnection();
+        $pdo = Database::pdo();
+
+        try {
+            PricingWriteLock::acquire($pdo);
+        } catch (RuntimeException $e) {
+            return $fail([$e->getMessage()], 'Another pricing update is in progress.');
+        }
+
+        try {
+            $pdo->beginTransaction();
+
+            $productStmt = $pdo->prepare('SELECT id FROM products WHERE id = ? FOR UPDATE');
+            $productStmt->execute([$productId]);
+            if (!$productStmt->fetch(PDO::FETCH_ASSOC)) {
+                $pdo->rollBack();
+                return $fail(['Product not found.'], 'Nothing to save.');
+            }
+
+            // Lock the latest suggestion row for every variant of this product.
+            $stmt = $pdo->prepare(
+                "SELECT s.* FROM price_suggestions s
+                 INNER JOIN (SELECT variant_id, MAX(id) maxid FROM price_suggestions
+                             WHERE product_id = ? GROUP BY variant_id) t
+                   ON t.maxid = s.id
+                 ORDER BY s.id FOR UPDATE"
+            );
+            $stmt->execute([$productId]);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+            $candidates = [];
+            $originalStatuses = [];
+            $skipped = [];
+            foreach ($rows as $row) {
+                $sid = (int) $row['id'];
+                $label = self::rowLabel($row);
+                $status = (string) $row['status'];
+                $approved = self::approvedPrice($row);
+                if ($status === 'pending') {
+                    if ($row['suggested_price'] !== null && (float) $row['suggested_price'] > 0.0) {
+                        $candidates[$sid] = $row;
+                        $originalStatuses[$sid] = 'pending';
+                    } else {
+                        $skipped[] = ['id' => $sid, 'label' => $label, 'reason' => 'no valid suggested price.'];
+                    }
+                    continue;
+                }
+                if (in_array($status, ['accepted', 'custom'], true)) {
+                    if ($approved !== null && $approved > 0.0) {
+                        $candidates[$sid] = $row;
+                        $originalStatuses[$sid] = $status;
+                    } else {
+                        $skipped[] = ['id' => $sid, 'label' => $label, 'reason' => 'no valid approved price.'];
+                    }
+                    continue;
+                }
+                $skipped[] = ['id' => $sid, 'label' => $label, 'reason' => self::nonPublishableReason($row)];
+            }
+
+            if ($candidates === []) {
+                $pdo->rollBack();
+                return $fail(['No eligible valid suggestions exist for this product.'], 'Nothing to save.', $skipped);
+            }
+
+            // Validate pending rows as if accepted, but do not persist that
+            // acceptance until we know they are part of the publishable plan.
+            $validationRows = [];
+            foreach ($candidates as $sid => $row) {
+                if ($originalStatuses[$sid] === 'pending') {
+                    $row['status'] = 'accepted';
+                }
+                $validationRows[$sid] = $row;
+            }
+            $outdatedIds = [];
+            $prepared = self::buildPublicationPlan($pdo, $validationRows, true, $outdatedIds);
+            $plan = $prepared['plan'];
+            $skipped = array_merge($skipped, $prepared['skipped']);
+
+            if ($prepared['errors'] !== []) {
+                // Defensive: skip mode should not produce errors, but never publish partially.
+                $pdo->rollBack();
+                self::markOutdatedSuggestions($pdo, $outdatedIds);
+                return $fail($prepared['errors'], 'No prices were saved — fix the issues below and try again.', $skipped);
+            }
+            if ($plan === []) {
+                $pdo->rollBack();
+                self::markOutdatedSuggestions($pdo, $outdatedIds);
+                return $fail(['No eligible valid suggestions could be published.'], 'Nothing to save.', $skipped);
+            }
+
+            // Acceptance is part of the same transaction as publication.
+            $accepted = 0;
+            $acceptStmt = $pdo->prepare(
+                "UPDATE price_suggestions SET status = 'accepted', custom_price = NULL, custom_reason = NULL,
+                 below_target = 0, reviewed_by = ?, reviewed_at = NOW() WHERE id = ? AND status = 'pending'"
+            );
+            foreach ($plan as $sid => $_planRow) {
+                if (($originalStatuses[$sid] ?? '') !== 'pending') {
+                    continue;
+                }
+                $acceptStmt->execute([$adminId, $sid]);
+                if ($acceptStmt->rowCount() !== 1) {
+                    throw new RuntimeException('Suggestion acceptance changed concurrently for #' . (int) $sid);
+                }
+                $accepted++;
+            }
+
+            $applied = self::applyPublicationPlan($pdo, $plan, $adminId);
+            $pdo->commit();
+
+            // Stale rows were not part of the write batch. Marking them after
+            // commit preserves the protection without rolling back valid rows.
+            self::markOutdatedSuggestions($pdo, $outdatedIds);
+            self::auditPublicationPlan($plan, $adminId);
+            CatalogueGateway::reset();
+
+            return [
+                'ok' => true,
+                'applied' => $applied,
+                'accepted' => $accepted,
+                'eligible' => count($plan),
+                'errors' => [],
+                'skipped' => $skipped,
+                'message' => $applied . ' variant price' . ($applied === 1 ? '' : 's') . ' accepted and published successfully.',
+            ];
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('PricingReview::acceptAndPublishProduct failed: ' . $e->getMessage());
+
+            return $fail(['Unexpected error — no prices or review decisions were saved.'], 'Save failed.');
         } finally {
             PricingWriteLock::release($pdo);
         }

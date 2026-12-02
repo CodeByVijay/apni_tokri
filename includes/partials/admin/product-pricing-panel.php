@@ -439,8 +439,8 @@ if ($pricingLinkedMaterials !== [] && !($simpleState['eligible'] && $simpleActiv
     <header class="at-pricing-section__head">
         <h2 id="at-pricing-h-review">Price review &amp; approval</h2>
         <p><?= ($simpleState['eligible'] && $simpleActive)
-            ? 'After saving costing above, accept suggestions here. Accepting does not change live prices — use <strong>Save prices</strong> to publish.'
-            : 'Review calculated prices from saved configuration. Only <strong>Save prices</strong> updates the storefront.' ?></p>
+            ? 'After saving costing above, accept suggestions here. Accepting alone does not change live prices — use <strong>Save prices</strong> for selected rows or <strong>Accept &amp; Save All Prices</strong> for all eligible rows.'
+            : 'Review calculated prices from saved configuration. Accepting alone does not publish — use <strong>Save prices</strong> for selected rows or <strong>Accept &amp; Save All Prices</strong> for all eligible rows.' ?></p>
     </header>
     <div class="at-pricing-section__body at-pricing-section__body--flush">
         <?php if ($pricingProductId <= 0): ?>
@@ -450,12 +450,17 @@ if ($pricingLinkedMaterials !== [] && !($simpleState['eligible'] && $simpleActiv
             $prPct = static fn ($v): string => $v === null ? '—' : rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.') . '%';
             $prReady = 0;
             $prPending = 0;
+            $prAcceptSaveEligible = 0;
             foreach ($pricingReviewRows as $prc) {
                 if (in_array((string) $prc['status'], ['accepted', 'custom'], true)) {
                     $prReady++;
                 }
                 if ((string) $prc['status'] === 'pending') {
                     $prPending++;
+                }
+                if (((string) $prc['status'] === 'pending' && $prc['suggested_price'] !== null && (float) $prc['suggested_price'] > 0.0)
+                    || (in_array((string) $prc['status'], ['accepted', 'custom'], true) && PricingReview::approvedPrice($prc) !== null)) {
+                    $prAcceptSaveEligible++;
                 }
             }
             ?>
@@ -464,6 +469,16 @@ if ($pricingLinkedMaterials !== [] && !($simpleState['eligible'] && $simpleActiv
                 <?php if ($pricingReviewRows !== []): ?>
                     <button type="submit" form="at-pricing-accept-all" class="at-btn at-btn--sm at-btn--secondary at-focusable"
                             onclick="return window.confirm('Accept all valid pending suggestions for this product? This does not change live prices.');">Accept all valid suggestions</button>
+                <?php endif; ?>
+                <?php if ($pricingCanPublish): ?>
+                    <button type="submit" form="at-pricing-accept-save-all" class="at-btn at-btn--sm at-btn--primary at-btn--accept-save-all at-focusable"
+                            data-at-accept-save-all data-processing-label="Saving prices..."
+                            title="Accept all valid pending suggestions and publish all eligible approved prices"
+                            <?= $prAcceptSaveEligible === 0 ? 'disabled aria-disabled="true"' : '' ?>>
+                        <?= at_icon('check-circle', 'w-4 h-4') ?><span data-at-accept-save-all-label>Accept &amp; Save All Prices</span>
+                    </button>
+                <?php endif; ?>
+                <?php if ($pricingReviewRows !== []): ?>
                     <a class="at-btn at-btn--sm at-btn--ghost at-focusable" href="<?= Security::escape(url_base()) ?>/admin/pricing/review.php?q=<?= Security::escape(rawurlencode((string) ($pricingReviewRows[0]['product_name'] ?? ''))) ?>">Open in central review</a>
                     <span class="at-pricing-toolbar__meta"><?= count($pricingReviewRows) ?> suggestion<?= count($pricingReviewRows) === 1 ? '' : 's' ?></span>
                 <?php endif; ?>

@@ -126,6 +126,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     admin_flash_set($r['done'] . ' review decision(s) cleared.' . $suffix);
                 }
             }
+        } elseif ($action === 'review_accept_publish_all') {
+            $r = PricingReview::acceptAndPublishProduct($postId, (int) AdminAuth::id());
+            $skippedNote = '';
+            if (($r['skipped'] ?? []) !== []) {
+                $skipParts = [];
+                foreach (array_slice($r['skipped'], 0, 4) as $skipRow) {
+                    $skipParts[] = (string) ($skipRow['label'] ?? 'Suggestion') . ' — ' . (string) ($skipRow['reason'] ?? 'not eligible');
+                }
+                $skippedNote = ' Skipped: ' . implode('; ', $skipParts);
+                if (count($r['skipped']) > 4) {
+                    $skippedNote .= '; plus ' . (count($r['skipped']) - 4) . ' more.';
+                }
+            }
+            if ($r['ok']) {
+                admin_flash_set((string) $r['message'] . $skippedNote);
+                $pricingTabUrl = url_base() . '/admin/products/edit.php?id=' . $postId . '#variants';
+            } else {
+                $details = array_merge((array) ($r['errors'] ?? []), array_map(static function (array $skipRow): string {
+                    return (string) ($skipRow['label'] ?? 'Suggestion') . ' — ' . (string) ($skipRow['reason'] ?? 'not eligible');
+                }, array_slice((array) ($r['skipped'] ?? []), 0, 4)));
+                admin_flash_set(trim((string) $r['message'] . ' ' . implode(' ', $details)), 'error');
+            }
         } elseif ($action === 'review_publish') {
             $ids = array_filter(array_map('intval', (array) ($_POST['ids'] ?? [])));
             $r = PricingReview::publish($ids, (int) AdminAuth::id());
@@ -482,6 +504,11 @@ if ($errors !== []) {
 <form method="post" id="at-pricing-accept-all">
     <?= Csrf::field() ?>
     <input type="hidden" name="action" value="review_accept_all">
+    <input type="hidden" name="id" value="<?= (int) $product['id'] ?>">
+</form>
+<form method="post" id="at-pricing-accept-save-all">
+    <?= Csrf::field() ?>
+    <input type="hidden" name="action" value="review_accept_publish_all">
     <input type="hidden" name="id" value="<?= (int) $product['id'] ?>">
 </form>
 <?php

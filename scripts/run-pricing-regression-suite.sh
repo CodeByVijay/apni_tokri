@@ -11,6 +11,7 @@ TESTS=(
   scripts/test-pricing-bulk-history.php
   scripts/test-pricing-review.php
   scripts/test-pricing-publication-regression.php
+  scripts/test-pricing-accept-save-all.php
   scripts/test-pricing-ux-phase.php
   scripts/test-catalogue-format-price.php
   scripts/test-pricing-whole-rupee.php

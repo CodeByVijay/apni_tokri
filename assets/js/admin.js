@@ -2132,6 +2132,18 @@
     });
   }
 
+  function initPricingAcceptSaveAll() {
+    $(document).on('submit', '#at-pricing-accept-save-all', function () {
+      var $btn = $('[data-at-accept-save-all]').first();
+      if (!$btn.length || $btn.prop('disabled')) {
+        return false;
+      }
+      var label = String($btn.data('processing-label') || 'Saving prices...');
+      $btn.prop('disabled', true).attr('aria-disabled', 'true').addClass('is-loading');
+      $btn.find('[data-at-accept-save-all-label]').text(label);
+    });
+  }
+
   function initSubmitOnce() {
     $(document).on('click', 'button[type="submit"][data-at-submit-once], input[type="submit"][data-at-submit-once]', function () {
       var $btn = $(this);
@@ -2179,6 +2191,7 @@
     initAdminPricingDynamicRows();
     initAdminPricingReview();
     initAdminVariantSellingDirty();
+    initPricingAcceptSaveAll();
     initAdminProductImages();
     initAdminMediaLibrary();
     initSubmitOnce();
