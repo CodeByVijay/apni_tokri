@@ -125,8 +125,8 @@ if ($useDb): ?>
 <?php endif;
 
 $columns = [
-    ['label' => 'Name', 'label_html' => AdminServerList::sortHeaderLink('name', 'Name', $sort, $dir, $productsListUrl, $queryBase), 'key' => 'name'],
-    ['label' => 'SKU', 'key' => 'sku'],
+    ['label' => 'Name', 'label_html' => AdminServerList::sortHeaderLink('name', 'Name', $sort, $dir, $productsListUrl, $queryBase), 'key' => 'name', 'class' => 'at-col-primary'],
+    ['label' => 'SKU', 'key' => 'sku', 'class' => 'at-col-meta'],
     ['label' => 'Category', 'key' => 'cat'],
     ['label' => 'Images', 'key' => 'images', 'align' => 'num', 'raw' => true],
     ['label' => 'Variants', 'key' => 'variants', 'align' => 'num', 'raw' => true],
@@ -155,6 +155,10 @@ if ($useDb) {
         <input type="hidden" name="list_page" value="<?= (int) $listPage ?>">
         <input type="hidden" name="list_per_page" value="<?= (int) $listPerPage ?>">
         <div class="at-admin-card__body at-admin-bulkbar flex flex-wrap items-end gap-3">
+            <label class="at-products-selectall">
+                <input type="checkbox" class="at-checkbox at-focusable" data-at-products-select-all-page aria-label="Select all products on this page">
+                <span>Select all on this page</span>
+            </label>
             <div>
                 <label class="at-label" for="bulk_status">Bulk status</label>
                 <select id="bulk_status" name="bulk_status" class="at-select at-focusable">

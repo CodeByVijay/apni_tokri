@@ -42,7 +42,7 @@ $pageHeading = 'Testimonials';
 $pageDescription = 'Consent required before publication. No fake testimonials.';
 require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
 ?>
-<form method="post" class="at-card">
+<form method="post" class="at-card max-w-2xl">
     <div class="at-card__body space-y-3">
         <?= Csrf::field() ?>
         <div><label class="at-label">Customer display name</label><input name="display_name" class="at-input at-focusable" required></div>

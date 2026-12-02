@@ -9,11 +9,34 @@
     return s.charAt(0).toUpperCase() + s.slice(1);
   }
 
+  function trapModalFocus($dialog) {
+    var $focusable = $dialog.find(
+      'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'
+    );
+    if (!$focusable.length) {
+      return;
+    }
+    var first = $focusable[0];
+    var last = $focusable[$focusable.length - 1];
+    $dialog.on('keydown.atTrap', function (e) {
+      if (e.key !== 'Tab') {
+        return;
+      }
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
+  }
+
   function initProductsBulkList() {
     var $form = $('#at-products-bulk-form');
     if (!$form.length) return;
 
-    var $selectAll = $('#at-products-select-all');
+    var $selectAll = $('#at-products-select-all, [data-at-products-select-all-page]');
     var $rowChecks = $('.js-product-bulk-select');
     var $apply = $('#at-products-bulk-apply');
     var $exportBtn = $('#at-products-bulk-export');
@@ -21,9 +44,11 @@
     var exportBase = $form.data('exportUrl') || '';
     var $target = $('#bulk_status');
     var $modal = $('#at-products-bulk-confirm');
+    var $dialog = $modal.find('.at-modal');
     var $summary = $('#at-products-bulk-confirm-summary');
     var $list = $('#at-products-bulk-confirm-list');
     var $confirmSubmit = $('#at-products-bulk-confirm-submit');
+    var lastFocus = null;
 
     function selectedChecks() {
       return $rowChecks.filter(':checked');
@@ -67,12 +92,19 @@
       $list.html(html);
       $modal.addClass('is-open').attr('aria-hidden', 'false');
       $('body').addClass('at-modal-open');
+      lastFocus = document.activeElement;
+      trapModalFocus($dialog);
       $confirmSubmit.focus();
     }
 
     function closeModal() {
       $modal.removeClass('is-open').attr('aria-hidden', 'true');
       $('body').removeClass('at-modal-open');
+      $dialog.off('keydown.atTrap');
+      if (lastFocus && typeof lastFocus.focus === 'function') {
+        lastFocus.focus();
+      }
+      lastFocus = null;
     }
 
     $rowChecks.on('change', syncUi);
@@ -116,11 +148,11 @@
       $rowChecks.prop('checked', false);
     });
 
-    $(document).on('keydown', function (e) {
+    document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && $modal.hasClass('is-open')) {
         closeModal();
       }
-    });
+    }, true);
 
     syncUi();
   }
@@ -150,8 +182,10 @@
       $modal.addClass('is-open').attr('aria-hidden', 'false');
       $('body').addClass('at-modal-open');
       deleting = false;
+      $modal.removeAttr('data-at-busy');
       $submit.prop('disabled', false).text('Delete product');
       lastFocus = document.activeElement;
+      trapModalFocus($dialog);
       $submit.focus();
     }
 
@@ -161,6 +195,7 @@
       }
       $modal.removeClass('is-open').attr('aria-hidden', 'true');
       $('body').removeClass('at-modal-open');
+      $dialog.off('keydown.atTrap');
       pendingForm = null;
       if (lastFocus && typeof lastFocus.focus === 'function') {
         lastFocus.focus();
@@ -190,15 +225,16 @@
         return;
       }
       deleting = true;
+      $modal.attr('data-at-busy', '1');
       $submit.prop('disabled', true).text('Deleting...');
       pendingForm.trigger('submit');
     });
 
-    $(document).on('keydown', function (e) {
+    document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && $modal.hasClass('is-open') && !deleting) {
         closeModal();
       }
-    });
+    }, true);
   }
 
   $(function () {

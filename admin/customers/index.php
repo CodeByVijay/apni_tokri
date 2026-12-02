@@ -62,11 +62,11 @@ foreach ($list['rows'] as $row) {
     ];
 }
 $columns = [
-    ['label' => 'Name', 'label_html' => AdminServerList::sortHeaderLink('name', 'Name', $sort, $dir, $base . '/admin/customers/index.php', $queryBase), 'key' => 'name'],
+    ['label' => 'Name', 'label_html' => AdminServerList::sortHeaderLink('name', 'Name', $sort, $dir, $base . '/admin/customers/index.php', $queryBase), 'key' => 'name', 'class' => 'at-col-primary'],
     ['label' => 'Mobile', 'label_html' => AdminServerList::sortHeaderLink('mobile', 'Mobile', $sort, $dir, $base . '/admin/customers/index.php', $queryBase), 'key' => 'mobile'],
     ['label' => 'Email', 'label_html' => AdminServerList::sortHeaderLink('email', 'Email', $sort, $dir, $base . '/admin/customers/index.php', $queryBase), 'key' => 'email'],
     ['label' => 'Orders', 'key' => 'orders', 'align' => 'num'],
-    ['label' => 'Registered', 'label_html' => AdminServerList::sortHeaderLink('created_at', 'Registered', $sort, $dir, $base . '/admin/customers/index.php', $queryBase), 'key' => 'joined'],
+    ['label' => 'Registered', 'label_html' => AdminServerList::sortHeaderLink('created_at', 'Registered', $sort, $dir, $base . '/admin/customers/index.php', $queryBase), 'key' => 'joined', 'class' => 'at-col-meta'],
     ['label' => 'Status', 'key' => 'status'],
     ['label' => 'Actions', 'key' => 'actions', 'align' => 'actions', 'raw' => true],
 ];

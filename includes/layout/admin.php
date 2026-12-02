@@ -147,7 +147,7 @@ function layout_admin_start(array $vars): void
     echo '<h1 class="at-admin-topbar__title-text text-lg font-bold truncate">' . Security::escape($pageTitle) . '</h1>';
     echo '</div>';
     if ($adminUser) {
-        echo '<span class="hidden md:inline text-sm at-muted">' . Security::escape($adminUser['email']) . '</span>';
+        echo '<span class="hidden xl:inline text-sm at-muted">' . Security::escape($adminUser['email']) . '</span>';
     }
     echo '<div class="at-admin-topbar__actions flex items-center gap-2 flex-shrink-0 overflow-visible">';
     if (AdminAuth::check()) {

@@ -2051,7 +2051,7 @@
 
     function setHidden(hidden, persist) {
       root.classList.toggle('at-admin-sidebar-hidden', hidden);
-      if (persist) {
+      if (persist && !isMobile()) {
         try {
           window.localStorage.setItem(storageKey, hidden ? 'hidden' : 'visible');
         } catch (e) {}
@@ -2064,6 +2064,12 @@
       setHidden(!isHidden(), true);
     });
 
+    $sidebar.on('click', 'a', function () {
+      if (isMobile()) {
+        setHidden(true, false);
+      }
+    });
+
     $backdrop.on('click', function () {
       setHidden(true, true);
     });
@@ -2074,10 +2080,19 @@
       }
     });
 
-    function syncBreakpointDefault() {
-      if (storedState() === null) {
-        root.classList.toggle('at-admin-sidebar-hidden', isMobile());
+    window.addEventListener('pageshow', function (e) {
+      if (!e.persisted || !isMobile()) {
+        return;
       }
+      root.classList.add('at-admin-sidebar-no-transition');
+      setHidden(true, false);
+      window.setTimeout(function () {
+        root.classList.remove('at-admin-sidebar-no-transition');
+      }, 50);
+    });
+
+    function syncBreakpointDefault() {
+      root.classList.toggle('at-admin-sidebar-hidden', isMobile() || storedState() === 'hidden');
       syncUi();
     }
 

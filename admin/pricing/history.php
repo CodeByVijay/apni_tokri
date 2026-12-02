@@ -253,9 +253,9 @@ if ($tab === 'selling') {
 <div class="at-admin-card at-pricing-section">
     <div class="at-pricing-section__body">
         <div class="at-pricing-tablewrap">
-        <table class="at-admin-table at-admin-table--cards">
+        <table class="at-admin-table at-admin-table--cards at-admin-table--compact">
             <thead><tr>
-                <th>Product / Variant</th><th class="at-pricing-cell--num">Previous price</th><th class="at-pricing-cell--num">New price</th><th class="at-pricing-cell--num">Change</th><th>Updated by</th><th>Date</th><th class="at-pricing-cell--actions">Action</th>
+                <th class="is-grow">Product / Variant</th><th class="at-pricing-cell--num">Previous price</th><th class="at-pricing-cell--num">New price</th><th class="at-pricing-cell--num">Change</th><th>Updated by</th><th>Date</th><th class="at-pricing-cell--actions">Action</th>
             </tr></thead>
             <tbody>
             <?php foreach ((array) $list['rows'] as $row):
@@ -266,7 +266,7 @@ if ($tab === 'selling') {
                 $live = $row['live_variant_id'] !== null;
                 ?>
                 <tr>
-                    <td data-label="Product / Variant">
+                    <td data-label="Product / Variant" class="is-grow">
                         <details>
                             <summary class="at-focusable" style="cursor:pointer">
                                 <?= Security::escape((string) $row['product_name']) ?>
@@ -376,9 +376,9 @@ if ($tab === 'rates') {
 <div class="at-admin-card at-pricing-section">
     <div class="at-pricing-section__body">
         <div class="at-pricing-tablewrap">
-        <table class="at-admin-table at-admin-table--cards">
+        <table class="at-admin-table at-admin-table--cards at-admin-table--compact">
             <thead><tr>
-                <th>Raw material</th><th class="at-pricing-cell--num">Previous rate</th><th class="at-pricing-cell--num">New rate</th><th>Unit</th><th class="at-pricing-cell--num">Difference</th><th>Source</th><th>Updated by</th><th>Date</th>
+                <th class="is-grow">Raw material</th><th class="at-pricing-cell--num">Previous rate</th><th class="at-pricing-cell--num">New rate</th><th>Unit</th><th class="at-pricing-cell--num">Difference</th><th>Source</th><th>Updated by</th><th>Date</th>
             </tr></thead>
             <tbody>
             <?php foreach ((array) $list['rows'] as $row):
@@ -387,7 +387,7 @@ if ($tab === 'rates') {
                 $diff = $prev !== null ? $new - $prev : null;
                 ?>
                 <tr>
-                    <td data-label="Raw material"><?= Security::escape((string) ($row['material_name'] ?? '—')) ?> <span class="text-xs opacity-60"><?= Security::escape((string) ($row['material_code'] ?? '')) ?></span></td>
+                    <td data-label="Raw material" class="is-grow"><?= Security::escape((string) ($row['material_name'] ?? '—')) ?> <span class="text-xs opacity-60"><?= Security::escape((string) ($row['material_code'] ?? '')) ?></span></td>
                     <td data-label="Previous rate" class="at-pricing-cell--num"><?= $prev !== null ? '₹' . number_format($prev, 2) : '—' ?></td>
                     <td data-label="New rate" class="at-pricing-cell--num">₹<?= number_format($new, 2) ?></td>
                     <td data-label="Unit"><?= Security::escape(RawMaterialRepository::unitLabel((string) $row['purchase_unit'])) ?></td>
@@ -422,9 +422,9 @@ if ($tab === 'imports') {
 <div class="at-admin-card at-pricing-section">
     <div class="at-pricing-section__body">
         <div class="at-pricing-tablewrap">
-        <table class="at-admin-table at-admin-table--cards">
+        <table class="at-admin-table at-admin-table--cards at-admin-table--compact">
             <thead><tr>
-                <th>File</th><th class="at-pricing-cell--num">Total rows</th><th class="at-pricing-cell--num">Changed</th><th class="at-pricing-cell--num">Unchanged/skipped</th><th>Status</th><th>Imported by</th><th>Date</th>
+                <th class="is-grow">File</th><th class="at-pricing-cell--num">Total rows</th><th class="at-pricing-cell--num">Changed</th><th class="at-pricing-cell--num">Unchanged/skipped</th><th>Status</th><th>Imported by</th><th>Date</th>
             </tr></thead>
             <tbody>
             <?php foreach ((array) $list['rows'] as $row):
@@ -432,7 +432,7 @@ if ($tab === 'imports') {
                 $rates = PricingRateUpdates::ratesForImport($impId);
                 ?>
                 <tr>
-                    <td data-label="File">
+                    <td data-label="File" class="is-grow">
                         <details>
                             <summary class="at-focusable" style="cursor:pointer"><?= Security::escape((string) $row['filename']) ?></summary>
                             <div class="text-sm mt-2" style="line-height:1.7">

@@ -139,13 +139,13 @@ if ($errors !== []) {
         </header>
         <div class="at-pricing-section__body">
             <div class="at-pricing-tablewrap">
-                <table class="at-admin-table at-admin-table--cards">
+                <table class="at-admin-table at-admin-table--cards at-admin-table--compact">
                     <thead><tr>
                         <th scope="col">Date</th>
                         <th scope="col" class="at-pricing-cell--num">Previous rate</th>
                         <th scope="col" class="at-pricing-cell--num">New rate</th>
                         <th scope="col">Unit</th>
-                        <th scope="col">Changed by</th>
+                        <th scope="col" class="is-grow">Changed by</th>
                     </tr></thead>
                     <tbody>
                     <?php foreach ($history as $h): ?>
@@ -154,7 +154,7 @@ if ($errors !== []) {
                             <td data-label="Previous rate" class="at-pricing-cell--num"><?= $h['previous_rate'] !== null ? '₹' . number_format((float) $h['previous_rate'], 2) : '—' ?></td>
                             <td data-label="New rate" class="at-pricing-cell--num"><?= '₹' . number_format((float) $h['new_rate'], 2) ?></td>
                             <td data-label="Unit"><?= Security::escape(RawMaterialRepository::unitLabel((string) $h['purchase_unit'])) ?></td>
-                            <td data-label="Changed by"><?= Security::escape((string) ($h['admin_name'] ?? '—')) ?></td>
+                            <td data-label="Changed by" class="is-grow"><?= Security::escape((string) ($h['admin_name'] ?? '—')) ?></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>

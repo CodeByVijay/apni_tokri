@@ -9063,8 +9063,6 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem 1.25rem;
-}
-.at-pricing-block .at-pricing-grid {
   max-width: 46rem;
 }
 .at-pricing-grid--3 {
@@ -9230,7 +9228,7 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
 }
 .at-pricing-override {
   display: grid;
-  grid-template-columns: minmax(10rem, 1fr) 9rem 12rem;
+  grid-template-columns: minmax(10rem, 16rem) 9rem 12rem;
   align-items: center;
   gap: 0.25rem 1rem;
   padding: 0.625rem 0;
@@ -9357,6 +9355,7 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
   display: none !important;
 }
 .at-pricing-tablewrap .at-pricing-cell--num {
+  width: 1%;
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -9451,6 +9450,7 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
 }
 .at-pricing-filters__search {
   flex: 1 1 auto;
+  max-width: 30rem;
 }
 .at-pricing-filters .at-pricing-disclosure > :not(summary) + :not(summary) {
   margin-top: 0.75rem;
@@ -9507,6 +9507,7 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
   text-align: right;
 }
 .at-pricing-review-table thead th:nth-child(1) { width: 2.75rem; }
+.at-pricing-review-table thead th:nth-child(2) { width: 22rem; }
 .at-pricing-review-table thead th:nth-child(3) { width: 6rem; }
 .at-pricing-review-table thead th:nth-child(4) { width: 5.25rem; }
 .at-pricing-review-table thead th:nth-child(5) { width: 7rem; }
@@ -10180,7 +10181,7 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
   max-width: 32rem;
 }
 .at-pricing-filters__row--wrap > div:not(.at-pricing-filters__search) {
-  flex: 1 1 9rem;
+  flex: 0 1 12rem;
   min-width: 0;
 }
 
@@ -10395,6 +10396,12 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
   .at-pricing-tablewrap .at-pricing-pack tbody td.at-pricing-pack__variant::before { display: none; }
   .at-pricing-tablewrap .at-pricing-pack tbody td.at-pricing-pack__size { grid-column: 1 / -1; width: auto; }
   .at-pricing-tablewrap .at-pricing-pack .at-pricing-qty { max-width: none; }
+}
+
+/* Cost settings / override rows: basis labels must stay readable on narrow phones. */
+@media (max-width: 480px) {
+  .at-pricing-override { grid-template-columns: minmax(0, 1fr); }
+  .at-admin-main .at-pricing-override__rate .at-input { max-width: 12rem; }
 }
 
 /* ---- Reduced motion ------------------------------------------------------ */
@@ -14388,6 +14395,10 @@ body:has(.at-admin-layout) {
     width: 1.2rem;
     height: 1.2rem;
   }
+  .at-admin-main .at-pricing-switch input[type="checkbox"] {
+    width: 2.25rem;
+    height: 1.25rem;
+  }
   .at-admin-main .at-modal__footer {
     flex-direction: column-reverse;
     align-items: stretch;
@@ -14573,6 +14584,9 @@ body:has(.at-admin-layout) {
   .at-admin-topbar__actions {
     gap: 0.2rem !important;
   }
+}
+/* Sign out stays icon-only below xl so mid-width titles keep their space. */
+@media (max-width: 1279.98px) {
   .at-admin-signout {
     width: 2.75rem;
     padding-inline: 0;
@@ -14789,4 +14803,111 @@ body:has(.at-admin-layout) {
   :is(.at-pricing-panel, .at-admin-content:has(.at-pricing-nav, .at-pricing-scope)) .at-btn--sm {
     min-height: 2.75rem;
   }
+}
+
+/* Products bulk bar: mobile-only select-all mirrors the (hidden) thead checkbox. */
+.at-products-selectall {
+  display: none;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+@media (max-width: 640px) {
+  .at-admin-main .at-products-selectall {
+    display: flex;
+    align-items: center;
+  }
+}
+
+/* Page action toolbars with 4+ actions: primary stays dominant, secondaries share a balanced row. */
+@media (max-width: 640px) {
+  .at-admin-main .at-page-actions:has(> :nth-child(4)) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .at-admin-main .at-page-actions:has(> :nth-child(4)) .at-btn {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+    white-space: normal;
+    line-height: 1.2;
+    padding-inline: 0.4rem;
+  }
+  .at-admin-main .at-page-actions:has(> :nth-child(4)) .at-btn--primary {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ==========================================================================
+   Phase 2B — desktop density inside the full-width admin shell.
+   The shell stays full-width; components size to their purpose.
+   ========================================================================== */
+
+/* Compact table modifier: every column hugs its content except columns
+   flagged .is-grow, which absorb the remaining space (names, descriptions,
+   notes). Desktop only — card layouts below 641px are untouched. */
+@media (min-width: 641px) {
+  .at-admin-main .at-admin-table--compact :is(th, td):not([colspan]) {
+    width: 1%;
+    white-space: nowrap;
+  }
+  .at-admin-main .at-admin-table--compact :is(th, td).is-grow {
+    width: auto;
+    white-space: normal;
+  }
+
+  /* Numeric cells in the shared table system stay content-sized so they do
+     not spread across wide cards. */
+  .at-admin-main :is(.at-admin-table, .at-table) :is(th, td).is-num {
+    width: 1%;
+  }
+
+  /* Compact value inputs inside pricing field grids */
+  .at-admin-main .at-pricing-grid .at-input[type="number"],
+  .at-admin-main .at-pricing-grid .at-pricing-affix {
+    max-width: 9.5rem;
+  }
+}
+
+/* Bound small tables so their columns do not spread across the card */
+@media (min-width: 641px) {
+  .at-pricing-tablewrap:has(.at-pricing-packdefaults) {
+    max-width: 36rem;
+  }
+  .at-pricing-tablewrap:has(.at-pricing-rates-entry) {
+    max-width: 64rem;
+  }
+  .at-pricing-tablewrap:has(.at-admin-table--entry) {
+    max-width: 56rem;
+  }
+}
+
+/* Joined quantity input + unit select outside the product pricing panel */
+.at-admin-main .at-pricing-qty > .at-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.at-admin-main .at-pricing-qty > .at-select {
+  flex: 0 0 5.5rem;
+  width: 5.5rem;
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  background-color: var(--pr-soft);
+}
+
+/* Entry tables: controls sized to their purpose instead of the column */
+.at-admin-main .at-admin-table--entry .at-input[type="number"] {
+  width: 9.5rem;
+  max-width: 100%;
+}
+.at-admin-main .at-admin-table--entry .at-input:not([type="number"]) {
+  max-width: 20rem;
+}
+.at-admin-main .at-admin-table--entry .at-select {
+  max-width: 14rem;
 }

@@ -130,7 +130,7 @@ $units = RawMaterialRepository::units();
             <div class="at-alert at-alert--error">Nothing was saved — fix the rows below and save again.<br><?= Security::escape(implode(' ', array_map('strval', $bulkErrors))) ?></div>
         <?php endif; ?>
             <div class="at-pricing-tablewrap">
-            <table class="at-admin-table at-admin-table--cards">
+            <table class="at-admin-table at-admin-table--cards at-admin-table--entry">
                 <thead><tr>
                     <th>Ingredient name</th><th>Purchase unit</th><th>Purchase rate (₹)</th><th class="at-pricing-cell--actions"><span class="sr-only">Remove</span></th>
                 </tr></thead>
@@ -199,8 +199,9 @@ $units = RawMaterialRepository::units();
 })();
 </script>
 <?php
+$tableClass = 'at-admin-table at-admin-table--compact';
 $columns = [
-    ['label' => 'Name', 'label_html' => AdminServerList::sortHeaderLink('name', 'Name', $sort, $dir, $self, $queryBase), 'key' => 'name'],
+    ['label' => 'Name', 'label_html' => AdminServerList::sortHeaderLink('name', 'Name', $sort, $dir, $self, $queryBase), 'key' => 'name', 'class' => 'is-grow'],
     ['label' => 'Code', 'key' => 'code'],
     ['label' => 'Unit', 'key' => 'unit'],
     ['label' => 'Purchase rate', 'label_html' => AdminServerList::sortHeaderLink('purchase_rate', 'Purchase rate', $sort, $dir, $self, $queryBase), 'key' => 'rate', 'align' => 'num'],

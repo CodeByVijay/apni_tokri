@@ -264,9 +264,9 @@ if (!$useDb) {
             <div class="at-alert at-alert--error">This file contains errors or rates that no longer match the current rates. Nothing can be imported — export a fresh file, fix it and upload again.</div>
         <?php endif; ?>
         <div class="at-pricing-tablewrap">
-        <table class="at-admin-table at-admin-table--cards">
+        <table class="at-admin-table at-admin-table--cards at-admin-table--compact">
             <thead><tr>
-                <th>Material</th><th>Code</th><th class="at-pricing-cell--num">Existing rate</th><th class="at-pricing-cell--num">Imported rate</th><th class="at-pricing-cell--num">Difference</th><th>Status</th>
+                <th class="is-grow">Material</th><th>Code</th><th class="at-pricing-cell--num">Existing rate</th><th class="at-pricing-cell--num">Imported rate</th><th class="at-pricing-cell--num">Difference</th><th>Status</th>
             </tr></thead>
             <tbody>
             <?php foreach ($pvRows as $r):
@@ -277,7 +277,7 @@ if (!$useDb) {
                 $badge = $st === 'changed' ? 'info' : ($st === 'unchanged' || $st === 'blank' ? 'neutral' : 'bad');
                 ?>
                 <tr>
-                    <td data-label="Material" class="at-pricing-pack__variant"><?= Security::escape((string) ($r['name'] !== '' ? $r['name'] : $r['code'])) ?></td>
+                    <td data-label="Material" class="at-pricing-pack__variant is-grow"><?= Security::escape((string) ($r['name'] !== '' ? $r['name'] : $r['code'])) ?></td>
                     <td data-label="Code"><?= Security::escape((string) $r['code']) ?></td>
                     <td data-label="Existing rate" class="at-pricing-cell--num"><?= $cur !== null ? '₹' . number_format($cur, 2) : '—' ?></td>
                     <td data-label="Imported rate" class="at-pricing-cell--num"><?= $imp !== null ? '₹' . number_format($imp, 2) : '—' ?></td>
@@ -360,9 +360,9 @@ if (!$useDb) {
     </header>
     <div class="at-pricing-section__body">
         <div class="at-pricing-tablewrap">
-        <table class="at-admin-table at-admin-table--cards at-pricing-rates-entry" data-rates-table>
+        <table class="at-admin-table at-admin-table--cards at-pricing-rates-entry at-admin-table--compact" data-rates-table>
             <thead><tr>
-                <th>Raw material</th><th>Code</th><th>Unit</th><th class="at-pricing-cell--num">Current rate</th><th>Last updated</th><th class="at-pricing-cell--num">New rate</th><th class="at-pricing-cell--num">Change</th>
+                <th class="is-grow">Raw material</th><th>Code</th><th>Unit</th><th class="at-pricing-cell--num">Current rate</th><th>Last updated</th><th class="at-pricing-cell--num">New rate</th><th class="at-pricing-cell--num">Change</th>
             </tr></thead>
             <tbody>
             <?php foreach ($materials as $m):
@@ -371,7 +371,7 @@ if (!$useDb) {
                 $isActive = (int) $m['is_active'] === 1;
                 ?>
                 <tr data-rate-row data-current="<?= number_format($rate, 2, '.', '') ?>"<?= $isActive ? '' : ' class="opacity-60"' ?>>
-                    <td data-label="Raw material" class="at-pricing-pack__variant">
+                    <td data-label="Raw material" class="at-pricing-pack__variant is-grow">
                         <?= Security::escape((string) $m['name']) ?>
                         <?= $isActive ? '' : ' <span class="at-status at-status--neutral">Inactive</span>' ?>
                     </td>

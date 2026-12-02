@@ -168,9 +168,9 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
     </header>
     <div class="at-pricing-section__body">
         <div class="at-pricing-tablewrap">
-            <table class="at-admin-table at-admin-table--cards">
+            <table class="at-admin-table at-admin-table--cards at-admin-table--compact">
                 <thead><tr>
-                    <th scope="col">Category</th>
+                    <th scope="col" class="is-grow">Category</th>
                     <th scope="col" class="text-right">Products</th>
                     <th scope="col">Margin (%) — blank uses default</th>
                 </tr></thead>
@@ -180,7 +180,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
                     $override = $catMargin[$cid];
                     $formId = 'at-cat-margin-' . $cid; ?>
                     <tr>
-                        <td data-label="Category">
+                        <td data-label="Category" class="is-grow">
                             <?= Security::escape((string) $c['name']) ?>
                             <form method="post" id="<?= Security::escape($formId) ?>">
                                 <?= Csrf::field() ?>
@@ -235,10 +235,10 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
     </header>
     <div class="at-pricing-section__body">
         <div class="at-pricing-tablewrap">
-            <table class="at-admin-table at-admin-table--cards">
+            <table class="at-admin-table at-admin-table--cards at-admin-table--compact">
                 <thead><tr>
                     <th scope="col"><span class="sr-only">Select</span></th>
-                    <th scope="col">Product</th>
+                    <th scope="col" class="is-grow">Product</th>
                     <th scope="col">Category</th>
                     <th scope="col">Effective margin</th>
                     <th scope="col">Margin (%) — blank uses default</th>
@@ -262,7 +262,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/pricing-nav.php';
                                 <input type="hidden" name="page" value="<?= (int) $products['page'] ?>">
                             </form>
                         </td>
-                        <td data-label="Product"><?= Security::escape((string) $p['name']) ?>
+                        <td data-label="Product" class="is-grow"><?= Security::escape((string) $p['name']) ?>
                             <?php if (trim((string) ($p['sku'] ?? '')) !== ''): ?><span class="at-muted text-xs">(<?= Security::escape((string) $p['sku']) ?>)</span><?php endif; ?>
                         </td>
                         <td data-label="Category"><?= Security::escape((string) ($p['category_name'] ?? '—')) ?></td>

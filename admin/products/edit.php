@@ -542,7 +542,7 @@ foreach (array_keys($pricingLinkedMaterialIds) as $rateMid): ?>
     <?php if ($product): ?><input type="hidden" name="id" value="<?= (int) $product['id'] ?>"><?php endif; ?>
 
     <div data-admin-panel="general">
-        <div class="at-admin-card at-admin-form-grid at-admin-form-grid--2">
+        <div class="at-admin-card at-admin-form-grid at-admin-form-grid--2 max-w-5xl">
             <div class="at-admin-card__body space-y-3 lg:col-span-2">
                 <?php
                 $slugSourceId = 'name';
@@ -708,7 +708,7 @@ foreach (array_keys($pricingLinkedMaterialIds) as $rateMid): ?>
     </div>
 
     <div data-admin-panel="seo" class="hidden">
-        <div class="at-admin-seo-panel space-y-3">
+        <div class="at-admin-seo-panel space-y-3 max-w-2xl">
             <div>
                 <label class="at-label" for="meta_title">Meta title</label>
                 <input id="meta_title" name="meta_title" class="at-input at-focusable" maxlength="70" value="<?= Security::escape((string) ($defaults['meta_title'] ?? '')) ?>">

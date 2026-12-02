@@ -80,7 +80,7 @@ if (!Install::isSchemaReady()) {
 <?php
 $list = AdminOrderService::searchForAdmin($listQ, $listPage, $listPerPage, $sort, $dir, $refundFacet);
 $columns = [
-    ['label' => 'Order ID', 'label_html' => AdminServerList::sortHeaderLink('order_number', 'Order ID', $sort, $dir, url_base() . '/admin/orders/index.php', $queryBase), 'key' => 'id', 'class' => 'is-id'],
+    ['label' => 'Order ID', 'label_html' => AdminServerList::sortHeaderLink('order_number', 'Order ID', $sort, $dir, url_base() . '/admin/orders/index.php', $queryBase), 'key' => 'id', 'class' => 'is-id at-col-primary'],
     ['label' => 'Customer', 'key' => 'customer'],
     ['label' => 'Status', 'key' => 'status'],
     ['label' => 'Refund', 'key' => 'refund'],

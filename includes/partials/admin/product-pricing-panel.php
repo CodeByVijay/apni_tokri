@@ -161,9 +161,9 @@ $pricingDisplayNum = static function ($v): string {
             <p class="at-pricing-empty">No raw materials yet. <a href="<?= Security::escape(url_base()) ?>/admin/pricing/edit.php">Add a raw material</a> first.</p>
         <?php else: ?>
             <div class="at-pricing-tablewrap">
-                <table class="at-admin-table at-admin-table--cards at-pricing-ingredients">
+                <table class="at-admin-table at-admin-table--cards at-pricing-ingredients at-admin-table--compact">
                     <thead><tr>
-                        <th scope="col">Ingredient</th>
+                        <th scope="col" class="is-grow">Ingredient</th>
                         <th scope="col">Quantity</th>
                         <th scope="col">Wastage %</th>
                         <th scope="col">Applies to</th>
@@ -176,7 +176,7 @@ $pricingDisplayNum = static function ($v): string {
                         $ingMaterial = $pricingMaterialOptions[$ingMid] ?? null;
                         $ingInactive = $ingMaterial !== null && (int) ($ingMaterial['is_active'] ?? 0) !== 1; ?>
                         <tr data-at-ingredient-row>
-                            <td data-label="Ingredient">
+                            <td data-label="Ingredient" class="is-grow">
                                 <select name="ing_material[]" class="at-select at-focusable" aria-label="Ingredient">
                                     <option value="">Choose material…</option>
                                     <?php foreach ($pricingMaterials as $m):

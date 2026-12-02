@@ -147,8 +147,8 @@ if ($reorderMode): ?>
 
 <?php
 $columns = [
-    ['label' => 'Name', 'label_html' => AdminServerList::sortHeaderLink('name', 'Name', $sort, $dir, $self, $queryBase), 'key' => 'name'],
-    ['label' => 'Slug', 'key' => 'slug'],
+    ['label' => 'Name', 'label_html' => AdminServerList::sortHeaderLink('name', 'Name', $sort, $dir, $self, $queryBase), 'key' => 'name', 'class' => 'at-col-primary'],
+    ['label' => 'Slug', 'key' => 'slug', 'class' => 'at-col-meta'],
     ['label' => 'Homepage', 'key' => 'home'],
     ['label' => 'Status', 'key' => 'status'],
     ['label' => 'Actions', 'key' => 'actions', 'align' => 'actions', 'raw' => true],

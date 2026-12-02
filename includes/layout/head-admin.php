@@ -40,7 +40,7 @@ declare(strict_types=1);
             var mobileDefault = window.matchMedia
                 ? window.matchMedia('(max-width: 1023.98px)').matches
                 : window.innerWidth < 1024;
-            var hidden = saved === 'hidden' || (saved !== 'visible' && mobileDefault);
+            var hidden = mobileDefault || saved === 'hidden';
             var root = document.documentElement;
             root.classList.toggle('at-admin-sidebar-hidden', hidden);
             root.classList.add('at-admin-sidebar-no-transition');
