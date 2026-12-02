@@ -28,13 +28,14 @@ SecurityAuditLib::ok(str_contains($ht, 'database/'), '.htaccess denies database/
 SecurityAuditLib::ok(str_contains($ht, 'sql') && str_contains($ht, 'FilesMatch'), 'FilesMatch denies .sql extensions');
 
 SecurityAuditLib::section('Debug probe');
-SecurityAuditLib::ok(is_file($root . '/_dbg_probe.php'), 'FINDING: _dbg_probe.php exists — remove from production deploys');
+SecurityAuditLib::ok(!is_file($root . '/_dbg_probe.php'), '_dbg_probe.php removed from repository root');
 SecurityAuditLib::ok(str_contains($ht, '^_'), '.htaccess blocks root _* debug files');
+SecurityAuditLib::ok(is_file($root . '/includes/install/schema_paths.php'), 'InstallSchemaPaths supports off-docroot production SQL');
 
 SecurityAuditLib::section('Cron HTTP exposure');
-$cronExpire = (string) file_get_contents($root . '/cron/expire_unpaid_orders.php');
-SecurityAuditLib::ok(str_contains($cronExpire, 'hash_equals'), 'cron HTTP branch uses hash_equals for secret');
-SecurityAuditLib::ok(str_contains($cronExpire, '403'), 'cron rejects missing secret');
+$gate = (string) file_get_contents($root . '/includes/cron/http_gate.php');
+SecurityAuditLib::ok(str_contains($gate, 'hash_equals'), 'CronHttpGate uses hash_equals');
+SecurityAuditLib::ok(str_contains($gate, '403'), 'CronHttpGate rejects unauthorized HTTP');
 
 SecurityAuditLib::section('Optional HTTP probes (localhost only)');
 $base = trim((string) (App::config()['app']['base_url'] ?? ''), '/');

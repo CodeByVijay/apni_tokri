@@ -20,7 +20,9 @@ final class InstallWizardService
 
     public static function productionSqlPath(): string
     {
-        return APNI_TOKRI_ROOT . '/database/production/apni_tokri_production.sql';
+        require_once APNI_TOKRI_ROOT . '/includes/install/schema_paths.php';
+
+        return InstallSchemaPaths::productionConsolidatedSql();
     }
 
     public static function configLocalPath(): string

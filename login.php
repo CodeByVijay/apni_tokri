@@ -7,6 +7,7 @@ require_once __DIR__ . '/includes/bootstrap.php';
 Security::sendSecurityHeaders(Security::isHttps());
 
 $error = '';
+$authNotice = CustomerAuth::consumeAuthNotice();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     Csrf::requireValid();
     $mobile = isset($_POST['mobile']) && is_string($_POST['mobile']) ? $_POST['mobile'] : '';
@@ -55,6 +56,9 @@ layout_public_start([
         <div>
             <h1 class="at-h1">Welcome back</h1>
             <p class="mt-2 at-muted">Enter your mobile number — we’ll send a one-time password. No password to remember.</p>
+            <?php if ($authNotice !== ''): ?>
+                <div class="at-alert at-alert--info mt-4" role="status"><?= at_icon('info', 'w-5 h-5 flex-shrink-0') ?><span><?= Security::escape($authNotice) ?></span></div>
+            <?php endif; ?>
             <?php if ($error !== ''): ?>
                 <div class="at-alert at-alert--error mt-4" role="alert"><?= at_icon('info', 'w-5 h-5 flex-shrink-0') ?><span><?= Security::escape($error) ?></span></div>
             <?php endif; ?>

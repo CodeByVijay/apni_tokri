@@ -31,13 +31,14 @@ okSec(str_contains($bulkPhp, 'prepareSamplePackageDownloadFile'), 'sample packag
 okSec(str_contains($bulkPhp, 'AdminFileDownload::streamAttachment'), 'downloads use secure stream helper');
 okSec(!str_contains($bulkPhp, "jobDir('template')"), 'downloads do not use web-visible template job dir');
 
+ProductBulkImport::ensureBulkImportStorageSecurity();
+
 $htTmp = (string) file_get_contents(APNI_TOKRI_ROOT . '/uploads/tmp/.htaccess');
 okSec(str_contains($htTmp, 'Require all denied'), 'uploads/tmp Apache deny-all present');
 
 $htJobs = (string) file_get_contents(APNI_TOKRI_ROOT . '/uploads/tmp/bulk-import/.htaccess');
 okSec(str_contains($htJobs, 'Require all denied'), 'uploads/tmp/bulk-import Apache deny-all present');
 
-ProductBulkImport::ensureBulkImportStorageSecurity();
 okSec(is_file(APNI_TOKRI_ROOT . '/uploads/tmp/.htaccess'), 'ensureBulkImportStorageSecurity keeps tmp htaccess');
 
 $a = ProductBulkImport::prepareTemplateDownloadFile();

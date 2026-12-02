@@ -42,11 +42,12 @@ run_static "$ROOT/scripts/security/audit-sql-security.php"
 run_static "$ROOT/scripts/security/test-input-security.php"
 run_static "$ROOT/scripts/security/test-file-upload.php"
 run_static "$ROOT/scripts/security/audit-sensitive-files.php"
+run_static "$ROOT/scripts/security/test-cron-http-gate.php"
 
 if [[ -f "$RUNNER" ]]; then
   echo ""
   echo "--- disposable DB integration ---"
-  for s in test-authentication.php test-authorization.php test-commerce-security.php; do
+  for s in test-authentication.php test-authorization.php test-commerce-security.php test-customer-auth-fail-closed.php test-idor-extended.php test-checkout-payment.php; do
     echo ""
     echo "--- $s (disposable) ---"
     if ! "$PHP_BIN" "$RUNNER" "$ROOT/scripts/security/$s"; then

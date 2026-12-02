@@ -9,20 +9,11 @@ declare(strict_types=1);
  * cPanel example (every 5 minutes — replace php path and project root):
  *   /usr/bin/php /home/USER/public_html/cron/expire_unpaid_orders.php
  *
- * HTTP (optional, requires cron.secret in settings):
- *   GET /cron/expire_unpaid_orders.php?secret=YOUR_CRON_SECRET
+ * HTTP (optional; prefer CLI): POST/GET with header X-Cron-Secret (never ?secret=).
+ *   curl -H "X-Cron-Secret: YOUR_CRON_SECRET" https://host/cron/expire_unpaid_orders.php
  */
-if (PHP_SAPI !== 'cli' && PHP_SAPI !== 'cli-server') {
-    require_once dirname(__DIR__) . '/includes/bootstrap.php';
-    $secret = trim((string) (AppSettings::get('cron.secret', '') ?? ''));
-    $provided = (string) ($_GET['secret'] ?? $_SERVER['HTTP_X_CRON_SECRET'] ?? '');
-    if ($secret === '' || !hash_equals($secret, $provided)) {
-        http_response_code(403);
-        header('Content-Type: text/plain; charset=UTF-8');
-        echo 'Forbidden';
-        exit;
-    }
-}
+require_once dirname(__DIR__) . '/includes/cron/http_gate.php';
+CronHttpGate::requireCliOrAuthorizedHeader();
 
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
 

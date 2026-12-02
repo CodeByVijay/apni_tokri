@@ -52,10 +52,11 @@ SecurityAuditLib::ok(str_contains($logoutSrc, 'Csrf::requireValid') || str_conta
 $adminLogout = (string) file_get_contents($root . '/admin/logout.php');
 SecurityAuditLib::ok(str_contains($adminLogout, 'Csrf::requireValid') || str_contains($adminLogout, 'POST'), 'admin logout POST/CSRF');
 
-SecurityAuditLib::section('Customer active check (fail-open on DB error)');
+SecurityAuditLib::section('Customer active check (fail closed on DB error)');
 $cia = (string) file_get_contents($root . '/includes/auth.php');
-$failOpen = str_contains($cia, 'catch (Throwable') && preg_match('/customerIsActive[\s\S]{0,800}return true;/', $cia) === 1;
-SecurityAuditLib::ok($failOpen, 'FINDING: customerIsActive fails open on DB errors — manual review required');
+$failClosed = str_contains($cia, 'SESSION_AUTH_NOTICE')
+  && !preg_match('/catch \(Throwable[\s\S]{0,500}return true;/', $cia);
+SecurityAuditLib::ok($failClosed, 'customerIsActive fails closed on database errors');
 
 SecurityAuditLib::section('Disposable DB integration');
 if (getenv('APNI_TOKRI_DISPOSABLE_DB') === '1') {

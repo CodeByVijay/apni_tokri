@@ -29,7 +29,16 @@ final class Security
 
         $csp = self::contentSecurityPolicy($isHttps);
         if ($csp !== null) {
-            header('Content-Security-Policy-Report-Only: ' . $csp);
+            $enforce = false;
+            try {
+                $enforce = ((array) (App::config()['security']['csp'] ?? []))['enforce'] ?? false;
+            } catch (Throwable $e) {
+                $enforce = false;
+            }
+            $header = $enforce
+                ? 'Content-Security-Policy'
+                : 'Content-Security-Policy-Report-Only';
+            header($header . ': ' . $csp);
         }
     }
 
@@ -69,6 +78,7 @@ final class Security
         if (($cfg['enabled'] ?? true) === false) {
             return null;
         }
+        // Caller may set security.csp.enforce in config; header name chosen in sendSecurityHeaders().
 
         $nonce = self::cspNonce();
         $directives = [

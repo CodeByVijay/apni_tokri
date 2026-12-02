@@ -286,9 +286,13 @@ final class CustomerAuth
 {
     private const SESSION_CUSTOMER_ID = 'customer_id';
 
+    /** Shown on login after session was cleared because verification failed (no technical details). */
+    private const SESSION_AUTH_NOTICE = 'customer_auth_notice';
+
     public static function loginById(int $customerId): void
     {
         AppSession::regenerate();
+        unset($_SESSION[self::SESSION_AUTH_NOTICE]);
         $_SESSION[self::SESSION_CUSTOMER_ID] = $customerId;
     }
 
@@ -317,6 +321,9 @@ final class CustomerAuth
             return true;
         }
         try {
+            if (getenv('APNI_TOKRI_TEST_FORCE_CUSTOMER_AUTH_DB_FAIL') === '1') {
+                throw new RuntimeException('test_forced_customer_auth_db_failure');
+            }
             Install::ensureConnection();
             $stmt = Database::pdo()->prepare('SELECT is_active FROM customers WHERE id = ? LIMIT 1');
             $stmt->execute([$customerId]);
@@ -330,15 +337,28 @@ final class CustomerAuth
             $active = (int) $v === 1;
             if (!$active) {
                 unset($_SESSION[self::SESSION_CUSTOMER_ID]);
+                $_SESSION[self::SESSION_AUTH_NOTICE] = 'This account is not active. Contact support if you need help.';
             }
             $cache[$customerId] = $active;
 
             return $active;
         } catch (Throwable $e) {
-            $cache[$customerId] = true;
+            error_log('CustomerAuth: active check failed for customer_id=' . $customerId . ': ' . get_class($e));
+            unset($_SESSION[self::SESSION_CUSTOMER_ID]);
+            $_SESSION[self::SESSION_AUTH_NOTICE] = 'We could not verify your session. Please sign in again.';
+            $cache[$customerId] = false;
 
-            return true;
+            return false;
         }
+    }
+
+    /** Safe user-facing notice after session invalidation; consumed once. */
+    public static function consumeAuthNotice(): string
+    {
+        $msg = $_SESSION[self::SESSION_AUTH_NOTICE] ?? '';
+        unset($_SESSION[self::SESSION_AUTH_NOTICE]);
+
+        return is_string($msg) ? $msg : '';
     }
 
     public static function id(): ?int
@@ -348,7 +368,7 @@ final class CustomerAuth
 
     public static function logout(): void
     {
-        unset($_SESSION[self::SESSION_CUSTOMER_ID]);
+        unset($_SESSION[self::SESSION_CUSTOMER_ID], $_SESSION[self::SESSION_AUTH_NOTICE]);
         AppSession::regenerate();
     }
 

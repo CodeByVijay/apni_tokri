@@ -110,6 +110,11 @@ return [
 
     'install' => [
         'expected_schema_version' => '1.10.0-stage14-rbac-1',
+        /**
+         * Optional absolute path to apni_tokri_production.sql outside the public web root.
+         * When empty, uses database/production/apni_tokri_production.sql (blocked by .htaccess).
+         */
+        'production_sql_path' => '',
     ],
 
     /**
@@ -141,6 +146,14 @@ return [
         'support_guest' => [
             'max_per_ip' => 5,
             'window_minutes' => 60,
+        ],
+        /**
+         * CSP: enabled=false disables headers. enforce=true sends enforcing CSP (not Report-Only).
+         * Keep enforce=false until inline handlers and CMS rich HTML are validated — see docs/SECURITY_REMEDIATION_P2.md.
+         */
+        'csp' => [
+            'enabled' => true,
+            'enforce' => false,
         ],
     ],
 ];

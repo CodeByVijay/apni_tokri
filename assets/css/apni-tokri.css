@@ -9492,11 +9492,77 @@ body.at-admin-sidebar-drawer-open {
   text-align: right;
   white-space: nowrap;
 }
-.at-pricing-ingredients td > .at-select {
-  min-width: 11rem;
+.at-pricing-tablewrap--ingredients {
+  max-width: none;
+}
+.at-pricing-ingredients td[data-label="Ingredient"] > .at-select,
+.at-pricing-ingredients .at-pricing-col-ingredient .at-select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 .at-pricing-ingredients .at-pricing-qty {
-  max-width: 13rem;
+  max-width: none;
+  width: 100%;
+  min-width: 9rem;
+}
+.at-pricing-ingredients .at-pricing-qty > .at-input {
+  flex: 1 1 5.5rem;
+  min-width: 4.25rem;
+}
+.at-pricing-ingredients .at-pricing-qty > .at-select {
+  flex: 0 0 4.25rem;
+  width: 4.25rem;
+}
+.at-pricing-ingredients .at-pricing-col-wastage .at-input {
+  min-width: 4.5rem;
+  width: 100%;
+  max-width: 6.5rem;
+}
+.at-pricing-ingredients .at-pricing-col-scope .at-select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.at-pricing-ingredients .at-pricing-ing-remove {
+  min-width: 3rem;
+  padding: 0.35rem 0.45rem;
+  font-size: 0.75rem;
+}
+@media (min-width: 641px) {
+  .at-pricing-ingredients {
+    table-layout: fixed;
+    width: 100%;
+  }
+  .at-admin-main .at-pricing-ingredients :is(th, td):not([colspan]) {
+    width: auto;
+    white-space: normal;
+    vertical-align: middle;
+  }
+  .at-pricing-ingredients .at-pricing-col-ingredient {
+    width: 24%;
+  }
+  .at-pricing-ingredients .at-pricing-col-rate {
+    width: 7.5rem;
+  }
+  .at-pricing-ingredients .at-pricing-col-qty {
+    width: 11.5rem;
+  }
+  .at-pricing-ingredients .at-pricing-col-wastage {
+    width: 5.5rem;
+  }
+  .at-pricing-ingredients .at-pricing-col-scope {
+    width: 11rem;
+  }
+  .at-pricing-ingredients .at-pricing-col-cost {
+    width: 6.5rem;
+  }
+  .at-pricing-ingredients .at-pricing-col-remove {
+    width: 3.75rem;
+  }
+  .at-admin-main .at-pricing-ingredients .at-pricing-cell--num {
+    white-space: nowrap;
+  }
 }
 .at-pricing-pager {
   display: flex;

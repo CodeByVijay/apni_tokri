@@ -11,17 +11,8 @@ declare(strict_types=1);
  *
  * Find PHP CLI: `which php` via SSH, or cPanel → MultiPHP Manager / Select PHP Version.
  */
-if (PHP_SAPI !== 'cli' && PHP_SAPI !== 'cli-server') {
-    require_once dirname(__DIR__) . '/includes/bootstrap.php';
-    $secret = trim((string) (AppSettings::get('cron.secret', '') ?? ''));
-    $provided = (string) ($_GET['secret'] ?? $_SERVER['HTTP_X_CRON_SECRET'] ?? '');
-    if ($secret === '' || !hash_equals($secret, $provided)) {
-        http_response_code(403);
-        header('Content-Type: text/plain; charset=UTF-8');
-        echo 'Forbidden';
-        exit;
-    }
-}
+require_once dirname(__DIR__) . '/includes/cron/http_gate.php';
+CronHttpGate::requireCliOrAuthorizedHeader();
 
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
 

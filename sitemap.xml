@@ -1,29 +1,45 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
-    <loc>http://localhost/veggie_tokri/index.php</loc>
+    <loc>https://apnitokri.manconnect.club/veggie_tokri/index.php</loc>
   </url>
   <url>
-    <loc>http://localhost/veggie_tokri/product/tmp-tomato</loc>
-    <lastmod>2026-12-02T14:42:19Z</lastmod>
+    <loc>https://apnitokri.manconnect.club/veggie_tokri/product/cut-lauki</loc>
+    <lastmod>2026-11-09T15:00:11Z</lastmod>
+    <image:image>
+      <image:loc>https://apnitokri.manconnect.club/veggie_tokri/uploads/media/2026/11/5115b87b5f8e54a72ca2531165b6f74f.png</image:loc>
+    </image:image>
+    <image:image>
+      <image:loc>https://apnitokri.manconnect.club/veggie_tokri/uploads/media/2026/11/d000dacca6a97298e8584f62c2601705.png</image:loc>
+    </image:image>
+    <image:image>
+      <image:loc>https://apnitokri.manconnect.club/veggie_tokri/uploads/media/2026/11/487f5cda37b4b3800e12661eb7011f91.png</image:loc>
+    </image:image>
+    <image:image>
+      <image:loc>https://apnitokri.manconnect.club/veggie_tokri/uploads/media/2026/11/ff02dc9bdc6f89826e561e0e23af4a98.png</image:loc>
+    </image:image>
   </url>
   <url>
-    <loc>http://localhost/veggie_tokri/product/tmp-potato</loc>
-    <lastmod>2026-12-02T14:42:19Z</lastmod>
+    <loc>https://apnitokri.manconnect.club/veggie_tokri/category/fresh-chopped</loc>
+    <lastmod>2026-11-28T16:11:35Z</lastmod>
   </url>
   <url>
-    <loc>http://localhost/veggie_tokri/product/tmp-onion</loc>
-    <lastmod>2026-12-02T14:42:19Z</lastmod>
+    <loc>https://apnitokri.manconnect.club/veggie_tokri/category/ready-to-cook-combos</loc>
+    <lastmod>2026-11-14T10:17:06Z</lastmod>
   </url>
   <url>
-    <loc>http://localhost/veggie_tokri/product/tmp-spinach</loc>
-    <lastmod>2026-12-02T14:42:19Z</lastmod>
+    <loc>https://apnitokri.manconnect.club/veggie_tokri/category/uat-uat-ing-1535b2</loc>
+    <lastmod>2026-12-02T15:13:55Z</lastmod>
   </url>
   <url>
-    <loc>http://localhost/veggie_tokri/category/tmp-veg</loc>
-    <lastmod>2026-12-02T14:42:19Z</lastmod>
+    <loc>https://apnitokri.manconnect.club/veggie_tokri/category/uat-uat-ing-48ec65</loc>
+    <lastmod>2026-12-02T15:19:00Z</lastmod>
   </url>
   <url>
-    <loc>http://localhost/veggie_tokri/faqs</loc>
+    <loc>https://apnitokri.manconnect.club/veggie_tokri/category/uat-uat-ing-a96ca0</loc>
+    <lastmod>2026-12-02T15:32:06Z</lastmod>
+  </url>
+  <url>
+    <loc>https://apnitokri.manconnect.club/veggie_tokri/faqs</loc>
   </url>
 </urlset>

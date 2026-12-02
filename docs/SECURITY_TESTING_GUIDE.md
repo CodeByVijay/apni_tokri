@@ -1,85 +1,102 @@
 # Security testing guide (Veggie Tokri)
 
-This project includes an automated security regression suite under `scripts/security/`. Use it after security-sensitive changes and before production releases.
+Automated security regression suite under `scripts/security/`, extended in **Phase 2** (December 2026).
 
 ## Requirements
 
 - **PHP 8.3+** (CLI)
-- Local MySQL and application config (`includes/config.local.php`)
-- For integration tests: `scripts/run-in-disposable-db.php` (creates `apni_tokri_tmp_*` databases)
+- Local MySQL and `includes/config.local.php`
+- Integration tests: `scripts/run-in-disposable-db.php` (creates `apni_tokri_tmp_*` databases)
 
 ## Quick start
-
-From the repository root:
 
 ```bash
 bash scripts/security/run-security-suite.sh
 ```
 
-This runs:
+### Suite contents
 
-| Script | Purpose |
-|--------|---------|
-| `audit-sql-security.php` | Static PDO / SQL pattern audit |
-| `test-input-security.php` | CSRF, headers, `.htaccess` blocks |
-| `test-file-upload.php` | Upload validation and `uploads/` hardening |
-| `audit-sensitive-files.php` | Secrets, dumps, cron HTTP, optional HTTP probes |
-| `test-authentication.php` | Password hashing, session, OTP, logout (disposable DB) |
-| `test-authorization.php` | Admin guard, webhooks, order scoping (disposable DB) |
-| `test-commerce-security.php` | Cart price guards, checkout auth (disposable DB) |
-| `scripts/test-cart-price-validation.php` | Cart price regression |
-| `scripts/test-admin-session-timeout.php` | Admin idle / absolute session timeout |
+| Script | Type | Purpose |
+|--------|------|---------|
+| `audit-sql-security.php` | Static | PDO / SQL patterns in app layers |
+| `test-input-security.php` | Static | CSRF, headers, `.htaccess` |
+| `test-file-upload.php` | Static + fixtures | Upload validation, `uploads/` hardening |
+| `audit-sensitive-files.php` | Static + HTTP | Secrets, dumps, `CronHttpGate`, localhost probes |
+| `test-cron-http-gate.php` | Static + HTTP | Cron CLI/HTTP policy, no query-string secrets |
+| `test-authentication.php` | Static + DB | Password hashing, fail-closed customer auth |
+| `test-customer-auth-fail-closed.php` | DB | DB failure simulation, disabled accounts, notices |
+| `test-authorization.php` | Static + DB | Admin guard, order scoping |
+| `test-idor-extended.php` | DB | Addresses, orders, invoice scoping |
+| `test-commerce-security.php` | DB | Cart price guards |
+| `test-checkout-payment.php` | Static + DB | Checkout totals, webhook idempotency hooks |
+| `scripts/test-cart-price-validation.php` | DB | Cart unit price regression |
+| `scripts/test-admin-session-timeout.php` | DB | Admin session idle/absolute timeout |
+| `scripts/test-bulk-import-download-security.php` | Static (+ runtime) | Admin bulk download guards |
 
-## Running individual scripts
+## Individual commands
 
-**Static only (no DB writes):**
+**Static only:**
 
 ```bash
 php scripts/security/audit-sql-security.php
-php scripts/security/test-input-security.php
-php scripts/security/test-file-upload.php
-php scripts/security/audit-sensitive-files.php
+php scripts/security/test-cron-http-gate.php
 ```
 
-**Disposable DB integration:**
+**Disposable DB:**
 
 ```bash
-php scripts/run-in-disposable-db.php scripts/security/test-authentication.php
-php scripts/run-in-disposable-db.php scripts/security/test-authorization.php
-php scripts/run-in-disposable-db.php scripts/security/test-commerce-security.php
+php scripts/run-in-disposable-db.php scripts/security/test-customer-auth-fail-closed.php
+php scripts/run-in-disposable-db.php scripts/security/test-idor-extended.php
 ```
 
-**Related existing regressions:**
+## Simulating customer auth DB failure
+
+`CustomerAuth` honours `APNI_TOKRI_TEST_FORCE_CUSTOMER_AUTH_DB_FAIL=1` **in CLI tests only** (throws inside the active check). The disposable test script sets and clears this variable.
+
+## Cron HTTP testing (localhost)
+
+1. Set `cron.secret` in admin settings to a random string **≥ 32 characters**.
+2. **Do not** use `?secret=` in URLs (removed in Phase 2).
+3. Authorized call:
 
 ```bash
-php scripts/run-in-disposable-db.php scripts/test-cart-price-validation.php
-php scripts/run-in-disposable-db.php scripts/test-admin-session-timeout.php
-php scripts/test-bulk-import-download-security.php
+curl -sS -H "X-Cron-Secret: YOUR_SECRET" "http://localhost/veggie_tokri/cron/expire_unpaid_orders.php"
 ```
+
+4. Unauthorized call should return **403** or **503** (if secret not configured).
+
+**Production:** prefer PHP CLI in crontab:  
+`php /path/to/cron/expire_unpaid_orders.php`
+
+## Related functional regressions (Phase 2 gate)
+
+Run after security work on the same branch:
+
+```bash
+bash scripts/run-pricing-regression-suite.sh
+php scripts/run-in-disposable-db.php scripts/test-product-ingredient-sync.php
+php scripts/run-in-disposable-db.php scripts/test-customer-remember-login.php
+```
+
+Optional browser checks (see pricing suite): set `APNI_TOKRI_VERIFY_ADMIN_EMAIL` / `APNI_TOKRI_VERIFY_ADMIN_PASS`.
 
 ## Safety rules
 
-- Integration scripts refuse non-disposable database names (see `scripts/lib/test_script_safety.php`).
-- The suite attempts a **best-effort `mysqldump`** to `storage/backups/pre-security-audit-*.sql` before running; configure MySQL CLI credentials if you want backups to succeed.
-- HTTP probes in `audit-sensitive-files.php` only run when `app.base_url` points at `localhost` or `127.0.0.1`.
-- Do **not** point active penetration tests at production without separate owner approval.
+- `TestScriptSafety::assertDisposableDatabaseOrAbort()` blocks production DB mutation.
+- Best-effort `mysqldump` to `storage/backups/pre-security-audit-*.sql` before suite (requires MySQL CLI credentials).
+- No active penetration testing against production.
 
-## Interpreting results
+## CSP enforcement toggle
 
-- Each line is `OK:`, `FAIL:`, or `SKIP:`.
-- Any `FAIL` causes a non-zero exit code from that script; `run-security-suite.sh` fails if any script fails.
-- Some `OK` lines document **known findings** (for example fail-open auth paths detected by regex); see `docs/SECURITY_AUDIT_REPORT.md`.
+In `config.local.php` (see `includes/config.example.php`):
 
-## Optional external tools
+```php
+'security' => [
+    'csp' => [
+        'enabled' => true,
+        'enforce' => false, // true only after inline-handler backlog cleared
+    ],
+],
+```
 
-Not wired into CI by default; recommended periodically on a local/staging clone:
-
-- **OWASP ZAP** baseline scan against localhost storefront and admin login
-- **Semgrep** with `p/php` ruleset on `includes/`, `admin/`, `ajax/`
-- **Composer Audit** if PHP dependencies are added via Composer
-
-## Extending the suite
-
-- Shared helpers: `scripts/security/includes/security_audit_lib.php`
-- Follow existing conventions: CLI-only, `declare(strict_types=1);`, disposable DB for mutations
-- Add new scripts to `scripts/security/run-security-suite.sh`
+See `docs/SECURITY_REMEDIATION_P2.md` for known Report-Only violations before setting `enforce => true`.
