@@ -149,7 +149,7 @@ $preset = $dashQuery['preset'] ?? 'last7';
     <form class="at-dash-filters" method="get" action="">
         <label class="at-dash-filters__field">
             <span class="at-visually-hidden">Date range</span>
-            <select name="preset" id="at-dash-preset" class="at-dash-filters__select">
+            <select name="preset" id="at-dash-preset" class="at-select at-select--sm at-focusable at-dash-filters__select">
                 <option value="today" <?= $preset === 'today' ? 'selected' : '' ?>>Today</option>
                 <option value="last7" <?= $preset === 'last7' ? 'selected' : '' ?>>Last 7 days</option>
                 <option value="last30" <?= $preset === 'last30' ? 'selected' : '' ?>>Last 30 days</option>
@@ -158,9 +158,9 @@ $preset = $dashQuery['preset'] ?? 'last7';
             </select>
         </label>
         <span class="at-dash-filters__custom" id="at-dash-custom-wrap">
-            <input type="date" name="from" id="at-dash-from-input" value="<?= Security::escape((string) ($dashQuery['from'] ?? '')) ?>" class="at-dash-filters__date" aria-label="From date">
+            <input type="date" name="from" id="at-dash-from-input" value="<?= Security::escape((string) ($dashQuery['from'] ?? '')) ?>" class="at-input at-input--sm at-focusable at-dash-filters__date" aria-label="From date">
             <span class="at-dash-filters__sep">—</span>
-            <input type="date" name="to" id="at-dash-to-input" value="<?= Security::escape((string) ($dashQuery['to'] ?? '')) ?>" class="at-dash-filters__date" aria-label="To date">
+            <input type="date" name="to" id="at-dash-to-input" value="<?= Security::escape((string) ($dashQuery['to'] ?? '')) ?>" class="at-input at-input--sm at-focusable at-dash-filters__date" aria-label="To date">
         </span>
         <button type="submit" class="at-btn at-btn--primary at-btn--sm at-focusable">Apply</button>
     </form>
@@ -352,7 +352,7 @@ $preset = $dashQuery['preset'] ?? 'last7';
                 <p class="px-5 py-4 text-sm at-muted">No line items in this range.</p>
             <?php else: ?>
                 <div class="at-admin-table-wrap">
-                    <table class="at-admin-table">
+                    <table class="at-admin-table at-admin-table--cards">
                         <thead>
                             <tr>
                                 <th scope="col">Product</th>
@@ -363,7 +363,7 @@ $preset = $dashQuery['preset'] ?? 'last7';
                         <tbody>
                             <?php foreach ($tops as $tp): ?>
                                 <tr>
-                                    <td>
+                                    <td class="at-col-primary" data-label="Product">
                                         <div class="at-dash-product">
                                             <?php if (!empty($tp['image_url'])): ?>
                                                 <img src="<?= Security::escape((string) $tp['image_url']) ?>" alt="" class="at-dash-product__img" width="40" height="40" loading="lazy">
@@ -373,8 +373,8 @@ $preset = $dashQuery['preset'] ?? 'last7';
                                             <span class="at-dash-product__name"><?= Security::escape((string) ($tp['product_name'] ?? '')) ?></span>
                                         </div>
                                     </td>
-                                    <td class="is-num"><?= (int) ($tp['qty_sold'] ?? 0) ?></td>
-                                    <td class="is-num"><?= Security::escape(catalogue_format_price((float) ($tp['revenue'] ?? 0))) ?></td>
+                                    <td class="is-num" data-label="Qty"><?= (int) ($tp['qty_sold'] ?? 0) ?></td>
+                                    <td class="is-num" data-label="Revenue"><?= Security::escape(catalogue_format_price((float) ($tp['revenue'] ?? 0))) ?></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
@@ -395,7 +395,7 @@ $preset = $dashQuery['preset'] ?? 'last7';
         <p class="px-5 py-4 text-sm at-muted">No orders yet.</p>
     <?php else: ?>
         <div class="at-admin-table-wrap at-dash-recent-wrap">
-            <table class="at-admin-table">
+            <table class="at-admin-table at-admin-table--cards">
                 <thead>
                     <tr>
                         <th scope="col">Order</th>
@@ -408,13 +408,13 @@ $preset = $dashQuery['preset'] ?? 'last7';
                 <tbody>
                     <?php foreach ($recent as $ro): ?>
                         <tr>
-                            <td>
+                            <td class="at-col-primary" data-label="Order">
                                 <a href="<?= Security::escape((string) ($ro['href'] ?? '#')) ?>" class="underline font-semibold at-focusable"><?= Security::escape((string) ($ro['order_number'] ?? '')) ?></a>
                             </td>
-                            <td><?= Security::escape((string) ($ro['customer'] ?? '')) ?></td>
-                            <td class="is-num"><?= Security::escape((string) ($ro['amount'] ?? '')) ?></td>
-                            <td><span class="at-status <?= Security::escape((string) ($ro['status_class'] ?? '')) ?>"><?= Security::escape((string) ($ro['status'] ?? '')) ?></span></td>
-                            <td class="text-sm"><?= Security::escape((string) ($ro['placed_at'] ?? '')) ?></td>
+                            <td data-label="Customer"><?= Security::escape((string) ($ro['customer'] ?? '')) ?></td>
+                            <td class="is-num" data-label="Amount"><?= Security::escape((string) ($ro['amount'] ?? '')) ?></td>
+                            <td data-label="Status"><span class="at-status <?= Security::escape((string) ($ro['status_class'] ?? '')) ?>"><?= Security::escape((string) ($ro['status'] ?? '')) ?></span></td>
+                            <td class="text-sm" data-label="When"><?= Security::escape((string) ($ro['placed_at'] ?? '')) ?></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -480,7 +480,8 @@ if ($canRefundDash):
     if (!preset || !wrap) return;
     function sync() {
         var isCustom = preset.value === 'custom';
-        wrap.style.display = isCustom ? 'inline-flex' : 'none';
+        wrap.classList.toggle('is-custom', isCustom);
+        wrap.style.display = isCustom ? '' : 'none';
         if (fromI) {
             fromI.disabled = !isCustom;
             fromI.setAttribute('aria-hidden', isCustom ? 'false' : 'true');

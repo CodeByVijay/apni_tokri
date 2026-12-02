@@ -159,7 +159,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
             <div class="at-coupon-form__grid at-coupon-form__grid--2 mt-3">
                 <div>
                     <label class="at-label" for="coupon-code">Coupon code</label>
-                    <div class="at-coupon-code-row">
+                    <div class="at-coupon-code-row at-input-action">
                         <input id="coupon-code" name="code" class="at-input at-focusable<?= $inv('code') ?>" maxlength="32" required
                                autocomplete="off" placeholder="e.g. FRESH10" value="<?= $esc($f['code']) ?>">
                         <button type="button" id="coupon-generate" class="at-btn at-btn--secondary at-focusable"

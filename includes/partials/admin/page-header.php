@@ -7,8 +7,8 @@ $pageActionsHtml = $pageActionsHtml ?? '';
 /** @var list<array{label: string, href?: string}>|null $breadcrumbs */
 $breadcrumbs = $breadcrumbs ?? [];
 ?>
-<div class="mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-    <div>
+<header class="at-page-header mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div class="at-page-header__main">
         <?php if ($breadcrumbs !== []): ?>
             <nav class="text-xs at-muted mb-1" aria-label="Breadcrumb">
                 <?php foreach ($breadcrumbs as $i => $crumb): ?>
@@ -29,6 +29,6 @@ $breadcrumbs = $breadcrumbs ?? [];
         <?php endif; ?>
     </div>
     <?php if ($pageActionsHtml !== ''): ?>
-        <div class="flex flex-wrap gap-2"><?= $pageActionsHtml ?></div>
+        <div class="at-page-actions flex flex-wrap gap-2"><?= $pageActionsHtml ?></div>
     <?php endif; ?>
-</div>
+</header>

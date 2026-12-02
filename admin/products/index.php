@@ -92,7 +92,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
 
 if ($useDb): ?>
 <form method="get" class="at-admin-card mb-4" id="at-products-filter-form">
-    <div class="at-admin-card__body flex flex-wrap gap-3 items-end">
+    <div class="at-admin-card__body at-admin-filterbar flex flex-wrap gap-3 items-end">
         <div class="flex-1 min-w-[10rem]">
             <label class="at-label" for="q">Search</label>
             <input id="q" name="q" class="at-input at-focusable" value="<?= Security::escape($filterQ) ?>" placeholder="Name, SKU, slug">
@@ -154,7 +154,7 @@ if ($useDb) {
         <input type="hidden" name="list_dir" value="<?= Security::escape($dir) ?>">
         <input type="hidden" name="list_page" value="<?= (int) $listPage ?>">
         <input type="hidden" name="list_per_page" value="<?= (int) $listPerPage ?>">
-        <div class="at-admin-card__body flex flex-wrap items-end gap-3">
+        <div class="at-admin-card__body at-admin-bulkbar flex flex-wrap items-end gap-3">
             <div>
                 <label class="at-label" for="bulk_status">Bulk status</label>
                 <select id="bulk_status" name="bulk_status" class="at-select at-focusable">

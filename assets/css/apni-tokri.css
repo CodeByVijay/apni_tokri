@@ -5496,6 +5496,7 @@ body.at-gallery-lightbox-open {
 /* ------------------------------------------------------ 15 ADMIN SHELL */
 /* Desktop: lock the shell to the viewport so sidebar + main scroll independently. */
 @media (min-width: 1024px) {
+  html:has(.at-admin-layout),
   body:has(.at-admin-layout) {
     height: 100%;
     overflow: hidden;
@@ -5510,8 +5511,8 @@ body.at-gallery-lightbox-open {
 }
 @media (min-width: 1024px) {
   .at-admin-layout {
-    height: 100dvh;
-    max-height: 100dvh;
+    height: 100%;
+    max-height: 100%;
     min-height: 0;
     overflow: hidden;
   }
@@ -5703,8 +5704,9 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
 }
 @media (min-width: 1024px) {
   .at-admin-main {
+    height: 100%;
+    max-height: 100%;
     overflow: hidden;
-    max-height: 100dvh;
   }
 }
 .at-admin-topbar {
@@ -5892,6 +5894,7 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
   margin-top: 0.45rem;
 }
 .at-admin-content {
+  position: relative;
   padding: 1rem;
   width: 100%;
   box-sizing: border-box;
@@ -5902,6 +5905,29 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
   }
 }
 @media (min-width: 1024px) {
+  .at-admin-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+@media (max-width: 1023.98px) {
+  .at-admin-layout {
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .at-admin-main {
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
+  }
   .at-admin-content {
     flex: 1 1 auto;
     min-height: 0;
@@ -6044,16 +6070,6 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-}
-.at-dash-filters__select,
-.at-dash-filters__date {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  padding: 0.45rem 0.65rem;
-  border: 1px solid #dfe6df;
-  border-radius: 0.5rem;
-  background: #fff;
-  color: var(--at-ink);
 }
 .at-dash-filters__custom {
   display: none;
@@ -10827,11 +10843,10 @@ body.at-map-viewer-open { overflow: hidden; }
 .at-order-detail__refund-list li { overflow-wrap: anywhere; }
 
 /* Admin coupon form: cards, pickers, chips */
-.at-coupon-form { display: grid; gap: 1.25rem; max-width: 64rem; }
+.at-coupon-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; max-width: 64rem; }
+.at-coupon-form > * { min-width: 0; }
 .at-coupon-form__grid { display: grid; gap: 1rem; }
 @media (min-width: 768px) { .at-coupon-form__grid--2 { grid-template-columns: 1fr 1fr; } }
-.at-coupon-form .at-field-help { font-size: 0.8125rem; color: var(--at-muted, #6b7280); margin-top: 0.25rem; }
-.at-coupon-form .at-field-error { font-size: 0.8125rem; color: #b91c1c; margin-top: 0.25rem; }
 .at-coupon-form .at-input.is-invalid { border-color: #b91c1c; }
 .at-coupon-form [hidden] { display: none !important; }
 .at-coupon-code-row { display: flex; gap: 0.5rem; }
@@ -14193,5 +14208,585 @@ body.at-label-print-open { overflow: hidden; }
   .at-admin-table--cards .at-review-ident a {
     font-size: 0.95rem;
     word-break: break-word;
+  }
+}
+
+/* ==========================================================================
+   Phase 2A — shared responsive admin foundation
+   Scoped to the admin shell. These primitives extend the existing design
+   system; they do not replace module-specific pricing or storefront rules.
+   ========================================================================== */
+body:has(.at-admin-layout) {
+  background: #f3f5f2;
+}
+
+/* ---- Shared control sizing --------------------------------------------- */
+.at-admin-main .at-btn--xs {
+  min-height: 2rem;
+  padding: 0.25rem 0.625rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  border-radius: var(--at-radius-sm);
+}
+.at-admin-main .at-input--sm,
+.at-admin-main .at-select--sm {
+  min-height: 2.25rem;
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+  font-size: 0.875rem;
+  border-radius: var(--at-radius-sm);
+}
+.at-admin-main .at-select--sm {
+  padding-right: 2rem;
+  background-position: right 0.6rem center;
+}
+
+/* ---- Page headers and action toolbars ----------------------------------- */
+.at-admin-main .at-page-header {
+  align-items: flex-start;
+}
+.at-admin-main .at-page-header__main {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.at-admin-main .at-page-header h2 {
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.at-admin-main .at-page-header p {
+  max-width: 62rem;
+  line-height: 1.45;
+}
+.at-admin-main .at-page-actions {
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: 100%;
+}
+.at-admin-main .at-page-actions .at-btn {
+  max-width: 100%;
+}
+@media (max-width: 640px) {
+  .at-admin-main .at-page-actions {
+    width: 100%;
+    justify-content: stretch;
+    gap: 0.5rem;
+  }
+  .at-admin-main .at-page-actions .at-btn {
+    flex: 1 1 calc(50% - 0.25rem);
+    min-width: 0;
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+  }
+  .at-admin-main .at-page-actions .at-btn--primary {
+    flex-basis: 100%;
+  }
+}
+
+/* ---- Shared form primitives --------------------------------------------- */
+.at-admin-main .at-input,
+.at-admin-main .at-select,
+.at-admin-main .at-textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+.at-admin-main .at-admin-form-grid {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.at-admin-main .at-admin-form-grid > *,
+.at-admin-main .at-field,
+.at-admin-main .at-input-action {
+  min-width: 0;
+}
+@media (min-width: 768px) {
+  .at-admin-main .at-admin-form-grid--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .at-admin-main .at-admin-form-grid--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.at-admin-main .at-input-action {
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+}
+.at-admin-main .at-input-action :is(.at-input,.at-select) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.at-admin-main .at-input-action .at-btn {
+  flex: 0 0 auto;
+}
+.at-admin-main .at-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.625rem;
+  margin-top: 1rem;
+}
+.at-admin-main .at-form-actions__meta {
+  margin-right: auto;
+  color: var(--at-muted);
+  font-size: 0.8125rem;
+}
+@media (max-width: 640px) {
+  .at-admin-main .at-input-action {
+    align-items: stretch;
+  }
+  .at-admin-main .at-input-action .at-btn {
+    min-width: 7rem;
+  }
+  .at-admin-main .at-form-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .at-admin-main .at-form-actions .at-btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .at-admin-main .at-form-actions__meta {
+    margin-right: 0;
+  }
+}
+@media (max-width: 359.98px) {
+  .at-admin-main .at-input-action {
+    flex-direction: column;
+  }
+  .at-admin-main .at-input-action .at-btn {
+    width: 100%;
+  }
+}
+
+/* ---- Responsive touch targets ------------------------------------------- */
+@media (max-width: 640px) {
+  .at-admin-main .at-btn,
+  .at-admin-main .at-iconbtn {
+    min-height: 2.75rem;
+  }
+  .at-admin-main .at-btn--sm,
+  .at-admin-main .at-btn--xs {
+    min-height: 2.75rem;
+  }
+  .at-admin-main .at-input--sm,
+  .at-admin-main .at-select--sm {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+  .at-admin-main .at-admin-actions__btn,
+  .at-admin-main .at-close {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  .at-admin-main input[type="checkbox"],
+  .at-admin-main input[type="radio"] {
+    width: 1.2rem;
+    height: 1.2rem;
+  }
+  .at-admin-main .at-modal__footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .at-admin-main .at-modal__footer .at-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* ---- Shared table framework --------------------------------------------- */
+.at-admin-main .at-admin-table-wrap,
+.at-admin-main .at-table-wrap,
+.at-admin-main .at-pricing-tablewrap {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(36, 92, 58, 0.38) transparent;
+  overscroll-behavior-x: contain;
+}
+.at-admin-main .at-admin-table-wrap::-webkit-scrollbar,
+.at-admin-main .at-table-wrap::-webkit-scrollbar,
+.at-admin-main .at-pricing-tablewrap::-webkit-scrollbar {
+  height: 8px;
+}
+.at-admin-main .at-admin-table-wrap::-webkit-scrollbar-thumb,
+.at-admin-main .at-table-wrap::-webkit-scrollbar-thumb,
+.at-admin-main .at-pricing-tablewrap::-webkit-scrollbar-thumb {
+  background: rgba(36, 92, 58, 0.34);
+  border-radius: 999px;
+}
+.at-admin-main .at-admin-table-wrap::-webkit-scrollbar-track,
+.at-admin-main .at-table-wrap::-webkit-scrollbar-track,
+.at-admin-main .at-pricing-tablewrap::-webkit-scrollbar-track {
+  background: rgba(36, 92, 58, 0.06);
+}
+.at-admin-main .at-admin-table--horizontal {
+  min-width: var(--at-admin-table-min, 40rem);
+}
+.at-admin-main .at-admin-table--matrix {
+  min-width: var(--at-admin-matrix-min, 48rem);
+}
+.at-admin-main .at-admin-table--matrix th:first-child,
+.at-admin-main .at-admin-table--matrix td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #fff;
+  box-shadow: 1px 0 0 #edf0ec;
+}
+.at-admin-main .at-admin-table--matrix thead th:first-child {
+  z-index: 2;
+  background: #f4f7f3;
+}
+
+/* Product catalogue desktop width must not defeat the mobile card transform. */
+@media (min-width: 641px) {
+  .at-admin-main .at-admin-table--products-catalogue {
+    min-width: 56rem;
+  }
+}
+@media (max-width: 640px) {
+  .at-admin-main .at-admin-table--products-catalogue {
+    width: 100%;
+    min-width: 0;
+  }
+  .at-admin-main .at-admin-table--cards td {
+    width: auto;
+    min-width: 0;
+  }
+  .at-admin-main .at-admin-table--cards td > * {
+    min-width: 0;
+  }
+  .at-admin-main .at-admin-table--cards td::before {
+    flex: 0 0 38%;
+    max-width: 38%;
+    overflow-wrap: anywhere;
+  }
+  .at-admin-main .at-admin-table--cards td > :not(style):not(script) {
+    overflow-wrap: anywhere;
+  }
+  .at-admin-main .at-admin-table--cards td.is-bulk-select {
+    justify-content: flex-start;
+    align-items: center;
+    text-align: left;
+  }
+  .at-admin-main .at-admin-table--cards td.is-actions {
+    align-items: center;
+    padding: 0.75rem 0.9rem;
+  }
+  .at-admin-main .at-admin-table--cards td.is-actions::before {
+    content: none;
+  }
+  .at-admin-main .at-admin-table--cards .at-admin-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+/* Optional wider card breakpoint for simple operational tables. */
+@media (min-width: 641px) and (max-width: 768px) {
+  .at-admin-main .at-admin-table--cards-md thead {
+    display: none;
+  }
+  .at-admin-main .at-admin-table--cards-md,
+  .at-admin-main .at-admin-table--cards-md tbody {
+    display: block;
+  }
+  .at-admin-main .at-admin-table--cards-md tr {
+    display: block;
+    margin: 0 0 0.75rem;
+    border: 1px solid #e3e8e2;
+    border-radius: var(--at-radius);
+    background: #fff;
+    overflow: hidden;
+  }
+  .at-admin-main .at-admin-table--cards-md td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    border: none;
+    padding: 0.5rem 0.9rem;
+    text-align: right;
+  }
+  .at-admin-main .at-admin-table--cards-md td::before {
+    content: attr(data-label);
+    font-weight: 700;
+    color: var(--at-muted);
+    text-align: left;
+    flex: 0 0 38%;
+  }
+}
+
+/* ---- Pagination, cards, tabs, badges and empty states -------------------- */
+@media (max-width: 640px) {
+  .at-admin-main .at-admin-pager {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .at-admin-main .at-admin-pager__nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr));
+    width: 100%;
+  }
+  .at-admin-main .at-admin-pager__nav .at-btn {
+    width: 100%;
+    padding-inline: 0.5rem;
+  }
+  .at-admin-main .at-admin-card__head {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    padding: 0.875rem 1rem;
+  }
+  .at-admin-main .at-empty {
+    padding: 2rem 1rem;
+  }
+  .at-admin-main .at-status {
+    font-size: 0.75rem;
+    white-space: normal;
+    line-height: 1.2;
+  }
+}
+
+/* ---- Mobile topbar density ------------------------------------------------ */
+.at-admin-signout {
+  gap: 0.4rem;
+}
+.at-admin-signout svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+}
+@media (max-width: 640px) {
+  .at-admin-topbar__row {
+    gap: 0.45rem;
+    padding: 0.5rem 0.75rem;
+  }
+  .at-admin-topbar__title {
+    gap: 0.5rem !important;
+  }
+  .at-admin-topbar__title-text {
+    font-size: 1rem !important;
+    line-height: 1.2;
+  }
+  .at-admin-topbar__actions {
+    gap: 0.2rem !important;
+  }
+  .at-admin-signout {
+    width: 2.75rem;
+    padding-inline: 0;
+  }
+  .at-admin-signout__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+
+/* Dashboard controls now use shared inputs; these rules retain layout only. */
+.at-admin-main .at-dash-filters__select,
+.at-admin-main .at-dash-filters__date {
+  width: auto;
+  min-width: 9rem;
+}
+@media (max-width: 640px) {
+  .at-admin-main .at-dash-filters,
+  .at-admin-main .at-dash-filters__field,
+  .at-admin-main .at-dash-filters__custom {
+    width: 100%;
+  }
+  .at-admin-main .at-dash-filters__select,
+  .at-admin-main .at-dash-filters__date {
+    width: 100%;
+  }
+  .at-admin-main .at-dash-filters__custom {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  .at-admin-main .at-dash-filters .at-btn {
+    width: 100%;
+  }
+}
+.at-admin-main .at-dash-filters__custom.is-custom {
+  display: inline-flex;
+}
+@media (max-width: 640px) {
+  .at-admin-main .at-dash-filters__custom.is-custom {
+    display: grid;
+  }
+}
+
+/* Phase 2A refinement: compact KPI cards and horizontally contained mobile tabs. */
+.at-admin-main .at-kpi__label {
+  padding-right: 2.85rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .at-admin-main .at-kpi {
+    padding: 0.9rem 0.95rem;
+  }
+  .at-admin-main .at-kpi__icon {
+    top: 0.8rem;
+    right: 0.8rem;
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  .at-admin-main .at-kpi__value {
+    font-size: 1.55rem;
+  }
+  .at-admin-main .at-admin-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(45, 112, 72, 0.35) transparent;
+  }
+  .at-admin-main .at-admin-tabs::-webkit-scrollbar {
+    height: 4px;
+  }
+  .at-admin-main .at-admin-tabs::-webkit-scrollbar-thumb {
+    background: rgba(45, 112, 72, 0.35);
+    border-radius: 999px;
+  }
+  .at-admin-main .at-admin-tabs button,
+  .at-admin-main .at-admin-tabs a {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+
+/* Optional table column-priority hooks for Phase 2B page migrations. */
+.at-admin-main .at-admin-table .at-col-primary {
+  font-weight: 700;
+}
+.at-admin-main .at-admin-table .at-col-meta {
+  color: var(--at-muted);
+  font-size: 0.8125rem;
+}
+.at-admin-main .at-admin-table--sticky-first th:first-child,
+.at-admin-main .at-admin-table--sticky-first td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #fff;
+  box-shadow: 1px 0 0 #edf0ec;
+}
+.at-admin-main .at-admin-table--sticky-first thead th:first-child {
+  z-index: 2;
+  background: #f4f7f3;
+}
+@media (max-width: 640px) {
+  .at-admin-main .at-admin-table--cards td.at-col-primary {
+    display: block;
+    order: -10;
+    text-align: left;
+    font-size: 0.95rem;
+  }
+  .at-admin-main .at-admin-table--cards td.at-col-primary::before {
+    content: none;
+  }
+  .at-admin-main .at-admin-table--cards td.at-col-actions-first {
+    order: -5;
+  }
+}
+
+@media (min-width: 768px) {
+  .at-admin-main .at-admin-form-grid input[type="number"].at-input {
+    max-width: 12rem;
+  }
+}
+
+/* Shared filter and bulk-action toolbar primitives. */
+.at-admin-main .at-admin-filterbar,
+.at-admin-main .at-admin-bulkbar {
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .at-admin-main .at-admin-filterbar > *,
+  .at-admin-main .at-admin-bulkbar > div {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .at-admin-main .at-admin-filterbar .at-btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .at-admin-main .at-admin-bulkbar {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch !important;
+  }
+  .at-admin-main .at-admin-bulkbar .at-btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .at-admin-main .at-admin-bulkbar [role="status"] {
+    margin: 0;
+    text-align: center;
+  }
+}
+
+/* Container-aware opt-in for reusable table cards where sidebar state makes viewport
+   breakpoints insufficient. Phase 2B migrations can use this without new markup APIs. */
+.at-admin-main .at-admin-table-wrap--container {
+  container-type: inline-size;
+  container-name: at-table;
+}
+@container at-table (max-width: 40rem) {
+  .at-admin-main .at-admin-table-wrap--container .at-admin-table--cards-container thead {
+    display: none;
+  }
+  .at-admin-main .at-admin-table-wrap--container .at-admin-table--cards-container,
+  .at-admin-main .at-admin-table-wrap--container .at-admin-table--cards-container tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .at-admin-main .at-admin-table-wrap--container .at-admin-table--cards-container tr {
+    display: block;
+    margin: 0 0 0.75rem;
+    border: 1px solid #e3e8e2;
+    border-radius: var(--at-radius);
+    background: #fff;
+    overflow: hidden;
+  }
+  .at-admin-main .at-admin-table-wrap--container .at-admin-table--cards-container td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    min-width: 0;
+    border: none;
+    padding: 0.5rem 0.9rem;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .at-admin-main .at-admin-table-wrap--container .at-admin-table--cards-container td::before {
+    content: attr(data-label);
+    flex: 0 0 38%;
+    font-weight: 700;
+    color: var(--at-muted);
+    text-align: left;
+  }
+}
+
+.at-admin-main .at-field-help {
+  font-size: 0.8125rem;
+  color: var(--at-muted);
+  margin-top: 0.25rem;
+  line-height: 1.45;
+}
+/* Pricing keeps its visual system, but inherits the shared mobile touch minimum. */
+@media (max-width: 640px) {
+  :is(.at-pricing-panel, .at-admin-content:has(.at-pricing-nav, .at-pricing-scope)) :is(.at-input, .at-select),
+  :is(.at-pricing-panel, .at-admin-content:has(.at-pricing-nav, .at-pricing-scope)) .at-btn,
+  :is(.at-pricing-panel, .at-admin-content:has(.at-pricing-nav, .at-pricing-scope)) .at-btn--sm {
+    min-height: 2.75rem;
   }
 }

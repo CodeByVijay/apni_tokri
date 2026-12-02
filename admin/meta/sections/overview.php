@@ -61,7 +61,7 @@ $consentBadge = MetaConsent::marketingAllowed()
             <div class="flex justify-between items-center py-2">
                 <span>Access token</span><?= $tokenBadge ?>
             </div>
-            <div class="mt-3 flex gap-2">
+            <div class="at-page-actions mt-3 flex flex-wrap gap-2">
                 <a class="at-btn at-btn--secondary" href="<?= Security::escape(MetaAdsSettings::sectionUrl('pixel')) ?>">Pixel settings</a>
                 <a class="at-btn at-btn--secondary" href="<?= Security::escape(MetaAdsSettings::sectionUrl('capi')) ?>">Conversions API</a>
             </div>

@@ -139,17 +139,17 @@ function layout_admin_start(array $vars): void
     echo '<div class="at-admin-main">';
     echo '<header class="at-admin-topbar">';
     echo '<div class="at-admin-topbar__row">';
-    echo '<div class="flex items-center gap-3 min-w-0 flex-1">';
+    echo '<div class="at-admin-topbar__title flex items-center gap-3 min-w-0 flex-1">';
     echo '<button type="button" id="at-admin-sidebar-toggle" class="at-iconbtn at-focusable at-admin-sidebar-toggle" aria-expanded="true" aria-controls="at-admin-sidebar" aria-label="Hide sidebar" title="Hide sidebar">';
     echo '<span class="at-admin-sidebar-toggle__icon at-admin-sidebar-toggle__icon--hide">' . at_icon('panel-left-close') . '</span>';
     echo '<span class="at-admin-sidebar-toggle__icon at-admin-sidebar-toggle__icon--show">' . at_icon('panel-left-open') . '</span>';
     echo '</button>';
-    echo '<h1 class="text-lg font-bold truncate">' . Security::escape($pageTitle) . '</h1>';
+    echo '<h1 class="at-admin-topbar__title-text text-lg font-bold truncate">' . Security::escape($pageTitle) . '</h1>';
     echo '</div>';
     if ($adminUser) {
         echo '<span class="hidden md:inline text-sm at-muted">' . Security::escape($adminUser['email']) . '</span>';
     }
-    echo '<div class="flex items-center gap-2 flex-shrink-0 overflow-visible">';
+    echo '<div class="at-admin-topbar__actions flex items-center gap-2 flex-shrink-0 overflow-visible">';
     if (AdminAuth::check()) {
         $refreshTarget = AdminHttpCache::refreshTargetFromRequest();
         $refreshIsGet = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'GET';
@@ -183,7 +183,7 @@ function layout_admin_start(array $vars): void
     if (AdminAuth::check()) {
         echo '<form method="post" action="' . Security::escape($base) . '/admin/logout.php" class="inline-flex m-0">'
             . Csrf::field()
-            . '<button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable">Sign out</button>'
+            . '<button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable at-admin-signout" aria-label="Sign out" title="Sign out">' . at_icon('logout') . '<span class="at-admin-signout__text">Sign out</span></button>'
             . '</form>';
     } else {
         echo '<a href="' . Security::escape($base) . '/admin/login.php" class="at-btn at-btn--secondary at-btn--sm at-focusable">Sign in</a>';

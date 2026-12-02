@@ -6,11 +6,13 @@ declare(strict_types=1);
 /** @var list<array<string, string>> $rows */
 /** @var list<array<string, string>>|null $tableRows */
 /** @var string|null $tableClass */
+/** @var string|null $tableWrapClass Additional responsive mode classes such as at-admin-table-wrap--matrix */
 /** @var string|null $emptyMessage */
 /** @var bool $enableBulkSelect */
 /** @var string|null $bulkFormId */
 $rows = $rows ?? $tableRows ?? [];
 $tableClass = ($tableClass ?? 'at-admin-table') . ' at-admin-table--cards';
+$tableWrapClass = trim('at-admin-table-wrap ' . (string) ($tableWrapClass ?? ''));
 $emptyMessage = $emptyMessage ?? 'No records found.';
 $enableBulkSelect = !empty($enableBulkSelect);
 $bulkFormId = isset($bulkFormId) && is_string($bulkFormId) && $bulkFormId !== '' ? $bulkFormId : '';
@@ -29,7 +31,7 @@ $cellClass = static function (array $col): string {
     return $c === [] ? '' : ' class="' . Security::escape(implode(' ', $c)) . '"';
 };
 ?>
-<div class="at-admin-table-wrap">
+<div class="<?= Security::escape($tableWrapClass) ?>">
     <table class="<?= Security::escape($tableClass) ?>">
         <thead>
             <tr>
