@@ -72,8 +72,6 @@ html {
      a stray element overflows; hiding it on the root prevents the page from
      ever scrolling sideways and clipping the left edge. */
   overflow-x: hidden;
-  /* Progressive enhancement: suppress browser pull-to-refresh / vertical bounce. */
-  overscroll-behavior-y: none;
 }
 body.at-body {
   font-family: var(--at-font-sans);
@@ -83,7 +81,6 @@ body.at-body {
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
-  overscroll-behavior-y: none;
 }
 body.at-body[data-locale="hi"] {
   font-family: var(--at-font-hi);
@@ -2917,7 +2914,6 @@ body.at-dl-scroll-lock {
   gap: 0.75rem;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  overscroll-behavior-y: none;
   scroll-snap-type: x proximity;
   -webkit-overflow-scrolling: touch;
   margin-inline: -1rem;
@@ -4731,7 +4727,6 @@ body.at-gallery-lightbox-open {
 .at-stepper__scroll {
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  overscroll-behavior-y: none;
   padding-bottom: 0.5rem;
   max-width: 100%;
 }
@@ -8411,25 +8406,6 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
 }
 
 /* ---------------------------------------------------- 17 UTILITIES */
-/* Nested horizontal rails: keep pan-x, block vertical overscroll / PTR chaining. */
-body.at-body :is(
-  .at-catnav,
-  .at-stepper__scroll,
-  .at-pdp-tabs,
-  .at-offers__track,
-  .at-firebase-tabs__scroll,
-  .at-account-nav,
-  .at-seo-center-tabs,
-  .at-seo-catalog-table-wrap,
-  .mp-table-wrap
-),
-html:has(.at-admin-layout) :is(
-  .at-seo-tabs-wrap,
-  .at-seo-center-tabs,
-  .at-seo-catalog-table-wrap
-) {
-  overscroll-behavior-y: none;
-}
 body.at-body .at-catnav,
 body.at-body .at-pdp-tabs,
 body.at-body .at-account-nav {
@@ -11237,7 +11213,7 @@ body.at-map-viewer-open {
 @media (min-width: 768px) { .at-offers__all--narrow { display: none; } }
 
 /* Mobile: swipeable carousel with a peek of the next card; vertical scroll stays native. */
-.at-offers__track { display: flex; flex-wrap: nowrap; gap: 0.625rem; overflow-x: auto; overscroll-behavior-x: contain; overscroll-behavior-y: none; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; padding: 0.125rem 0 0.375rem; margin: 0; width: 100%; max-width: 100%; min-width: 0; touch-action: pan-x pan-y; scrollbar-width: none; }
+.at-offers__track { display: flex; flex-wrap: nowrap; gap: 0.625rem; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; padding: 0.125rem 0 0.375rem; margin: 0; width: 100%; max-width: 100%; min-width: 0; touch-action: pan-x pan-y; scrollbar-width: none; }
 .at-offers__track::-webkit-scrollbar { display: none; }
 .at-offers__cell { flex: 0 0 86%; width: 86%; max-width: 18.5rem; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; display: flex; align-items: stretch; }
 .at-offers__cell:only-child { flex: 0 0 100%; width: 100%; max-width: 100%; }

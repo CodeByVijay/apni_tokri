@@ -1229,13 +1229,28 @@
     if (e.key === 'Escape' && $modal.hasClass('is-open')) unlockIfClosed();
   });
 
-  if (typeof MutationObserver !== 'undefined' && $modal.length) {
-    new MutationObserver(function () {
-      if ($modal.hasClass('is-open') && !document.body.classList.contains('at-dl-scroll-lock')) {
+  function reconcileDeliveryScrollLock() {
+    if (!$modal.length) return;
+    if ($modal.hasClass('is-open')) {
+      if (!document.body.classList.contains('at-dl-scroll-lock')) {
         lockPageScroll();
       }
+    } else if (document.body.classList.contains('at-dl-scroll-lock')) {
+      unlockPageScroll();
+    }
+  }
+
+  if (typeof MutationObserver !== 'undefined' && $modal.length) {
+    new MutationObserver(function () {
+      reconcileDeliveryScrollLock();
     }).observe($modal[0], { attributes: true, attributeFilter: ['class'] });
   }
+
+  reconcileDeliveryScrollLock();
+
+  window.addEventListener('pageshow', function () {
+    reconcileDeliveryScrollLock();
+  });
 
   $(document).on('click', '[data-at-open-modal="#at-delivery-modal"], [data-pin-change]', function () {
     lockPageScroll();
