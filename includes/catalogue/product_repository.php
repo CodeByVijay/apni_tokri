@@ -912,7 +912,12 @@ final class ProductRepository
             $low = max(0, (int) ($v['low_stock_threshold'] ?? 5));
             $maxPer = CartQuantityRules::adminMaxPerOrderOrDefault($v['max_qty_per_order'] ?? '');
             $minPer = CartQuantityRules::adminMinPerOrderOrDefault($v['min_qty_per_order'] ?? '');
-            $active = !empty($v['is_active']) ? 1 : 0;
+            if ($vid !== null && isset($existingById[$vid]) && !array_key_exists('is_active', $v)) {
+                // Missing field must never silently flip an existing variant's availability.
+                $active = (int) ($existingById[$vid]['is_active'] ?? 1) === 1 ? 1 : 0;
+            } else {
+                $active = !empty($v['is_active']) ? 1 : 0;
+            }
             $sort = $sortPos++;
 
             if ($vid !== null && isset($existingIds[$vid])) {

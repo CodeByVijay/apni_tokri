@@ -29,8 +29,9 @@ final class ProductAdminForm
         foreach ($vNames as $i => $vname) {
             $maxRaw = is_array($vMaxes) ? ($vMaxes[$i] ?? '') : '';
             $minRaw = is_array($vMins) ? ($vMins[$i] ?? '') : '';
-            $rows[] = [
-                'id' => is_array($vIds) ? ($vIds[$i] ?? '') : '',
+            $rowId = is_array($vIds) ? ($vIds[$i] ?? '') : '';
+            $row = [
+                'id' => $rowId,
                 'name' => $vname,
                 'sku' => is_array($vSkus) ? ($vSkus[$i] ?? '') : '',
                 'price' => is_array($vPrices) ? ($vPrices[$i] ?? '') : '',
@@ -41,9 +42,14 @@ final class ProductAdminForm
                 'low_stock_threshold' => is_array($vLows) ? ($vLows[$i] ?? 5) : 5,
                 'max_qty_per_order' => $maxRaw,
                 'min_qty_per_order' => $minRaw,
-                'is_active' => 1,
                 'sort_order' => $i,
             ];
+            // The product form has no availability control: new rows start active (unchanged
+            // behaviour); existing rows omit the key so their stored state is preserved.
+            if ($rowId === '' || (int) $rowId <= 0) {
+                $row['is_active'] = 1;
+            }
+            $rows[] = $row;
         }
 
         return $rows;
@@ -117,7 +123,7 @@ final class ProductAdminForm
     {
         $out = [];
         foreach ($rows as $i => $row) {
-            $out[] = [
+            $entry = [
                 'id' => $row['id'] ?? '',
                 'name' => $row['name'] ?? '',
                 'sku' => $row['sku'] ?? '',
@@ -129,9 +135,14 @@ final class ProductAdminForm
                 'min_qty_per_order' => $row['min_qty_per_order'] ?? '',
                 'price_dirty' => !empty($row['price_dirty']),
                 'sale_dirty' => !empty($row['sale_dirty']),
-                'is_active' => 1,
                 'sort_order' => $i,
             ];
+            if (array_key_exists('is_active', $row)) {
+                $entry['is_active'] = $row['is_active'];
+            } elseif (($row['id'] ?? '') === '' || (int) ($row['id'] ?? 0) <= 0) {
+                $entry['is_active'] = 1;
+            }
+            $out[] = $entry;
         }
 
         return $out;

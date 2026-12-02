@@ -75,7 +75,7 @@ foreach ($ingredientMaterials as $im) {
         </div>
         <div class="at-ingredients-picker__add mt-2">
             <label class="sr-only" for="at-ingredients-add-select">Add ingredient</label>
-            <select id="at-ingredients-add-select" class="at-select at-focusable" data-at-ingredients-add-select aria-label="Search and add ingredient">
+            <select id="at-ingredients-add-select" class="at-select at-focusable" data-at-ingredients-add-select data-at-searchable-material data-at-ss-empty="1" aria-label="Search and add ingredient">
                 <option value="">Add ingredient…</option>
                 <?php foreach ($ingredientMaterials as $m):
                     $mmid = (int) ($m['id'] ?? 0);
@@ -86,7 +86,7 @@ foreach ($ingredientMaterials as $im) {
                     if ((int) ($m['is_active'] ?? 0) !== 1) {
                         $ml .= ' (inactive)';
                     } ?>
-                    <option value="<?= $mmid ?>" data-label="<?= Security::escape($ml) ?>"><?= Security::escape($ml) ?></option>
+                    <option value="<?= $mmid ?>" data-label="<?= Security::escape($ml) ?>" data-code="<?= Security::escape((string) ($m['code'] ?? '')) ?>"><?= Security::escape($ml) ?></option>
                 <?php endforeach; ?>
             </select>
         </div>

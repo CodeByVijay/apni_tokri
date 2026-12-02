@@ -68,10 +68,10 @@ if ($pidTom <= 0) {
     ]);
     $pidTom = (int) ($prod['id'] ?? 0);
     ProductRepository::saveVariants($pidTom, [
-        ['id' => '', 'name' => '100 g', 'sku' => 'ACC-CT-100', 'price' => '30', 'stock_qty' => 10],
-        ['id' => '', 'name' => '250 g', 'sku' => 'ACC-CT-250', 'price' => '50', 'stock_qty' => 10],
-        ['id' => '', 'name' => '500 g', 'sku' => 'ACC-CT-500', 'price' => '80', 'stock_qty' => 10],
-        ['id' => '', 'name' => '1 kg', 'sku' => 'ACC-CT-1K', 'price' => '140', 'stock_qty' => 10],
+        ['id' => '', 'name' => '100 g', 'sku' => 'ACC-CT-100', 'price' => '30', 'stock_qty' => 10, 'is_active' => 1],
+        ['id' => '', 'name' => '250 g', 'sku' => 'ACC-CT-250', 'price' => '50', 'stock_qty' => 10, 'is_active' => 1],
+        ['id' => '', 'name' => '500 g', 'sku' => 'ACC-CT-500', 'price' => '80', 'stock_qty' => 10, 'is_active' => 1],
+        ['id' => '', 'name' => '1 kg', 'sku' => 'ACC-CT-1K', 'price' => '140', 'stock_qty' => 10, 'is_active' => 1],
     ], false);
 }
 $varsTom = ProductRepository::variants($pidTom);

@@ -202,6 +202,7 @@ function layout_admin_end(): void
     admin_label_print_render_session_scripts();
     echo '<script src="' . Security::escape(asset_url('assets/js/native-ptr.js')) . '"></script>';
     echo '<script src="' . Security::escape(asset_url('assets/js/apni-tokri.js')) . '"></script>';
+    echo '<script src="' . Security::escape(asset_url('assets/js/admin-searchable-select.js')) . '"></script>';
     echo '<script src="' . Security::escape(asset_url('assets/js/admin.js')) . '"></script>';
     echo '</body></html>';
 }

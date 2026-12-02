@@ -519,17 +519,27 @@
       }
     });
 
+    function unwrapSearchableSelect($row) {
+      if (window.AtSearchableMaterialSelect && $row.length) {
+        window.AtSearchableMaterialSelect.unwrap($row[0]);
+      }
+    }
+
     $form.on('click', '[data-at-add-ingredient]', function () {
       var $wrap = $('#at-ingredient-rows');
       var $proto = $wrap.find('[data-at-ingredient-row]').first();
       if (!$proto.length) return;
       var $row = $proto.clone();
+      unwrapSearchableSelect($row);
       $row.find('input').val('');
       $row.find('select').prop('selectedIndex', 0);
       $row.find('[data-at-ingredient-flag]').remove();
       $row.find('[data-at-ing-rate-display]').text('—');
       $row.find('[data-at-ing-cost-preview]').text('—');
       $wrap.append($row);
+      if (window.AtSearchableMaterialSelect) {
+        window.AtSearchableMaterialSelect.mountAll($row[0]);
+      }
       if (window.atPricingRecipePreviewSync) {
         window.atPricingRecipePreviewSync();
       }
@@ -617,6 +627,9 @@
       var $proto = $rowsWrap.find('[data-at-ingredient-row]').first();
       if (!$proto.length) return;
       var $row = $proto.clone();
+      if (window.AtSearchableMaterialSelect && $row.length) {
+        window.AtSearchableMaterialSelect.unwrap($row[0]);
+      }
       $row.attr('data-at-ing-scope', '0');
       $row.find('input').val('');
       $row.find('select').prop('selectedIndex', 0);
@@ -625,6 +638,9 @@
       $row.find('[data-at-ing-rate-display]').text('—');
       $row.find('[data-at-ing-cost-preview]').text('—');
       $rowsWrap.append($row);
+      if (window.AtSearchableMaterialSelect) {
+        window.AtSearchableMaterialSelect.mountAll($row[0]);
+      }
       if (window.atPricingRecipePreviewSync) window.atPricingRecipePreviewSync();
       syncSimpleMaterialHidden();
       syncSimpleMaterialRate();
@@ -2659,6 +2675,9 @@
       return;
     }
     main.addEventListener('wheel', function (e) {
+      if (e.target.closest && e.target.closest('.at-ss-menu, .at-ss-list')) {
+        return;
+      }
       if (e.target.closest && e.target.closest('.at-admin-sidebar > nav')) {
         return;
       }
@@ -2701,6 +2720,9 @@
   $(function () {
     initAdminSidebarToggle();
     initAdminMainWheelScroll();
+    if (window.AtSearchableMaterialSelect) {
+      window.AtSearchableMaterialSelect.mountAll(document);
+    }
     $('[data-admin-tab]').on('click', function (e) {
       e.preventDefault();
       var target = $(this).data('admin-tab');
@@ -2710,6 +2732,12 @@
       $(this).addClass('is-active');
       $scope.find('[data-admin-panel]').addClass('hidden');
       $scope.find('[data-admin-panel="' + target + '"]').removeClass('hidden');
+      if (window.AtSearchableMaterialSelect) {
+        var $panel = $scope.find('[data-admin-panel="' + target + '"]');
+        if ($panel.length) {
+          window.AtSearchableMaterialSelect.mountAll($panel[0]);
+        }
+      }
     });
 
     var $productEdit = $('[data-at-product-edit]');

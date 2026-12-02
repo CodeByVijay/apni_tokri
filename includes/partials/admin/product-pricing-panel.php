@@ -176,7 +176,7 @@ $pricingDisplayNum = static function ($v): string {
                 <div class="at-pricing-grid" data-at-simple-fields>
                     <div class="at-pricing-field">
                         <label class="at-label" for="at-pricing-simple-material">Vegetable / ingredient</label>
-                        <select id="at-pricing-simple-material" name="simple_material" class="at-select at-focusable" data-at-simple-material-select>
+                        <select id="at-pricing-simple-material" name="simple_material" class="at-select at-focusable" data-at-simple-material-select data-at-searchable-material aria-label="Vegetable or ingredient">
                             <option value="">Choose…</option>
                             <?php foreach ((array) $pricingMaterials as $sm):
                                 $smid = (int) ($sm['id'] ?? 0);
@@ -187,7 +187,7 @@ $pricingDisplayNum = static function ($v): string {
                                 if ((int) ($sm['is_active'] ?? 0) !== 1) {
                                     $sml .= ' (inactive)';
                                 } ?>
-                                <option value="<?= $smid ?>" data-purchase-rate="<?= Security::escape(number_format((float) $sm['purchase_rate'], 4, '.', '')) ?>" data-purchase-unit="<?= Security::escape((string) $sm['purchase_unit']) ?>"<?= $simpleMaterial === $smid ? ' selected' : '' ?>><?= Security::escape($sml) ?></option>
+                                <option value="<?= $smid ?>" data-label="<?= Security::escape($sml) ?>" data-code="<?= Security::escape((string) ($sm['code'] ?? '')) ?>" data-purchase-rate="<?= Security::escape(number_format((float) $sm['purchase_rate'], 4, '.', '')) ?>" data-purchase-unit="<?= Security::escape((string) $sm['purchase_unit']) ?>"<?= $simpleMaterial === $smid ? ' selected' : '' ?>><?= Security::escape($sml) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -261,7 +261,7 @@ $pricingDisplayNum = static function ($v): string {
                             : '—'; ?>
                         <tr data-at-ingredient-row data-at-ing-scope="<?= (int) $ingVariant ?>">
                             <td data-label="Ingredient" class="at-pricing-col-ingredient">
-                                <select name="ing_material[]" class="at-select at-focusable" aria-label="Ingredient" data-at-ing-material>
+                                <select name="ing_material[]" class="at-select at-focusable" aria-label="Ingredient" data-at-ing-material data-at-searchable-material>
                                     <option value="">Choose material…</option>
                                     <?php foreach ($pricingMaterials as $m):
                                         $mmid = (int) $m['id'];
@@ -270,7 +270,7 @@ $pricingDisplayNum = static function ($v): string {
                                             $mlabel .= ' (inactive)';
                                         }
                                         ?>
-                                        <option value="<?= $mmid ?>" data-purchase-rate="<?= Security::escape(number_format((float) $m['purchase_rate'], 4, '.', '')) ?>" data-purchase-unit="<?= Security::escape((string) $m['purchase_unit']) ?>"<?= $mmid === $ingMid ? ' selected' : '' ?>><?= Security::escape($mlabel) ?></option>
+                                        <option value="<?= $mmid ?>" data-label="<?= Security::escape($mlabel) ?>" data-code="<?= Security::escape((string) ($m['code'] ?? '')) ?>" data-purchase-rate="<?= Security::escape(number_format((float) $m['purchase_rate'], 4, '.', '')) ?>" data-purchase-unit="<?= Security::escape((string) $m['purchase_unit']) ?>"<?= $mmid === $ingMid ? ' selected' : '' ?>><?= Security::escape($mlabel) ?></option>
                                     <?php endforeach; ?>
                                 </select>
                                 <?php if ($ingInactive): ?>

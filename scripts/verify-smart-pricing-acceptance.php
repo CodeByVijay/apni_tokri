@@ -12,6 +12,7 @@ declare(strict_types=1);
  */
 
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
+require_once APNI_TOKRI_ROOT . '/includes/catalogue/helpers.php';
 
 if (PHP_SAPI !== 'cli') {
     exit(2);
@@ -28,7 +29,17 @@ $ok = static function (bool $c, string $l) use (&$fail): void {
 $base = rtrim((string) (getenv('APNI_TOKRI_VERIFY_BASE_URL') ?: 'http://127.0.0.1/veggie_tokri'), '/');
 $email = trim((string) (getenv('APNI_TOKRI_VERIFY_ADMIN_EMAIL') ?: ''));
 $pass = (string) (getenv('APNI_TOKRI_VERIFY_ADMIN_PASS') ?: '');
-$productId = (int) (getenv('APNI_TOKRI_VERIFY_PRODUCT_ID') ?: 7);
+$productId = (int) (getenv('APNI_TOKRI_VERIFY_PRODUCT_ID') ?: 0);
+if ($productId <= 0) {
+    $fixturePath = dirname(__DIR__) . '/docs/pricing-acceptance/local-fixture-ids.json';
+    if (is_readable($fixturePath)) {
+        $fixture = json_decode((string) file_get_contents($fixturePath), true) ?: [];
+        $productId = (int) ($fixture['chopped_tomato']['product_id'] ?? 0);
+    }
+    if ($productId <= 0) {
+        $productId = 7;
+    }
+}
 
 if ($email === '' || $pass === '') {
     echo "Set APNI_TOKRI_VERIFY_ADMIN_EMAIL and APNI_TOKRI_VERIFY_ADMIN_PASS\n";
@@ -72,6 +83,10 @@ $post($base . '/admin/login.php', [$csrfField => $m[1] ?? '', 'email' => $email,
 Install::ensureConnection();
 $pdo = Database::pdo();
 $slug = (string) ($pdo->query('SELECT slug FROM products WHERE id = ' . $productId)->fetchColumn() ?: '');
+// Precondition only — the script never repairs fixture state. An all-inactive product is a real
+// defect/fixture problem and must fail loudly rather than be silently reactivated.
+$variantActiveBefore = $pdo->query('SELECT id, is_active FROM product_variants WHERE product_id = ' . $productId . ' ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
+$ok(in_array(1, array_map('intval', $variantActiveBefore), true), 'precondition: product has at least one active variant (script does not repair fixtures)');
 
 // Margins 25%
 $marginsHtml = $get($base . '/admin/pricing/margins.php');
@@ -81,14 +96,18 @@ $post($base . '/admin/pricing/margins.php', [
     'margin_action' => 'save_regular_markup',
     'regular_price_markup_pct' => '25',
 ]);
+AppSettings::resetCache();
 $ok(PricingMarginAdmin::regularPriceMarkupPct() === 25.0, 'markup setting 25% persisted');
 
 $editUrl = $base . '/admin/products/edit.php?id=' . $productId . '#pricing';
-$post($editUrl, [
-    $csrfField => $mCsrf[1] ?? '',
-    'action' => 'save_pricing_calc',
+$editHtml = $get($editUrl);
+preg_match('/name="' . preg_quote($csrfField, '/') . '"[^>]*value="([^"]+)"/', $editHtml, $mEditBoot);
+$post($base . '/admin/products/edit.php', [
+    $csrfField => $mEditBoot[1] ?? ($mCsrf[1] ?? ''),
+    'action' => 'review_calculate',
     'id' => (string) $productId,
 ]);
+AppSettings::resetCache();
 
 $editHtml = $get($editUrl);
 $ok(!str_contains($editHtml, 'Sale conflict'), 'obsolete sale conflict UI absent on product pricing');
@@ -129,11 +148,14 @@ if (preg_match('/name="ids\[\]" value="(\d+)"/', $editHtml, $sidM)) {
 }
 
 // Markup 20% invalidates until recalc
+$marginsHtml2 = $get($base . '/admin/pricing/margins.php');
+preg_match('/name="' . preg_quote($csrfField, '/') . '"[^>]*value="([^"]+)"/', $marginsHtml2, $mCsrf2);
 $post($base . '/admin/pricing/margins.php', [
-    $csrfField => $editCsrf,
+    $csrfField => $mCsrf2[1] ?? $editCsrf,
     'margin_action' => 'save_regular_markup',
     'regular_price_markup_pct' => '20',
 ]);
+AppSettings::resetCache();
 $editHtml = $get($editUrl);
 $ok(
     str_contains($editHtml, 'Inputs changed — recalculate')
@@ -142,9 +164,9 @@ $ok(
     'markup 20% marks rows stale in UI'
 );
 
-$post($editUrl, [
+$post($base . '/admin/products/edit.php', [
     $csrfField => $editCsrf,
-    'action' => 'save_pricing_calc',
+    'action' => 'review_calculate',
     'id' => (string) $productId,
 ]);
 $editHtml = $get($editUrl);
@@ -175,19 +197,40 @@ if (($sidM2[1] ?? '') !== '') {
     }
 }
 
-// Storefront formatting
+// Storefront formatting (product must be published for storefront PDP)
 if ($slug !== '') {
-    $productHtml = $get($base . '/product.php?slug=' . rawurlencode($slug));
-    $variant = $pdo->query('SELECT * FROM product_variants WHERE product_id = ' . $productId . ' ORDER BY id LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+    $prevStatus = (string) ($pdo->query('SELECT status FROM products WHERE id = ' . $productId)->fetchColumn() ?: '');
+    $restored = false;
+    if ($prevStatus !== 'published') {
+        $pdo->prepare("UPDATE products SET status = 'published' WHERE id = ?")->execute([$productId]);
+        CatalogueGateway::reset();
+        $restored = true;
+    }
+    CatalogueGateway::reset();
+    $productHtml = $get($base . '/product/' . rawurlencode($slug));
+    $variant = $pdo->query(
+        'SELECT * FROM product_variants WHERE product_id = ' . $productId . ' ORDER BY sort_order, id LIMIT 1'
+    )->fetch(PDO::FETCH_ASSOC);
     if ($variant) {
         $prices = catalogue_variant_prices($variant);
         $label = catalogue_format_price((float) $prices['display']);
-        $ok(str_contains($productHtml, Security::escape($label)), 'product page shows formatted display price ' . $label);
+        $ok(
+            preg_match('/id="at-product-price"[^>]*>\s*' . preg_quote(Security::escape($label), '/') . '\s*</', $productHtml) === 1
+                || str_contains($productHtml, '>' . Security::escape($label) . '</span>'),
+            'product page shows formatted display price ' . $label
+        );
         $hasDecimal = str_contains($label, '.');
         $needDecimal = abs((float) $prices['display'] - round((float) $prices['display'])) > 0.001;
         $ok(!$needDecimal || $hasDecimal, 'non-whole display price shows paise on product page');
     }
+    if ($restored) {
+        $pdo->prepare('UPDATE products SET status = ? WHERE id = ?')->execute([$prevStatus !== '' ? $prevStatus : 'draft', $productId]);
+        CatalogueGateway::reset();
+    }
 }
+
+$variantActiveAfter = $pdo->query('SELECT id, is_active FROM product_variants WHERE product_id = ' . $productId . ' ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
+$ok($variantActiveAfter == $variantActiveBefore, 'variant availability (is_active) unchanged by calculate / accept / publish flow');
 
 $evidenceDir = dirname(__DIR__) . '/docs/pricing-acceptance/smart-pricing-integration';
 if (!is_dir($evidenceDir)) {
