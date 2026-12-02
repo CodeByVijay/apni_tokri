@@ -5893,7 +5893,6 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
 }
 .at-admin-content {
   padding: 1rem;
-  max-width: 90rem;
   width: 100%;
   box-sizing: border-box;
 }
@@ -6748,6 +6747,7 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
   background: #fff;
   border: 1px solid #e3e8e2;
   border-radius: var(--at-radius);
+  position: relative;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   max-width: 100%;
@@ -13442,7 +13442,6 @@ body.at-dl-scroll-lock .at-consent { visibility: hidden; }
   flex-shrink: 0;
   box-sizing: border-box;
   width: 100%;
-  max-width: 90rem;
   margin: 0;
   padding: 0.75rem 1rem 0;
   padding-left: max(1rem, env(safe-area-inset-left, 0px));
