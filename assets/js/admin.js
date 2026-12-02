@@ -736,7 +736,9 @@
     }
 
     function syncSimpleMaterialRate() {
-      var $out = $panel.find('[data-at-simple-material-rate]');
+      var $wrap = $panel.find('[data-at-simple-material-rate]');
+      var $out = $wrap.find('[data-at-simple-material-rate-text]');
+      var $edit = $wrap.find('[data-at-edit-material-rate]');
       if (!$out.length) return;
       var mid = $panel.find('[data-at-simple-material-select]').val() || '';
       var $opt = $panel.find('[data-at-ing-material] option[value="' + mid + '"]').first();
@@ -745,17 +747,20 @@
       }
       if (!mid || !$opt.length) {
         $out.text('Choose the ingredient in Attributes or the recipe table first.');
+        if ($edit.length) $edit.prop('hidden', true);
         return;
       }
       var rate = $opt.attr('data-purchase-rate');
       var unit = $opt.attr('data-purchase-unit') || '';
-      var label = $opt.text().split('—')[0].trim();
+      var label = ($opt.attr('data-label') || $opt.text()).split('\u2014')[0].trim();
       if (rate) {
-        $out.html('Material: <strong>' + label + '</strong> — \u20B9' + parseFloat(rate).toFixed(2) + '/' + unit);
+        $out.html('Today\u2019s rate: <strong>\u20B9' + parseFloat(rate).toFixed(2) + '/' + unit + '</strong>');
       } else {
         $out.html('Material: <strong>' + label + '</strong>');
       }
+      if ($edit.length) $edit.prop('hidden', false);
     }
+    window.atPricingSimpleMaterialRateSync = syncSimpleMaterialRate;
 
     var $chipWrap = $managed.find('[data-at-ingredients-chips]');
     var dragMid = null;
@@ -978,6 +983,7 @@
         var $row = $(this);
         var $opt = $row.find('[data-at-ing-material] option:selected');
         $row.find('[data-at-ing-rate-display]').text(rowRateLabel($opt));
+        $row.find('[data-at-edit-material-rate][data-at-edit-material-rate-source="row"]').prop('hidden', !$opt.val());
         var cost = rowCostPreview($row);
         if (cost === null) {
           $row.find('[data-at-ing-cost-preview]').text('\u2014');
@@ -1090,6 +1096,164 @@
     });
     syncSimpleUi();
     syncRecipePreview();
+  }
+
+  function initAdminMaterialRateModal() {
+    var $modal = $('#at-material-rate-modal');
+    var $panel = $('[data-at-product-pricing-panel]');
+    if (!$modal.length || !$panel.length) return;
+
+    var state = { materialId: 0, expectedRate: 0, unit: '', name: '' };
+    var ajaxUrl = $panel.attr('data-at-ajax-material-rate') || '';
+
+    function csrfToken() {
+      return $('meta[name="csrf-token"]').attr('content') || '';
+    }
+
+    function materialMeta(mid) {
+      mid = String(mid || '');
+      if (!mid) return null;
+      var $opt = $panel.find('[data-at-ing-material] option[value="' + mid + '"]').first();
+      if (!$opt.length) {
+        $opt = $panel.find('[data-at-simple-material-select] option[value="' + mid + '"]').first();
+      }
+      if (!$opt.length) return null;
+      var rate = parseFloat($opt.attr('data-purchase-rate') || '');
+      var unit = $opt.attr('data-purchase-unit') || '';
+      var name = ($opt.attr('data-label') || $opt.text() || '').trim();
+      name = name.split('\u2014')[0].trim();
+      if (!name) name = 'Material #' + mid;
+      if (isNaN(rate)) rate = 0;
+      return { id: mid, name: name, rate: rate, unit: unit };
+    }
+
+    function formatRateDisplay(rate, unit) {
+      if (isNaN(rate) || rate < 0) return '\u2014';
+      return '\u20B9' + rate.toFixed(2) + '/' + (unit || '');
+    }
+
+    function applyMaterialRateToDom(mid, rate, unit, rateRaw) {
+      mid = String(mid);
+      var raw = rateRaw || (Math.round(rate * 10000) / 10000).toFixed(4);
+      $('#at-product-edit-form, [data-at-product-pricing-panel]').find('option[value="' + mid + '"]').each(function () {
+        $(this).attr('data-purchase-rate', raw);
+        if (unit) $(this).attr('data-purchase-unit', unit);
+      });
+      $panel.find('[data-at-pricing-rate-current][data-material-id="' + mid + '"]').text(formatRateDisplay(rate, unit));
+      $panel.find('input[form="at-rate-form-' + mid + '"]').val(rate.toFixed(2));
+      if (window.atPricingRecipePreviewSync) window.atPricingRecipePreviewSync();
+      if (window.atPricingSimpleUiSync) window.atPricingSimpleUiSync();
+      if (window.atPricingSimpleMaterialRateSync) window.atPricingSimpleMaterialRateSync();
+    }
+
+    function showToast(msg) {
+      var $t = $panel.find('[data-at-pricing-rate-toast]');
+      if (!$t.length) return;
+      $t.text(msg).prop('hidden', false);
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(function () {
+        $t.prop('hidden', true);
+      }, 9000);
+    }
+
+    function openModal(meta) {
+      state.materialId = parseInt(meta.id, 10) || 0;
+      state.expectedRate = meta.rate;
+      state.unit = meta.unit;
+      state.name = meta.name;
+      $modal.find('[data-at-material-rate-name]').text(meta.name);
+      $modal.find('[data-at-material-rate-current]').text(formatRateDisplay(meta.rate, meta.unit));
+      var $new = $modal.find('[data-at-material-rate-new]');
+      $new.val(meta.rate > 0 ? meta.rate.toFixed(2) : '');
+      $modal.find('[data-at-material-rate-error]').prop('hidden', true).text('');
+      $modal.addClass('is-open').attr('aria-hidden', 'false');
+      $('body').addClass('at-modal-open');
+      setTimeout(function () {
+        $new.trigger('focus').select();
+      }, 40);
+    }
+
+    function closeModal() {
+      $modal.removeClass('is-open').attr('aria-hidden', 'true');
+      $('body').removeClass('at-modal-open');
+      state.materialId = 0;
+    }
+
+    $panel.on('click', '[data-at-edit-material-rate]', function (e) {
+      e.preventDefault();
+      var mid = '';
+      var source = $(this).attr('data-at-edit-material-rate-source');
+      if (source === 'simple') {
+        mid = $panel.find('[data-at-simple-material-select]').val() || '';
+      } else {
+        mid = $(this).closest('[data-at-ingredient-row]').find('[data-at-ing-material]').val() || '';
+      }
+      var meta = materialMeta(mid);
+      if (!meta) {
+        window.alert('Choose an ingredient first.');
+        return;
+      }
+      openModal(meta);
+    });
+
+    $modal.find('[data-at-material-rate-close]').on('click', closeModal);
+    $modal.on('click', function (e) {
+      if (e.target === $modal[0]) closeModal();
+    });
+    $(document).on('keydown.atMaterialRateModal', function (e) {
+      if (e.key === 'Escape' && $modal.hasClass('is-open')) {
+        e.preventDefault();
+        closeModal();
+      }
+    });
+
+    $modal.find('[data-at-material-rate-submit]').on('click', function () {
+      if (!state.materialId || !ajaxUrl) return;
+      var $err = $modal.find('[data-at-material-rate-error]');
+      var $btn = $(this);
+      var newRaw = $.trim($modal.find('[data-at-material-rate-new]').val() || '');
+      $err.prop('hidden', true).text('');
+      $btn.prop('disabled', true);
+      $.ajax({
+        url: ajaxUrl,
+        method: 'POST',
+        dataType: 'json',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        data: {
+          material_id: state.materialId,
+          purchase_rate: newRaw,
+          expected_rate: state.expectedRate.toFixed(2),
+          product_id: $('#at-product-edit-form input[name="id"]').val() || '',
+          _csrf_token: csrfToken()
+        }
+      }).done(function (resp) {
+        if (!resp || !resp.success) {
+          $err.text((resp && resp.error && resp.error.message) || 'Update failed.').prop('hidden', false);
+          return;
+        }
+        var d = resp.data || {};
+        var rate = parseFloat(d.purchase_rate);
+        applyMaterialRateToDom(String(d.material_id), rate, d.purchase_unit || state.unit, d.purchase_rate_raw);
+        closeModal();
+        if ((d.updated || 0) > 0) {
+          if (typeof window.atPricingReviewMarkStaleAfterRateUpdate === 'function') {
+            window.atPricingReviewMarkStaleAfterRateUpdate();
+          }
+          showToast('Purchase rate updated. Please calculate prices again.');
+        } else {
+          showToast(resp.message || 'Purchase rate updated.');
+        }
+      }).fail(function (xhr) {
+        var msg = 'Update failed.';
+        try {
+          var j = xhr.responseJSON;
+          if (j && j.error && j.error.message) msg = j.error.message;
+        } catch (ignore) {}
+        $err.text(msg).prop('hidden', false);
+      }).always(function () {
+        $btn.prop('disabled', false);
+      });
+    });
   }
 
   function initAdminPricingDynamicRows() {
@@ -1223,16 +1387,17 @@
 
     /* Bulk selection state. */
     var $checks = $('[data-at-review-check]');
-    if (!$checks.length) return;
 
     function publishableChecks() {
-      return $checks.filter(function () {
+      return $('[data-at-review-check]').filter(function () {
         return $(this).is(':checked') && $(this).data('publishable') == 1;
       });
     }
 
     function syncBulk() {
-      var checked = $checks.filter(':checked').length;
+      var $all = $('[data-at-review-check]');
+      if (!$all.length) return;
+      var checked = $all.filter(':checked').length;
       var pubCount = publishableChecks().length;
       $('[data-at-review-count]').text(checked + ' selected');
       $('[data-at-bulk-submit]').prop('disabled', checked === 0);
@@ -1251,6 +1416,39 @@
         }
       }
     }
+    window.atPricingReviewSyncBulk = syncBulk;
+
+    window.atPricingReviewMarkStaleAfterRateUpdate = function () {
+      var touched = 0;
+      var staleLabel = 'Needs Recalculation';
+      var staleNote = 'Inputs changed — recalculate, then review again.';
+      $('[data-at-review-check]').each(function () {
+        var $c = $(this);
+        var st = String($c.attr('data-status') || $c.data('status') || '');
+        if (st !== 'pending' && st !== 'accepted' && st !== 'custom') return;
+        touched += 1;
+        $c.data('status', 'needs_recalculation');
+        $c.attr('data-status', 'needs_recalculation');
+        $c.data('publishable', 0);
+        $c.attr('data-publishable', '0');
+        $c.prop('checked', false);
+        var $tr = $c.closest('tr');
+        $tr.find('.at-pricing-ident__meta .at-status').first()
+          .removeClass('at-status--ok at-status--bad at-status--info at-status--neutral')
+          .addClass('at-status--warn')
+          .text(staleLabel);
+        var $actions = $tr.find('.at-pricing-cell--actions');
+        $actions.empty().append($('<span>', { class: 'at-pricing-ident__note', text: staleNote }));
+      });
+      $('[data-at-review-check-all]').prop('checked', false);
+      if (typeof window.atPricingReviewSyncBulk === 'function') {
+        window.atPricingReviewSyncBulk();
+      }
+      return touched;
+    };
+
+    if (!$checks.length) return;
+
     $(document).on('change', '[data-at-review-check]', syncBulk);
     $('[data-at-review-check-all]').on('change', function () {
       $checks.prop('checked', $(this).is(':checked'));
@@ -2760,6 +2958,7 @@
     initAdminProductDynamicRows();
     initUnifiedProductIngredients();
     initAdminProductPricingPanel();
+    initAdminMaterialRateModal();
     initAdminPricingDynamicRows();
     initAdminPricingReview();
     initAdminVariantSellingDirty();

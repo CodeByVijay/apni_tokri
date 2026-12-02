@@ -10576,6 +10576,44 @@ body.at-admin-sidebar-drawer-open {
   text-align: right;
 }
 
+.at-pricing-rate-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+.at-pricing-rate-cell .at-pricing-rate-inline {
+  justify-content: flex-end;
+}
+.at-pricing-rate-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.75rem;
+  padding: 0.15rem 0.45rem;
+  flex-shrink: 0;
+}
+.at-pricing-rate-edit__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+@media (max-width: 639px) {
+  .at-pricing-rate-edit__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+.at-pricing-rate-toast {
+  margin: 0 0 0.75rem;
+}
+
 .at-pricing-fold > summary {
   list-style: none;
   cursor: pointer;

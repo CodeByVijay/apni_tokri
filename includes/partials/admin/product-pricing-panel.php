@@ -148,7 +148,8 @@ $pricingDisplayNum = static function ($v): string {
 ?>
 <input type="hidden" name="pricing_present" value="1">
 <input type="hidden" name="pricing_save_mode" value="" data-at-pricing-save-mode form="at-product-edit-form">
-<div class="at-pricing-panel" data-at-product-pricing-panel data-at-unified-ingredients="1">
+<div class="at-pricing-panel" data-at-product-pricing-panel data-at-unified-ingredients="1" data-at-ajax-material-rate="<?= Security::escape(url_base()) ?>/admin/ajax/material-purchase-rate.php">
+<p class="at-pricing-notice at-pricing-rate-toast" data-at-pricing-rate-toast hidden role="status" aria-live="polite"></p>
 <?php $pricingErrLine = static function (?string $msg): void { if ($msg !== null && $msg !== '') { echo '<p class="at-pricing-error">' . Security::escape($msg) . '</p>'; } }; ?>
 
 <section class="at-admin-card at-pricing-section" aria-labelledby="at-pricing-h-config">
@@ -200,12 +201,13 @@ $pricingDisplayNum = static function ($v): string {
                         </div>
                         <p class="at-pricing-hint">Share of the purchased weight lost while cleaning and cutting.</p>
                     </div>
-                    <p class="at-pricing-hint at-pricing-field" data-at-simple-material-rate aria-live="polite">
-                        <?php if ($selectedMaterialRow !== null): ?>
+                    <p class="at-pricing-hint at-pricing-field at-pricing-rate-inline" data-at-simple-material-rate aria-live="polite">
+                        <span data-at-simple-material-rate-text><?php if ($selectedMaterialRow !== null): ?>
                             Today&rsquo;s rate: <strong>₹<?= Security::escape(number_format((float) $selectedMaterialRow['purchase_rate'], 2)) ?>/<?= Security::escape((string) $selectedMaterialRow['purchase_unit']) ?></strong>
                         <?php else: ?>
                             Choose a vegetable or ingredient to see today&rsquo;s purchase rate.
-                        <?php endif; ?>
+                        <?php endif; ?></span>
+                        <button type="button" class="at-btn at-btn--xs at-btn--ghost at-pricing-rate-edit at-focusable" data-at-edit-material-rate data-at-edit-material-rate-source="simple" aria-label="Edit purchase rate" title="Edit purchase rate"<?= $selectedMaterialRow === null ? ' hidden' : '' ?>><?= at_icon('pencil', 'w-3.5 h-3.5') ?><span class="at-pricing-rate-edit__label">Edit rate</span></button>
                     </p>
                 </div>
                 <?php if ($simpleRealRows !== [] && $simpleActive): ?>
@@ -277,7 +279,12 @@ $pricingDisplayNum = static function ($v): string {
                                     <p class="at-pricing-error" data-at-ingredient-flag>This material is inactive — it stays linked, but cannot be added to other products.</p>
                                 <?php endif; ?>
                             </td>
-                            <td data-label="Purchase rate" class="at-pricing-cell--num" data-at-ing-rate-display><?= Security::escape($ingRate) ?></td>
+                            <td data-label="Purchase rate" class="at-pricing-cell--num at-pricing-rate-cell">
+                                <div class="at-pricing-rate-inline">
+                                    <span data-at-ing-rate-display><?= Security::escape($ingRate) ?></span>
+                                    <button type="button" class="at-btn at-btn--xs at-btn--ghost at-pricing-rate-edit at-focusable" data-at-edit-material-rate data-at-edit-material-rate-source="row" aria-label="Edit purchase rate" title="Edit purchase rate"<?= $ingMid <= 0 ? ' hidden' : '' ?>><?= at_icon('pencil', 'w-3.5 h-3.5') ?><span class="at-pricing-rate-edit__label">Edit</span></button>
+                                </div>
+                            </td>
                             <td data-label="Usable qty">
                                 <div class="at-pricing-qty">
                                     <input name="ing_qty[]" type="number" step="0.001" min="0" inputmode="decimal" class="at-input at-focusable" aria-label="Quantity" data-at-ing-qty
@@ -514,7 +521,7 @@ if ($pricingLinkedMaterials !== [] && !$packShortcutOn): ?>
                     $rateMid = (int) $rateMat['id']; ?>
                     <tr>
                         <td data-label="Raw material" class="at-pricing-pack__variant"><?= Security::escape((string) $rateMat['name']) ?></td>
-                        <td data-label="Current rate" class="at-pricing-cell--num">₹<?= Security::escape(number_format((float) $rateMat['purchase_rate'], 2)) ?>/<?= Security::escape((string) $rateMat['purchase_unit']) ?></td>
+                        <td data-label="Current rate" class="at-pricing-cell--num" data-at-pricing-rate-current data-material-id="<?= $rateMid ?>">₹<?= Security::escape(number_format((float) $rateMat['purchase_rate'], 2)) ?>/<?= Security::escape((string) $rateMat['purchase_unit']) ?></td>
                         <td data-label="New rate (₹)">
                             <input name="purchase_rate" type="number" step="0.01" min="0" inputmode="decimal" class="at-input at-focusable" aria-label="New purchase rate for <?= Security::escape((string) $rateMat['name']) ?>"
                                    form="at-rate-form-<?= $rateMid ?>" value="<?= Security::escape(number_format((float) $rateMat['purchase_rate'], 2, '.', '')) ?>">
@@ -608,4 +615,27 @@ if ($pricingLinkedMaterials !== [] && !$packShortcutOn): ?>
         <?php endif; ?>
     </div>
 </section>
+
+<div id="at-material-rate-modal" class="at-modal-backdrop" aria-hidden="true" role="presentation">
+    <div class="at-modal at-modal--compact" role="dialog" aria-modal="true" aria-labelledby="at-material-rate-title">
+        <div class="at-modal__header">
+            <h2 id="at-material-rate-title" class="at-modal__title">Update purchase rate</h2>
+            <button type="button" class="at-close at-focusable" data-at-material-rate-close aria-label="Close"><span aria-hidden="true">×</span></button>
+        </div>
+        <div class="at-modal__body space-y-3">
+            <p class="text-sm m-0"><span class="at-muted">Ingredient:</span> <strong data-at-material-rate-name></strong></p>
+            <p class="text-sm m-0 at-muted">Current purchase rate: <span data-at-material-rate-current></span></p>
+            <div>
+                <label class="at-label" for="at-material-rate-new">New purchase rate (₹)</label>
+                <input id="at-material-rate-new" type="number" step="0.01" min="0" inputmode="decimal" class="at-input at-focusable w-full" data-at-material-rate-new autocomplete="off">
+            </div>
+            <p class="text-sm at-muted m-0">This purchase rate applies to all products using this ingredient. Existing selling prices will not change automatically.</p>
+            <p class="text-sm at-pricing-error m-0" data-at-material-rate-error hidden role="alert"></p>
+        </div>
+        <div class="at-modal__footer flex gap-2 flex-wrap">
+            <button type="button" class="at-btn at-btn--ghost at-focusable" data-at-material-rate-close>Cancel</button>
+            <button type="button" class="at-btn at-btn--primary at-focusable" data-at-material-rate-submit>Update rate</button>
+        </div>
+    </div>
+</div>
 </div>
