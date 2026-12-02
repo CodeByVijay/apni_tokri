@@ -34,6 +34,8 @@ function at_icon(string $name, string $class = ''): string
             'minus' => '<path d="M5 12h14"/>',
             'menu' => '<path d="M4 7h16M4 12h16M4 17h16"/>',
             'close' => '<path d="M6 6l12 12M18 6 6 18"/>',
+            'panel-left-open' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m13.5 9 3 3-3 3"/>',
+            'panel-left-close' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m16.5 9-3 3 3 3"/>',
             'box' => '<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5v-9z"/><path d="m3.5 7.5 8.5 4.5 8.5-4.5M12 12v9"/>',
             'tag' => '<path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1.2"/>',
             'star' => '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8L3.5 9.7l5.9-.9L12 3.5z"/>',

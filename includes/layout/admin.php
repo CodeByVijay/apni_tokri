@@ -115,7 +115,7 @@ function layout_admin_start(array $vars): void
 
     require APNI_TOKRI_ROOT . '/includes/layout/head-admin.php';
     echo '<div class="at-admin-layout">';
-    echo '<aside class="at-admin-sidebar" aria-label="Admin navigation">';
+    echo '<aside class="at-admin-sidebar" id="at-admin-sidebar" aria-label="Admin navigation">';
     echo '<a href="' . Security::escape($base) . '/admin/dashboard.php" class="at-admin-sidebar__brand">';
     echo '<img src="' . Security::escape(asset_url('assets/images/logo.svg')) . '" alt="" width="38" height="38" class="rounded-lg">';
     echo '<span><strong>Veggie Tokri</strong><small>Admin</small></span></a>';
@@ -134,12 +134,16 @@ function layout_admin_start(array $vars): void
     echo '<div class="px-5 py-4 border-t border-white/10 text-xs text-white/60">';
     echo $adminUser ? Security::escape($adminUser['name']) : 'Admin';
     echo '</div></aside>';
+    echo '<div class="at-admin-sidebar-backdrop" id="at-admin-sidebar-backdrop" aria-hidden="true"></div>';
 
     echo '<div class="at-admin-main">';
     echo '<header class="at-admin-topbar">';
     echo '<div class="at-admin-topbar__row">';
     echo '<div class="flex items-center gap-3 min-w-0 flex-1">';
-    echo '<button type="button" id="at-admin-menu-toggle" class="at-iconbtn at-focusable lg:hidden" aria-expanded="false" aria-controls="at-admin-mobile-nav" aria-label="Toggle admin menu">' . at_icon('menu') . '</button>';
+    echo '<button type="button" id="at-admin-sidebar-toggle" class="at-iconbtn at-focusable at-admin-sidebar-toggle" aria-expanded="true" aria-controls="at-admin-sidebar" aria-label="Hide sidebar" title="Hide sidebar">';
+    echo '<span class="at-admin-sidebar-toggle__icon at-admin-sidebar-toggle__icon--hide">' . at_icon('panel-left-close') . '</span>';
+    echo '<span class="at-admin-sidebar-toggle__icon at-admin-sidebar-toggle__icon--show">' . at_icon('panel-left-open') . '</span>';
+    echo '</button>';
     echo '<h1 class="text-lg font-bold truncate">' . Security::escape($pageTitle) . '</h1>';
     echo '</div>';
     if ($adminUser) {
@@ -187,13 +191,6 @@ function layout_admin_start(array $vars): void
     echo '</div></div>';
     echo '</header>';
     admin_label_print_render_bar();
-
-    echo '<nav id="at-admin-mobile-nav" class="at-admin-mobile-nav hidden" aria-label="Admin sections">';
-    foreach ($items as $item) {
-        $active = $item['slug'] === $activeAdminNav ? ' is-active' : '';
-        echo '<a class="at-chip at-focusable whitespace-nowrap' . $active . '" href="' . Security::escape($item['href']) . '">' . Security::escape($item['label']) . '</a>';
-    }
-    echo '</nav>';
 
     echo '<div class="at-admin-content">';
     admin_flash_render();

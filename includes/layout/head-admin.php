@@ -30,6 +30,23 @@ declare(strict_types=1);
             }
         };
     </script>
+    <script <?= Security::cspNonceAttr() ?>>
+        (function () {
+            var storageKey = 'vt_admin_sidebar_state_v1';
+            var saved = null;
+            try {
+                saved = window.localStorage.getItem(storageKey);
+            } catch (e) {}
+            var mobileDefault = window.matchMedia
+                ? window.matchMedia('(max-width: 1023.98px)').matches
+                : window.innerWidth < 1024;
+            var hidden = saved === 'hidden' || (saved !== 'visible' && mobileDefault);
+            var root = document.documentElement;
+            root.classList.toggle('at-admin-sidebar-hidden', hidden);
+            root.classList.add('at-admin-sidebar-no-transition');
+            root.setAttribute('data-at-admin-sidebar-state', hidden ? 'hidden' : 'visible');
+        })();
+    </script>
     <link rel="stylesheet" href="<?= Security::escape(asset_url('assets/css/apni-tokri.css')) ?>">
     <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
 </head>

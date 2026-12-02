@@ -29,7 +29,7 @@ $html = (string) ob_get_clean();
 ob_start();
 require APNI_TOKRI_ROOT . '/includes/partials/admin/label-printer-bar.php';
 $bar = (string) ob_get_clean();
-echo str_replace('<nav id="at-admin-mobile-nav"', $bar . '<nav id="at-admin-mobile-nav"', $html);
+echo str_replace('</header>', '</header>' . $bar, $html);
 ?>
 <nav class="text-sm at-muted mb-2" aria-label="Breadcrumb">Orders / VT-20481</nav>
 <div class="at-card p-4"><strong>Order details</strong><p class="text-sm at-muted">Fixture content below the printer bar.</p></div>

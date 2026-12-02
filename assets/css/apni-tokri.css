@@ -5502,6 +5502,7 @@ body.at-gallery-lightbox-open {
   }
 }
 .at-admin-layout {
+  --at-admin-topbar-h: 3.95rem;
   display: flex;
   min-height: 100vh;
   min-height: 100dvh;
@@ -5517,43 +5518,102 @@ body.at-gallery-lightbox-open {
 }
 .at-admin-sidebar {
   width: 16.5rem;
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  min-width: 0;
   background: var(--at-green-deep);
   color: #fff;
-  display: none;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
+}
+.at-admin-sidebar > nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+}
+.at-admin-sidebar > nav::-webkit-scrollbar {
+  width: 6px;
+}
+.at-admin-sidebar > nav::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.32);
+  border-radius: 999px;
+}
+.at-admin-sidebar > nav::-webkit-scrollbar-track {
+  background: transparent;
+}
+.at-admin-sidebar__brand,
+.at-admin-sidebar > .border-t {
+  flex-shrink: 0;
+}
+html.at-admin-sidebar-no-transition .at-admin-sidebar,
+html.at-admin-sidebar-no-transition .at-admin-sidebar-backdrop {
+  transition: none !important;
+}
+@media (max-width: 1023.98px) {
+  .at-admin-sidebar {
+    position: fixed;
+    top: var(--at-admin-topbar-h);
+    left: 0;
+    z-index: 60;
+    width: min(16.5rem, calc(100vw - 3rem));
+    height: calc(100vh - var(--at-admin-topbar-h));
+    height: calc(100dvh - var(--at-admin-topbar-h));
+    max-height: calc(100vh - var(--at-admin-topbar-h));
+    max-height: calc(100dvh - var(--at-admin-topbar-h));
+    box-shadow: 1rem 0 2.5rem rgba(19, 52, 33, 0.24);
+    transform: translateX(0);
+    visibility: visible;
+    transition: transform 0.2s ease, visibility 0s;
+  }
+  html.at-admin-sidebar-hidden .at-admin-sidebar {
+    transform: translateX(-105%);
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 0.2s ease, visibility 0s linear 0.2s;
+  }
+  .at-admin-sidebar-backdrop {
+    position: fixed;
+    top: var(--at-admin-topbar-h);
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 55;
+    background: rgba(18, 28, 21, 0.48);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.18s ease, visibility 0s linear 0.18s;
+  }
+  html:not(.at-admin-sidebar-hidden) .at-admin-sidebar-backdrop {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity 0.18s ease, visibility 0s;
+  }
+  body.at-admin-sidebar-drawer-open {
+    overflow: hidden;
+  }
 }
 @media (min-width: 1024px) {
   .at-admin-sidebar {
-    display: flex;
-    flex-direction: column;
     align-self: stretch;
     min-height: 0;
     max-height: 100dvh;
+    opacity: 1;
+    visibility: visible;
+    transition: width 0.2s ease, opacity 0.16s ease, visibility 0s;
   }
-  .at-admin-sidebar > nav {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
-  }
-  .at-admin-sidebar > nav::-webkit-scrollbar {
-    width: 6px;
-  }
-  .at-admin-sidebar > nav::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.32);
-    border-radius: 999px;
-  }
-  .at-admin-sidebar > nav::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  .at-admin-sidebar__brand,
-  .at-admin-sidebar > .border-t {
-    flex-shrink: 0;
+  html.at-admin-sidebar-hidden .at-admin-sidebar {
+    width: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: width 0.2s ease, opacity 0.16s ease, visibility 0s linear 0.2s;
   }
 }
 .at-admin-sidebar__brand {
@@ -5618,6 +5678,22 @@ body.at-gallery-lightbox-open {
   color: var(--at-yellow);
   opacity: 1;
 }
+.at-admin-sidebar-toggle {
+  flex: 0 0 auto;
+}
+.at-admin-sidebar-toggle__icon {
+  display: inline-flex;
+  line-height: 0;
+}
+.at-admin-sidebar-toggle__icon--show {
+  display: none;
+}
+html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--hide {
+  display: none;
+}
+html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
+  display: inline-flex;
+}
 .at-admin-main {
   flex: 1;
   min-width: 0;
@@ -5651,7 +5727,7 @@ body.at-gallery-lightbox-open {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  min-height: 3.75rem;
+  min-height: var(--at-admin-topbar-h);
   padding: 0.6rem 1rem;
   width: 100%;
   box-sizing: border-box;
@@ -5836,24 +5912,6 @@ body.at-gallery-lightbox-open {
     -webkit-overflow-scrolling: touch;
   }
 }
-.at-admin-mobile-nav.hidden {
-  display: none;
-}
-@media (min-width: 1024px) {
-  .at-admin-mobile-nav {
-    display: none !important;
-  }
-}
-.at-admin-mobile-nav {
-  display: flex;
-  gap: 0.5rem;
-  overflow-x: auto;
-  padding: 0.5rem 1rem;
-  background: #fff;
-  border-bottom: 1px solid #e3e8e2;
-  flex-shrink: 0;
-}
-
 /* ------------------------------------------------ 16 ADMIN COMPONENTS */
 .at-admin-card {
   background: #fff;

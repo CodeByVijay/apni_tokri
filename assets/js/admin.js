@@ -1997,6 +1997,111 @@
     });
   }
 
+  function initAdminSidebarToggle() {
+    var storageKey = 'vt_admin_sidebar_state_v1';
+    var root = document.documentElement;
+    var $toggle = $('#at-admin-sidebar-toggle');
+    var $sidebar = $('#at-admin-sidebar');
+    var $backdrop = $('#at-admin-sidebar-backdrop');
+    if (!$toggle.length || !$sidebar.length) {
+      root.classList.remove('at-admin-sidebar-no-transition');
+      return;
+    }
+
+    var media = window.matchMedia ? window.matchMedia('(max-width: 1023.98px)') : null;
+    var resizeTimer = null;
+
+    function storedState() {
+      try {
+        var value = window.localStorage.getItem(storageKey);
+        return value === 'hidden' || value === 'visible' ? value : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function isMobile() {
+      return media ? media.matches : window.innerWidth < 1024;
+    }
+
+    function isHidden() {
+      return root.classList.contains('at-admin-sidebar-hidden');
+    }
+
+    function syncUi() {
+      var hidden = isHidden();
+      var label = hidden ? 'Show sidebar' : 'Hide sidebar';
+      root.setAttribute('data-at-admin-sidebar-state', hidden ? 'hidden' : 'visible');
+      $toggle
+        .attr('aria-expanded', hidden ? 'false' : 'true')
+        .attr('aria-label', label)
+        .attr('title', label);
+      $sidebar
+        .attr('aria-hidden', hidden ? 'true' : 'false')
+        .prop('inert', hidden);
+      document.body.classList.toggle('at-admin-sidebar-drawer-open', isMobile() && !hidden);
+    }
+
+    function queueResizeNotification() {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(function () {
+        window.dispatchEvent(new Event('resize'));
+      }, 230);
+    }
+
+    function setHidden(hidden, persist) {
+      root.classList.toggle('at-admin-sidebar-hidden', hidden);
+      if (persist) {
+        try {
+          window.localStorage.setItem(storageKey, hidden ? 'hidden' : 'visible');
+        } catch (e) {}
+      }
+      syncUi();
+      queueResizeNotification();
+    }
+
+    $toggle.on('click', function () {
+      setHidden(!isHidden(), true);
+    });
+
+    $backdrop.on('click', function () {
+      setHidden(true, true);
+    });
+
+    $(document).on('keydown.at-admin-sidebar', function (e) {
+      if (e.key === 'Escape' && isMobile() && !isHidden()) {
+        setHidden(true, true);
+      }
+    });
+
+    function syncBreakpointDefault() {
+      if (storedState() === null) {
+        root.classList.toggle('at-admin-sidebar-hidden', isMobile());
+      }
+      syncUi();
+    }
+
+    if (media) {
+      if (typeof media.addEventListener === 'function') {
+        media.addEventListener('change', syncBreakpointDefault);
+      } else if (typeof media.addListener === 'function') {
+        media.addListener(syncBreakpointDefault);
+      }
+    }
+
+    syncUi();
+    var clearPreload = function () {
+      root.classList.remove('at-admin-sidebar-no-transition');
+    };
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(function () {
+        window.requestAnimationFrame(clearPreload);
+      });
+    } else {
+      window.setTimeout(clearPreload, 50);
+    }
+  }
+
   function initAdminRefresh() {
     var $btn = $('#at-admin-refresh');
     if (!$btn.length) {
@@ -2040,10 +2145,7 @@
   }
 
   $(function () {
-    $('#at-admin-menu-toggle').on('click', function () {
-      var $n = $('#at-admin-mobile-nav').toggleClass('hidden');
-      $(this).attr('aria-expanded', $n.hasClass('hidden') ? 'false' : 'true');
-    });
+    initAdminSidebarToggle();
     $('[data-admin-tab]').on('click', function (e) {
       e.preventDefault();
       var target = $(this).data('admin-tab');
