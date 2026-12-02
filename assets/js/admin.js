@@ -527,7 +527,12 @@
       $row.find('input').val('');
       $row.find('select').prop('selectedIndex', 0);
       $row.find('[data-at-ingredient-flag]').remove();
+      $row.find('[data-at-ing-rate-display]').text('—');
+      $row.find('[data-at-ing-cost-preview]').text('—');
       $wrap.append($row);
+      if (window.atPricingRecipePreviewSync) {
+        window.atPricingRecipePreviewSync();
+      }
     });
 
     $form.on('click', '[data-at-remove-ingredient]', function () {
@@ -540,47 +545,231 @@
         return;
       }
       $(this).closest('[data-at-ingredient-row]').remove();
+      if (window.atPricingRecipePreviewSync) {
+        window.atPricingRecipePreviewSync();
+      }
     });
+  }
+
+  function initUnifiedProductIngredients() {
+    var $managed = $('[data-at-ingredients-managed]');
+    var $panel = $('[data-at-product-pricing-panel]');
+    if (!$managed.length && !$panel.length) return;
+
+    var $rowsWrap = $('#at-ingredient-rows');
+
+    function materialOptionLabel(mid) {
+      var $opt = $managed.find('[data-at-ingredients-add-select] option[value="' + mid + '"]');
+      if ($opt.length) return $opt.text();
+      $opt = $panel.find('[data-at-ing-material] option[value="' + mid + '"]').first();
+      return $opt.length ? $opt.text() : '#' + mid;
+    }
+
+    function appendChip(mid) {
+      mid = String(mid || '');
+      if (!mid || mid === '0') return;
+      if ($managed.find('[data-at-ingredient-chip][data-material-id="' + mid + '"]').length) return;
+      var $chip = $(
+        '<span class="at-ingredient-chip" data-at-ingredient-chip data-material-id="' + mid + '">' +
+          '<input type="hidden" name="ing_lineup[]" value="' + mid + '">' +
+          '<span class="at-ingredient-chip__label"></span>' +
+          '<button type="button" class="at-ingredient-chip__remove at-focusable" data-at-ingredient-chip-remove type="button">×</button>' +
+        '</span>'
+      );
+      $chip.find('.at-ingredient-chip__label').text(materialOptionLabel(mid));
+      $managed.find('[data-at-ingredients-chips]').append($chip);
+      ensureBaseRow(mid);
+      syncSimpleMaterialHidden();
+    }
+
+    function removeChip(mid) {
+      $managed.find('[data-at-ingredient-chip][data-material-id="' + mid + '"]').remove();
+    }
+
+    function isBaseRow($row) {
+      var scope = String($row.find('[name="ing_scope[]"]').val() || '');
+      return scope === '' || scope === '0';
+    }
+
+    function rowHasCosting($row) {
+      var q = $.trim($row.find('[data-at-ing-qty]').val() || '');
+      return q !== '' && parseFloat(q) > 0;
+    }
+
+    function findBaseRows(mid) {
+      return $rowsWrap.find('[data-at-ingredient-row]').filter(function () {
+        var $row = $(this);
+        return isBaseRow($row) && String($row.find('[data-at-ing-material]').val()) === String(mid);
+      });
+    }
+
+    function ensureBaseRow(mid) {
+      if (!$rowsWrap.length) return;
+      if (findBaseRows(mid).length) return;
+      var $proto = $rowsWrap.find('[data-at-ingredient-row]').first();
+      if (!$proto.length) return;
+      var $row = $proto.clone();
+      $row.attr('data-at-ing-scope', '0');
+      $row.find('input').val('');
+      $row.find('select').prop('selectedIndex', 0);
+      $row.find('[data-at-ingredient-flag]').remove();
+      $row.find('[data-at-ing-material]').val(String(mid));
+      $row.find('[data-at-ing-rate-display]').text('—');
+      $row.find('[data-at-ing-cost-preview]').text('—');
+      $rowsWrap.append($row);
+      if (window.atPricingRecipePreviewSync) window.atPricingRecipePreviewSync();
+    }
+
+    function removeBaseRows(mid, skipConfirm) {
+      findBaseRows(mid).each(function () {
+        var $row = $(this);
+        if (!skipConfirm && rowHasCosting($row)) {
+          if (!window.confirm('Remove this ingredient and its saved quantities from costing?')) return;
+        }
+        $row.remove();
+      });
+      if (window.atPricingRecipePreviewSync) window.atPricingRecipePreviewSync();
+    }
+
+    function syncSimpleMaterialHidden() {
+      var first = $managed.find('[data-at-ingredient-chip]').first().attr('data-material-id') || '';
+      $panel.find('[data-at-simple-material-hidden]').val(first);
+    }
+
+    function reorderHiddenLineup() {
+      $managed.find('[data-at-ingredients-chips] [name="ing_lineup[]"]').remove();
+      $managed.find('[data-at-ingredient-chip]').each(function () {
+        var mid = $(this).attr('data-material-id');
+        $('<input type="hidden" name="ing_lineup[]">').val(mid).prependTo($(this));
+      });
+    }
+
+    if ($managed.length) {
+      $managed.on('change', '[data-at-ingredients-add-select]', function () {
+        var mid = $(this).val();
+        if (!mid) return;
+        appendChip(mid);
+        $(this).val('');
+        reorderHiddenLineup();
+      });
+
+      $managed.on('click', '[data-at-ingredient-chip-remove]', function () {
+        var $chip = $(this).closest('[data-at-ingredient-chip]');
+        var mid = $chip.attr('data-material-id');
+        if (findBaseRows(mid).filter(function () { return rowHasCosting($(this)); }).length) {
+          if (!window.confirm('This ingredient has costing quantities. Remove it from Attributes and Cost & pricing?')) return;
+        }
+        removeBaseRows(mid, true);
+        $chip.remove();
+        reorderHiddenLineup();
+        syncSimpleMaterialHidden();
+      });
+    }
+
+    $panel.on('change', '[data-at-ing-material]', function () {
+      var $row = $(this).closest('[data-at-ingredient-row]');
+      if (!isBaseRow($row)) return;
+      var mid = $(this).val();
+      if (mid) appendChip(mid);
+      reorderHiddenLineup();
+    });
+
+    $panel.on('click', '[data-at-remove-ingredient]', function () {
+      var $row = $(this).closest('[data-at-ingredient-row]');
+      if (!isBaseRow($row)) return;
+      var mid = $row.find('[data-at-ing-material]').val();
+      if (mid && rowHasCosting($row)) {
+        if (!window.confirm('Remove this ingredient and its costing configuration?')) {
+          return false;
+        }
+      }
+      if (mid) removeChip(mid);
+      reorderHiddenLineup();
+      syncSimpleMaterialHidden();
+    });
+
+    var $addIng = $panel.find('[data-at-add-ingredient]');
+    if ($addIng.length) {
+      $addIng.off('click.ingsync');
+    }
+
+    syncSimpleMaterialHidden();
   }
 
   function initAdminProductPricingPanel() {
     var $panel = $('[data-at-product-pricing-panel]');
     if (!$panel.length) return;
 
-    var syncMaterialRate = function () {
-      var $sel = $panel.find('[data-at-simple-material-select]');
-      var $out = $panel.find('[data-at-simple-material-rate]');
-      if (!$sel.length || !$out.length) return;
-      var $opt = $sel.find('option:selected');
+    var syncPackShortcutUi = function () {
+      var on = $panel.find('[data-at-pack-weight-shortcut]').prop('checked');
+      $panel.find('[data-at-simple-fields]').toggleClass('hidden', !on);
+      $panel.find('[data-at-vcost-multiplier-col]').toggleClass('hidden', on);
+      $panel.find('[data-at-vcost-charge-cols]').toggleClass('hidden', on);
+      $panel.find('[data-at-vcost-multiplier-help]').toggleClass('hidden', on);
+      $panel.find('[data-at-pricing-calc-only]').toggleClass('hidden', on);
+    };
+
+    var rowRateLabel = function ($opt) {
+      if (!$opt.val()) return '\u2014';
       var rate = $opt.attr('data-purchase-rate');
       var unit = $opt.attr('data-purchase-unit') || '';
-      if (!$opt.val() || !rate) {
-        $out.html('<span class="at-muted font-normal">Choose a vegetable to see today&rsquo;s purchase rate.</span>');
-        return;
+      return rate ? '\u20B9' + parseFloat(rate).toFixed(2) + '/' + unit : '\u2014';
+    };
+
+    var rowCostPreview = function ($row) {
+      var $opt = $row.find('[data-at-ing-material] option:selected');
+      var rate = parseFloat($opt.attr('data-purchase-rate') || '');
+      var rateUnit = ($opt.attr('data-purchase-unit') || '').toLowerCase();
+      var qty = parseFloat($row.find('[data-at-ing-qty]').val() || '');
+      var unit = ($row.find('[data-at-ing-unit]').val() || '').toLowerCase();
+      var wastRaw = $row.find('[data-at-ing-wastage]').val();
+      var wastage = wastRaw === '' || wastRaw == null
+        ? parseFloat($row.find('[data-at-ing-wastage]').attr('data-default-wastage') || '0')
+        : parseFloat(wastRaw);
+      if (!(rate > 0) || !(qty > 0) || unit !== rateUnit || wastage >= 100) {
+        return null;
       }
-      $out.text('Today\u2019s rate: \u20B9' + rate + '/' + unit);
+      var purchased = qty / (1 - wastage / 100);
+      return purchased * rate;
     };
 
-    var syncSimpleUi = function () {
-      var simpleOn = $panel.find('[data-at-simple-mode-toggle]').is(':checked');
-      var advancedOn = $panel.find('[data-at-advanced-pricing-toggle]').is(':checked');
-      $panel.find('[data-at-pricing-advanced]').prop('hidden', simpleOn && !advancedOn);
-      $panel.find('[data-at-vcost-multiplier-col]').toggleClass('hidden', simpleOn && !advancedOn);
-      $panel.find('[data-at-vcost-charge-cols]').toggleClass('hidden', simpleOn && !advancedOn);
-      $panel.find('[data-at-vcost-multiplier-help]').toggleClass('hidden', simpleOn && !advancedOn);
-      $panel.find('[data-at-pricing-calc-only]').toggleClass('hidden', simpleOn);
+    var syncRecipePreview = function () {
+      var totalCost = 0;
+      var parts = [];
+      var anyQty = false;
+      $panel.find('[data-at-ingredient-row]').each(function () {
+        var $row = $(this);
+        var $opt = $row.find('[data-at-ing-material] option:selected');
+        $row.find('[data-at-ing-rate-display]').text(rowRateLabel($opt));
+        var cost = rowCostPreview($row);
+        if (cost === null) {
+          $row.find('[data-at-ing-cost-preview]').text('\u2014');
+        } else {
+          $row.find('[data-at-ing-cost-preview]').text('\u20B9' + cost.toFixed(2));
+          totalCost += cost;
+        }
+        var qty = parseFloat($row.find('[data-at-ing-qty]').val() || '');
+        var unit = $row.find('[data-at-ing-unit]').val() || '';
+        if (qty > 0 && unit) {
+          anyQty = true;
+          parts.push(qty + ' ' + unit);
+        }
+      });
+      $panel.find('[data-at-recipe-cost-total]').text(totalCost > 0 ? '\u20B9' + totalCost.toFixed(2) : '\u2014');
+      $panel.find('[data-at-recipe-weight-summary]').text(anyQty ? '(' + parts.join(' + ') + ' per base recipe)' : '');
     };
+    window.atPricingRecipePreviewSync = syncRecipePreview;
 
-    $panel.on('change', '[data-at-simple-material-select]', syncMaterialRate);
-    $panel.on('change', '[data-at-simple-mode-toggle], [data-at-advanced-pricing-toggle]', syncSimpleUi);
+    $panel.on('change', '[data-at-pack-weight-shortcut]', syncPackShortcutUi);
+    $panel.on('change input', '[data-at-ing-material], [data-at-ing-qty], [data-at-ing-unit], [data-at-ing-wastage]', syncRecipePreview);
     $panel.on('click', '[data-at-save-pricing-calc]', function () {
       $('[data-at-pricing-save-mode]').val('save_pricing_calc');
     });
     $(document).on('click', '#at-product-edit-form button[type="submit"][name="action"]:not([data-at-save-pricing-calc])', function () {
       $('[data-at-pricing-save-mode]').val('');
     });
-    syncMaterialRate();
-    syncSimpleUi();
+    syncPackShortcutUi();
+    syncRecipePreview();
   }
 
   function initAdminPricingDynamicRows() {
@@ -2202,6 +2391,7 @@
     initAdminSkuFill();
     initAdminTabbedFormValidation();
     initAdminProductDynamicRows();
+    initUnifiedProductIngredients();
     initAdminProductPricingPanel();
     initAdminPricingDynamicRows();
     initAdminPricingReview();

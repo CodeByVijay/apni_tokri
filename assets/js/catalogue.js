@@ -630,6 +630,13 @@
       }
       $('#at-sticky-price').text($price.text());
       $stickyAdd.prop('disabled', stock <= 0);
+      var $ingDd = $('#at-pdp-ingredients-value');
+      if ($ingDd.length) {
+        var ingText = $opt.attr('data-ingredients');
+        if (typeof ingText === 'string' && ingText !== '') {
+          $ingDd.text(ingText);
+        }
+      }
       refreshPdpCartButton();
     }
 

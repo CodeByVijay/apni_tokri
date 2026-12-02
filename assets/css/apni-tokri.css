@@ -9095,6 +9095,94 @@ body.at-admin-sidebar-drawer-open {
   line-height: 1.45;
   color: var(--at-muted);
 }
+.at-ingredients-managed {
+  margin-bottom: 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #e3e8e2;
+}
+.at-ingredients-picker__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+}
+.at-ingredient-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  background: #eef6ee;
+  border: 1px solid #c5dcc5;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.at-ingredient-chip__remove {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+  color: #6b7280;
+  padding: 0 0.15rem;
+}
+.at-ingredient-chip__remove:hover {
+  color: #b91c1c;
+}
+.at-pricing-setup-modes {
+  margin: 0 0 1.25rem;
+  padding: 0;
+  border: 0;
+}
+.at-pricing-setup-modes__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+@media (max-width: 640px) {
+  .at-pricing-setup-modes__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.at-pricing-setup-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--pr-line);
+  border-radius: var(--at-radius);
+  background: #fff;
+  cursor: pointer;
+}
+.at-pricing-setup-mode:has(input:checked) {
+  border-color: var(--at-green);
+  box-shadow: 0 0 0 1px rgba(36, 92, 58, 0.18);
+  background: var(--at-green-50);
+}
+.at-pricing-setup-mode input {
+  margin: 0 0 0.15rem;
+}
+.at-pricing-setup-mode__title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--at-ink);
+}
+.at-pricing-setup-mode__desc {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--at-muted);
+}
+.at-pricing-inline--wrap {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+.at-pricing-recipe-total td {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--pr-line-soft);
+  font-size: 0.8125rem;
+}
 
 /* ---- Form grid, fields and helper text ---------------------------------- */
 .at-pricing-grid {

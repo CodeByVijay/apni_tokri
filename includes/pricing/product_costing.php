@@ -77,8 +77,11 @@ final class ProductCosting
             if ($materialId === '' && $qty === '' && $unit === '' && $wastage === '') {
                 continue;
             }
+            if ($materialId === '') {
+                continue;
+            }
             $rows[] = [
-                'raw_material_id' => $materialId === '' ? 0 : (int) $materialId,
+                'raw_material_id' => (int) $materialId,
                 'qty' => $qty,
                 'qty_unit' => $unit,
                 'wastage_pct' => $wastage,
@@ -114,6 +117,148 @@ final class ProductCosting
         $mid = $materials === [] ? null : (int) array_key_first($materials);
 
         return ['eligible' => true, 'material_id' => $mid];
+    }
+
+    public const SETUP_SINGLE = 'single';
+    public const SETUP_MULTI = 'multi';
+
+    /** Category slugs that default new costing setups to multi-ingredient mode. */
+    public const MULTI_INGREDIENT_CATEGORY_SLUGS = [
+        'ready-to-cook-combos',
+    ];
+
+    public static function productCategoryId(int $productId): int
+    {
+        if ($productId <= 0 || !Install::isSchemaReady()) {
+            return 0;
+        }
+        Install::ensureConnection();
+        $stmt = Database::pdo()->prepare('SELECT category_id FROM products WHERE id = ? LIMIT 1');
+        $stmt->execute([$productId]);
+        $cid = $stmt->fetchColumn();
+
+        return $cid === false ? 0 : (int) $cid;
+    }
+
+    public static function categoryPrefersMultiIngredient(int $categoryId): bool
+    {
+        if ($categoryId <= 0 || !Install::isSchemaReady()) {
+            return false;
+        }
+        Install::ensureConnection();
+        $stmt = Database::pdo()->prepare('SELECT slug FROM categories WHERE id = ? LIMIT 1');
+        $stmt->execute([$categoryId]);
+        $slug = strtolower(trim((string) ($stmt->fetchColumn() ?: '')));
+
+        return $slug !== '' && in_array($slug, self::MULTI_INGREDIENT_CATEGORY_SLUGS, true);
+    }
+
+    /**
+     * Saved recipes with 2+ materials always stay in multi mode; never auto-shrink.
+     *
+     * @param array<int, array<string, mixed>> $ingredientRows rows from ingredientsForAdmin
+     */
+    public static function resolveSetupMode(int $productId, array $ingredientRows, int $categoryId, ?string $postedMode = null): string
+    {
+        $materialIds = [];
+        foreach ($ingredientRows as $row) {
+            $mid = (int) ($row['raw_material_id'] ?? 0);
+            if ($mid > 0) {
+                $materialIds[$mid] = true;
+            }
+        }
+        if (count($materialIds) > 1) {
+            return self::SETUP_MULTI;
+        }
+        if ($postedMode === self::SETUP_SINGLE || $postedMode === self::SETUP_MULTI) {
+            return $postedMode;
+        }
+        if ($categoryId <= 0 && $productId > 0) {
+            $categoryId = self::productCategoryId($productId);
+        }
+        if (self::categoryPrefersMultiIngredient($categoryId)) {
+            return self::SETUP_MULTI;
+        }
+
+        return self::SETUP_SINGLE;
+    }
+
+    /** @return list<string> Customer-facing ingredient names from product attributes (display only). */
+    public static function attributeIngredientNames(array $attributes): array
+    {
+        foreach ($attributes as $a) {
+            $key = strtolower(trim((string) ($a['attr_key'] ?? $a['label'] ?? '')));
+            if ($key !== 'ingredients' && !str_contains($key, 'ingredient')) {
+                continue;
+            }
+            $raw = trim((string) ($a['attr_value'] ?? $a['value'] ?? ''));
+            if ($raw === '') {
+                return [];
+            }
+            $parts = preg_split('/\s*(?:,|;|&|\band\b)\s*/iu', $raw) ?: [];
+            $out = [];
+            foreach ($parts as $p) {
+                $p = trim((string) $p);
+                if ($p !== '') {
+                    $out[] = $p;
+                }
+            }
+
+            return array_values(array_unique($out));
+        }
+
+        return [];
+    }
+
+    /**
+     * Suggest raw materials for attribute names — never auto-create materials.
+     *
+     * @param array<int, array<string, mixed>> $materials RawMaterialRepository::listAll()
+     * @return list<array{name: string, material_id: int|null, material_label: string|null, match: string}>
+     */
+    public static function suggestMaterialsForNames(array $names, array $materials): array
+    {
+        $byNorm = [];
+        foreach ($materials as $m) {
+            $mid = (int) ($m['id'] ?? 0);
+            if ($mid <= 0) {
+                continue;
+            }
+            $label = trim((string) ($m['name'] ?? ''));
+            $norm = strtolower($label);
+            if ($norm !== '') {
+                $byNorm[$norm] = ['id' => $mid, 'label' => $label];
+            }
+        }
+        $suggestions = [];
+        foreach ($names as $name) {
+            $name = trim((string) $name);
+            if ($name === '') {
+                continue;
+            }
+            $norm = strtolower($name);
+            $hit = $byNorm[$norm] ?? null;
+            $match = 'none';
+            if ($hit !== null) {
+                $match = 'exact';
+            } else {
+                foreach ($byNorm as $mn => $row) {
+                    if (str_contains($mn, $norm) || str_contains($norm, $mn)) {
+                        $hit = $row;
+                        $match = 'partial';
+                        break;
+                    }
+                }
+            }
+            $suggestions[] = [
+                'name' => $name,
+                'material_id' => $hit !== null ? (int) $hit['id'] : null,
+                'material_label' => $hit !== null ? (string) $hit['label'] : null,
+                'match' => $match,
+            ];
+        }
+
+        return $suggestions;
     }
 
     /**
@@ -235,12 +380,31 @@ final class ProductCosting
                     continue;
                 }
 
-                [$qty, $qtyErr] = self::num($row['qty'] ?? '', 'quantity', 0.0001);
+                $qtyRaw = trim((string) ($row['qty'] ?? ''));
+                $unitRaw = trim((string) ($row['qty_unit'] ?? ''));
+                $wastageRaw = $row['wastage_pct'] ?? '';
+                $wastageFilled = $wastageRaw !== null && trim((string) $wastageRaw) !== '';
+                if ($qtyRaw === '' && $unitRaw === '' && !$wastageFilled) {
+                    $clean[] = [
+                        'raw_material_id' => $mid,
+                        'variant_id' => $variantId > 0 ? $variantId : null,
+                        'qty' => null,
+                        'qty_unit' => null,
+                        'wastage_pct' => null,
+                    ];
+                    continue;
+                }
+                if ($qtyRaw === '' xor $unitRaw === '') {
+                    $errors['ing_' . $i] = $label . ': enter both quantity and unit, or leave both blank until costing is ready.';
+                    continue;
+                }
+
+                [$qty, $qtyErr] = self::num($qtyRaw, 'quantity', 0.0001);
                 if ($qtyErr !== null) {
                     $errors['ing_' . $i] = $label . ': ' . $qtyErr;
                     continue;
                 }
-                $unit = PricingUnits::normalize((string) ($row['qty_unit'] ?? ''));
+                $unit = PricingUnits::normalize($unitRaw);
                 if ($unit === '') {
                     $errors['ing_' . $i] = $label . ': choose a valid quantity unit.';
                     continue;
@@ -251,7 +415,7 @@ final class ProductCosting
                     continue;
                 }
 
-                $wastage = $row['wastage_pct'] ?? '';
+                $wastage = $wastageRaw;
                 if ($wastage === null || trim((string) $wastage) === '') {
                     $wastageVal = null;
                 } else {

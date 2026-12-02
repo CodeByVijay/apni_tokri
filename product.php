@@ -55,6 +55,22 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
 $prices = $defaultVariant ? catalogue_variant_prices($defaultVariant) : ['display' => 0, 'regular' => 0, 'on_sale' => false];
 $saveAmt = $prices['on_sale'] ? $prices['regular'] - $prices['display'] : 0;
 $savePct = $prices['on_sale'] && $prices['regular'] > 0 ? (int) round($saveAmt / $prices['regular'] * 100) : 0;
+$pdpIngredientByVariant = [];
+$pdpDbProductId = 0;
+if (CommerceGateway::useDatabase() && Install::isSchemaReady()) {
+    $dbProdForIng = ProductRepository::findBySlug($slug, true);
+    if ($dbProdForIng !== null) {
+        $pdpDbProductId = (int) ($dbProdForIng['id'] ?? 0);
+        if ($pdpDbProductId > 0) {
+            $pdpIngredientByVariant = ProductIngredientSync::customerTextByVariant($pdpDbProductId);
+        }
+    }
+}
+$pdpIngredientDefault = '';
+if ($defaultVariant !== null && $pdpIngredientByVariant !== []) {
+    $defVid = (int) ($defaultVariant['id'] ?? 0);
+    $pdpIngredientDefault = (string) ($pdpIngredientByVariant[$defVid] ?? $pdpIngredientByVariant[0] ?? '');
+}
 $storageAttrs = [];
 $otherAttrs = [];
 foreach ($product['attributes'] ?? [] as $attr) {
@@ -148,10 +164,15 @@ $pdpShowCoverageTeaser = $pdpSelAddr !== null && ($pdpSelAddr['serviceable'] ?? 
                             $orderCap = CartQuantityRules::orderableQtyFromCatalogueVariant($v);
                             $orderMin = CartQuantityRules::minPerOrderFromCatalogueVariant($v);
                             $id = 'variant-' . preg_replace('/[^a-zA-Z0-9_-]/', '-', (string) $v['id']);
+                            $pdpVid = (int) ($v['id'] ?? 0);
+                            $pdpIngText = $pdpIngredientByVariant !== []
+                                ? (string) ($pdpIngredientByVariant[$pdpVid] ?? $pdpIngredientByVariant[0] ?? '')
+                                : '';
                             ?>
                             <label class="inline-flex">
                                 <input type="radio" name="variant_id" id="<?= $id ?>" class="sr-only"
                                     value="<?= Security::escape((string) $v['id']) ?>"
+                                    data-ingredients="<?= Security::escape($pdpIngText) ?>"
                                     data-price="<?= Security::escape((string) $vp['display']) ?>"
                                     data-regular="<?= Security::escape((string) $vp['regular']) ?>"
                                     data-sale="<?= $vp['on_sale'] ? '1' : '0' ?>"
@@ -171,8 +192,15 @@ $pdpShowCoverageTeaser = $pdpSelAddr !== null && ($pdpSelAddr['serviceable'] ?? 
                 $orderCap = CartQuantityRules::orderableQtyFromCatalogueVariant($v);
                 $orderMin = CartQuantityRules::minPerOrderFromCatalogueVariant($v);
                 ?>
+                <?php
+                $pdpVid = (int) ($v['id'] ?? 0);
+                $pdpIngText = $pdpIngredientByVariant !== []
+                    ? (string) ($pdpIngredientByVariant[$pdpVid] ?? $pdpIngredientByVariant[0] ?? '')
+                    : '';
+                ?>
                 <input type="radio" name="variant_id" class="sr-only" checked
                     value="<?= Security::escape((string) $v['id']) ?>"
+                    data-ingredients="<?= Security::escape($pdpIngText) ?>"
                     data-price="<?= Security::escape((string) $vp['display']) ?>"
                     data-regular="<?= Security::escape((string) $vp['regular']) ?>"
                     data-sale="<?= $vp['on_sale'] ? '1' : '0' ?>"
@@ -236,8 +264,13 @@ $pdpShowCoverageTeaser = $pdpSelAddr !== null && ($pdpSelAddr['serviceable'] ?? 
             <h2 class="at-h2 !text-2xl"><?= $isPackaged ? 'Ingredients &amp; label details' : 'Product information' ?></h2>
             <?php if ($otherAttrs !== []): ?>
                 <dl class="at-spec mt-3">
-                    <?php foreach ($otherAttrs as $attr): ?>
-                        <div><dt><?= Security::escape($attr['label']) ?></dt><dd><?= Security::escape($attr['value']) ?></dd></div>
+                    <?php foreach ($otherAttrs as $attr):
+                        $isIngredientsAttr = stripos((string) ($attr['label'] ?? ''), 'ingredient') !== false;
+                        $attrValue = (string) ($attr['value'] ?? '');
+                        if ($isIngredientsAttr && $pdpIngredientDefault !== '') {
+                            $attrValue = $pdpIngredientDefault;
+                        } ?>
+                        <div><dt><?= Security::escape($attr['label']) ?></dt><dd<?= $isIngredientsAttr ? ' id="at-pdp-ingredients-value"' : '' ?>><?= Security::escape($attrValue) ?></dd></div>
                     <?php endforeach; ?>
                 </dl>
             <?php else: ?>

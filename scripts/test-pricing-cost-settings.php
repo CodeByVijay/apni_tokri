@@ -40,7 +40,7 @@ $mig = disposable_apply_migration_file($pdo, $dbName, $root . '/database/migrati
 psOk(!empty($mig['ok']), 'migration 1.48.0 applies cleanly' . (empty($mig['ok']) ? ' — ' . (string) ($mig['message'] ?? '') : ''));
 $mig2 = disposable_apply_migration_file($pdo, $dbName, $root . '/database/migrations/1.48.0_pricing_cost_settings.sql');
 psOk(!empty($mig2['ok']), 'migration 1.48.0 is safe to run twice');
-foreach (['1.49.0_price_review.sql', '1.50.0_pricing_bulk_history.sql'] as $mfx) {
+foreach (['1.49.0_price_review.sql', '1.50.0_pricing_bulk_history.sql', '1.51.0_product_ingredients_optional_qty.sql'] as $mfx) {
     disposable_apply_migration_file($pdo, $dbName, $root . '/database/migrations/' . $mfx);
 }
 
@@ -198,6 +198,13 @@ $dup = ProductCosting::saveIngredients($productId, [
     ['raw_material_id' => $tomatoId, 'qty' => '50', 'qty_unit' => 'g', 'wastage_pct' => '', 'variant_id' => 0],
 ], [$variantId]);
 psOk(empty($dup['ok']), 'duplicate ingredient for same scope rejected');
+
+$incomplete = ProductCosting::saveIngredients($productId, [
+    ['raw_material_id' => $tomatoId, 'qty' => '', 'qty_unit' => '', 'wastage_pct' => '', 'variant_id' => 0],
+], [$variantId]);
+psOk(!empty($incomplete['ok']), 'incomplete ingredient lineup (no qty) saves');
+$inRows = ProductCosting::ingredientsForAdmin($productId);
+psOk($inRows !== [] && $inRows[0]['qty'] === null, 'incomplete row persisted with NULL qty');
 
 $badIng = ProductCosting::saveIngredients($productId, [
     ['raw_material_id' => $tomatoId, 'qty' => '0', 'qty_unit' => 'g', 'wastage_pct' => '', 'variant_id' => 0],

@@ -191,10 +191,14 @@ final class ProductAdminForm
     public static function validateAttributesFromPost(array $post): array
     {
         $errors = [];
+        $ingredientsManaged = !empty($post[ProductIngredientSync::MANAGED_FLAG]);
         foreach (self::attributesFromPost($post) as $i => $a) {
             $key = trim((string) ($a['label'] ?? ''));
             $val = trim((string) ($a['value'] ?? ''));
             if ($key === '' && $val === '') {
+                continue;
+            }
+            if ($ingredientsManaged && ProductIngredientSync::isIngredientsKey($key)) {
                 continue;
             }
             if ($key === '') {

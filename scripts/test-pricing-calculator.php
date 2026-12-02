@@ -43,7 +43,7 @@ $mig47 = disposable_apply_migration_file($pdo, $dbName, $root . '/database/migra
 pcOk(!empty($mig47['ok']), 'migration 1.47.0 applies cleanly');
 $mig = disposable_apply_migration_file($pdo, $dbName, $root . '/database/migrations/1.48.0_pricing_cost_settings.sql');
 pcOk(!empty($mig['ok']), 'migration 1.48.0 applies cleanly' . (empty($mig['ok']) ? ' — ' . (string) ($mig['message'] ?? '') : ''));
-foreach (['1.49.0_price_review.sql', '1.50.0_pricing_bulk_history.sql'] as $mfchain) {
+foreach (['1.49.0_price_review.sql', '1.50.0_pricing_bulk_history.sql', '1.51.0_product_ingredients_optional_qty.sql'] as $mfchain) {
     disposable_apply_migration_file($pdo, $dbName, $root . '/database/migrations/' . $mfchain);
 }
 

@@ -37,7 +37,7 @@ $pdo = Database::pdo();
 $dbName = (string) $pdo->query('SELECT DATABASE()')->fetchColumn();
 $root = dirname(__DIR__);
 
-foreach (['1.47.0_raw_materials.sql', '1.48.0_pricing_cost_settings.sql', '1.49.0_price_review.sql', '1.50.0_pricing_bulk_history.sql'] as $mf) {
+foreach (['1.47.0_raw_materials.sql', '1.48.0_pricing_cost_settings.sql', '1.49.0_price_review.sql', '1.50.0_pricing_bulk_history.sql', '1.51.0_product_ingredients_optional_qty.sql'] as $mf) {
     disposable_apply_migration_file($pdo, $dbName, $root . '/database/migrations/' . $mf);
 }
 

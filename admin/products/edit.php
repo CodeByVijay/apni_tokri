@@ -213,10 +213,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         $_POST['pricing_present'] = '1';
-        $existingIng = ProductCosting::ingredientsForAdmin($postId);
-        if (empty($_POST['simple_mode']) && ProductCosting::simpleModeState($existingIng)['eligible'] && $existingIng === []) {
-            $_POST['simple_mode'] = '1';
-        }
         $adminId = (int) (AdminAuth::id() ?? 0);
         $prep = ProductPricingAdmin::applySimpleModeToPost($postId, $_POST);
         $pricingErrors = $prep['errors'];
@@ -312,7 +308,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         if (empty($save['ok'])) {
                             throw new RuntimeException(implode(' ', array_values($save['errors'] ?? ['Cost and pricing could not be saved.'])));
                         }
-                        ProductRepository::saveAttributes($savedId, ProductAdminForm::attributesFromPost($_POST));
+                        ProductRepository::saveAttributes(
+                            $savedId,
+                            ProductIngredientSync::applyAttributesOnSave(
+                                $savedId,
+                                ProductAdminForm::attributesFromPost($_POST),
+                                $_POST
+                            )
+                        );
                     });
                     $result = ['ok' => true, 'id' => $postId];
                 } else {
@@ -351,7 +354,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $errors['pricing'] = 'You do not have permission to change pricing settings.';
                 }
                 if ($errors === []) {
-                    ProductRepository::saveAttributes($savedId, ProductAdminForm::attributesFromPost($_POST));
+                    ProductRepository::saveAttributes(
+                        $savedId,
+                        ProductIngredientSync::applyAttributesOnSave(
+                            $savedId,
+                            ProductAdminForm::attributesFromPost($_POST),
+                            $_POST
+                        )
+                    );
                     CatalogueGateway::reset();
                     admin_flash_set('Product details saved successfully (variant selling prices unchanged unless you edited Price or Sale on Variants & stock).');
                     header('Location: ' . url_base() . '/admin/products/edit.php?id=' . $savedId, true, 302);
@@ -668,14 +678,40 @@ foreach (array_keys($pricingLinkedMaterialIds) as $rateMid): ?>
 
     <?php if ($canPricing): ?>
     <div data-admin-panel="pricing" class="hidden">
-        <?php require APNI_TOKRI_ROOT . '/includes/partials/admin/product-pricing-panel.php'; ?>
+        <?php
+        $pricingCategoryId = (int) ($defaults['category_id'] ?? ($product['category_id'] ?? 0));
+        $pricingAttributes = $attributes;
+        require APNI_TOKRI_ROOT . '/includes/partials/admin/product-pricing-panel.php';
+        ?>
     </div>
     <?php endif; ?>
 
     <div data-admin-panel="attributes" class="hidden">
         <div class="at-admin-card">
             <div class="at-admin-card__body space-y-3">
-                <p class="text-sm at-muted">Category-specific details (storage, ingredients, cut size, etc.).</p>
+                <?php
+                if ($canPricing) {
+                    $ingredientLineup = ProductIngredientSync::lineupMaterialIds($pricingIngredients);
+                    if ($_SERVER['REQUEST_METHOD'] === 'POST' && is_array($_POST[ProductIngredientSync::LINEUP_POST] ?? null)) {
+                        $ingredientLineup = [];
+                        foreach ($_POST[ProductIngredientSync::LINEUP_POST] as $lm) {
+                            $n = (int) $lm;
+                            if ($n > 0 && !in_array($n, $ingredientLineup, true)) {
+                                $ingredientLineup[] = $n;
+                            }
+                        }
+                    }
+                    $ingredientMaterials = $pricingMaterials;
+                    $ingredientLegacy = ProductIngredientSync::legacyLinkState(
+                        $pricingProductId,
+                        $attributes,
+                        $pricingMaterials
+                    );
+                    require APNI_TOKRI_ROOT . '/includes/partials/admin/product-ingredients-picker.php';
+                    $attributes = ProductIngredientSync::stripIngredientsFromAttributeList($attributes);
+                }
+                ?>
+                <p class="text-sm at-muted">Category-specific details (storage, cut size, etc.). Ingredients are managed above when pricing is enabled.</p>
                 <?php if (!empty($errors['attributes'])): ?>
                     <p class="text-sm text-red-600"><?= Security::escape((string) $errors['attributes']) ?></p>
                 <?php endif; ?>

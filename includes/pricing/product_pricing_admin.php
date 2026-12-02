@@ -36,7 +36,7 @@ final class ProductPricingAdmin
         $simpleState = ProductCosting::simpleModeState($existingRows);
         $simpleMaterial = (int) ($post['simple_material'] ?? 0);
         if (!$simpleState['eligible']) {
-            $errors['simple_material'] = 'This product uses multiple ingredients — turn off simple setup and use the advanced rows below. Nothing was overwritten.';
+            $errors['simple_material'] = 'Pack-weight shortcut works for a single ingredient only. Remove extra ingredients or enter quantities manually in the recipe table.';
 
             return ['errors' => $errors];
         }
@@ -87,8 +87,9 @@ final class ProductPricingAdmin
         }
         $pricingErrors = [];
         try {
+            $mergedIngredients = ProductIngredientSync::mergeIngredientRowsFromPost($post, $savedVariantIds);
             foreach ([
-                ProductCosting::saveIngredients($productId, ProductCosting::ingredientsFromPost($post), $savedVariantIds),
+                ProductCosting::saveIngredients($productId, $mergedIngredients, $savedVariantIds),
                 ProductCosting::saveVariantCosts($productId, ProductCosting::variantCostsFromPost($post), $savedVariantIds),
                 PricingCostSettings::saveProductOverrides($productId, $post, $adminId > 0 ? $adminId : null),
             ] as $pr) {
