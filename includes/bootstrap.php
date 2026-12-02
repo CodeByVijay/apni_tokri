@@ -43,6 +43,7 @@ require_once APNI_TOKRI_ROOT . '/includes/admin/list_actions.php';
 require_once APNI_TOKRI_ROOT . '/includes/admin/server_list.php';
 require_once APNI_TOKRI_ROOT . '/includes/layout/admin.php';
 require_once APNI_TOKRI_ROOT . '/includes/security.php';
+require_once APNI_TOKRI_ROOT . '/includes/native_ptr.php';
 require_once APNI_TOKRI_ROOT . '/includes/validation.php';
 require_once APNI_TOKRI_ROOT . '/includes/csrf.php';
 require_once APNI_TOKRI_ROOT . '/includes/ajax.php';

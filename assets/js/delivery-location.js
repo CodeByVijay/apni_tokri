@@ -77,11 +77,17 @@
     try {
       if (window.VeggieTokriNativePtr) {
         if (enable) {
-          window.VeggieTokriNativePtr.sync();
+          if (typeof window.VeggieTokriNativePtr.releaseForce === 'function') {
+            window.VeggieTokriNativePtr.releaseForce();
+          } else {
+            window.VeggieTokriNativePtr.sync();
+          }
+        } else if (typeof window.VeggieTokriNativePtr.forceDisable === 'function') {
+          window.VeggieTokriNativePtr.forceDisable();
         } else {
           window.VeggieTokriNativePtr.apply(false);
         }
-        dlLog('native ptr', enable ? 'sync-site-default' : 'off');
+        dlLog('native ptr', 'sync-always-off');
         return;
       }
     } catch (e0) {

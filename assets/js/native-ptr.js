@@ -1,50 +1,306 @@
 /**
  * Veggie Tokri — Android WebView native pull-to-refresh (SwipeRefreshLayout).
- * No-op in normal browsers. Site policy: native PTR disabled unless a future feature opts in.
+ * No-op in normal browsers.
+ *
+ * Policy: gesture-based native PTR is always off (all scroll positions).
+ * Admin manual refresh uses the in-page Refresh control, not SwipeRefreshLayout.
  */
-(function (window) {
+(function (window, document) {
   'use strict';
 
-  /** @type {boolean} Keep SwipeRefreshLayout off for storefront + admin (CSS handles in-browser PTR). */
-  var SITE_DEFAULT_ENABLED = false;
+  var POLICY_ID = 'always-disabled-v2';
+  var TOP_EPSILON_PX = 3;
+  var BRIDGE_RETRY_MS = 80;
+  var BRIDGE_RETRY_MAX = 50;
+  var KEEPALIVE_MS = 15000;
 
-  function bridgeApply(enabled) {
+  var bridgeOk = null;
+  var bridgeAttempts = 0;
+  var lastApplyAt = 0;
+  var ignoredEnableRequests = 0;
+  var navCount = 0;
+  var lastPageshowType = '';
+  var reloadSeenAt = 0;
+
+  function diagEnabled() {
+    try {
+      if (/(?:^|[?&])at_ptr_diag=0(?:&|$)/.test(window.location.search)) {
+        window.sessionStorage.removeItem('at_ptr_diag');
+        return false;
+      }
+      if (/(?:^|[?&])at_ptr_diag=1(?:&|$)/.test(window.location.search)) {
+        window.sessionStorage.setItem('at_ptr_diag', '1');
+        return true;
+      }
+      return window.sessionStorage.getItem('at_ptr_diag') === '1';
+    } catch (e) {
+      return /(?:^|[?&])at_ptr_diag=1(?:&|$)/.test(window.location.search);
+    }
+  }
+
+  function isScrollable(el) {
+    if (!el) return false;
+    return el.scrollHeight > el.clientHeight + TOP_EPSILON_PX;
+  }
+
+  /** Diagnostic: active vertical scroll surface (admin uses an inner pane on mobile). */
+  function scrollRoot() {
+    var adminContent = document.querySelector('.at-admin-content');
+    if (adminContent && isScrollable(adminContent)) {
+      return { el: adminContent, kind: 'at-admin-content' };
+    }
+    var se = document.scrollingElement || document.documentElement;
+    return { el: se, kind: 'document' };
+  }
+
+  function scrollTopOf(root) {
+    if (!root || !root.el) return 0;
+    return root.el.scrollTop || 0;
+  }
+
+  function atScrollTop() {
+    return scrollTopOf(scrollRoot()) <= TOP_EPSILON_PX;
+  }
+
+  function bridgePresent() {
+    try {
+      var bridge = window.VeggieTokriAndroid;
+      return !!(bridge && typeof bridge.setPullToRefreshEnabled === 'function');
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function scriptTagInfo() {
+    var scripts = document.querySelectorAll('script[src*="native-ptr.js"]');
+    var srcs = [];
+    for (var i = 0; i < scripts.length; i++) {
+      var s = scripts[i].getAttribute('src') || '';
+      if (s) srcs.push(s);
+    }
+    return { count: srcs.length, srcs: srcs, policyId: POLICY_ID };
+  }
+
+  function bridgeApplyDisabled() {
+    bridgeAttempts += 1;
+    var ok = false;
     try {
       var bridge = window.VeggieTokriAndroid;
       if (bridge && typeof bridge.setPullToRefreshEnabled === 'function') {
-        bridge.setPullToRefreshEnabled(!!enabled);
-        return true;
+        bridge.setPullToRefreshEnabled(false);
+        ok = true;
       }
     } catch (err) {
-      /* Bridge absent or WebView security — safe to ignore */
+      ok = false;
     }
-    return false;
+    bridgeOk = ok;
+    lastApplyAt = Date.now();
+    return ok;
   }
 
-  function dispatchPtrEvent(enabled) {
+  /**
+   * Public apply — always forces native PTR off; never enables.
+   * @param {boolean} enabled ignored if true (logged in diag only)
+   */
+  function bridgeApply(enabled) {
+    if (enabled) {
+      ignoredEnableRequests += 1;
+    }
+    return bridgeApplyDisabled();
+  }
+
+  function dispatchPtrEvent() {
     try {
       window.dispatchEvent(
-        new CustomEvent('veggietokri:pull-to-refresh', { detail: { enabled: !!enabled } })
+        new CustomEvent('veggietokri:pull-to-refresh', { detail: { enabled: false } })
       );
     } catch (e) {
       /* CustomEvent unsupported — ignore */
     }
   }
 
-  function syncSiteDefault() {
-    bridgeApply(SITE_DEFAULT_ENABLED);
-    dispatchPtrEvent(SITE_DEFAULT_ENABLED);
+  function syncNativePtr() {
+    bridgeApplyDisabled();
+    dispatchPtrEvent();
+    if (diagEnabled()) {
+      renderDiagPanel();
+    }
+  }
+
+  var retryIv = null;
+  var retryCount = 0;
+
+  function stopBridgeRetry() {
+    if (retryIv) {
+      clearInterval(retryIv);
+      retryIv = null;
+    }
+  }
+
+  function startBridgeRetry() {
+    if (retryIv) return;
+    retryCount = 0;
+    retryIv = setInterval(function () {
+      retryCount += 1;
+      syncNativePtr();
+      if (bridgeOk === true || retryCount >= BRIDGE_RETRY_MAX) {
+        stopBridgeRetry();
+      }
+    }, BRIDGE_RETRY_MS);
+  }
+
+  function navTypeLabel() {
+    try {
+      var entries = performance.getEntriesByType('navigation');
+      if (entries && entries[0] && entries[0].type) {
+        return String(entries[0].type);
+      }
+    } catch (e1) {
+      /* */
+    }
+    try {
+      if (performance.navigation) {
+        var t = performance.navigation.type;
+        if (t === 0) return 'navigate';
+        if (t === 1) return 'reload';
+        if (t === 2) return 'back_forward';
+      }
+    } catch (e2) {
+      /* */
+    }
+    return 'unknown';
+  }
+
+  function isLikelyAndroidWebView() {
+    var ua = navigator.userAgent || '';
+    return /Android/i.test(ua) && /\bwv\b|Version\/[\d.]+.*Chrome/i.test(ua);
   }
 
   window.VeggieTokriNativePtr = {
-    siteDefaultEnabled: SITE_DEFAULT_ENABLED,
+    siteDefaultEnabled: false,
+    policyId: POLICY_ID,
+    atTop: atScrollTop,
+    scrollRoot: scrollRoot,
     apply: bridgeApply,
-    sync: syncSiteDefault,
+    sync: syncNativePtr,
+    forceDisable: syncNativePtr,
+    releaseForce: syncNativePtr,
+    getDiagnostics: function () {
+      var root = scrollRoot();
+      var navType = navTypeLabel();
+      return {
+        policy: 'native_ptr_always_disabled',
+        policyId: POLICY_ID,
+        bridgePresent: bridgePresent(),
+        lastBridgeCallReturnedOk: bridgeOk,
+        bridgeCallProvesNativeDisabled: false,
+        bridgeAttempts: bridgeAttempts,
+        ignoredEnableRequests: ignoredEnableRequests,
+        lastApplyAt: lastApplyAt,
+        bootstrap: window.__atNativePtrBootstrap || null,
+        scriptTag: scriptTagInfo(),
+        scrollRootKind: root.kind,
+        scrollTop: scrollTopOf(root),
+        atTop: atScrollTop(),
+        navigationType: navType,
+        unexpectedReloadSuspected: navType === 'reload' && reloadSeenAt > 0,
+        reloadSeenAt: reloadSeenAt || null,
+        pageshowCount: navCount,
+        lastPageshowType: lastPageshowType,
+        likelyAndroidWebView: isLikelyAndroidWebView(),
+      };
+    },
   };
 
-  syncSiteDefault();
+  var diagEl = null;
+  function renderDiagPanel() {
+    if (!diagEnabled()) {
+      if (diagEl && diagEl.parentNode) {
+        diagEl.parentNode.removeChild(diagEl);
+      }
+      diagEl = null;
+      return;
+    }
+    var d = window.VeggieTokriNativePtr.getDiagnostics();
+    if (!diagEl) {
+      diagEl = document.createElement('button');
+      diagEl.type = 'button';
+      diagEl.setAttribute('aria-label', 'PTR diagnostics');
+      diagEl.style.cssText =
+        'position:fixed;z-index:2147483646;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));' +
+        'max-width:min(42vw,9rem);min-height:44px;padding:6px 10px;border-radius:999px;border:2px solid #1b4a2e;' +
+        'background:#fff;font:600 10px/1.25 system-ui,sans-serif;color:#1b4a2e;box-shadow:0 2px 8px rgba(0,0,0,.15);';
+      diagEl.addEventListener('click', function () {
+        var payload = JSON.stringify(window.VeggieTokriNativePtr.getDiagnostics(), null, 2);
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(payload);
+          }
+        } catch (e) {
+          /* */
+        }
+        if (window.console && console.info) {
+          console.info('[at-ptr-diag]', window.VeggieTokriNativePtr.getDiagnostics());
+        }
+        window.alert(
+          'PTR diagnostics copied (if clipboard allowed). Bridge OK does not prove SwipeRefreshLayout is off—confirm by testing gestures.'
+        );
+      });
+      document.body.appendChild(diagEl);
+    }
+    var label = !d.bridgePresent
+      ? 'NO bridge'
+      : d.lastBridgeCallReturnedOk
+        ? 'bridge called'
+        : 'bridge FAIL';
+    diagEl.textContent = label + ' · ptr off';
+    diagEl.style.borderColor =
+      d.bridgePresent && d.lastBridgeCallReturnedOk ? '#245c3a' : '#b42318';
+    diagEl.style.color =
+      d.bridgePresent && d.lastBridgeCallReturnedOk ? '#245c3a' : '#b42318';
+  }
 
-  window.addEventListener('pageshow', function () {
-    syncSiteDefault();
+  function onDiagScrollOrResize() {
+    if (diagEnabled()) {
+      renderDiagPanel();
+    }
+  }
+
+  window.addEventListener('scroll', onDiagScrollOrResize, { passive: true, capture: true });
+  window.addEventListener('resize', onDiagScrollOrResize, { passive: true });
+  document.addEventListener('scroll', onDiagScrollOrResize, { passive: true, capture: true });
+
+  window.addEventListener('pageshow', function (ev) {
+    navCount += 1;
+    lastPageshowType = ev && ev.persisted ? 'persisted-bfcache' : 'normal';
+    if (navTypeLabel() === 'reload') {
+      reloadSeenAt = Date.now();
+    }
+    startBridgeRetry();
+    syncNativePtr();
   });
-})(window);
+
+  window.addEventListener('load', function () {
+    syncNativePtr();
+    startBridgeRetry();
+  });
+
+  setInterval(function () {
+    if (!bridgePresent()) {
+      startBridgeRetry();
+    } else {
+      syncNativePtr();
+    }
+  }, KEEPALIVE_MS);
+
+  syncNativePtr();
+  startBridgeRetry();
+
+  if (diagEnabled()) {
+    if (document.body) {
+      renderDiagPanel();
+    } else {
+      document.addEventListener('DOMContentLoaded', renderDiagPanel);
+    }
+  }
+})(window, document);

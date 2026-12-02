@@ -17,6 +17,7 @@ function layout_auth_start(string $pageTitle): void
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <meta name="csrf-token" content="<?= Security::escape(Csrf::token()) ?>">
+    <?php native_ptr_emit_head_bootstrap(); ?>
     <title><?= Security::escape($pageTitle) ?> — Admin · Veggie Tokri</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
