@@ -80,6 +80,14 @@ $editUrl = $base . '/admin/products/edit.php?id=' . $productId . '#pricing';
 $editHtml = $get($editUrl);
 preg_match('/name="' . preg_quote($csrfField, '/') . '"[^>]*value="([^"]+)"/', $editHtml, $mEdit);
 $editCsrf = $mEdit[1] ?? '';
+$post($base . '/admin/products/edit.php', [
+    $csrfField => $editCsrf,
+    'action' => 'review_calculate',
+    'id' => (string) $productId,
+]);
+$editHtml = $get($editUrl);
+preg_match('/name="' . preg_quote($csrfField, '/') . '"[^>]*value="([^"]+)"/', $editHtml, $mEdit);
+$editCsrf = $mEdit[1] ?? '';
 preg_match_all('/name="ids\[\]" value="(\d+)"/', $editHtml, $idsM);
 $suggestionIds = array_map('intval', $idsM[1] ?? []);
 vpf($suggestionIds !== [], 'review checkboxes found on product edit');

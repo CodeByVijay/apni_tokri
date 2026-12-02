@@ -1,0 +1,32 @@
+{
+  "measured_at": "2026-12-02T21:00:00+05:30",
+  "environment": "Chromium automation on http://localhost/veggie_tokri (not physical mouse hardware)",
+  "note": "Before-fix baseline was not re-recorded in this session; prior handoff documented 0px content scroll per wheel on .at-admin-main padding targets.",
+  "after_fix": [
+    {
+      "page": "/admin/products/edit?id=1",
+      "target": "wheel dispatched on .at-admin-main (synthetic deltaY=120)",
+      "content_scroll_delta_px": 120,
+      "double_scroll_observed": false
+    },
+    {
+      "page": "/admin/dashboard",
+      "target": "wheel inside .at-admin-content (native)",
+      "content_scroll_delta_px": 100,
+      "handler_skipped": true,
+      "double_scroll_observed": false
+    },
+    {
+      "page": "/admin/products/edit?id=11 Cost & pricing",
+      "target": "wheel inside .at-admin-content over form",
+      "content_scroll_delta_px": 100,
+      "handler_skipped": true,
+      "double_scroll_observed": false
+    }
+  ],
+  "modules_spot_checked_automation": [
+    "dashboard",
+    "products/edit#pricing",
+    "products (list)"
+  ]
+}

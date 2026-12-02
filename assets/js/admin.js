@@ -572,17 +572,23 @@
       var $chip = $(
         '<span class="at-ingredient-chip" data-at-ingredient-chip data-material-id="' + mid + '">' +
           '<input type="hidden" name="ing_lineup[]" value="' + mid + '">' +
+          '<span class="at-ingredient-chip__moves" aria-hidden="true">' +
+            '<button type="button" class="at-ingredient-chip__move at-focusable" data-at-ingredient-chip-up type="button">↑</button>' +
+            '<button type="button" class="at-ingredient-chip__move at-focusable" data-at-ingredient-chip-down type="button">↓</button>' +
+          '</span>' +
           '<span class="at-ingredient-chip__label"></span>' +
           '<button type="button" class="at-ingredient-chip__remove at-focusable" data-at-ingredient-chip-remove type="button">×</button>' +
         '</span>'
       );
       $chip.find('.at-ingredient-chip__label').text(materialOptionLabel(mid));
+      $chip.attr('draggable', 'true');
       $managed.find('[data-at-ingredients-chips]').append($chip);
       ensureBaseRow(mid);
       syncSimpleMaterialHidden();
       syncSimpleMaterialRate();
       if (window.atPricingSimpleUiSync) window.atPricingSimpleUiSync();
     }
+    window.atPricingAppendChip = appendChip;
 
     function removeChip(mid) {
       $managed.find('[data-at-ingredient-chip][data-material-id="' + mid + '"]').remove();
@@ -642,7 +648,10 @@
         var $firstRow = $rowsWrap.find('[data-at-ingredient-row]').first();
         first = $firstRow.find('[data-at-ing-material]').val() || '';
       }
-      $panel.find('[data-at-simple-material-hidden]').val(first);
+      var $sel = $panel.find('[data-at-simple-material-select]');
+      if ($sel.length && first) {
+        $sel.val(String(first));
+      }
     }
 
     function reorderHiddenLineup() {
@@ -713,7 +722,7 @@
     function syncSimpleMaterialRate() {
       var $out = $panel.find('[data-at-simple-material-rate]');
       if (!$out.length) return;
-      var mid = $panel.find('[data-at-simple-material-hidden]').val() || '';
+      var mid = $panel.find('[data-at-simple-material-select]').val() || '';
       var $opt = $panel.find('[data-at-ing-material] option[value="' + mid + '"]').first();
       if (!$opt.length) {
         $opt = $managed.find('[data-at-ingredients-add-select] option[value="' + mid + '"]');
@@ -732,6 +741,63 @@
       }
     }
 
+    var $chipWrap = $managed.find('[data-at-ingredients-chips]');
+    var dragMid = null;
+    $chipWrap.on('dragstart', '[data-at-ingredient-chip]', function (e) {
+      dragMid = $(this).attr('data-material-id');
+      $(this).addClass('is-dragging');
+      if (e.originalEvent && e.originalEvent.dataTransfer) {
+        e.originalEvent.dataTransfer.effectAllowed = 'move';
+      }
+    });
+    $chipWrap.on('dragend', '[data-at-ingredient-chip]', function () {
+      $(this).removeClass('is-dragging');
+      dragMid = null;
+    });
+    $chipWrap.on('dragover', '[data-at-ingredient-chip]', function (e) {
+      e.preventDefault();
+    });
+    $chipWrap.on('drop', '[data-at-ingredient-chip]', function (e) {
+      e.preventDefault();
+      var targetMid = $(this).attr('data-material-id');
+      if (!dragMid || !targetMid || dragMid === targetMid) return;
+      var $drag = $chipWrap.find('[data-at-ingredient-chip][data-material-id="' + dragMid + '"]');
+      var $target = $chipWrap.find('[data-at-ingredient-chip][data-material-id="' + targetMid + '"]');
+      if ($drag.index() < $target.index()) {
+        $target.after($drag);
+      } else {
+        $target.before($drag);
+      }
+      reorderHiddenLineup();
+      syncSimpleMaterialHidden();
+    });
+
+    function moveChip($chip, dir) {
+      if (!$chip.length) return;
+      if (dir < 0) {
+        var $prev = $chip.prev('[data-at-ingredient-chip]');
+        if ($prev.length) {
+          $chip.insertBefore($prev);
+        }
+      } else {
+        var $next = $chip.next('[data-at-ingredient-chip]');
+        if ($next.length) {
+          $chip.insertAfter($next);
+        }
+      }
+      reorderHiddenLineup();
+      syncSimpleMaterialHidden();
+    }
+
+    $chipWrap.on('click', '[data-at-ingredient-chip-up]', function (e) {
+      e.preventDefault();
+      moveChip($(this).closest('[data-at-ingredient-chip]'), -1);
+    });
+    $chipWrap.on('click', '[data-at-ingredient-chip-down]', function (e) {
+      e.preventDefault();
+      moveChip($(this).closest('[data-at-ingredient-chip]'), 1);
+    });
+
     syncSimpleMaterialHidden();
     syncSimpleMaterialRate();
     if (window.atPricingSimpleUiSync) window.atPricingSimpleUiSync();
@@ -741,6 +807,51 @@
     var $panel = $('[data-at-product-pricing-panel]');
     if (!$panel.length) return;
     var $managed = $('[data-at-ingredients-managed]');
+
+    var pricingUnitFamilies = {
+      mass: { g: 1, kg: 1000 },
+      volume: { ml: 1, litre: 1000 },
+      count: { piece: 1, serving: 1 }
+    };
+    var pricingUnitAliases = {
+      gram: 'g', grams: 'g', gm: 'g', gms: 'g',
+      kilo: 'kg', kilogram: 'kg', kilograms: 'kg', kgs: 'kg',
+      l: 'litre', ltr: 'litre', liter: 'litre', litres: 'litre', liters: 'litre',
+      pc: 'piece', pcs: 'piece', pieces: 'piece',
+      servings: 'serving', serve: 'serving', serves: 'serving'
+    };
+    function pricingNormalizeUnit(unit) {
+      var u = String(unit || '').toLowerCase().trim();
+      if (!u) return '';
+      if (pricingUnitAliases[u]) return pricingUnitAliases[u];
+      var all = ['g', 'kg', 'ml', 'litre', 'piece', 'serving'];
+      return all.indexOf(u) >= 0 ? u : '';
+    }
+    function pricingUnitFamily(unit) {
+      var u = pricingNormalizeUnit(unit);
+      if (!u) return null;
+      var fam;
+      for (fam in pricingUnitFamilies) {
+        if (pricingUnitFamilies[fam][u] != null) return fam;
+      }
+      return null;
+    }
+    function pricingUnitsConvert(qty, from, to) {
+      var f = pricingNormalizeUnit(from);
+      var t = pricingNormalizeUnit(to);
+      if (!f || !t) return null;
+      var famFrom = pricingUnitFamily(f);
+      if (famFrom === null || famFrom !== pricingUnitFamily(t)) return null;
+      var units = pricingUnitFamilies[famFrom];
+      return qty * units[f] / units[t];
+    }
+    function ingredientCostPreview(rate, rateUnit, qty, unit, wastagePct) {
+      if (!(rate > 0) || !(qty > 0) || wastagePct >= 100) return null;
+      var qInRate = pricingUnitsConvert(qty, unit, rateUnit);
+      if (qInRate === null) return null;
+      var purchased = qInRate / (1 - wastagePct / 100);
+      return purchased * rate;
+    }
 
     var lineupMaterialCount = function () {
       var ids = {};
@@ -773,6 +884,27 @@
       }
     };
 
+    var syncSimplePackCosts = function () {
+      var simpleOn = $panel.find('[data-at-simple-mode-toggle]').is(':checked');
+      if (!simpleOn) return;
+      var $sel = $panel.find('[data-at-simple-material-select]');
+      var $opt = $sel.find('option:selected');
+      var rate = parseFloat($opt.attr('data-purchase-rate') || '');
+      var rateUnit = ($opt.attr('data-purchase-unit') || '').toLowerCase();
+      var wastRaw = $panel.find('[name="simple_wastage"]').val();
+      var wastage = wastRaw === '' || wastRaw == null
+        ? parseFloat($panel.find('[data-at-ing-wastage]').first().attr('data-default-wastage') || '0')
+        : parseFloat(wastRaw);
+      $panel.find('[data-at-pack-ing-cost]').each(function () {
+        var $cell = $(this);
+        var $tr = $cell.closest('tr');
+        var qty = parseFloat($tr.find('input[name*="[qty]"]').val() || '');
+        var unit = ($tr.find('select[name*="[qty_unit]"]').val() || '').toLowerCase();
+        var cost = ingredientCostPreview(rate, rateUnit, qty, unit, isNaN(wastage) ? 0 : wastage);
+        $cell.text(cost === null ? '\u2014' : '\u20B9' + cost.toFixed(2));
+      });
+    };
+
     var syncSimpleUi = function () {
       var simpleOn = $panel.find('[data-at-simple-mode-toggle]').is(':checked');
       var advancedOn = $panel.find('[data-at-advanced-pricing-toggle]').is(':checked');
@@ -781,7 +913,10 @@
       $panel.find('[data-at-vcost-charge-cols]').toggleClass('hidden', simpleOn);
       $panel.find('[data-at-vcost-multiplier-help]').toggleClass('hidden', simpleOn);
       $panel.find('[data-at-pricing-calc-only]').toggleClass('hidden', simpleOn);
+      $panel.find('[data-at-pack-ing-cost-col], [data-at-pack-ing-cost]').prop('hidden', !simpleOn);
+      $panel.find('.at-pricing-pack').toggleClass('at-pricing-pack--simple', simpleOn);
       syncSimpleEligibility();
+      syncSimplePackCosts();
     };
     window.atPricingSimpleUiSync = syncSimpleUi;
 
@@ -802,11 +937,7 @@
       var wastage = wastRaw === '' || wastRaw == null
         ? parseFloat($row.find('[data-at-ing-wastage]').attr('data-default-wastage') || '0')
         : parseFloat(wastRaw);
-      if (!(rate > 0) || !(qty > 0) || unit !== rateUnit || wastage >= 100) {
-        return null;
-      }
-      var purchased = qty / (1 - wastage / 100);
-      return purchased * rate;
+      return ingredientCostPreview(rate, rateUnit, qty, unit, isNaN(wastage) ? 0 : wastage);
     };
 
     var formatQtyNum = function (n) {
@@ -909,6 +1040,31 @@
       syncSimpleUi();
     });
     $panel.on('change', '[data-at-advanced-pricing-toggle]', syncSimpleUi);
+    $panel.on('change input', '[data-at-simple-material-select], [name="simple_wastage"], .at-pricing-pack input, .at-pricing-pack select', function () {
+      syncSimplePackCosts();
+      syncRecipePreview();
+    });
+    $panel.on('change', '[data-at-simple-material-select]', function () {
+      var mid = $(this).val();
+      var prev = $managed.find('[data-at-ingredient-chip]').first().attr('data-material-id');
+      if (prev && mid && prev !== mid && $panel.find('[data-at-ingredient-row]').filter(function () {
+        return parseFloat($(this).find('[data-at-ing-qty]').val() || '') > 0;
+      }).length) {
+        if (!window.confirm('Change the main ingredient? Saved quantities stay until you save — review pack sizes after switching.')) {
+          $(this).val(prev);
+          return;
+        }
+      }
+      if (mid) {
+        if ($managed.length) {
+          $managed.find('[data-at-ingredient-chip]').remove();
+          if (typeof window.atPricingAppendChip === 'function') {
+            window.atPricingAppendChip(mid);
+          }
+        }
+      }
+      syncSimpleMaterialRate();
+    });
     $panel.on('change input', '[data-at-ing-material], [data-at-ing-qty], [data-at-ing-unit], [data-at-ing-wastage]', syncRecipePreview);
     $panel.on('click', '[data-at-save-pricing-calc]', function () {
       $('[data-at-pricing-save-mode]').val('save_pricing_calc');
@@ -2496,6 +2652,40 @@
     });
   }
 
+  function initAdminMainWheelScroll() {
+    var main = document.querySelector('.at-admin-main');
+    var content = document.querySelector('.at-admin-content');
+    if (!main || !content) {
+      return;
+    }
+    main.addEventListener('wheel', function (e) {
+      if (e.target.closest && e.target.closest('.at-admin-sidebar > nav')) {
+        return;
+      }
+      if (e.target.closest && e.target.closest('.at-admin-content')) {
+        return;
+      }
+      if (e.defaultPrevented) {
+        return;
+      }
+      var node = e.target;
+      while (node && node !== content) {
+        if (node !== document.body && node !== document.documentElement && node.scrollHeight > node.clientHeight + 2) {
+          var oy = window.getComputedStyle(node).overflowY;
+          if (oy === 'auto' || oy === 'scroll' || oy === 'overlay') {
+            return;
+          }
+        }
+        node = node.parentElement;
+      }
+      if (content.scrollHeight <= content.clientHeight + 2) {
+        return;
+      }
+      content.scrollTop += e.deltaY;
+      e.preventDefault();
+    }, { passive: false });
+  }
+
   function initSubmitOnce() {
     $(document).on('click', 'button[type="submit"][data-at-submit-once], input[type="submit"][data-at-submit-once]', function () {
       var $btn = $(this);
@@ -2510,6 +2700,7 @@
 
   $(function () {
     initAdminSidebarToggle();
+    initAdminMainWheelScroll();
     $('[data-admin-tab]').on('click', function (e) {
       e.preventDefault();
       var target = $(this).data('admin-tab');

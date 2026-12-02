@@ -256,14 +256,53 @@ final class ProductIngredientSync
     {
         $legacyNames = ProductCosting::attributeIngredientNames($attributes);
         $lineup = $productId > 0 ? self::lineupMaterialIds(ProductCosting::ingredientsForAdmin($productId)) : [];
-        $show = $legacyNames !== [] && $lineup === [];
+        $partialMismatch = $legacyNames !== [] && $lineup !== [] && count($legacyNames) > count($lineup);
+        $show = ($legacyNames !== [] && $lineup === []) || $partialMismatch;
         $suggestions = $show ? ProductCosting::suggestMaterialsForNames($legacyNames, $materials) : [];
 
         return [
             'show_banner' => $show,
             'legacy_text' => $show ? implode(', ', $legacyNames) : '',
             'suggestions' => $suggestions,
+            'partial_mismatch' => $partialMismatch,
         ];
+    }
+
+    /**
+     * Server-side costing integrity — blocks price calculation and publication when unresolved.
+     *
+     * @param list<array{label?: string, value?: string, attr_key?: string, attr_value?: string}> $attributes
+     * @return list<string>
+     */
+    public static function costingIntegrityErrors(int $productId, array $attributes = []): array
+    {
+        if ($productId <= 0 || !Install::isSchemaReady()) {
+            return [];
+        }
+        $errors = [];
+        $norm = [];
+        foreach ($attributes as $a) {
+            $norm[] = [
+                'label' => (string) ($a['label'] ?? $a['attr_key'] ?? ''),
+                'value' => (string) ($a['value'] ?? $a['attr_value'] ?? ''),
+            ];
+        }
+        if ($norm === []) {
+            foreach (ProductRepository::attributes($productId) as $a) {
+                $norm[] = [
+                    'label' => (string) ($a['attr_key'] ?? ''),
+                    'value' => (string) ($a['attr_value'] ?? ''),
+                ];
+            }
+        }
+        $materials = RawMaterialRepository::listAll();
+        $legacy = self::legacyLinkState($productId, $norm, $materials);
+        if (!empty($legacy['partial_mismatch'])) {
+            $errors[] = 'Costing is incomplete: legacy Ingredients text lists more items than are linked in costing ('
+                . ($legacy['legacy_text'] ?? '') . '). Link and cost every ingredient before calculating or publishing prices.';
+        }
+
+        return $errors;
     }
 
     /**
@@ -287,7 +326,7 @@ final class ProductIngredientSync
     }
 
     /** @return list<int> */
-    private static function postIntList(mixed $raw): array
+    public static function postIntList(mixed $raw): array
     {
         if (!is_array($raw)) {
             return [];

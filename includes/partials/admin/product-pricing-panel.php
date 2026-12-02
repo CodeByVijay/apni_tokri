@@ -71,6 +71,11 @@ $uniqueSavedMaterials = array_values(array_unique(array_map(
     $simpleRealRows
 )));
 $uniqueSavedMaterials = array_values(array_filter($uniqueSavedMaterials, static fn (int $id): bool => $id > 0));
+$legacyIngNames = ProductCosting::attributeIngredientNames($pricingAttributes);
+$structuredLineupCount = $lineupIds !== [] ? count($lineupIds) : count($uniqueSavedMaterials);
+if ($simpleState['eligible'] && $legacyIngNames !== [] && $structuredLineupCount > 0 && count($legacyIngNames) > $structuredLineupCount) {
+    $simpleState = ['eligible' => false, 'material_id' => null];
+}
 $simpleMaterial = (int) ($_POST['simple_material'] ?? ($simpleState['material_id'] ?? ($lineupIds[0] ?? 0)));
 $simpleActive = !empty($_POST['simple_mode'])
     || ($_SERVER['REQUEST_METHOD'] !== 'POST' && $simpleState['eligible'] && $simpleRealRows === [])
@@ -154,6 +159,8 @@ $pricingDisplayNum = static function ($v): string {
     <div class="at-pricing-section__body">
         <?php if (!$simpleState['eligible'] && count($uniqueSavedMaterials) > 1): ?>
             <p class="at-pricing-notice" data-at-simple-unavailable>Simple setup is unavailable for multi-ingredient recipes. Use the recipe table below for each ingredient and pack.</p>
+        <?php elseif (!$simpleState['eligible'] && $legacyIngNames !== [] && $structuredLineupCount > 0 && count($legacyIngNames) > $structuredLineupCount): ?>
+            <p class="at-pricing-notice" data-at-simple-unavailable>Simple setup is unavailable while legacy ingredient text lists more items than are linked in costing. Open <strong>Attributes</strong> to review the legacy banner and link remaining ingredients, or turn off managed ingredients after owner approval.</p>
         <?php elseif ($simpleState['eligible']): ?>
             <div class="at-pricing-block" data-at-pricing-simple-panel>
                 <div class="at-pricing-block__head">
@@ -166,8 +173,24 @@ $pricingDisplayNum = static function ($v): string {
                         <span>Use simple setup</span>
                     </label>
                 </div>
-                <input type="hidden" name="simple_material" value="<?= (int) $simpleMaterial ?>" data-at-simple-material-hidden>
                 <div class="at-pricing-grid" data-at-simple-fields>
+                    <div class="at-pricing-field">
+                        <label class="at-label" for="at-pricing-simple-material">Vegetable / ingredient</label>
+                        <select id="at-pricing-simple-material" name="simple_material" class="at-select at-focusable" data-at-simple-material-select>
+                            <option value="">Choose…</option>
+                            <?php foreach ((array) $pricingMaterials as $sm):
+                                $smid = (int) ($sm['id'] ?? 0);
+                                if ($smid <= 0) {
+                                    continue;
+                                }
+                                $sml = (string) ($sm['name'] ?? '');
+                                if ((int) ($sm['is_active'] ?? 0) !== 1) {
+                                    $sml .= ' (inactive)';
+                                } ?>
+                                <option value="<?= $smid ?>" data-purchase-rate="<?= Security::escape(number_format((float) $sm['purchase_rate'], 4, '.', '')) ?>" data-purchase-unit="<?= Security::escape((string) $sm['purchase_unit']) ?>"<?= $simpleMaterial === $smid ? ' selected' : '' ?>><?= Security::escape($sml) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
                     <div class="at-pricing-field">
                         <label class="at-label" for="at-pricing-simple-wastage">Cleaning &amp; cutting wastage</label>
                         <div class="at-pricing-affix">
@@ -179,14 +202,14 @@ $pricingDisplayNum = static function ($v): string {
                     </div>
                     <p class="at-pricing-hint at-pricing-field" data-at-simple-material-rate aria-live="polite">
                         <?php if ($selectedMaterialRow !== null): ?>
-                            Material: <strong><?= Security::escape((string) $selectedMaterialRow['name']) ?></strong> — ₹<?= Security::escape(number_format((float) $selectedMaterialRow['purchase_rate'], 2)) ?>/<?= Security::escape((string) $selectedMaterialRow['purchase_unit']) ?>
+                            Today&rsquo;s rate: <strong>₹<?= Security::escape(number_format((float) $selectedMaterialRow['purchase_rate'], 2)) ?>/<?= Security::escape((string) $selectedMaterialRow['purchase_unit']) ?></strong>
                         <?php else: ?>
-                            Choose the ingredient in Attributes or the recipe table first.
+                            Choose a vegetable or ingredient to see today&rsquo;s purchase rate.
                         <?php endif; ?>
                     </p>
                 </div>
                 <?php if ($simpleRealRows !== [] && $simpleActive): ?>
-                    <p class="at-pricing-notice">On save, simple setup rebuilds ingredient quantities from pack sizes. Turn off simple setup first to keep a manual multi-row recipe.</p>
+                    <p class="at-pricing-notice" data-at-simple-save-hint>Pack weights below set ingredient quantities on save. Turn off simple setup to edit quantities manually in the recipe table.</p>
                 <?php endif; ?>
                 <p class="at-pricing-hint at-pricing-notice" data-at-simple-lineup-blocked hidden>Simple setup needs exactly one ingredient. Remove extra ingredients from Attributes or use the full recipe table.</p>
                 <label class="at-pricing-check at-pricing-check--quiet">
@@ -380,10 +403,11 @@ $pricingDisplayNum = static function ($v): string {
             <p class="at-pricing-empty">Save the product first to configure cost details for its variants.</p>
         <?php else: ?>
         <div class="at-pricing-tablewrap">
-            <table class="at-pricing-pack">
+            <table class="at-pricing-pack<?= $simpleActive ? ' at-pricing-pack--simple' : '' ?>">
                 <thead><tr>
                     <th scope="col" class="at-pricing-pack__variant">Pack</th>
-                    <th scope="col" class="at-pricing-pack__size">Pack size</th>
+                    <th scope="col" class="at-pricing-pack__size">Pack weight</th>
+                    <th scope="col" class="at-pricing-pack__ing-cost" data-at-pack-ing-cost-col<?= $simpleActive ? '' : ' hidden' ?>>Ingredient cost</th>
                     <th scope="col" data-at-vcost-multiplier-col class="<?= $packSimpleHidden ? 'hidden' : '' ?>">Qty multiplier</th>
                     <th scope="col" data-at-vcost-charge-cols class="<?= $packSimpleHidden ? 'hidden' : '' ?>">Packaging ₹</th>
                     <th scope="col" data-at-vcost-charge-cols class="<?= $packSimpleHidden ? 'hidden' : '' ?>">Prep ₹</th>
@@ -413,6 +437,7 @@ $pricingDisplayNum = static function ($v): string {
                                 </select>
                             </div>
                         </td>
+                        <td data-label="Ingredient cost" class="at-pricing-pack__ing-cost at-pricing-cell--num" data-at-pack-ing-cost data-variant-id="<?= $pvid ?>"<?= $simpleActive ? '' : ' hidden' ?>>—</td>
                         <td data-label="Qty multiplier" data-at-vcost-multiplier-col class="<?= $packSimpleHidden ? 'hidden' : '' ?>">
                             <input name="vcost[<?= $pvid ?>][recipe_multiplier]" type="number" step="0.001" min="0" inputmode="decimal"
                                    class="at-input at-focusable" aria-label="Quantity multiplier for <?= Security::escape($pvname) ?>"

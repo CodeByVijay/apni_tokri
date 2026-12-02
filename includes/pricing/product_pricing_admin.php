@@ -34,8 +34,14 @@ final class ProductPricingAdmin
 
         $existingRows = ProductCosting::ingredientsForAdmin($productId);
         $simpleState = ProductCosting::simpleModeState($existingRows);
+        $lineupPost = ProductIngredientSync::postIntList($post[ProductIngredientSync::LINEUP_POST] ?? []);
+        if (count($lineupPost) > 1) {
+            $errors['simple_material'] = 'Pack-weight shortcut works for a single ingredient only. Remove extra ingredients or enter quantities manually in the recipe table.';
+
+            return ['errors' => $errors];
+        }
         $simpleMaterial = (int) ($post['simple_material'] ?? 0);
-        if (!$simpleState['eligible']) {
+        if (!$simpleState['eligible'] || count(ProductIngredientSync::lineupMaterialIds($existingRows)) > 1) {
             $errors['simple_material'] = 'Pack-weight shortcut works for a single ingredient only. Remove extra ingredients or enter quantities manually in the recipe table.';
 
             return ['errors' => $errors];

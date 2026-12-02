@@ -5506,6 +5506,7 @@ body.at-gallery-lightbox-open {
 html:has(.at-admin-layout),
 body:has(.at-admin-layout) {
   overscroll-behavior-y: none;
+  scroll-behavior: auto;
 }
 /* Desktop: lock the shell to the viewport so sidebar + main scroll independently (Phase 2A). */
 @media (min-width: 1024px) {
@@ -5926,11 +5927,12 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
   .at-admin-content {
     flex: 1 1 auto;
     min-height: 0;
-    overflow-x: auto;
+    overflow-x: hidden;
     overflow-y: auto;
-    overscroll-behavior-y: none;
-    overscroll-behavior-x: contain;
+    overscroll-behavior-y: auto;
+    overscroll-behavior-x: none;
     -webkit-overflow-scrolling: touch;
+    scroll-behavior: auto;
   }
 }
 @media (max-width: 1023.98px) {
@@ -5950,11 +5952,12 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
   .at-admin-content {
     flex: 1 1 auto;
     min-height: 0;
-    overflow-x: auto;
+    overflow-x: hidden;
     overflow-y: auto;
-    overscroll-behavior-y: none;
-    overscroll-behavior-x: contain;
+    overscroll-behavior-y: auto;
+    overscroll-behavior-x: none;
     -webkit-overflow-scrolling: touch;
+    scroll-behavior: auto;
   }
 }
 /* ------------------------------------------------ 16 ADMIN COMPONENTS */
@@ -9116,6 +9119,34 @@ body.at-admin-sidebar-drawer-open {
   border: 1px solid #c5dcc5;
   font-size: 0.875rem;
   font-weight: 600;
+  cursor: grab;
+  touch-action: manipulation;
+}
+.at-ingredient-chip.is-dragging {
+  opacity: 0.65;
+  cursor: grabbing;
+}
+.at-ingredient-chip__moves {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0;
+  line-height: 1;
+  margin-right: 0.1rem;
+}
+.at-ingredient-chip__move {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 0.65rem;
+  line-height: 1;
+  color: #4b5563;
+  padding: 0;
+  min-width: 1.1rem;
+  min-height: 0.85rem;
+}
+.at-ingredient-chip__move:hover,
+.at-ingredient-chip__move:focus-visible {
+  color: #166534;
 }
 .at-ingredient-chip__remove {
   border: 0;
@@ -9493,7 +9524,13 @@ body.at-admin-sidebar-drawer-open {
   white-space: nowrap;
 }
 .at-pricing-tablewrap--ingredients {
-  max-width: none;
+  max-width: 100%;
+  overflow-x: visible;
+}
+.at-pricing-pack--simple .at-pricing-pack__ing-cost {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .at-pricing-ingredients td[data-label="Ingredient"] > .at-select,
 .at-pricing-ingredients .at-pricing-col-ingredient .at-select {
@@ -9558,7 +9595,11 @@ body.at-admin-sidebar-drawer-open {
     width: 6.5rem;
   }
   .at-pricing-ingredients .at-pricing-col-remove {
-    width: 3.75rem;
+    width: 4.5rem;
+    max-width: 4.5rem;
+  }
+  .at-admin-main .at-pricing-ingredients .at-pricing-col-qty :is(.at-input, .at-select) {
+    max-width: none;
   }
   .at-admin-main .at-pricing-ingredients .at-pricing-cell--num {
     white-space: nowrap;
@@ -9699,7 +9740,7 @@ body.at-admin-sidebar-drawer-open {
   text-align: right;
 }
 .at-pricing-review-table thead th:nth-child(1) { width: 2.75rem; }
-.at-pricing-review-table thead th:nth-child(2) { width: 22rem; }
+.at-pricing-review-table thead th:nth-child(2) { width: auto; min-width: 9rem; max-width: 14rem; }
 .at-pricing-review-table thead th:nth-child(3) { width: 6rem; }
 .at-pricing-review-table thead th:nth-child(4) { width: 5.25rem; }
 .at-pricing-review-table thead th:nth-child(5) { width: 7rem; }

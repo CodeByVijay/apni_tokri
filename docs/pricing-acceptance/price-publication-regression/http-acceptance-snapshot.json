@@ -1,69 +1,69 @@
 {
-    "product_id": 7,
+    "product_id": 11,
     "before": [
         {
-            "id": 13,
-            "price": "21.48",
-            "sale_price": "17.90"
+            "id": 23,
+            "price": "30.00",
+            "sale_price": null
         },
         {
-            "id": 14,
-            "price": "35.88",
-            "sale_price": "29.90"
+            "id": 24,
+            "price": "50.00",
+            "sale_price": null
         },
         {
-            "id": 15,
-            "price": "59.88",
-            "sale_price": "49.90"
+            "id": 25,
+            "price": "80.00",
+            "sale_price": null
         },
         {
-            "id": 16,
-            "price": "103.08",
-            "sale_price": "85.90"
+            "id": 26,
+            "price": "140.00",
+            "sale_price": null
         }
     ],
     "after_publish": [
         {
-            "id": 13,
-            "price": "21.48",
-            "sale_price": "17.90"
+            "id": 23,
+            "price": "23.00",
+            "sale_price": "19.00"
         },
         {
-            "id": 14,
-            "price": "35.88",
-            "sale_price": "29.90"
+            "id": 24,
+            "price": "50.00",
+            "sale_price": null
         },
         {
-            "id": 15,
-            "price": "59.88",
-            "sale_price": "49.90"
+            "id": 25,
+            "price": "80.00",
+            "sale_price": null
         },
         {
-            "id": 16,
-            "price": "103.08",
-            "sale_price": "85.90"
+            "id": 26,
+            "price": "140.00",
+            "sale_price": null
         }
     ],
     "after_save_product": [
         {
-            "id": 13,
-            "price": "21.48",
-            "sale_price": "17.90"
+            "id": 23,
+            "price": "23.00",
+            "sale_price": "19.00"
         },
         {
-            "id": 14,
-            "price": "35.88",
-            "sale_price": "29.90"
+            "id": 24,
+            "price": "50.00",
+            "sale_price": null
         },
         {
-            "id": 15,
-            "price": "59.88",
-            "sale_price": "49.90"
+            "id": 25,
+            "price": "80.00",
+            "sale_price": null
         },
         {
-            "id": 16,
-            "price": "103.08",
-            "sale_price": "85.90"
+            "id": 26,
+            "price": "140.00",
+            "sale_price": null
         }
     ]
 }

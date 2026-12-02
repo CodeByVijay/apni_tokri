@@ -372,6 +372,11 @@ final class PricingCalculator
             }
         }
 
+        $attrRows = $ctx['productAttributes'][$productId] ?? [];
+        foreach (ProductIngredientSync::costingIntegrityErrors($productId, $attrRows) as $integrityMsg) {
+            $errors[] = $integrityMsg;
+        }
+
         /* ---- ingredients ---- */
         $ingredients = [];
         $rawMaterialCost = 0.0;
@@ -661,6 +666,7 @@ final class PricingCalculator
             'variants' => [],
             'variantsById' => [],
             'ingredients' => [],
+            'productAttributes' => [],
             'materials' => [],
             'vcost' => [],
             'prodOverrides' => [],
@@ -681,6 +687,12 @@ final class PricingCalculator
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
             $ctx['variants'][(int) $row['product_id']][] = $row;
             $ctx['variantsById'][(int) $row['id']] = $row;
+        }
+
+        $stmt = $pdo->prepare("SELECT product_id, attr_key, attr_value FROM product_attributes WHERE product_id IN ({$in}) ORDER BY sort_order, id");
+        $stmt->execute($productIds);
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+            $ctx['productAttributes'][(int) $row['product_id']][] = $row;
         }
 
         $stmt = $pdo->prepare(

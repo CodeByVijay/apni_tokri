@@ -29,7 +29,9 @@ foreach ($ingredientMaterials as $im) {
     <p class="text-sm at-muted">Choose raw materials for this product. The same list appears under Cost &amp; pricing — add quantities there when you are ready.</p>
     <?php if (!empty($ingredientLegacy['show_banner'])): ?>
         <div class="at-alert at-alert--warning text-sm" data-at-ingredients-legacy-banner>
-            <p><strong>Existing ingredient text is not linked yet.</strong> <?= Security::escape((string) $ingredientLegacy['legacy_text']) ?></p>
+            <p><strong><?= !empty($ingredientLegacy['partial_mismatch'])
+                ? 'Legacy ingredient text lists more items than are linked in costing.'
+                : 'Existing ingredient text is not linked yet.' ?></strong> <?= Security::escape((string) $ingredientLegacy['legacy_text']) ?></p>
             <?php if (!empty($ingredientLegacy['suggestions'])): ?>
                 <ul class="mt-2 list-disc pl-5">
                     <?php foreach ((array) $ingredientLegacy['suggestions'] as $sug): ?>
@@ -60,8 +62,12 @@ foreach ($ingredientMaterials as $im) {
                 continue;
             }
             $chipLabel = (string) ($chipMat['name'] ?? ('#' . $chipMid)); ?>
-            <span class="at-ingredient-chip" data-at-ingredient-chip data-material-id="<?= $chipMid ?>">
+            <span class="at-ingredient-chip" data-at-ingredient-chip data-material-id="<?= $chipMid ?>" draggable="true">
                 <input type="hidden" name="<?= Security::escape(ProductIngredientSync::LINEUP_POST) ?>[]" value="<?= $chipMid ?>">
+                <span class="at-ingredient-chip__moves" aria-hidden="true">
+                    <button type="button" class="at-ingredient-chip__move at-focusable" data-at-ingredient-chip-up aria-label="Move <?= Security::escape($chipLabel) ?> earlier">↑</button>
+                    <button type="button" class="at-ingredient-chip__move at-focusable" data-at-ingredient-chip-down aria-label="Move <?= Security::escape($chipLabel) ?> later">↓</button>
+                </span>
                 <span class="at-ingredient-chip__label"><?= Security::escape($chipLabel) ?></span>
                 <button type="button" class="at-ingredient-chip__remove at-focusable" data-at-ingredient-chip-remove aria-label="Remove <?= Security::escape($chipLabel) ?>">×</button>
             </span>
@@ -84,6 +90,6 @@ foreach ($ingredientMaterials as $im) {
                 <?php endforeach; ?>
             </select>
         </div>
-        <p class="text-xs at-muted mt-2">Drag chips to reorder. Order is shared with the costing recipe table.</p>
+        <p class="text-xs at-muted mt-2">Drag chips or use ↑↓ to reorder. Order is shared with the costing recipe table.</p>
     </div>
 </div>
