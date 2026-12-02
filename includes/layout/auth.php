@@ -29,6 +29,7 @@ function layout_auth_start(string $pageTitle): void
 
 function layout_auth_end(): void
 {
+    echo '<script src="' . Security::escape(asset_url('assets/js/native-ptr.js')) . '"></script>';
     echo '<script src="' . Security::escape(asset_url('assets/js/admin-auth.js')) . '"></script>';
     echo '</body></html>';
 }

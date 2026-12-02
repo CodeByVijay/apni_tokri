@@ -74,18 +74,34 @@
   }
 
   function nativePullToRefresh(enable) {
-    var on = !!enable;
+    try {
+      if (window.VeggieTokriNativePtr) {
+        if (enable) {
+          window.VeggieTokriNativePtr.sync();
+        } else {
+          window.VeggieTokriNativePtr.apply(false);
+        }
+        dlLog('native ptr', enable ? 'sync-site-default' : 'off');
+        return;
+      }
+    } catch (e0) {
+      dlLog('native ptr helper error', e0);
+    }
     try {
       if (window.VeggieTokriAndroid && typeof window.VeggieTokriAndroid.setPullToRefreshEnabled === 'function') {
-        window.VeggieTokriAndroid.setPullToRefreshEnabled(on);
-        dlLog('native setPullToRefreshEnabled', on);
+        window.VeggieTokriAndroid.setPullToRefreshEnabled(false);
+        dlLog('native setPullToRefreshEnabled', false);
       } else {
         dlLog('native bridge unavailable');
       }
-    } catch (e1) { dlLog('native bridge error', e1); }
+    } catch (e1) {
+      dlLog('native bridge error', e1);
+    }
     try {
-      window.dispatchEvent(new CustomEvent('veggietokri:pull-to-refresh', { detail: { enabled: on } }));
-    } catch (e2) { /* */ }
+      window.dispatchEvent(new CustomEvent('veggietokri:pull-to-refresh', { detail: { enabled: false } }));
+    } catch (e2) {
+      /* */
+    }
   }
 
   function canScrollY(el) {

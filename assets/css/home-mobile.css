@@ -202,6 +202,7 @@
         padding: 0.15rem 1rem 0.7rem;
         overflow-x: auto;
         overscroll-behavior-x: contain;
+        overscroll-behavior-y: none;
         scroll-padding-inline: 1rem;
         scroll-snap-type: x proximity;
         scrollbar-width: none;
@@ -485,6 +486,7 @@
         padding: 0.1rem 1rem 0.7rem;
         overflow-x: auto;
         overscroll-behavior-x: contain;
+        overscroll-behavior-y: none;
         scrollbar-width: none;
     }
 
@@ -567,6 +569,7 @@
         padding: 0.1rem 1rem 0.8rem;
         overflow-x: auto;
         overscroll-behavior-x: contain;
+        overscroll-behavior-y: none;
         scrollbar-width: none;
     }
 
@@ -647,6 +650,7 @@
         padding: 0.1rem 1rem 0.4rem;
         overflow-x: auto;
         overscroll-behavior-x: contain;
+        overscroll-behavior-y: none;
         scrollbar-width: none;
     }
 
