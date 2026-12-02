@@ -61,7 +61,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $errors !== [] && (string) ($_POST[
     }
     $globals['wastage_pct'] = trim((string) ($_POST['wastage_pct'] ?? ''));
     $globals['packaging_charge'] = trim((string) ($_POST['packaging_charge'] ?? ''));
-    $globals['margin_pct'] = trim((string) ($_POST['margin_pct'] ?? ''));
 }
 $packDefaults = PricingCostSettings::packDefaults();
 if ($packDefaults === []) {

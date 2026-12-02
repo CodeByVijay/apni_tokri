@@ -1,27 +1,27 @@
-# Veggie Tokri
+# Apni Tokri
 
 > Freshness, Ready for Your Kitchen.
 
-This file describes the public Veggie Tokri website at https://apnitokri.manconnect.club/veggie_tokri/ for people and tools that prefer a concise Markdown overview. Pack sizes, prices, inventory, delivery fees, and service areas are shown on the live site and checkout; only indexable public pages from the current catalogue are linked below. Publishing this file does not affect search or AI inclusion.
+This file describes the public Apni Tokri website at http://localhost/ for people and tools that prefer a concise Markdown overview. Pack sizes, prices, inventory, delivery fees, and service areas are shown on the live site and checkout; only indexable public pages from the current catalogue are linked below. Publishing this file does not affect search or AI inclusion.
 
 ## Main Website
 
-- [Homepage](https://apnitokri.manconnect.club/veggie_tokri/index.php): Storefront home with category navigation and published products.
-- [FAQs](https://apnitokri.manconnect.club/veggie_tokri/faqs): Help articles about orders, delivery, and payments (content managed in admin).
+- [Homepage](http://localhost/veggie_tokri/index.php): Storefront home with category navigation and published products.
+- [FAQs](http://localhost/veggie_tokri/faqs): Help articles about orders, delivery, and payments (content managed in admin).
 
 ## Product Categories
 
-- [Fresh & Chopped](https://apnitokri.manconnect.club/veggie_tokri/category/fresh-chopped): Published category page.
-- [Ready-to-Cook Combos](https://apnitokri.manconnect.club/veggie_tokri/category/ready-to-cook-combos): Published category page.
-- [UAT uat-ing-48ec65](https://apnitokri.manconnect.club/veggie_tokri/category/uat-uat-ing-48ec65): Published category page.
-- [UAT uat-ing-1535b2](https://apnitokri.manconnect.club/veggie_tokri/category/uat-uat-ing-1535b2): Published category page.
-- [UAT uat-ing-a96ca0](https://apnitokri.manconnect.club/veggie_tokri/category/uat-uat-ing-a96ca0): Published category page.
+- [Bulk Reset Cat](http://localhost/veggie_tokri/category/bulk-reset-cat): Published category page.
+- [Vegetables](http://localhost/veggie_tokri/category/tmp-veg): Published category page.
 
 ## Products
 
 Published products allowed for search indexing (active variant, visible category, indexable SEO).
 
-- [Cut Lauki (Bottle Gourd)](https://apnitokri.manconnect.club/veggie_tokri/product/cut-lauki)
+- [Onion](http://localhost/veggie_tokri/product/tmp-onion)
+- [Potato](http://localhost/veggie_tokri/product/tmp-potato)
+- [Spinach](http://localhost/veggie_tokri/product/tmp-spinach)
+- [Tomato](http://localhost/veggie_tokri/product/tmp-tomato)
 
 ## Shopping and Ordering
 
@@ -31,10 +31,10 @@ Published products allowed for search indexing (active variant, visible category
 
 ## Customer Support
 
-- [Contact](https://apnitokri.manconnect.club/veggie_tokri/contact): Support phone, email, and WhatsApp when configured in business settings.
-- [Support tickets](https://apnitokri.manconnect.club/veggie_tokri/support): Form to raise help requests; logged-in customers can link an order when applicable.
+- [Contact](http://localhost/veggie_tokri/contact): Support phone, email, and WhatsApp when configured in business settings.
+- [Support tickets](http://localhost/veggie_tokri/support): Form to raise help requests; logged-in customers can link an order when applicable.
 
 ## Optional
 
-- [XML sitemap](https://apnitokri.manconnect.club/veggie_tokri/sitemap.xml): Indexable storefront URLs regenerated from the database.
-- [llms.txt](https://apnitokri.manconnect.club/veggie_tokri/llms.txt): This overview file.
+- [XML sitemap](http://localhost/veggie_tokri/sitemap.xml): Indexable storefront URLs regenerated from the database.
+- [llms.txt](http://localhost/veggie_tokri/llms.txt): This overview file.

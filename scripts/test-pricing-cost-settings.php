@@ -94,8 +94,23 @@ psOk(!empty($g['ok']), 'global cost settings save');
 $gd = PricingCostSettings::globalDefaults();
 psOk((float) $gd['charges']['labour']['rate'] === 8.0 && $gd['charges']['labour']['basis'] === 'per_kg_finished', 'global labour saved with basis');
 psOk((float) $gd['wastage_pct'] === 10.0 && (float) $gd['margin_pct'] === 25.0, 'global wastage + margin saved');
-$bad = PricingCostSettings::saveGlobals(['margin_pct' => '100']);
+$marginBefore = (string) AppSettings::get('pricing.margin_pct');
+$chargesOnly = PricingCostSettings::saveGlobals([
+    'labour_rate' => '1', 'labour_basis' => 'per_kg_finished',
+    'cutting_rate' => '0', 'cutting_basis' => 'per_packet',
+    'washing_rate' => '0', 'washing_basis' => 'per_kg_finished',
+    'utilities_rate' => '0', 'utilities_basis' => 'per_kg_finished',
+    'other_rate' => '0', 'other_basis' => 'per_packet',
+    'wastage_pct' => '12', 'packaging_charge' => '5',
+]);
+psOk(!empty($chargesOnly['ok']), 'save globals without margin_pct succeeds');
+psOk((string) AppSettings::get('pricing.margin_pct') === $marginBefore, 'margin unchanged when margin_pct omitted from cost save');
+$gd2 = PricingCostSettings::globalDefaults();
+psOk((float) $gd2['wastage_pct'] === 12.0 && (float) $gd2['packaging_charge'] === 5.0, 'charges-only save updates wastage without touching margin');
+$bad = PricingMarginAdmin::saveGlobalMargin(['margin_pct' => '100']);
 psOk(empty($bad['ok']), 'margin of 100% rejected');
+$bad = PricingCostSettings::saveGlobals(['margin_pct' => '100', 'labour_rate' => '0', 'labour_basis' => 'per_kg_finished', 'cutting_rate' => '0', 'cutting_basis' => 'per_packet', 'washing_rate' => '0', 'washing_basis' => 'per_kg_finished', 'utilities_rate' => '0', 'utilities_basis' => 'per_kg_finished', 'other_rate' => '0', 'other_basis' => 'per_packet', 'wastage_pct' => '0', 'packaging_charge' => '0']);
+psOk(empty($bad['ok']), 'explicit margin_pct in saveGlobals still validated when provided');
 $bad = PricingCostSettings::saveGlobals(['labour_rate' => 'abc']);
 psOk(empty($bad['ok']), 'non-numeric charge rejected');
 $bad = PricingCostSettings::saveGlobals(['washing_basis' => 'per_gram']);

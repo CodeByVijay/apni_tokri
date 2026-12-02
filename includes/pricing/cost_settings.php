@@ -65,7 +65,12 @@ final class PricingCostSettings
     }
 
     /**
-     * Save global cost + margin defaults.
+     * Save global labour/prep charges, wastage and packaging defaults only.
+     * Global margin is saved separately via {@see PricingMarginAdmin::saveGlobalMargin}.
+     *
+     * When margin_pct is omitted from input (e.g. Cost Settings “Save charges & wastage”),
+     * existing margin is left untouched.
+     *
      * @param array<string, mixed> $input
      * @return array{ok: bool, errors?: array<string, string>}
      */
@@ -104,11 +109,13 @@ final class PricingCostSettings
             $batch['pricing.packaging_charge'] = ['value' => self::formatNumber($packaging ?? 0.0)];
         }
 
-        [$margin, $mErr] = self::parseMargin($input['margin_pct'] ?? '');
-        if ($mErr !== null) {
-            $errors['margin_pct'] = $mErr;
-        } else {
-            $batch['pricing.margin_pct'] = ['value' => self::formatNumber($margin ?? 0.0)];
+        if (array_key_exists('margin_pct', $input)) {
+            [$margin, $mErr] = self::parseMargin($input['margin_pct']);
+            if ($mErr !== null) {
+                $errors['margin_pct'] = $mErr;
+            } else {
+                $batch['pricing.margin_pct'] = ['value' => self::formatNumber($margin ?? 0.0)];
+            }
         }
 
         if ($errors !== []) {
