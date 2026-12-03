@@ -22,17 +22,12 @@
 
 html, body { margin: 0; padding: 0; }
 
-html {
-  overscroll-behavior-y: none;
-}
-
 .auth-body {
   font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--au-ink);
   background: var(--au-cream);
   min-height: 100vh;
   overflow-x: hidden;
-  overscroll-behavior-y: none;
   -webkit-font-smoothing: antialiased;
 }
 

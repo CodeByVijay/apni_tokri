@@ -2866,43 +2866,6 @@
     });
   }
 
-  function initAdminMainWheelScroll() {
-    var main = document.querySelector('.at-admin-main');
-    var content = document.querySelector('.at-admin-content');
-    if (!main || !content) {
-      return;
-    }
-    main.addEventListener('wheel', function (e) {
-      if (e.target.closest && e.target.closest('.at-ss-menu, .at-ss-list')) {
-        return;
-      }
-      if (e.target.closest && e.target.closest('.at-admin-sidebar > nav')) {
-        return;
-      }
-      if (e.target.closest && e.target.closest('.at-admin-content')) {
-        return;
-      }
-      if (e.defaultPrevented) {
-        return;
-      }
-      var node = e.target;
-      while (node && node !== content) {
-        if (node !== document.body && node !== document.documentElement && node.scrollHeight > node.clientHeight + 2) {
-          var oy = window.getComputedStyle(node).overflowY;
-          if (oy === 'auto' || oy === 'scroll' || oy === 'overlay') {
-            return;
-          }
-        }
-        node = node.parentElement;
-      }
-      if (content.scrollHeight <= content.clientHeight + 2) {
-        return;
-      }
-      content.scrollTop += e.deltaY;
-      e.preventDefault();
-    }, { passive: false });
-  }
-
   function initSubmitOnce() {
     $(document).on('click', 'button[type="submit"][data-at-submit-once], input[type="submit"][data-at-submit-once]', function () {
       var $btn = $(this);
@@ -2917,7 +2880,6 @@
 
   $(function () {
     initAdminSidebarToggle();
-    initAdminMainWheelScroll();
     if (window.AtSearchableMaterialSelect) {
       window.AtSearchableMaterialSelect.mountAll(document);
     }

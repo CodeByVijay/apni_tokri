@@ -5510,10 +5510,9 @@ body.at-gallery-lightbox-open {
 }
 
 /* ------------------------------------------------------ 15 ADMIN SHELL */
-/* Suppress browser pull-to-refresh on admin (progressive enhancement). */
+/* Mobile/tablet: document scroll. Desktop: sidebar + main pane scroll independently. */
 html:has(.at-admin-layout),
 body:has(.at-admin-layout) {
-  overscroll-behavior-y: none;
   scroll-behavior: auto;
 }
 /* Desktop: lock the shell to the viewport so sidebar + main scroll independently (Phase 2A). */
@@ -5530,7 +5529,6 @@ body:has(.at-admin-layout) {
   min-height: 100vh;
   min-height: 100dvh;
   background: #f3f5f2;
-  overscroll-behavior-y: none;
 }
 @media (min-width: 1024px) {
   .at-admin-layout {
@@ -5555,7 +5553,6 @@ body:has(.at-admin-layout) {
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  overscroll-behavior-y: none;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
@@ -5725,7 +5722,6 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overscroll-behavior-y: none;
 }
 @media (min-width: 1024px) {
   .at-admin-main {
@@ -5944,28 +5940,11 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
   }
 }
 @media (max-width: 1023.98px) {
-  .at-admin-layout {
-    height: 100vh;
-    height: 100dvh;
-    max-height: 100vh;
-    max-height: 100dvh;
-    min-height: 0;
-    overflow: hidden;
-  }
-  .at-admin-main {
-    height: 100%;
-    max-height: 100%;
-    overflow: hidden;
-  }
   .at-admin-content {
     flex: 1 1 auto;
-    min-height: 0;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior-y: auto;
-    overscroll-behavior-x: none;
-    -webkit-overflow-scrolling: touch;
-    scroll-behavior: auto;
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
   }
 }
 /* ------------------------------------------------ 16 ADMIN COMPONENTS */
@@ -8423,15 +8402,9 @@ body.at-body .at-account-nav {
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
 }
-@media (max-width: 1023px) {
-  html:has(.at-admin-layout) .at-seo-tabs-wrap {
-    overscroll-behavior-y: none;
-  }
-}
-/* Scroll-locked document states (storefront + admin). */
+/* Scroll-locked document states (storefront overlays). */
 body.at-map-viewer-open,
-body.at-label-print-open,
-body.at-admin-sidebar-drawer-open {
+body.at-label-print-open {
   overscroll-behavior-y: none;
 }
 .at-reveal {
