@@ -126,11 +126,7 @@ After override cleanup, run **Save & calculate prices** per product (or central 
 
 ## Screenshots
 
-| File | Description |
-|------|-------------|
-| `live-audit/chopped-tomato-vcost-before-2026-12-01.png` | Advanced pack table: packaging 10, prep 5, other 5 (before cleanup) |
-| `live-audit/chopped-tomato-pack-overrides-after-2026-12-01.png` | Pack table: blank packaging/prep/other (inherit ₹10 / ₹0 / ₹0) |
-| `live-audit/chopped-tomato-review-after-2026-12-01.png` | Price review + 100g breakdown (no variant prep/other lines) |
+PNG evidence under `docs/pricing-acceptance/live-audit/` was removed from the repository (2026-12). Re-capture if visual audit is needed again.
 
 ---
 

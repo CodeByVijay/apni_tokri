@@ -104,21 +104,23 @@ export APNI_TOKRI_VERIFY_PRODUCT_ID=7
 php8.3 scripts/verify-smart-pricing-acceptance.php
 ```
 
-Writes `docs/pricing-acceptance/smart-pricing-integration/http-acceptance.json` on success.
+Writes `docs/pricing-acceptance/smart-pricing-integration/http-acceptance.json` on success when that path is configured locally (file not stored in repo).
 
 ### Browser acceptance (local, product 7 — Chopped Tomato)
 
-| # | Evidence | What was verified |
-|---|----------|-------------------|
-| 1 | `browser/01-margins-25pct-markup-v2.png` | Margin settings UI + regular markup control |
-| 2 | `browser/02-publish-modal-20pct.png` | Save prices confirm modal (premium UI) |
-| 3 | `browser/03-variants-after-publish-20pct.png` | Variants after **20%** publish: e.g. 100g **regular 21.48 / sale 17.90** |
-| 4 | `browser/04-storefront-pdp-17-90-desktop.png` | PDP hero **₹17.90**, compare-at **₹22.38** (pre-20% regular); variant chips consistent |
-| 5 | `browser/05-cart-17-90-desktop.png` | Cart line **₹17.90**, struck **₹22.38**, savings **₹4.48** |
+Historical PNG evidence was removed from the repo (2026-12). Verified items:
+
+| # | What was verified |
+|---|-------------------|
+| 1 | Margin settings UI + regular markup control |
+| 2 | Save prices confirm modal (premium UI) |
+| 3 | Variants after **20%** publish: e.g. 100g **regular 21.48 / sale 17.90** |
+| 4 | PDP hero **₹17.90**, compare-at **₹22.38**; variant chips consistent |
+| 5 | Cart line **₹17.90**, struck **₹22.38**, savings **₹4.48** |
 
 **20% markup (browser):** Accepted rows showed `markup 20%` in review preview; after publish, variant tab showed regular = sale × 1.20 (e.g. 17.90 → 21.48).
 
-**25% markup:** Covered by prior session evidence (`03-variants-after-publish-25pct.png` in same folder) and automated `test-pricing-review.php`.
+**25% markup:** Covered by automated `test-pricing-review.php` (re-capture browser evidence locally if needed).
 
 **Format fix:** PDP JS previously rounded to whole rupees on variant change; now matches PHP (`₹17.90` not `₹18`).
 

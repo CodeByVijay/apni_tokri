@@ -59,16 +59,9 @@ Browser: Chopped Tomato local product **7** — costing save, suggestions, accep
 
 ## Screenshots (before / after)
 
-| Path | Description |
-|------|-------------|
-| `ui-polish/before/product-cost-tab-before.png` | Pre-polish Cost tab (Simple setup + top save button) |
-| `ui-polish/before/product-review-before.png` | Pre-polish price review |
-| `ui-polish/after-desktop/product-cost-after-desktop.png` | Post-polish full Cost & pricing tab |
-| `ui-polish/after-desktop/pricing-home-after-desktop.png` | Post-polish Pricing management home |
+PNG evidence under `docs/pricing-acceptance/ui-polish/` and `screenshots/` was removed from the repository (2026-12). Re-capture on the same URLs when repeating acceptance.
 
-Existing acceptance captures under `docs/pricing-acceptance/screenshots/` remain for earlier Chopped Tomato workflow.
-
-**Recommended before approval:** Capture 390px width on Cost tab and Review prices (same URLs) to complete mobile set — CSS includes `@media (max-width: 640px)` rules for save bar and bulk buttons.
+**Recommended before approval:** Capture 390px width on Cost tab and Review prices — CSS includes `@media (max-width: 640px)` rules for save bar and bulk buttons.
 
 ## Known limitations
 

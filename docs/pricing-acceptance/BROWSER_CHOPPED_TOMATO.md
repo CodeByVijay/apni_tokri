@@ -3,7 +3,7 @@
 **Environment:** `http://127.0.0.1/veggie_tokri` (local DB only)  
 **Product:** `Chopped Tomato` — edit id **7** (mirrors prod product 12: 4 packs 100g / 250g / 500g / 1kg, single vegetable)  
 **Date:** 2026-12-01  
-**Deploy:** Not approved — screenshots for review only.
+**Deploy:** Not approved — historical browser run (PNG captures removed from repo 2026-12).
 
 ## Workflow exercised
 
@@ -16,11 +16,7 @@
 
 ## Screenshots
 
-| File | Description |
-|------|-------------|
-| `screenshots/chopped-tomato-01-simple-setup.png` | Primary button + simple panel + today’s rate beside Tomato |
-| `screenshots/chopped-tomato-02-price-review.png` | After save (viewport) |
-| `screenshots/chopped-tomato-03-suggestions-calculated.png` | Full page with four suggestions + accept state |
+Previously stored under `docs/pricing-acceptance/screenshots/chopped-tomato-*.png` (removed 2026-12). Re-capture during the next browser pass if visual evidence is required.
 
 ## Automated checks (run before deploy)
 

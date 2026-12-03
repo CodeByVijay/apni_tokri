@@ -180,16 +180,16 @@ Sampled products **3, 6, 12**: product-level packaging inputs empty; effective p
 
 ## 11. Live admin screenshots
 
-Captured during this session (browser):
+Browser PNG captures under `docs/pricing-acceptance/live-raw-materials/` were removed from the repository (2026-12). Narrative below is unchanged; re-capture on admin if visual evidence is required.
 
-| Screen | Location |
-|--------|----------|
-| Pack-size packaging **all ₹10** | `docs/pricing-acceptance/live-raw-materials/cost-settings-pack-10-2026-12-01.png` |
+| Screen | Status |
+|--------|--------|
+| Pack-size packaging **all ₹10** | Verified in session |
 | Raw materials **349 active** (`?status=active&per_page=100`) | Verified 2026-12-01 ~22:00 IST |
-| **Bulk add** duplicate Tomato (no “Unknown action”) | `docs/pricing-acceptance/live-raw-materials/bulk-add-tomato-duplicate-2026-12-01.png` |
-| Margin settings (global **10%**, RTC **15%**, **end90**) | `docs/pricing-acceptance/live-raw-materials/margin-settings-live-2026-12-01.png` |
-| Chopped Tomato suggestions @ 10% | `docs/pricing-acceptance/live-raw-materials/chopped-tomato-suggestions-10pct-2026-12-01.png` |
-| Veg Pulao Mix — no ingredients configured | `docs/pricing-acceptance/live-raw-materials/veg-pulao-mix-no-ingredients-2026-12-01.png` |
+| **Bulk add** duplicate Tomato (no “Unknown action”) | Verified in session |
+| Margin settings (global **10%**, RTC **15%**, **end90**) | Verified in session |
+| Chopped Tomato suggestions @ 10% | Verified in session |
+| Veg Pulao Mix — no ingredients configured | Verified in session |
 | Cost settings (globals) | Prior session + reload unchanged |
 | Product Cost & pricing (Chopped Onion — effective globals) | Prior session |
 

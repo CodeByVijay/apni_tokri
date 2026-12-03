@@ -76,7 +76,7 @@ Deploy **only** these paths. Do **not** ship unrelated pricing UI/CSS partials i
 - `scripts/verify-price-publication-browser-flow.php`
 - `scripts/test-pricing-review.php` (preserve block)
 - `docs/pricing-acceptance/PRICE_PUBLICATION_FIX_DEPLOY.md`
-- `docs/pricing-acceptance/price-publication-regression/*.json`
+- Regenerate JSON via `scripts/test-pricing-publication-regression.php` / `scripts/verify-price-publication-browser-flow.php` (artifacts no longer stored in repo)
 
 ## Rollback instructions
 
@@ -138,9 +138,7 @@ php8.3 scripts/run-in-disposable-db.php scripts/test-pricing-publication-regress
 
 ### Database evidence (after regression run)
 
-Written by the test runner (disposable DB — not production):
-
-- `docs/pricing-acceptance/price-publication-regression/db-after-regression.json`
+Written by the test runner into `docs/pricing-acceptance/price-publication-regression/` when run locally (JSON snapshots are not stored in the repo; re-run `scripts/test-pricing-publication-regression.php`).
 
 Sample excerpt:
 
@@ -166,7 +164,7 @@ export APNI_TOKRI_VERIFY_ADMIN_EMAIL='admin@apnitokri.local'
 export APNI_TOKRI_VERIFY_ADMIN_PASS='…'
 export APNI_TOKRI_VERIFY_PRODUCT_ID=7
 php8.3 scripts/verify-price-publication-browser-flow.php
-# Evidence: docs/pricing-acceptance/price-publication-regression/http-acceptance-snapshot.json
+# Optional local evidence: price-publication-regression/http-acceptance-snapshot.json (not in repo)
 ```
 
 **Quick setup static/HTTP:**
@@ -177,30 +175,32 @@ php8.3 scripts/verify-admin-product-pricing-quick-setup.php
 
 ### Browser mandatory matrix (post-fix, product id 7)
 
-| # | Scenario | Result | Screenshot |
-|---|----------|--------|------------|
-| 1 | Manual regular price (100g → 18.50) + Save product | Pass (DB 18.50) | `browser-11-manual-regular-price-saved.png` |
-| 2 | Manual sale (250g → 27.50) + Save product | Pass (DB sale 27.50) | `browser-12-manual-sale-price-saved.png` |
-| 3 | Save unrelated general field (short description) | Pass; prices unchanged | `browser-13-general-save-preserve-prices.png` |
-| 4 | Save product without price edits | Pass (preserve-unless-dirty) | `browser-05` / `browser-06` |
-| 5 | Publish → variants sync | Pass | `browser-04`–`05` |
-| 6 | Storefront / cart / checkout | Pass (display ₹18, charge 18.50 float) | `browser-08`–`10` |
-| 7 | Add/edit variants | Covered by automated scenario 6 | regression JSON |
+| # | Scenario | Result |
+|---|----------|--------|
+| 1 | Manual regular price (100g → 18.50) + Save product | Pass (DB 18.50) |
+| 2 | Manual sale (250g → 27.50) + Save product | Pass (DB sale 27.50) |
+| 3 | Save unrelated general field (short description) | Pass; prices unchanged |
+| 4 | Save product without price edits | Pass (preserve-unless-dirty) |
+| 5 | Publish → variants sync | Pass |
+| 6 | Storefront / cart / checkout | Pass (display ₹18, charge 18.50 float) |
+| 7 | Add/edit variants | Covered by automated scenario 6 |
+
+Browser PNG checklist files were removed from the repo (2026-12); re-capture on staging if needed.
 
 Sale clear + variant add: repeat in staging if needed; automated suite covers dirty sale clear and new variant rows.
 
-Manual checklist — publication flow (screenshots in `docs/pricing-acceptance/price-publication-regression/browser/`):
+Manual checklist — publication flow (historical PNG evidence removed 2026-12):
 
-| Step | Result | Screenshot |
-|------|--------|------------|
-| Rows accepted → **Save prices…** enabled | Pass | `browser-03-rows-selected-save-enabled.png` |
-| Confirm publish modal | Pass | `browser-04-publish-confirm-modal.png` (flash: *Selling prices published: 4…*) |
-| Variants & stock after publish | Pass 17.90 / 29.90 / 49.90 / 85.90 | `browser-05-variants-after-publish.png` |
-| **Save product** (no price edit) | Pass — prices unchanged | `browser-06-after-save-product-variants.png` |
-| Post-publish **Save prices…** disabled + hint | Pass | `browser-01-save-prices-hint-disabled.png`, `browser-07b-pricing-bulkbar-post-publish.png` |
-| Storefront variants | Pass ₹18 / ₹30 / ₹50 / ₹86 | `browser-08-storefront-product-prices.png` |
-| Cart / checkout line | Pass ₹18 (100g) | `browser-09-cart-line-price.png`, `browser-10-checkout-line-price.png` |
-| Manual Variants price edit | Automated only (scenario 4) | — |
+| Step | Result |
+|------|--------|
+| Rows accepted → **Save prices…** enabled | Pass |
+| Confirm publish modal | Pass (flash: *Selling prices published: 4…*) |
+| Variants & stock after publish | Pass 17.90 / 29.90 / 49.90 / 85.90 |
+| **Save product** (no price edit) | Pass — prices unchanged |
+| Post-publish **Save prices…** disabled + hint | Pass |
+| Storefront variants | Pass ₹18 / ₹30 / ₹50 / ₹86 |
+| Cart / checkout line | Pass ₹18 (100g) |
+| Manual Variants price edit | Automated only (scenario 4) |
 
 **Live production:** Do **not** publish Chopped Tomato until owner approves deploy of this fix.
 

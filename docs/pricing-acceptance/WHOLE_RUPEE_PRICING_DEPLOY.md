@@ -88,7 +88,7 @@ Restoring **`pricing.rounding_mode`** to `end90` in Margin settings + recalculat
 1. Margin settings → rounding **`end59`** (or confirm default).  
 2. Regular markup **25%** (or intended %).  
 3. Run regression on staging.  
-4. Review `fractional-variant-prices-audit.json`.  
+4. Run `scripts/audit-fractional-variant-prices.php` and review the generated report locally.  
 5. One product: calculate → accept → Save prices; verify variants whole rupees.  
 6. Spot-check PDP, cart, checkout for one fractional legacy SKU (still shows paise until corrected).  
 7. Explicit approval to publish production selling prices.
