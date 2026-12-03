@@ -587,6 +587,7 @@ final class CustomerOrderDetailService
     public static function priceBreakdown(array $orderRow, array $payments): array
     {
         $subtotal = round((float) ($orderRow['subtotal'] ?? 0), 2);
+        $discountPres = OrderDiscountAttribution::presentation($orderRow);
         $discount = round((float) ($orderRow['discount_total'] ?? 0), 2);
         $deliveryFee = round((float) ($orderRow['delivery_fee'] ?? 0), 2);
         $grand = round((float) ($orderRow['grand_total'] ?? 0), 2);
@@ -616,6 +617,12 @@ final class CustomerOrderDetailService
             'subtotal' => $subtotal,
             'discount' => $discount,
             'coupon_code' => $orderRow['coupon_code'] ?? null,
+            'offer_discount' => $discountPres['offer_discount'],
+            'coupon_discount' => $discountPres['coupon_discount'],
+            'offer_name' => $discountPres['offer_name'],
+            'offer_id' => $discountPres['offer_id'],
+            'discount_lines' => $discountPres['lines'],
+            'legacy_combined_only' => $discountPres['legacy_combined_only'],
             'delivery_fee' => $deliveryFee,
             'tax' => null,
             'grand_total' => $grand,

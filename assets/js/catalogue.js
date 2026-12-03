@@ -144,10 +144,34 @@
 
       if (stock <= 0) {
         $stockline.text('Out of stock').addClass('at-stockline--out').removeAttr('hidden');
-      } else if (stock <= lowStock) {
+      } else       if (stock <= lowStock) {
         $stockline.text('Only ' + stock + ' left').removeClass('at-stockline--out').removeAttr('hidden');
       } else {
         $stockline.attr('hidden', 'hidden');
+      }
+
+      var $autoOffer = $card.find('[data-card-auto-offer]');
+      if ($autoOffer.length) {
+        var offerHead = String($option.data('auto-offer-headline') || '');
+        var offerPack = String($option.data('auto-offer-pack') || '');
+        var $headEl = $autoOffer.find('[data-card-auto-offer-headline]');
+        var $packEl = $autoOffer.find('[data-card-auto-offer-pack]');
+        if (offerHead) {
+          $headEl.text(offerHead);
+          $autoOffer.removeAttr('hidden');
+        } else if (offerPack) {
+          $headEl.text('');
+          $packEl.text(offerPack);
+          $packEl.removeAttr('hidden');
+          $autoOffer.removeAttr('hidden');
+        } else {
+          $autoOffer.attr('hidden', 'hidden');
+        }
+        if (offerHead && offerPack) {
+          $packEl.text(offerPack).removeAttr('hidden');
+        } else if (!offerPack) {
+          $packEl.attr('hidden', 'hidden').text('');
+        }
       }
     }
 
@@ -638,6 +662,56 @@
         }
       }
       refreshPdpCartButton();
+      refreshPdpAutoOffer($opt);
+    }
+
+    function refreshPdpAutoOffer($opt) {
+      var $block = $('#at-pdp-auto-offer');
+      if (!$block.length) return;
+      var map = {};
+      try {
+        map = JSON.parse($block.attr('data-pdp-offer-map') || '{}');
+      } catch (e) {
+        map = {};
+      }
+      var vid = $opt && $opt.length ? String($opt.val()) : '';
+      var entry = vid !== '' ? map[vid] : null;
+      var pdp = entry && entry.pdp ? entry.pdp : null;
+      var hint = entry && entry.hint ? entry.hint : '';
+      var $head = $block.find('[data-pdp-offer-headline]');
+      var $cond = $block.find('[data-pdp-offer-conditions]');
+      var $valid = $block.find('[data-pdp-offer-validity]');
+      var $foot = $block.find('[data-pdp-offer-foot]');
+      var $hint = $block.find('[data-pdp-offer-hint]');
+      if (!pdp && !hint) {
+        $block.attr('hidden', 'hidden');
+        return;
+      }
+      $block.removeAttr('hidden');
+      if (pdp) {
+        $head.text(pdp.headline || '').removeAttr('hidden');
+        if (pdp.conditions) {
+          $cond.text(pdp.conditions).removeAttr('hidden');
+        } else {
+          $cond.attr('hidden', 'hidden').text('');
+        }
+        if (pdp.validity) {
+          $valid.text(pdp.validity).removeAttr('hidden');
+        } else {
+          $valid.attr('hidden', 'hidden').text('');
+        }
+        $foot.text(pdp.foot || '').removeAttr('hidden');
+      } else {
+        $head.attr('hidden', 'hidden').text('');
+        $cond.attr('hidden', 'hidden').text('');
+        $valid.attr('hidden', 'hidden').text('');
+        $foot.attr('hidden', 'hidden').text('');
+      }
+      if (hint) {
+        $hint.text(hint).removeAttr('hidden');
+      } else {
+        $hint.attr('hidden', 'hidden').text('');
+      }
     }
 
     $form.find('input[name=variant_id]').on('change', function () {

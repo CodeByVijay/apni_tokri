@@ -217,7 +217,7 @@ final class CouponOfferService
      * Totals plus refreshed offers HTML for cart AJAX responses.
      *
      * @param array<string, mixed> $totals
-     * @return array{totals: array<string, mixed>, offers_html?: string}
+     * @return array{totals: array<string, mixed>, offers_html?: string, auto_offer_html?: string}
      */
     public static function cartAjaxPayload(array $totals): array
     {
@@ -247,6 +247,18 @@ final class CouponOfferService
                 ob_end_clean();
             }
             error_log('cart offers refresh: ' . get_class($e));
+        }
+        try {
+            $lines = CartService::currentPricingLines();
+            $autoOfferCtx = CartAutomaticOfferService::forCart($lines, CustomerAuth::id(), $totals);
+            ob_start();
+            require APNI_TOKRI_ROOT . '/includes/partials/cart-automatic-offer.php';
+            $data['auto_offer_html'] = (string) ob_get_clean();
+        } catch (Throwable $e) {
+            if (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+            error_log('cart automatic offer refresh: ' . get_class($e));
         }
 
         return $data;

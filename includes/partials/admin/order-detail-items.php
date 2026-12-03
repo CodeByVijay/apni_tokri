@@ -6,6 +6,7 @@ declare(strict_types=1);
 $pricing = is_array($order['pricing'] ?? null) ? $order['pricing'] : [];
 $discount = (float) ($pricing['discount'] ?? $order['discount_total'] ?? 0);
 $coupon = $order['coupon_code'] ?? ($pricing['coupon_code'] ?? null);
+$discountPresentation = OrderDiscountAttribution::presentation($order);
 ?>
 <section class="at-card" aria-labelledby="at-admin-od-items-title">
     <div class="at-card__body">
@@ -33,12 +34,19 @@ $coupon = $order['coupon_code'] ?? ($pricing['coupon_code'] ?? null);
         <?php endif; ?>
         <dl class="at-order-totals mt-4">
             <div><dt>Subtotal</dt><dd><?= Security::escape(catalogue_format_price((float) ($pricing['subtotal'] ?? $order['subtotal'] ?? 0))) ?></dd></div>
-            <?php if ($discount > 0): ?>
+            <?php if (!empty($discountPresentation['lines'])): ?>
+                <?php require APNI_TOKRI_ROOT . '/includes/partials/order-pricing-discount-lines.php'; ?>
+            <?php elseif ($discount > 0): ?>
                 <div>
                     <dt>Discounts<?php if ($coupon): ?> (coupon <?= Security::escape((string) $coupon) ?>)<?php endif; ?></dt>
                     <dd>−<?= Security::escape(catalogue_format_price($discount)) ?></dd>
                 </div>
-                <p class="text-xs at-muted col-span-full">Coupon and automatic offer discounts are stored as a single discount total on the order.</p>
+            <?php endif; ?>
+            <?php if (($discountPresentation['offer_name'] ?? null) !== null): ?>
+                <div class="col-span-full">
+                    <dt class="text-xs at-muted">Automatic offer reference</dt>
+                    <dd class="text-xs"><?= Security::escape((string) $discountPresentation['offer_name']) ?><?php if (!empty($discountPresentation['offer_id'])): ?> <span class="at-muted">(ID <?= (int) $discountPresentation['offer_id'] ?>)</span><?php endif; ?></dd>
+                </div>
             <?php endif; ?>
             <div><dt>Delivery fee</dt><dd><?= (float) ($pricing['delivery_fee'] ?? $order['delivery_fee'] ?? 0) === 0.0 ? 'Free' : Security::escape(catalogue_format_price((float) ($pricing['delivery_fee'] ?? $order['delivery_fee'] ?? 0))) ?></dd></div>
             <div><dt>Tax</dt><dd><span class="at-muted"><?= isset($pricing['tax']) && $pricing['tax'] !== null ? Security::escape(catalogue_format_price((float) $pricing['tax'])) : 'Not recorded' ?></span></dd></div>

@@ -25,7 +25,8 @@ $showDeliveryProgressInSummary = !empty($showDeliveryProgressInSummary);
                 <dd data-cart-product-savings><?= (float) ($totals['product_savings'] ?? 0) > 0 ? Security::escape(catalogue_format_price((float) $totals['product_savings'])) : '' ?></dd>
             </div>
             <?php if ((float) ($totals['offer_discount'] ?? 0) > 0): ?>
-                <div class="is-saving" data-cart-offer-row><dt data-cart-offer-label><?= Security::escape((string) ($totals['offer_label'] ?? 'Automatic offer')) ?></dt><dd data-cart-offer-amount>−<?= Security::escape(catalogue_format_price((float) $totals['offer_discount'])) ?></dd></div>
+                <?php $offerBillLabel = 'Automatic offer — ' . trim((string) ($totals['offer_label'] ?? 'Offer')); ?>
+                <div class="is-saving" data-cart-offer-row><dt data-cart-offer-label><?= Security::escape($offerBillLabel) ?></dt><dd data-cart-offer-amount>−<?= Security::escape(catalogue_format_price((float) $totals['offer_discount'])) ?></dd></div>
             <?php else: ?>
                 <div class="is-saving hidden" data-cart-offer-row><dt data-cart-offer-label>Automatic offer</dt><dd data-cart-offer-amount></dd></div>
             <?php endif; ?>

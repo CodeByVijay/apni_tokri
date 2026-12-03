@@ -18,18 +18,38 @@ final class PromotionService
              ORDER BY priority DESC, id DESC"
         );
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
-        if ($customerId === null) {
-            return $rows;
-        }
         $filtered = [];
         foreach ($rows as $row) {
-            if (!self::offerAllowedForCustomer((int) $row['id'], $customerId)) {
+            $offerId = (int) ($row['id'] ?? 0);
+            if ($offerId <= 0) {
                 continue;
+            }
+            if ($customerId === null) {
+                if (!self::offerIsPublicToGuests($offerId)) {
+                    continue;
+                }
+            } elseif (!self::offerAllowedForCustomer($offerId, $customerId)) {
+                continue;
+            } else {
+                $scope = (string) ($row['scope'] ?? 'store');
+                if ($scope === 'first_order' && !self::isFirstPaidOrderCustomer($customerId)) {
+                    continue;
+                }
             }
             $filtered[] = $row;
         }
 
         return $filtered;
+    }
+
+    /** Offers with customer assignments are not visible to guests or unassigned customers. */
+    private static function offerIsPublicToGuests(int $offerId): bool
+    {
+        $pdo = Database::pdo();
+        $cnt = $pdo->prepare('SELECT COUNT(*) FROM offer_customer_assignments WHERE offer_id = ?');
+        $cnt->execute([$offerId]);
+
+        return (int) $cnt->fetchColumn() === 0;
     }
 
     private static function offerAllowedForCustomer(int $offerId, int $customerId): bool
@@ -95,6 +115,16 @@ final class PromotionService
         }
 
         return $best;
+    }
+
+    /**
+     * Merchandise subtotal that counts towards an offer's discount (read-only; used for cart UX).
+     *
+     * @param list<array<string, mixed>> $lines
+     */
+    public static function eligibleMerchandiseSubtotal(array $offer, array $lines, ?int $customerId = null): float
+    {
+        return self::eligibleSubtotalForOffer($offer, $lines, $customerId);
     }
 
     /** @param list<array<string, mixed>> $lines */
@@ -494,7 +524,9 @@ final class OfferRepository
         int $page,
         int $perPage,
         string $sortColumn = 'priority',
-        string $sortDirection = 'desc'
+        string $sortDirection = 'desc',
+        ?string $scopeFilter = null,
+        ?string $statusFilter = null
     ): array {
         if (!Install::isSchemaReady()) {
             return ['rows' => [], 'total' => 0, 'page' => 1, 'per_page' => $perPage, 'total_pages' => 1];
@@ -508,13 +540,29 @@ final class OfferRepository
         $q = trim($query);
         if ($q !== '') {
             $like = '%' . AdminServerList::escapeLike($q) . '%';
-            $where[] = '(name LIKE ? OR scope LIKE ?)';
-            $params[] = $like;
+            $where[] = 'name LIKE ?';
             $params[] = $like;
         }
         if ($isActive !== null && ($isActive === 0 || $isActive === 1)) {
             $where[] = 'is_active = ?';
             $params[] = $isActive;
+        }
+        $scopeFilter = $scopeFilter !== null ? trim($scopeFilter) : '';
+        if ($scopeFilter !== '' && in_array($scopeFilter, ['store', 'category', 'product', 'variant', 'first_order'], true)) {
+            $where[] = 'scope = ?';
+            $params[] = $scopeFilter;
+        }
+        $statusFilter = $statusFilter !== null ? trim($statusFilter) : '';
+        if ($statusFilter === 'inactive') {
+            $where[] = 'is_active = 0';
+        } elseif ($statusFilter === 'scheduled') {
+            $where[] = 'is_active = 1 AND starts_at IS NOT NULL AND starts_at > NOW()';
+        } elseif ($statusFilter === 'expired') {
+            $where[] = 'is_active = 1 AND ends_at IS NOT NULL AND ends_at < NOW()';
+        } elseif ($statusFilter === 'active') {
+            $where[] = 'is_active = 1
+                AND (starts_at IS NULL OR starts_at <= NOW())
+                AND (ends_at IS NULL OR ends_at >= NOW())';
         }
         $whereSql = implode(' AND ', $where);
         $sortMap = [

@@ -85,6 +85,22 @@ $pdpVariantsInCart = DemoCart::variantIdsForProduct($slug);
 $pdpCartUrl = url_base() . '/cart';
 $pdpSelAddr = DeliverySessionAddress::current();
 $pdpShowCoverageTeaser = $pdpSelAddr !== null && ($pdpSelAddr['serviceable'] ?? null) === false;
+$pdpOfferBundle = ['pdp' => null, 'hint' => null];
+$pdpOfferMap = [];
+if (CommerceGateway::useDatabase() && Install::isSchemaReady() && $pdpDbProductId > 0) {
+    $dbProdPdp = ProductRepository::findBySlug($slug, true);
+    $pdpCatId = $dbProdPdp !== null ? (int) ($dbProdPdp['category_id'] ?? 0) : 0;
+    $defVid = $defaultVariant !== null ? (int) ($defaultVariant['id'] ?? 0) : 0;
+    $custId = CustomerAuth::id();
+    $variantIds = [];
+    foreach ($variants as $v) {
+        $variantIds[] = (int) ($v['id'] ?? 0);
+    }
+    $pdpOfferMap = OfferStorefront::pdpVariantClientMap($pdpDbProductId, $pdpCatId, $variantIds, $custId);
+    if ($defVid > 0) {
+        $pdpOfferBundle = OfferStorefront::pdpForVariant($pdpDbProductId, $pdpCatId, $defVid, $custId);
+    }
+}
 ?>
 <div class="at-container">
     <nav class="at-breadcrumb" aria-label="Breadcrumb">
@@ -109,20 +125,6 @@ $pdpShowCoverageTeaser = $pdpSelAddr !== null && ($pdpSelAddr['serviceable'] ?? 
                 <?php require APNI_TOKRI_ROOT . '/includes/partials/product-share.php'; ?>
             </div>
             <p class="mt-2 at-muted"><?= Security::escape((string) ($product['short_description'] ?? '')) ?></p>
-            <?php
-            if (CommerceGateway::useDatabase() && Install::isSchemaReady()) {
-                $dbProd = ProductRepository::findBySlug($slug, true);
-                if ($dbProd !== null) {
-                    $catId = (int) ($dbProd['category_id'] ?? 0);
-                    $applicableOffers = OfferStorefront::forProduct((int) $dbProd['id'], $catId, CustomerAuth::id());
-                    if ($applicableOffers !== []) {
-                        $offerDealContext = 'product';
-                        require APNI_TOKRI_ROOT . '/includes/partials/store-offer-badges.php';
-                    }
-                }
-            }
-            ?>
-
             <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
                 <?php if ($rating !== null): ?>
                     <a href="#reviews" class="flex items-center gap-2 font-semibold no-underline">
@@ -145,6 +147,7 @@ $pdpShowCoverageTeaser = $pdpSelAddr !== null && ($pdpSelAddr['serviceable'] ?? 
                     <span id="at-product-save-badge" class="at-badge at-badge--sale mb-1.5 <?= ($savePct > 0 && $prices['on_sale']) ? '' : 'hidden' ?>" aria-live="polite"><?php if ($savePct > 0 && $prices['on_sale']): ?>You save <?= Security::escape(catalogue_format_price($saveAmt)) ?> (<?= (int) $savePct ?>%)<?php endif; ?></span>
                 </div>
                 <p class="text-xs at-muted mt-1">Inclusive of all taxes. Delivery fee is shown in your cart before you pay.</p>
+                <?php require APNI_TOKRI_ROOT . '/includes/partials/product-pdp-auto-offer.php'; ?>
                 <p id="at-product-stock-msg" class="mt-3 text-sm"></p>
             </div>
         </div>

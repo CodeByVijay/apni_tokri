@@ -453,7 +453,16 @@ final class InvoicePdfRenderer
             $rows[] = ['Total refunded on order', InvoiceFormat::money((float) ($p['amount_refunded'] ?? 0)), ''];
         } else {
             $rows[] = ['Item subtotal', InvoiceFormat::money((float) ($p['subtotal'] ?? 0)), ''];
-            if ((float) ($p['discount'] ?? 0) > 0) {
+            $discountLines = $p['discount_lines'] ?? null;
+            if (is_array($discountLines) && $discountLines !== []) {
+                foreach ($discountLines as $line) {
+                    $rows[] = [
+                        (string) ($line['label'] ?? 'Discount'),
+                        '-' . InvoiceFormat::money((float) ($line['amount'] ?? 0)),
+                        'save',
+                    ];
+                }
+            } elseif ((float) ($p['discount'] ?? 0) > 0) {
                 $lbl = !empty($p['coupon_code']) ? 'Coupon discount (' . $p['coupon_code'] . ')' : 'Discount';
                 $rows[] = [$lbl, '-' . InvoiceFormat::money((float) $p['discount']), 'save'];
             }
@@ -676,7 +685,12 @@ final class InvoicePdfRenderer
             }
             $rule();
             $pair('Subtotal', InvoiceFormat::inr((float) ($p['subtotal'] ?? 0)), 8);
-            if ((float) ($p['discount'] ?? 0) > 0) {
+            $thermalDiscountLines = $p['discount_lines'] ?? null;
+            if (is_array($thermalDiscountLines) && $thermalDiscountLines !== []) {
+                foreach ($thermalDiscountLines as $tLine) {
+                    $pair((string) ($tLine['label'] ?? 'Discount'), '-' . InvoiceFormat::inr((float) ($tLine['amount'] ?? 0)), 8);
+                }
+            } elseif ((float) ($p['discount'] ?? 0) > 0) {
                 $pair('Discount', '-' . InvoiceFormat::inr((float) $p['discount']), 8);
             }
             $pair('Delivery', (float) ($p['delivery_fee'] ?? 0) > 0 ? InvoiceFormat::inr((float) $p['delivery_fee']) : 'Free', 8);

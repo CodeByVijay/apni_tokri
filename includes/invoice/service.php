@@ -544,6 +544,7 @@ final class InvoiceSnapshotBuilder
         $seller['logo_file'] = InvoiceSettings::logoPath() !== null ? (string) (InvoiceSettings::formState()['logo_file'] ?? '') : '';
 
         $subtotal = round((float) $order['subtotal'], 2);
+        $discountPres = OrderDiscountAttribution::presentation($order);
         $discount = round((float) $order['discount_total'], 2);
         $fee = round((float) $order['delivery_fee'], 2);
         $grand = round((float) $order['grand_total'], 2);
@@ -625,6 +626,11 @@ final class InvoiceSnapshotBuilder
             'pricing' => [
                 'subtotal' => $subtotal,
                 'discount' => $discount,
+                'offer_discount' => $discountPres['offer_discount'],
+                'coupon_discount' => $discountPres['coupon_discount'],
+                'offer_name' => $discountPres['offer_name'],
+                'discount_lines' => $discountPres['lines'],
+                'legacy_combined_only' => $discountPres['legacy_combined_only'],
                 'coupon_code' => $order['coupon_code'] ?? null,
                 'delivery_fee' => $fee,
                 'rounding' => $rounding,

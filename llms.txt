@@ -1,26 +1,26 @@
-# Apni Tokri
+# Veggie Tokri
 
 > Freshness, Ready for Your Kitchen.
 
-This file describes the public Apni Tokri website at http://localhost/ for people and tools that prefer a concise Markdown overview. Pack sizes, prices, inventory, delivery fees, and service areas are shown on the live site and checkout; only indexable public pages from the current catalogue are linked below. Publishing this file does not affect search or AI inclusion.
+This file describes the public Veggie Tokri website at https://veggietokri.com/ for people and tools that prefer a concise Markdown overview. Pack sizes, prices, inventory, delivery fees, and service areas are shown on the live site and checkout; only indexable public pages from the current catalogue are linked below. Publishing this file does not affect search or AI inclusion.
 
 ## Main Website
 
-- [Homepage](http://localhost/veggie_tokri/index.php): Storefront home with category navigation and published products.
-- [FAQs](http://localhost/veggie_tokri/faqs): Help articles about orders, delivery, and payments (content managed in admin).
+- [Homepage](https://veggietokri.com/): Storefront home with category navigation and published products.
+- [FAQs](https://veggietokri.com/faqs): Help articles about orders, delivery, and payments (content managed in admin).
 
 ## Product Categories
 
-- [Vegetables](http://localhost/veggie_tokri/category/tmp-veg): Published category page.
+- [Vegetables](https://veggietokri.com/category/tmp-veg): Published category page.
 
 ## Products
 
 Published products allowed for search indexing (active variant, visible category, indexable SEO).
 
-- [Onion](http://localhost/veggie_tokri/product/tmp-onion)
-- [Potato](http://localhost/veggie_tokri/product/tmp-potato)
-- [Spinach](http://localhost/veggie_tokri/product/tmp-spinach)
-- [Tomato](http://localhost/veggie_tokri/product/tmp-tomato)
+- [Onion](https://veggietokri.com/product/tmp-onion)
+- [Potato](https://veggietokri.com/product/tmp-potato)
+- [Spinach](https://veggietokri.com/product/tmp-spinach)
+- [Tomato](https://veggietokri.com/product/tmp-tomato)
 
 ## Shopping and Ordering
 
@@ -30,10 +30,10 @@ Published products allowed for search indexing (active variant, visible category
 
 ## Customer Support
 
-- [Contact](http://localhost/veggie_tokri/contact): Support phone, email, and WhatsApp when configured in business settings.
-- [Support tickets](http://localhost/veggie_tokri/support): Form to raise help requests; logged-in customers can link an order when applicable.
+- [Contact](https://veggietokri.com/contact): Support phone, email, and WhatsApp when configured in business settings.
+- [Support tickets](https://veggietokri.com/support): Form to raise help requests; logged-in customers can link an order when applicable.
 
 ## Optional
 
-- [XML sitemap](http://localhost/veggie_tokri/sitemap.xml): Indexable storefront URLs regenerated from the database.
-- [llms.txt](http://localhost/veggie_tokri/llms.txt): This overview file.
+- [XML sitemap](https://veggietokri.com/sitemap.xml): Indexable storefront URLs regenerated from the database.
+- [llms.txt](https://veggietokri.com/llms.txt): This overview file.

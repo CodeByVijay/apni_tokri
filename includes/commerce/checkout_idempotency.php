@@ -45,7 +45,8 @@ final class CheckoutIdempotencyService
         ];
 
         return [
-            'signature' => 'sig:' . hash('sha256', json_encode($payload, JSON_UNESCAPED_UNICODE)),
+            // 64-char hex fits orders.checkout_nonce (VARCHAR 64); legacy rows may still use `sig:` + hash.
+            'signature' => hash('sha256', json_encode($payload, JSON_UNESCAPED_UNICODE)),
             'customer_id' => $customerId,
             'address_id' => $addressId,
             'delivery_slot' => $deliverySlot,
@@ -120,14 +121,7 @@ final class CheckoutIdempotencyService
         array $spec,
         array $cartLines
     ): ?array {
-        $stmt = $pdo->prepare(
-            "SELECT * FROM orders WHERE customer_id = ? AND status = 'pending_payment'
-             AND payment_status IN ('pending', 'failed')
-             AND checkout_nonce = ?
-             ORDER BY id DESC LIMIT 1 FOR UPDATE"
-        );
-        $stmt->execute([$customerId, $checkoutSignature]);
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        $row = self::fetchOrderByCheckoutSignature($pdo, $customerId, $checkoutSignature);
         if (!$row) {
             $row = self::findLegacyEligibleOrder($pdo, $customerId, $checkoutSignature, $spec, $cartLines);
         }
@@ -152,6 +146,43 @@ final class CheckoutIdempotencyService
      * @param array<string, mixed> $spec
      * @return array<string, mixed>|null
      */
+    /** @return array<string, mixed>|false */
+    private static function fetchOrderByCheckoutSignature(PDO $pdo, int $customerId, string $checkoutSignature): array|false
+    {
+        $candidates = [$checkoutSignature];
+        if (!str_starts_with($checkoutSignature, 'sig:')) {
+            $candidates[] = 'sig:' . $checkoutSignature;
+        }
+        $candidates = array_values(array_unique($candidates));
+        $stmt = $pdo->prepare(
+            "SELECT * FROM orders WHERE customer_id = ? AND status = 'pending_payment'
+             AND payment_status IN ('pending', 'failed')
+             AND checkout_nonce = ?
+             ORDER BY id DESC LIMIT 1 FOR UPDATE"
+        );
+        foreach ($candidates as $sig) {
+            $stmt->execute([$customerId, $sig]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (is_array($row)) {
+                return $row;
+            }
+        }
+
+        return false;
+    }
+
+    private static function isStoredCheckoutSignature(string $stored): bool
+    {
+        if ($stored === '') {
+            return false;
+        }
+        if (str_starts_with($stored, 'sig:')) {
+            return true;
+        }
+
+        return strlen($stored) === 64 && ctype_xdigit($stored);
+    }
+
     private static function findLegacyEligibleOrder(
         PDO $pdo,
         int $customerId,
@@ -276,7 +307,7 @@ final class CheckoutIdempotencyService
                 $pdo->prepare('UPDATE orders SET checkout_nonce = ? WHERE id = ?')->execute([$signature, $oid]);
                 continue;
             }
-            if ($storedSig !== '' && str_starts_with($storedSig, 'sig:')) {
+            if (self::isStoredCheckoutSignature($storedSig)) {
                 self::voidUnpaidOrder($pdo, $oid, 'Superseded by a new checkout with different cart or delivery details.');
                 continue;
             }

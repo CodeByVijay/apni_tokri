@@ -453,8 +453,19 @@ require APNI_TOKRI_ROOT . '/includes/partials/customer-order-cancel.php';
                 <h2 class="at-h3">Price summary</h2>
                 <dl class="at-order-totals mt-3">
                     <div><dt>Subtotal</dt><dd><?= Security::escape(catalogue_format_price((float) ($totals['subtotal'] ?? 0))) ?></dd></div>
-                    <?php if ((float) ($totals['discount'] ?? $totals['coupon_discount'] ?? 0) > 0): ?>
-                        <div class="is-saving"><dt>Discount<?= !empty($totals['coupon_code']) ? ' (' . Security::escape((string) $totals['coupon_code']) . ')' : '' ?></dt><dd>−<?= Security::escape(catalogue_format_price((float) ($totals['discount'] ?? $totals['coupon_discount'] ?? 0))) ?></dd></div>
+                    <?php if (!empty($totals['discount_lines'])): ?>
+                        <?php
+                        $discountPresentation = ['lines' => $totals['discount_lines']];
+                        $orderRow = [];
+                        require APNI_TOKRI_ROOT . '/includes/partials/order-pricing-discount-lines.php';
+                        ?>
+                    <?php elseif (isset($row) && is_array($row)): ?>
+                        <?php
+                        $orderRow = $row;
+                        require APNI_TOKRI_ROOT . '/includes/partials/order-pricing-discount-lines.php';
+                        ?>
+                    <?php elseif ((float) ($totals['discount'] ?? 0) > 0): ?>
+                        <div class="is-saving"><dt>Discount</dt><dd>−<?= Security::escape(catalogue_format_price((float) $totals['discount'])) ?></dd></div>
                     <?php endif; ?>
                     <div><dt>Delivery fee</dt><dd><?= (float) ($totals['delivery_fee'] ?? 0) === 0.0 ? 'Free' : Security::escape(catalogue_format_price((float) ($totals['delivery_fee'] ?? 0))) ?></dd></div>
                     <div class="is-grand"><dt>Total</dt><dd><?= Security::escape(catalogue_format_price((float) ($totals['grand_total'] ?? $totals['total'] ?? 0))) ?></dd></div>

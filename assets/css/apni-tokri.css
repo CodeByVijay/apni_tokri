@@ -642,6 +642,170 @@ input:disabled + .at-chip {
   line-height: 1.4;
   color: rgba(255, 248, 233, 0.8);
 }
+.at-offer-deal__meta {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: rgba(255, 248, 233, 0.92);
+}
+.at-offer-deal__meta--light {
+  font-weight: 500;
+  color: rgba(255, 248, 233, 0.75);
+}
+.at-offer-deal__fine {
+  margin-top: 0.15rem;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: rgba(255, 248, 233, 0.72);
+  max-width: 36rem;
+}
+.at-offer-deal__login {
+  font-weight: 700;
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.at-product-card__auto-offer {
+  margin: 0.15rem 0 0;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  color: var(--at-green-dark);
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.at-product-card__auto-offer-pack {
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--at-muted);
+}
+.at-pdp-auto-offer {
+  margin-top: 0.65rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--at-green-100);
+  border-radius: var(--at-radius);
+  background: var(--at-green-50);
+}
+.at-pdp-auto-offer__headline {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--at-green-dark);
+}
+.at-pdp-auto-offer__line {
+  margin: 0.25rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--at-ink-2);
+}
+.at-pdp-auto-offer__line--muted {
+  font-weight: 500;
+  color: var(--at-muted);
+}
+.at-pdp-auto-offer__foot {
+  margin: 0.35rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--at-muted);
+}
+.at-pdp-auto-offer__hint {
+  margin: 0.35rem 0 0;
+}
+.at-cart-auto-offer {
+  margin: 0;
+}
+.at-cart-auto-offer__block {
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--at-radius);
+  border: 1px solid var(--at-line);
+}
+.at-cart-auto-offer__block--applied {
+  border-color: var(--at-green-100);
+  background: var(--at-green-50);
+}
+.at-cart-auto-offer__block--unlock {
+  border-color: var(--at-line-strong);
+  background: var(--at-cream-2);
+}
+.at-cart-auto-offer__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--at-green-dark);
+}
+.at-cart-auto-offer__block--unlock .at-cart-auto-offer__title {
+  color: var(--at-ink);
+}
+.at-cart-auto-offer__save,
+.at-cart-auto-offer__msg {
+  margin: 0.3rem 0 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--at-ink-2);
+}
+.at-cart-auto-offer__save strong {
+  color: var(--at-success);
+  font-weight: 800;
+}
+.at-cart-auto-offer__foot,
+.at-cart-auto-offer__fine,
+.at-cart-auto-offer__scope,
+.at-cart-auto-offer__note {
+  margin: 0.35rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--at-muted);
+}
+.at-cart-auto-offer__scope {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--at-ink-2);
+}
+.at-cart-auto-offer__note--warn {
+  color: var(--at-danger);
+  font-weight: 600;
+}
+.at-cart-auto-offer__login {
+  font-weight: 700;
+  color: var(--at-green-dark);
+  text-decoration: underline;
+}
+.at-cart-auto-offer__progress {
+  margin-top: 0.55rem;
+}
+.at-cart-auto-offer__progress-track {
+  height: 0.35rem;
+  border-radius: var(--at-radius-pill);
+  background: var(--at-paper);
+  overflow: hidden;
+}
+.at-cart-auto-offer__progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--at-green-600), var(--at-green));
+  transition: width 0.35s ease;
+}
+.at-cart-auto-offer__progress-label {
+  margin: 0.35rem 0 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--at-ink-2);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.at-cart-auto-offer__progress-sep {
+  color: var(--at-muted);
+  font-weight: 500;
+}
+[data-cart-auto-offer-host]:empty {
+  display: none;
+}
 .at-offer-deal__cta {
   display: inline-flex;
   align-items: center;
@@ -11352,6 +11516,36 @@ body.at-map-viewer-open {
 .at-picker__empty { padding: 0.75rem; color: var(--at-muted, #6b7280); font-size: 0.875rem; }
 .at-picker__item.is-disabled { cursor: not-allowed; opacity: 0.72; }
 .at-picker__item.is-disabled:hover { background: transparent; }
+
+/* Admin automatic offers */
+.at-offer-form { max-width: none; }
+.at-offer-form__layout { display: grid; gap: 1.25rem; align-items: start; }
+@media (min-width: 1100px) {
+  .at-offer-form__layout { grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); }
+}
+.at-offer-form__main { display: grid; gap: 1rem; min-width: 0; }
+.at-offer-form__grid { display: grid; gap: 1rem; }
+@media (min-width: 768px) { .at-offer-form__grid--2 { grid-template-columns: 1fr 1fr; } }
+.at-offer-form__full { grid-column: 1 / -1; }
+.at-offer-form__scopes { display: grid; gap: 0.5rem; }
+.at-offer-form .at-input.is-invalid { border-color: #b91c1c; }
+.at-offer-form [hidden] { display: none !important; }
+.at-offer-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; padding: 0.25rem 0 1rem; }
+.at-offer-advanced__summary { cursor: pointer; font-weight: 700; list-style: none; }
+.at-offer-advanced__summary::-webkit-details-marker { display: none; }
+.at-offer-preview-card { position: sticky; top: 4.5rem; }
+.at-offer-preview__facts { list-style: none; padding: 0; margin: 0; }
+.at-offer-stats__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+@media (min-width: 640px) { .at-offer-stats__grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.at-offer-stats__cell { padding: 0.65rem 0.75rem; border: 1px solid var(--at-line); border-radius: 0.6rem; background: #fff; text-align: center; }
+.at-offer-stats__cell.is-active { border-color: var(--at-green); background: var(--at-green-50); }
+.at-offer-stats__n { display: block; font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
+.at-offer-stats__l { display: block; font-size: 0.7rem; color: var(--at-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.at-offer-list-filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
+.at-offer-list-filters__q { flex: 1 1 12rem; min-width: 0; }
+.at-offer-col-validity { font-size: 0.78rem; max-width: 11rem; }
+.at-offer-warn { color: #b45309; margin-left: 0.25rem; }
+
 /*
  * Admin assisted order conditional panels.
  * Tailwind CDN injects utilities (e.g. .grid { display:grid }) AFTER linked CSS.

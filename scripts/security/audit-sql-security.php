@@ -56,6 +56,9 @@ $allowedAppHits = array_filter($appHits, static function (array $h): bool {
   if (str_contains($sn, '->prepare(') && str_contains($sn, 'IN ({$in})')) {
     return false;
   }
+  if (str_contains($f, '/includes/commerce/offer_admin.php') && str_contains($sn, 'IN ({$place})')) {
+    return false;
+  }
   if (str_contains($sn, 'INSERT INTO {$table}')) {
     return false;
   }

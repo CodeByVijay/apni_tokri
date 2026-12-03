@@ -245,6 +245,26 @@ final class OrderRepository
         ];
     }
 
+    /** @param array<string, mixed> $orderRow @return array<string, mixed> */
+    private static function mapOrderTotalsPublic(array $orderRow): array
+    {
+        $pres = OrderDiscountAttribution::presentation($orderRow);
+
+        return [
+            'subtotal' => (float) $orderRow['subtotal'],
+            'delivery_fee' => (float) $orderRow['delivery_fee'],
+            'total' => (float) $orderRow['grand_total'],
+            'coupon_code' => $orderRow['coupon_code'] ?? null,
+            'discount' => $pres['combined'],
+            'offer_discount' => $pres['offer_discount'],
+            'coupon_discount' => $pres['coupon_discount'],
+            'offer_name' => $pres['offer_name'],
+            'offer_id' => $pres['offer_id'],
+            'discount_lines' => $pres['lines'],
+            'legacy_combined_only' => $pres['legacy_combined_only'],
+        ];
+    }
+
     /** @param array<string, mixed> $orderRow */
     private static function mapFull(array $orderRow): array
     {
@@ -298,13 +318,7 @@ final class OrderRepository
             'customer_name' => CustomerService::profile()['name'] ?? '',
             'slot' => (string) ($orderRow['delivery_slot'] ?? ''),
             'items' => $items,
-            'totals' => [
-                'subtotal' => (float) $orderRow['subtotal'],
-                'coupon_discount' => (float) $orderRow['discount_total'],
-                'delivery_fee' => (float) $orderRow['delivery_fee'],
-                'total' => (float) $orderRow['grand_total'],
-                'coupon_code' => $orderRow['coupon_code'],
-            ],
+            'totals' => self::mapOrderTotalsPublic($orderRow),
             'timeline' => $timeline,
             'created_at' => (string) ($orderRow['placed_at'] ?? $orderRow['created_at'] ?? ''),
         ];
@@ -651,18 +665,14 @@ final class CheckoutService
                             DeliverySlotReservationService::lockSlotAndAssertCapacity($pdo, (int) $slotId, $deliveryDate, null);
                         }
 
-                        $pdo->prepare(
-                            'INSERT INTO orders (order_number, customer_id, customer_address_id, status, subtotal, discount_total,
-                             delivery_fee, grand_total, payment_status, delivery_slot, delivery_zone_id, delivery_slot_id,
-                             delivery_date, delivery_eta, delivery_snapshot_json, admin_meta_json, coupon_code, checkout_nonce, placed_at)
-                             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())'
-                        )->execute([
+                        $discountTotal = (float) ($totals['coupon_discount'] ?? 0) + (float) ($totals['offer_discount'] ?? 0);
+                        $baseParams = [
                             $orderNumber,
                             $customerId,
                             $addressId,
                             $status,
                             $totals['subtotal'],
-                            (float) ($totals['coupon_discount'] ?? 0) + (float) ($totals['offer_discount'] ?? 0),
+                            $discountTotal,
                             $totals['delivery_fee'],
                             $totals['total'],
                             $paymentStatus,
@@ -674,8 +684,24 @@ final class CheckoutService
                             $snapshot,
                             $metaTracking,
                             $totals['coupon_code'],
-                            (string) $checkoutSpec['signature'],
-                        ]);
+                        ];
+                        if (OrderDiscountAttribution::columnsReady($pdo)) {
+                            $offerSnap = OrderDiscountAttribution::insertBindings($totals);
+                            $pdo->prepare(
+                                'INSERT INTO orders (order_number, customer_id, customer_address_id, status, subtotal, discount_total,
+                                 delivery_fee, grand_total, payment_status, delivery_slot, delivery_zone_id, delivery_slot_id,
+                                 delivery_date, delivery_eta, delivery_snapshot_json, admin_meta_json, coupon_code,
+                                 offer_id, offer_name, offer_discount, coupon_discount, checkout_nonce, placed_at)
+                                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())'
+                            )->execute([...$baseParams, ...$offerSnap, (string) $checkoutSpec['signature']]);
+                        } else {
+                            $pdo->prepare(
+                                'INSERT INTO orders (order_number, customer_id, customer_address_id, status, subtotal, discount_total,
+                                 delivery_fee, grand_total, payment_status, delivery_slot, delivery_zone_id, delivery_slot_id,
+                                 delivery_date, delivery_eta, delivery_snapshot_json, admin_meta_json, coupon_code, checkout_nonce, placed_at)
+                                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())'
+                            )->execute([...$baseParams, (string) $checkoutSpec['signature']]);
+                        }
                         $orderId = (int) $pdo->lastInsertId();
 
                         $itemStmt = $pdo->prepare(

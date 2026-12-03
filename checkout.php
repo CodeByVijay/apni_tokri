@@ -631,6 +631,20 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
             </ul>
         </div></div>
         <?php $coCouponApplied = catalogue_cart_coupon_applied($totals); $coAppliedCode = $coCouponApplied ? trim((string) $totals['coupon_code']) : ''; ?>
+        <div data-cart-auto-offer-host>
+            <?php
+            try {
+                $autoOfferCtx = CartAutomaticOfferService::forCart(
+                    CartService::currentPricingLines(),
+                    CustomerAuth::id(),
+                    $totals
+                );
+                require APNI_TOKRI_ROOT . '/includes/partials/cart-automatic-offer.php';
+            } catch (Throwable $e) {
+                error_log('checkout automatic offer: ' . get_class($e));
+            }
+            ?>
+        </div>
         <div class="at-card at-checkout-coupon-card">
             <details class="at-checkout-coupon"<?= $coCouponApplied ? ' open' : '' ?>>
                 <summary class="at-checkout-coupon__head at-focusable">

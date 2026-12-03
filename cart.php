@@ -148,7 +148,22 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
                 <?php endforeach; ?>
             </ul>
 
-            <div class="mt-6" data-at-offers-wrap>
+            <div class="mt-6" data-cart-auto-offer-host>
+                <?php
+                try {
+                    $autoOfferCtx = CartAutomaticOfferService::forCart(
+                        CartService::currentPricingLines(),
+                        CustomerAuth::id(),
+                        $totals
+                    );
+                    require APNI_TOKRI_ROOT . '/includes/partials/cart-automatic-offer.php';
+                } catch (Throwable $e) {
+                    error_log('cart automatic offer: ' . get_class($e));
+                }
+                ?>
+            </div>
+
+            <div class="mt-3" data-at-offers-wrap>
                 <?php
                 try {
                     $offers = CouponOfferService::forCurrentCart($totals);

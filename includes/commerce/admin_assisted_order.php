@@ -971,6 +971,7 @@ final class AdminAssistedOrderService
                 'subtotal' => $subtotal,
                 'offer_discount' => $offerDiscount,
                 'offer_label' => $totals['offer_label'] ?? null,
+                'offer_id' => $totals['offer_id'] ?? null,
                 'coupon_code' => $totals['coupon_code'] ?? null,
                 'coupon_discount' => $couponDiscount,
                 'custom_discount' => $customDiscountAmount,
@@ -1207,13 +1208,13 @@ final class AdminAssistedOrderService
 
                 $orderNumber = OrderNumberService::allocate($pdo, 'storefront');
 
-                $pdo->prepare(
-                    'INSERT INTO orders (order_number, order_source, customer_id, customer_address_id, created_by_admin_id,
-                     status, subtotal, discount_total, delivery_fee, grand_total, payment_status, delivery_slot,
-                     delivery_zone_id, delivery_slot_id, delivery_date, delivery_eta, delivery_snapshot_json,
-                     admin_meta_json, coupon_code, checkout_nonce, placed_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())'
-                )->execute([
+                $snapTotals = [
+                    'offer_discount' => (float) ($quote['offer_discount'] ?? 0),
+                    'coupon_discount' => (float) ($quote['coupon_discount'] ?? 0),
+                    'offer_label' => $quote['offer_label'] ?? null,
+                    'offer_id' => $quote['offer_id'] ?? null,
+                ];
+                $baseExec = [
                     $orderNumber,
                     'admin_assisted',
                     $customerId,
@@ -1233,8 +1234,25 @@ final class AdminAssistedOrderService
                     $snapJson,
                     $adminMetaJson,
                     $couponCode,
-                    $checkoutNonce,
-                ]);
+                ];
+                if (OrderDiscountAttribution::columnsReady($pdo)) {
+                    $offerSnap = OrderDiscountAttribution::insertBindings($snapTotals);
+                    $pdo->prepare(
+                        'INSERT INTO orders (order_number, order_source, customer_id, customer_address_id, created_by_admin_id,
+                         status, subtotal, discount_total, delivery_fee, grand_total, payment_status, delivery_slot,
+                         delivery_zone_id, delivery_slot_id, delivery_date, delivery_eta, delivery_snapshot_json,
+                         admin_meta_json, coupon_code, offer_id, offer_name, offer_discount, coupon_discount, checkout_nonce, placed_at)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())'
+                    )->execute([...$baseExec, ...$offerSnap, $checkoutNonce]);
+                } else {
+                    $pdo->prepare(
+                        'INSERT INTO orders (order_number, order_source, customer_id, customer_address_id, created_by_admin_id,
+                         status, subtotal, discount_total, delivery_fee, grand_total, payment_status, delivery_slot,
+                         delivery_zone_id, delivery_slot_id, delivery_date, delivery_eta, delivery_snapshot_json,
+                         admin_meta_json, coupon_code, checkout_nonce, placed_at)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())'
+                    )->execute([...$baseExec, $checkoutNonce]);
+                }
                 $orderId = (int) $pdo->lastInsertId();
 
                 $itemStmt = $pdo->prepare(

@@ -111,6 +111,7 @@ if ($order === null): ?>
                     <div><dt><?= Security::escape((string) ($hero['total_label'] ?? 'Order total')) ?></dt><dd class="font-extrabold"><?= Security::escape(catalogue_format_price((float) ($totals['total'] ?? 0))) ?></dd></div>
                     <div><dt>Delivery slot</dt><dd><?= Security::escape($slotLabels[(string) ($order['slot'] ?? '')] ?? (string) ($order['slot'] ?? '')) ?></dd></div>
                 </dl>
+                <?php require APNI_TOKRI_ROOT . '/includes/partials/order-confirmation-auto-offer.php'; ?>
                 <div class="flex flex-col sm:flex-row gap-3 mt-5">
                     <a href="<?= Security::escape(url_base()) ?>/order-details?id=<?= rawurlencode($displayNumber) ?>" class="at-btn at-btn--primary at-focusable flex-1"><?= Security::escape($heroCtaLabel) ?></a>
                     <a href="<?= Security::escape(url_base()) ?>/" class="at-btn at-btn--secondary at-focusable flex-1">Keep shopping</a>

@@ -338,7 +338,7 @@
       if (offerDisc > 0) {
         $offerRow.removeClass('hidden');
         if (totals.offer_label) {
-          $offerRow.find('[data-cart-offer-label]').text(totals.offer_label);
+          $offerRow.find('[data-cart-offer-label]').text('Automatic offer — ' + String(totals.offer_label).trim());
         }
         $('[data-cart-offer-amount]').text('−' + formatMoney(offerDisc));
       } else {
@@ -565,6 +565,9 @@
     if (typeof res.data.offers_html === 'string') {
       replaceOffers(res.data.offers_html);
     }
+    if (typeof res.data.auto_offer_html === 'string') {
+      replaceAutoOffer(res.data.auto_offer_html);
+    }
     if (res.data.count !== undefined) {
       updateHeaderCount(res.data.count);
     }
@@ -645,6 +648,23 @@
     }
   }
 
+  /** Swap automatic-offer messaging (coupons remain in data-at-offers-wrap). */
+  function replaceAutoOffer(html) {
+    var $host = $('[data-cart-auto-offer-host]');
+    if (!$host.length) return;
+    var trimmed = typeof html === 'string' ? html.trim() : '';
+    if (!trimmed) {
+      $host.empty();
+      return;
+    }
+    var $cur = $host.children('[data-cart-auto-offer-wrap]');
+    if ($cur.length) {
+      $cur.replaceWith(trimmed);
+    } else {
+      $host.html(trimmed);
+    }
+  }
+
   /** Swap the server-rendered offers block without a reload; keep scroll position. */
   function replaceOffers(html) {
     var y = window.pageYOffset;
@@ -692,6 +712,9 @@
         }
         if (res.data && typeof res.data.offers_html === 'string') {
           replaceOffers(res.data.offers_html);
+        }
+        if (res.data && typeof res.data.auto_offer_html === 'string') {
+          replaceAutoOffer(res.data.auto_offer_html);
         }
         // On checkout, re-run the delivery quote so the pay button and
         // summary reflect server-validated totals incl. the coupon change.
@@ -859,6 +882,9 @@
       if (typeof cart.offers_html === 'string') {
         replaceOffers(cart.offers_html);
       }
+      if (typeof cart.auto_offer_html === 'string') {
+        replaceAutoOffer(cart.auto_offer_html);
+      }
       if (cart.count !== undefined) {
         updateHeaderCount(cart.count);
       }
@@ -917,6 +943,12 @@
         var checkout = res.data.checkout || {};
         refreshSummary(totals);
         refreshDeliveryBanner(res.data);
+        if (typeof res.data.offers_html === 'string') {
+          replaceOffers(res.data.offers_html);
+        }
+        if (typeof res.data.auto_offer_html === 'string') {
+          replaceAutoOffer(res.data.auto_offer_html);
+        }
         updateCheckoutPayAmounts(totals);
         syncMinOrderBlocked(totals);
         if ($alert.length) {

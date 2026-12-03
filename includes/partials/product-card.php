@@ -72,6 +72,12 @@ $productUrl = catalogue_product_url($product);
 $discountPct = $prices['on_sale'] && $prices['regular'] > 0
     ? (int) round((1 - $prices['display'] / $prices['regular']) * 100)
     : 0;
+$autoOfferBadge = null;
+if (CommerceGateway::useDatabase() && Install::isSchemaReady()) {
+    OfferStorefront::beginProductCardContext(CustomerAuth::id());
+    $cardVariantId = $displayVariant !== null ? (int) ($displayVariant['id'] ?? 0) : null;
+    $autoOfferBadge = OfferStorefront::productCardBadge($product, $cardVariantId, CustomerAuth::id());
+}
 ?>
 <article class="at-product-card<?= $homeProductCard ? ' at-product-card--home' : '' ?>">
     <a href="<?= Security::escape($productUrl) ?>" class="at-product-card__media at-focusable" tabindex="-1" aria-hidden="true">
@@ -129,6 +135,16 @@ $discountPct = $prices['on_sale'] && $prices['regular'] > 0
                     <span class="at-price__was"><?= Security::escape(catalogue_format_price($prices['regular'])) ?></span>
                 <?php endif; ?>
             </div>
+            <?php if ($autoOfferBadge !== null && ((string) ($autoOfferBadge['headline'] ?? '') !== '' || !empty($autoOfferBadge['pack_hint']))): ?>
+                <p class="at-product-card__auto-offer" data-card-auto-offer>
+                    <span data-card-auto-offer-headline<?= (string) ($autoOfferBadge['headline'] ?? '') === '' ? ' hidden' : '' ?>><?= Security::escape((string) ($autoOfferBadge['headline'] ?? '')) ?></span>
+                    <?php if (!empty($autoOfferBadge['pack_hint'])): ?>
+                        <span class="at-product-card__auto-offer-pack" data-card-auto-offer-pack><?= Security::escape((string) $autoOfferBadge['pack_hint']) ?></span>
+                    <?php else: ?>
+                        <span class="at-product-card__auto-offer-pack" data-card-auto-offer-pack hidden></span>
+                    <?php endif; ?>
+                </p>
+            <?php endif; ?>
             <?php if ($homeVariantPicker): ?>
                 <a href="<?= Security::escape($productUrl) ?>" class="at-product-card__add at-product-card__options at-focusable">Options</a>
             <?php elseif ($singleVariantCanQuickAdd): ?>
@@ -156,6 +172,10 @@ $discountPct = $prices['on_sale'] && $prices['regular'] > 0
                     $optionStock = (int) $optionState['stock'];
                     $optionMin = (int) $optionState['order_min'];
                     $optionPdpUrl = $productUrl . '&variant_id=' . rawurlencode((string) ($variantOption['id'] ?? ''));
+                    $optVid = (int) ($variantOption['id'] ?? 0);
+                    $optBadge = OfferStorefront::productCardBadge($product, $optVid > 0 ? $optVid : null, CustomerAuth::id());
+                    $optOfferHead = $optBadge !== null ? (string) $optBadge['headline'] : '';
+                    $optOfferPack = $optBadge !== null ? (string) ($optBadge['pack_hint'] ?? '') : '';
                     ?>
                     <option value="<?= Security::escape((string) ($variantOption['id'] ?? '')) ?>"
                         data-label="<?= Security::escape((string) ($variantOption['label'] ?? '')) ?>"
@@ -170,6 +190,8 @@ $discountPct = $prices['on_sale'] && $prices['regular'] > 0
                         data-purchasable="<?= $optionState['purchasable'] ? '1' : '0' ?>"
                         data-order-cap="<?= (int) $optionState['order_cap'] ?>"
                         data-order-min="<?= $optionMin ?>"
+                        data-auto-offer-headline="<?= Security::escape($optOfferHead) ?>"
+                        data-auto-offer-pack="<?= Security::escape($optOfferPack) ?>"
                         <?= $optionState['purchasable'] && $optionMin > 1 ? 'data-pdp-url="' . Security::escape($optionPdpUrl) . '"' : '' ?>
                         <?= !$optionState['purchasable'] ? 'disabled' : '' ?>
                         <?= (string) ($variantOption['id'] ?? '') === (string) ($pickerVariant['id'] ?? '') ? 'selected' : '' ?>>
