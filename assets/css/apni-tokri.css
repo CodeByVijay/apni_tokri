@@ -12953,7 +12953,11 @@ body.at-map-viewer-open {
   min-height: 0;
 }
 .at-dl__step[data-at-dl-step="choose"].is-active {
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
 }
 .at-dl__step[data-at-dl-step="map"].is-active,
 .at-dl__step[data-at-dl-step="form"].is-active {
@@ -13790,6 +13794,15 @@ body.at-dl-scroll-lock .at-consent { visibility: hidden; }
   overflow: visible;
   max-height: none;
   gap: 0.625rem;
+}
+/* Let vertical drags on large tap targets bubble to the step scroller (mobile). */
+#at-delivery-modal .at-dl__saved-item,
+#at-delivery-modal .at-dl__action,
+#at-delivery-modal .at-dl__current,
+#at-delivery-modal .at-dl__add,
+#at-delivery-modal .at-dl__back,
+#at-delivery-modal .at-dl__result {
+  touch-action: pan-y;
 }
 #at-delivery-modal .at-dl__saved-item {
   display: grid;

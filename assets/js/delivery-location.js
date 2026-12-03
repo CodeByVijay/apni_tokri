@@ -125,7 +125,8 @@
         $t.closest('.at-dl__mapwrap, .at-dl__map, [data-at-dl-map-el], .gm-style, .gm-style-moc').length) {
       return { el: null, mode: 'map' };
     }
-    if ($t.closest('button, a, input, textarea, select, label, .at-dl__action, .at-dl__saved-item').length) {
+    /* Text fields keep native caret scrolling; cards/actions use the step scroller. */
+    if ($t.closest('input, textarea, select').length) {
       return { el: null, mode: 'interactive' };
     }
     var resultsEl = $(target).closest('.at-dl__results')[0];
