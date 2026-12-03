@@ -5940,11 +5940,14 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
   }
 }
 @media (max-width: 1023.98px) {
+  /* overflow-x:auto alone computes overflow-y to auto (CSS overflow spec), which
+     turns the pane into a vertical scroll container and traps touch pans on cards. */
   .at-admin-content {
     flex: 1 1 auto;
     width: 100%;
     min-width: 0;
-    overflow-x: auto;
+    overflow-x: clip;
+    overflow-y: clip;
   }
 }
 /* ------------------------------------------------ 16 ADMIN COMPONENTS */
@@ -6775,6 +6778,7 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
   border-radius: var(--at-radius);
   position: relative;
   overflow-x: auto;
+  overflow-y: clip;
   -webkit-overflow-scrolling: touch;
   max-width: 100%;
 }
@@ -9555,6 +9559,7 @@ body.at-label-print-open {
 .at-pricing-tablewrap {
   max-width: 100%;
   overflow-x: auto;
+  overflow-y: clip;
   background: #fff;
   border: 1px solid var(--pr-line);
   border-radius: var(--at-radius);
@@ -12069,6 +12074,7 @@ body.at-map-viewer-open {
 .at-admin-order-detail .at-admin-table-wrap {
   max-width: 100%;
   overflow-x: auto;
+  overflow-y: clip;
   -webkit-overflow-scrolling: touch;
 }
 @media (max-width: 1199px) {
@@ -14899,6 +14905,16 @@ body:has(.at-admin-layout).at-modal-open {
   scrollbar-color: rgba(36, 92, 58, 0.38) transparent;
   overscroll-behavior-x: contain;
   overscroll-behavior-y: none;
+}
+@media (max-width: 1023.98px) {
+  .at-admin-main .at-admin-table-wrap,
+  .at-admin-main .at-table-wrap,
+  .at-admin-main .at-pricing-tablewrap {
+    overscroll-behavior-y: auto;
+  }
+  .at-admin-main .at-admin-table-wrap:has(.at-admin-table--cards) {
+    overflow: visible;
+  }
 }
 .at-admin-main .at-admin-table-wrap::-webkit-scrollbar,
 .at-admin-main .at-table-wrap::-webkit-scrollbar,
