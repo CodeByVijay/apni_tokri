@@ -57,9 +57,16 @@ if (is_array($totals)) {
     plOk(($totals['min_order_source'] ?? 'none') !== 'zone', 'totals no provisional zone minimum');
     plOk(str_contains($html, 'data-cart-min-order-host'), 'cart min-order host present');
     plOk(!preg_match('/data-cart-min-order-host[^>]*>[\s\S]*?data-cart-min-order-banner/', $html), 'cart hides min-order bar without location');
+    plOk(!CartMinOrderBanner::showLegacyOrderSummaryWarning($totals), 'legacy summary gate off without location');
+    plOk(
+        !str_contains($html, 'data-cart-min-order')
+            || preg_match('/data-cart-min-order[^>]*\bhidden\b/', $html) === 1,
+        'legacy min-order summary not shown'
+    );
     $minPayload = trim((string) (CouponOfferService::cartAjaxPayload($totals)['min_order_banner_html'] ?? ''));
     plOk($minPayload === '', 'ajax min-order html empty without location');
     plOk(str_contains($html, 'data-cart-checkout-mode="location"') || str_contains($html, 'Select Delivery Location'), 'cart checkout CTA prompts for location');
+    plOk(!str_contains($html, 'pointer-events-none opacity-50') || str_contains($html, 'data-cart-checkout-mode="location"'), 'cart CTAs not min-disabled without location');
 }
 
 $guestLoc = [

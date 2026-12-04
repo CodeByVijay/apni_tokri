@@ -560,14 +560,16 @@
     if (!totals) {
       return;
     }
-    var enabled = !!totals.min_order_enabled;
-    var met = minOrderMetFromTotals(totals);
     var confirmed = hasConfirmedApplicableMinimum(totals);
+    var met = minOrderMetFromTotals(totals);
+    var enabled = !!totals.min_order_enabled;
+    var showLegacy =
+      enabled && !met && confirmed && false;
     var $wrap = $('[data-cart-min-order]');
-    if (!enabled || met || confirmed) {
-      $wrap.addClass('hidden');
+    if (!showLegacy) {
+      $wrap.addClass('hidden').attr('hidden', 'hidden');
     } else {
-      $wrap.removeClass('hidden');
+      $wrap.removeClass('hidden').removeAttr('hidden');
       fillMinOrderSummary($wrap, totals);
     }
     refreshCartCheckoutCtas(totals);
@@ -619,8 +621,7 @@
     if (!totals) return;
     var $blocked = $('[data-checkout-pay-blocked]');
     if (!$blocked.length) return;
-    var minBlock = !!(totals.min_order_enabled && !minOrderMetFromTotals(totals));
-    var hideLegacyBox = minBlock && hasConfirmedApplicableMinimum(totals);
+    var minBlock = minOrderBlocksCheckout(totals);
     if (minBlock) {
       var shortfall = parseFloat(totals.min_order_shortfall) || 0;
       var minAmt = parseFloat(totals.min_order_amount_inr) || 0;
@@ -635,7 +636,9 @@
         .find('[data-checkout-pay-blocked-merch]')
         .text(formatMoney(merch));
     }
-    $blocked.toggleClass('hidden', !minBlock || hideLegacyBox);
+    $blocked
+      .toggleClass('hidden', !minBlock || hasConfirmedApplicableMinimum(totals))
+      .attr('hidden', !minBlock || hasConfirmedApplicableMinimum(totals) ? 'hidden' : null);
     $('[data-checkout-pay-allowed]').toggleClass('hidden', minBlock);
   }
 

@@ -33,6 +33,25 @@ final class CartMinOrderBanner
         return self::hasConfirmedApplicableMinimum($totals);
     }
 
+    /**
+     * Yellow order-summary duplicate — only after hasConfirmedApplicableMinimum();
+     * cart/checkout use the main-column progress bar instead.
+     */
+    public static function showLegacyOrderSummaryWarning(array $totals): bool
+    {
+        if (!self::hasConfirmedApplicableMinimum($totals) || !empty($totals['min_order_met'])) {
+            return false;
+        }
+
+        return false;
+    }
+
+    /** Payment-step yellow duplicate — same gating as order summary. */
+    public static function showLegacyCheckoutPayBlocked(array $totals): bool
+    {
+        return self::showLegacyOrderSummaryWarning($totals);
+    }
+
     /** Block cart checkout CTAs for a confirmed minimum shortfall only. */
     public static function checkoutBlockedByMinimum(array $totals): bool
     {

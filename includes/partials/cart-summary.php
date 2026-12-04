@@ -14,7 +14,7 @@ $_cartSummaryDeliveryBanner = CartDeliveryBanner::fromTotals($totals);
 $suppressQuoteMessage = (string) ($_cartSummaryDeliveryBanner['state'] ?? '') === 'pending_location';
 $summaryPendingMsg = $summaryQuoteReady || $suppressQuoteMessage ? '' : CartDeliveryBanner::summaryPendingMessage($totals);
 $showDeliveryProgressInSummary = !empty($showDeliveryProgressInSummary);
-$hideLegacyMinOrderBox = CartMinOrderBanner::shouldShow($totals);
+$showLegacyMinOrderWarning = CartMinOrderBanner::showLegacyOrderSummaryWarning($totals);
 ?>
 <div class="at-cart-summary <?= $compact ? '' : 'at-card' ?>">
     <div class="<?= $compact ? '' : 'at-card__body' ?>">
@@ -69,8 +69,7 @@ $hideLegacyMinOrderBox = CartMinOrderBanner::shouldShow($totals);
         <?php else: ?>
             <p class="text-xs mt-3 px-3 py-2 rounded-lg bg-[var(--at-cream-2)] at-muted hidden" data-cart-quote-message role="status"></p>
         <?php endif; ?>
-        <?php if (!$suppressSummaryMinOrder && !$hideLegacyMinOrderBox): ?>
-            <?php if (!empty($totals['min_order_enabled']) && empty($totals['min_order_met'])): ?>
+        <?php if (!$suppressSummaryMinOrder && $showLegacyMinOrderWarning): ?>
                 <div data-cart-min-order class="at-cart-min-order text-sm mt-3 px-3 py-3 rounded-lg bg-[var(--at-yellow-100)] border border-[var(--at-yellow-200,var(--at-line))] space-y-1" role="status">
                     <p class="font-semibold text-[var(--at-yellow-ink)] leading-snug" data-cart-min-order-remaining>
                         Add <span class="font-bold tabular-nums"><?= Security::escape(catalogue_format_price((float) ($totals['min_order_shortfall'] ?? 0))) ?></span> more in products to place your order.
@@ -80,15 +79,14 @@ $hideLegacyMinOrderBox = CartMinOrderBanner::shouldShow($totals);
                     </p>
                     <p class="text-xs at-muted pt-0.5" data-cart-min-order-note>Delivery charge does not count towards the minimum order.</p>
                 </div>
-            <?php else: ?>
-                <div data-cart-min-order class="at-cart-min-order text-sm mt-3 px-3 py-3 rounded-lg bg-[var(--at-yellow-100)] border border-[var(--at-yellow-200,var(--at-line))] space-y-1 hidden" role="status">
+        <?php else: ?>
+                <div data-cart-min-order class="at-cart-min-order text-sm mt-3 px-3 py-3 rounded-lg bg-[var(--at-yellow-100)] border border-[var(--at-yellow-200,var(--at-line))] space-y-1 hidden" role="status" hidden>
                     <p class="font-semibold text-[var(--at-yellow-ink)] leading-snug" data-cart-min-order-remaining></p>
                     <p class="text-xs text-[var(--at-yellow-ink)] leading-snug" data-cart-min-order-meta>
                         Minimum order: <span class="font-semibold tabular-nums" data-cart-min-order-min></span> · Items after discounts: <span class="font-semibold tabular-nums" data-cart-min-order-merch></span>
                     </p>
                     <p class="text-xs at-muted pt-0.5" data-cart-min-order-note>Delivery charge does not count towards the minimum order.</p>
                 </div>
-            <?php endif; ?>
         <?php endif; ?>
     </div>
 </div>
