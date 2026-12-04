@@ -106,7 +106,7 @@ const pendingState = await page.locator('[data-cart-delivery-banner]').getAttrib
 ok(pendingState === 'pending_location', `pending location state (${pendingState})`);
 const minHostsPending = await page.locator('[data-cart-min-order-host]').count();
 ok(minHostsPending > 0, 'min-order host on cart');
-const minBarPending = await page.locator('[data-cart-min-order-banner]').count();
+ok((await page.locator('[data-cart-min-order-banner]').count()) === 0, 'no min-order bar without location');
 const legacyMin = await page.locator('[data-cart-min-order]:visible').count();
 ok(legacyMin === 0, 'no legacy yellow min box with progress host');
 const locCta = page.locator('[data-cart-checkout-cta][data-cart-checkout-mode="location"]');

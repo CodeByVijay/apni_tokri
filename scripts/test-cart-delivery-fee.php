@@ -108,15 +108,10 @@ feeOk(!empty($bnNoAddr['cta_opens_location_modal']), 'no-address: cart opens loc
 feeOk(stripos((string) ($bnNoAddr['message'] ?? ''), 'FREE delivery at') === false, 'no-address: no assumed threshold copy');
 feeOk(($totals['min_order_source'] ?? 'none') !== 'zone', 'no-address: totals do not use provisional zone minimum');
 $minBnNoAddr = CartMinOrderBanner::fromTotals($totals);
-if (CartMinOrderBanner::shouldShow($totals)) {
-    feeOk(!empty($minBnNoAddr['visible']) && ($totals['min_order_source'] ?? '') === 'global', 'no-address: min banner only for confirmed global minimum');
-    $minPayload = CouponOfferService::cartAjaxPayload($totals);
-    feeOk(str_contains((string) ($minPayload['min_order_banner_html'] ?? ''), 'data-cart-min-order-banner'), 'no-address: ajax min-order HTML when global applies');
-} else {
-    feeOk(empty($minBnNoAddr['visible']), 'no-address: hide min-order progress when minimum unconfirmed');
-    $minPayload = CouponOfferService::cartAjaxPayload($totals);
-    feeOk(trim((string) ($minPayload['min_order_banner_html'] ?? '')) === '', 'no-address: empty ajax min-order HTML when hidden');
-}
+feeOk(empty(CartMinOrderBanner::shouldShow($totals)), 'no-address: min-order slider hidden');
+feeOk(empty($minBnNoAddr['visible']), 'no-address: min-order progress not visible');
+$minPayload = CouponOfferService::cartAjaxPayload($totals);
+feeOk(trim((string) ($minPayload['min_order_banner_html'] ?? '')) === '', 'no-address: empty ajax min-order HTML');
 
 // ---- 3. Unserviceable address → honest message ------------------------------
 guestSelect(['pincode' => '700001', 'latitude' => '22.5726', 'longitude' => '88.3639']);

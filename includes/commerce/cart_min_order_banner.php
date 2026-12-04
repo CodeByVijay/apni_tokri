@@ -11,19 +11,21 @@ final class CartMinOrderBanner
     private const ALMOST_RATIO = 0.25;
 
     /**
-     * Minimum UI is shown only when the applicable minimum is confirmed for display:
-     * authoritative delivery quote, or global fallback (zone not chosen yet).
+     * Minimum UI only when an accurate, serviceable delivery quote defines the applicable minimum.
      */
     public static function hasConfirmedApplicableMinimum(array $totals): bool
     {
         if (empty($totals['min_order_enabled'])) {
             return false;
         }
-        if (!empty($totals['delivery_quote_accurate'])) {
-            return true;
+        if (empty($totals['delivery_quote_accurate'])) {
+            return false;
+        }
+        if (($totals['delivery_serviceable'] ?? false) === false) {
+            return false;
         }
 
-        return (string) ($totals['min_order_source'] ?? 'none') === 'global';
+        return trim((string) ($totals['delivery_quote_message'] ?? '')) === '';
     }
 
     public static function shouldShow(array $totals): bool

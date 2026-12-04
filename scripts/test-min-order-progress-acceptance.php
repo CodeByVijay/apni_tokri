@@ -75,16 +75,9 @@ $totalsZoneOnly = DemoCart::totals();
 moaOk(empty(CartMinOrderBanner::shouldShow($totalsZoneOnly)), 'global off + no location: no misleading zone min UI');
 AppSettings::set('marketing.min_order_enabled', '1');
 AppSettings::set('marketing.min_order_amount_inr', '99');
-moaOk(!CartMinOrderBanner::shouldShow($totals) || ($totals['min_order_source'] ?? '') === 'global',
-    'no location: UI only if global fallback applies');
+moaOk(empty(CartMinOrderBanner::shouldShow($totals)), 'no location: min-order slider hidden (incl global fallback)');
 $payloadNoLoc = CouponOfferService::cartAjaxPayload($totals);
-if (($totals['min_order_source'] ?? '') === 'zone') {
-    moaOk(false, 'no location: must not expose zone min');
-} elseif (CartMinOrderBanner::shouldShow($totals)) {
-    moaOk(str_contains((string) $payloadNoLoc['min_order_banner_html'], 'data-cart-min-order-banner'), 'no location: global min ajax html');
-} else {
-    moaOk(trim((string) ($payloadNoLoc['min_order_banner_html'] ?? '')) === '', 'no location: empty min ajax when zone-only would apply');
-}
+moaOk(trim((string) ($payloadNoLoc['min_order_banner_html'] ?? '')) === '', 'no location: empty min-order ajax html');
 
 moaSelect([]);
 $totals = DemoCart::totals();
@@ -119,5 +112,6 @@ $del = CartDeliveryBanner::fromTotals($totals);
 moaOk(($del['state'] ?? '') === 'expansion' || empty($totals['delivery_serviceable']), 'unserviceable: expansion or not serviceable');
 moaOk(str_contains((string) (CouponOfferService::cartAjaxPayload($totals)['delivery_banner_html'] ?? ''), 'data-cart-delivery-banner'),
     'unserviceable: delivery banner html');
+moaOk(empty(CartMinOrderBanner::shouldShow($totals)), 'unserviceable: min-order slider hidden');
 
 exit($fail > 0 ? 1 : 0);

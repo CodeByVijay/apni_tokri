@@ -271,10 +271,17 @@
     if (!totals || !totals.min_order_enabled) {
       return false;
     }
-    if (totals.delivery_quote_accurate) {
-      return true;
+    if (!totals.delivery_quote_accurate) {
+      return false;
     }
-    return String(totals.min_order_source || 'none') === 'global';
+    if (
+      totals.delivery_serviceable === false ||
+      totals.delivery_serviceable === 0 ||
+      totals.delivery_serviceable === '0'
+    ) {
+      return false;
+    }
+    return String(totals.delivery_quote_message || '').trim() === '';
   }
 
   function minOrderBlocksCheckout(totals) {
