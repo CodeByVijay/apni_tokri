@@ -18,3 +18,25 @@
 !/storage/firebase/.gitkeep
 /storage/secrets/*
 !/storage/secrets/.gitkeep
+
+# Node / Playwright (local acceptance testing — run npm ci in storage/acceptance-tools/)
+node_modules/
+**/node_modules/
+storage/acceptance-tools/node_modules/
+
+# Playwright reports, traces, and browser test output
+playwright-report/
+test-results/
+blob-report/
+**/.playwright/
+**/trace.zip
+storage/acceptance-tools/playwright-report/
+storage/acceptance-tools/test-results/
+storage/acceptance-tools/blob-report/
+
+# Ephemeral acceptance screenshots / fixture JSON (if written under project tree)
+storage/temporary/acceptance-*/
+**/at-order-status-shots/
+
+# Chromium user-data profiles (dev browser automation — not application assets)
+**/.chrome-ud/
