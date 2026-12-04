@@ -9,12 +9,21 @@ declare(strict_types=1);
  * - Razorpay Orders API: optional {@see https://razorpay.com/docs/api/orders/create/} `expire_at` (Unix).
  *   No supported public “void unpaid order” API used here; late capture → existing reconciliation.
  * - Cashfree PG Orders API (2023-08-01): `order_expiry_time` on create order.
- *   No unsupported cancel/terminate calls; late paid → reconciliation.
+ *   Live PG rejects expiry ≤ 15 minutes (“more than 15 min and less than 30 days”).
+ *   `orders.payment_expires_at` remains authoritative for storefront eligibility;
+ *   Cashfree `order_expiry_time` may exceed the local deadline to satisfy that minimum.
+ *   Late capture after local expiry → existing reconciliation (unchanged).
  */
 final class StorefrontPaymentDeadline
 {
     /** Buffer before local deadline — avoid starting a session that cannot complete. */
     public const MIN_REMAINING_SECONDS_TO_START = 45;
+
+    /**
+     * Cashfree: order_expiry_time must be strictly more than 15 minutes from request time.
+     * Use 16 minutes (+ small skew) so latency/clock skew does not send an invalid value.
+     */
+    public const CASHFREE_MIN_ORDER_EXPIRY_MINUTES = 16;
 
     /** Razorpay: expire_at must be strictly in the future; keep small skew buffer. */
     public const RAZORPAY_MIN_FUTURE_SECONDS = 60;
@@ -80,14 +89,28 @@ final class StorefrontPaymentDeadline
 
     public static function cashfreeOrderExpiryForOrder(array $orderRow): DateTimeImmutable
     {
-        $policy = PaymentSlotHoldService::cashfreeOrderExpiryTime();
-        $deadline = self::localDeadline($orderRow);
-        if ($deadline === null) {
-            return $policy;
-        }
-        $policyImmutable = DateTimeImmutable::createFromInterface($policy);
+        $now = DeliveryConfig::now();
+        $cashfreeFloor = $now->modify('+' . self::CASHFREE_MIN_ORDER_EXPIRY_MINUTES . ' minutes');
 
-        return $deadline < $policyImmutable ? $deadline : $policyImmutable;
+        $policy = PaymentSlotHoldService::cashfreeOrderExpiryTime();
+        $policyImmutable = DateTimeImmutable::createFromInterface($policy);
+        $deadline = self::localDeadline($orderRow);
+
+        $aligned = $deadline !== null && $deadline < $policyImmutable ? $deadline : $policyImmutable;
+
+        if ($aligned->getTimestamp() <= $cashfreeFloor->getTimestamp()) {
+            return $cashfreeFloor;
+        }
+
+        return $aligned;
+    }
+
+    /** Seconds from now until Cashfree order_expiry_time for validation/tests. */
+    public static function cashfreeOrderExpirySecondsFromNow(array $orderRow): int
+    {
+        $exp = self::cashfreeOrderExpiryForOrder($orderRow);
+
+        return $exp->getTimestamp() - DeliveryConfig::now()->getTimestamp();
     }
 
     public static function capSessionExpiryToOrderDeadline(array $orderRow, DateTimeInterface $sessionExpires): DateTimeImmutable

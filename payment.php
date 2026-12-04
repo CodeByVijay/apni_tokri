@@ -148,7 +148,14 @@ if ($fulfilmentReconciliation !== null) {
 $amount = (float) $order['grand_total'];
 $mode = is_array($checkout) ? (string) ($checkout['mode'] ?? 'simulate') : 'simulate';
 $cashfreeTestMode = PaymentGatewayConfig::usesSandboxPayments();
-$gatewayLabel = PaymentGatewayConfig::gatewayLabel($mode === 'simulate' ? 'simulate' : (string) PaymentGatewayConfig::activeGateway());
+$configuredGateway = PaymentGatewayConfig::activeGateway();
+if (PaymentGatewayConfig::useSimulatedCheckout()) {
+    $gatewayLabel = PaymentGatewayConfig::gatewayLabel('simulate');
+} elseif ($mode !== 'simulate') {
+    $gatewayLabel = PaymentGatewayConfig::gatewayLabel($mode);
+} else {
+    $gatewayLabel = PaymentGatewayConfig::gatewayLabel($configuredGateway);
+}
 $orderEnvironmentBadge = null;
 if (is_array($latestPayment) && $latestPayment !== []) {
     $orderEnvironmentBadge = OrderPaymentEnvironmentBadge::badgeForPaymentRow($latestPayment);

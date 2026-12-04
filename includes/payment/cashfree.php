@@ -84,6 +84,12 @@ final class CashfreeGateway
         $orderExpiry = $orderExpiry instanceof DateTimeImmutable
             ? $orderExpiry
             : DateTimeImmutable::createFromInterface($orderExpiry);
+        $cfFloor = DeliveryConfig::now()->modify(
+            '+' . StorefrontPaymentDeadline::CASHFREE_MIN_ORDER_EXPIRY_MINUTES . ' minutes'
+        );
+        if ($orderExpiry->getTimestamp() <= $cfFloor->getTimestamp()) {
+            $orderExpiry = $cfFloor;
+        }
         $body = [
             'order_id' => $orderId,
             'order_amount' => round($amountInr, 2),

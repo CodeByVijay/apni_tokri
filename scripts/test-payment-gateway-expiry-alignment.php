@@ -41,7 +41,11 @@ $orderId = (int) $pdo->lastInsertId();
 $orderRow = $pdo->query('SELECT * FROM orders WHERE id = ' . $orderId)->fetch(PDO::FETCH_ASSOC);
 
 $cfExp = StorefrontPaymentDeadline::cashfreeOrderExpiryForOrder($orderRow);
-$ok($cfExp <= $deadline, 'cashfree create expiry capped by payment_expires_at');
+$ok(
+    StorefrontPaymentDeadline::cashfreeOrderExpirySecondsFromNow($orderRow) > 15 * 60,
+    'cashfree create expiry strictly more than 15 minutes'
+);
+$ok($cfExp >= DeliveryConfig::now()->modify('+16 minutes')->modify('-2 seconds'), 'cashfree create expiry meets PG floor');
 $rzUnix = StorefrontPaymentDeadline::razorpayExpireAtUnixForOrder($orderRow);
 $ok($rzUnix <= $deadline->getTimestamp() + 5, 'razorpay expire_at capped by local deadline');
 
@@ -116,7 +120,7 @@ $initCf = PaymentService::initiateForOrder($orderId, $no, 100.0, $mobile);
 $ok(!empty($initCf['ok']), 'cashfree initiate ok in window');
 try {
     $sent = new DateTimeImmutable($capturedCfIso ?? 'now');
-    $ok($sent <= $deadline->modify('+1 second'), 'cashfree HTTP order_expiry_time matches cap');
+    $ok($sent->getTimestamp() - DeliveryConfig::now()->getTimestamp() > 15 * 60, 'cashfree HTTP order_expiry_time strictly > 15 minutes');
 } catch (Throwable $e) {
     $ok(false, 'cashfree expiry parse');
 }
