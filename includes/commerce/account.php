@@ -296,6 +296,7 @@ final class CustomerAccountService
                 $newId = $addressId;
             }
             $pdo->commit();
+            DeliveryAddressSync::afterSavedAddressUpdated($customerId, $addressId, $newId);
 
             return ['ok' => true, 'errors' => [], 'id' => $newId];
         } catch (Throwable $e) {
@@ -346,6 +347,7 @@ final class CustomerAccountService
                 }
             }
             $pdo->commit();
+            DeliveryAddressSync::afterSavedAddressDeleted($customerId, $addressId);
 
             return ['ok' => true, 'message' => 'Address deleted.', 'archived' => $archived];
         } catch (Throwable $e) {
@@ -380,6 +382,7 @@ final class CustomerAccountService
             $pdo->prepare('UPDATE customer_addresses SET is_default = 1 WHERE id = ? AND customer_id = ? AND archived_at IS NULL')
                 ->execute([$addressId, $customerId]);
             $pdo->commit();
+            DeliveryAddressSync::afterDefaultChanged($customerId);
 
             return ['ok' => true, 'message' => 'Default address updated.'];
         } catch (Throwable $e) {

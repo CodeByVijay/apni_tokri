@@ -228,10 +228,6 @@ final class CartService
             if ($sessionAddr !== null && ($sessionAddr['kind'] ?? '') === 'guest') {
                 return $sessionAddr;
             }
-            $addrs = CustomerService::addresses();
-            if ($addrs !== []) {
-                return $addrs[0];
-            }
         }
 
         // Guests quote against the selected session address — it carries

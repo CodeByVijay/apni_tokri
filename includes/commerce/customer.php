@@ -169,6 +169,7 @@ final class CustomerService
 
     public static function logout(): void
     {
+        $deliverySnap = DeliverySessionAddress::current();
         if (AppEnvironment::usePersistedStorefront()) {
             CustomerRememberAuth::revokeCurrentFromRequest();
             CustomerAuth::logout();
@@ -178,6 +179,7 @@ final class CustomerService
         foreach (['otp_pending_mobile', 'otp_debug_plain', 'otp_demo_code', 'otp_resend_cooldown', 'checkout_return', 'checkout_nonce', 'delivery_check_pin', 'delivery_check_address'] as $k) {
             unset($_SESSION[$k]);
         }
+        GuestLocationRemember::persistGeneralFromAnySnapshot($deliverySnap);
     }
 
     /** Demo session login fallback. */

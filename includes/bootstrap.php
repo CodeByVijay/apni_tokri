@@ -166,6 +166,10 @@ require_once APNI_TOKRI_ROOT . '/includes/delivery/admin_ui.php';
 require_once APNI_TOKRI_ROOT . '/includes/delivery/slot_display.php';
 require_once APNI_TOKRI_ROOT . '/includes/delivery/order_snapshot.php';
 require_once APNI_TOKRI_ROOT . '/includes/delivery/session_address.php';
+require_once APNI_TOKRI_ROOT . '/includes/delivery/guest_location_remember.php';
+require_once APNI_TOKRI_ROOT . '/includes/delivery/location_ux.php';
+require_once APNI_TOKRI_ROOT . '/includes/delivery/customer_delivery_selection.php';
+require_once APNI_TOKRI_ROOT . '/includes/delivery/address_sync.php';
 require_once APNI_TOKRI_ROOT . '/includes/map/config.php';
 require_once APNI_TOKRI_ROOT . '/includes/settings/address_autocomplete_settings.php';
 require_once APNI_TOKRI_ROOT . '/includes/settings/address_autocomplete_admin.php';
@@ -320,7 +324,10 @@ if (PHP_SAPI === 'cli') {
     }
 } else {
     AppSession::start($config['session'] ?? []);
+    GuestLocationRemember::maybeRestoreToSession();
     CustomerRememberAuth::maybeRestoreFromCookie();
+    CustomerDeliverySelection::maybeHydrateSessionForLoggedInCustomer();
+    DeliveryAddressSync::reconcileActiveSessionForLoggedInCustomer();
     Lang::bootstrapFromRequest();
     require_once APNI_TOKRI_ROOT . '/includes/seo/redirect_request.php';
 }

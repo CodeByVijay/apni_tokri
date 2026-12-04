@@ -16,3 +16,5 @@
 *.log
 /storage/firebase/*
 !/storage/firebase/.gitkeep
+/storage/secrets/*
+!/storage/secrets/.gitkeep

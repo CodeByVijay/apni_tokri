@@ -24,6 +24,7 @@ $root = dirname(__DIR__);
 $chain = [
     '1.51.0_product_ingredients_optional_qty.sql',
     '1.52.0_order_offer_snapshot.sql',
+    '1.53.0_customer_last_selected_address.sql',
 ];
 
 $verBefore = Install::installedSchemaVersion();

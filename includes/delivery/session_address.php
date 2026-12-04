@@ -20,6 +20,7 @@ declare(strict_types=1);
 final class DeliverySessionAddress
 {
     public const SESSION_KEY = 'delivery_check_address';
+    public const EPOCH_SESSION_KEY = 'delivery_selection_epoch';
     public const VERSION = '2.0';
     public const ADDRESS_TYPES = ['Home', 'Work', 'Other'];
 
@@ -222,12 +223,71 @@ final class DeliverySessionAddress
         return $snapshot;
     }
 
+    /**
+     * Compare snapshots for session persistence — ignores volatile timestamps so reconcile
+     * does not bump selection_epoch on every storefront request.
+     *
+     * @param array<string, mixed> $a
+     * @param array<string, mixed> $b
+     */
+    public static function materiallyEquals(array $a, array $b): bool
+    {
+        $keys = [
+            'version', 'kind', 'source_address_id', 'source_address_ref',
+            'address_type', 'address_name', 'label', 'receiver_name', 'receiver_phone',
+            'house_number', 'building_name', 'street', 'area', 'landmark', 'city', 'state', 'pincode',
+            'latitude', 'longitude', 'location_confirmed',
+            'serviceable', 'service_zone', 'service_message', 'service_heading',
+        ];
+        foreach ($keys as $key) {
+            $va = $a[$key] ?? null;
+            $vb = $b[$key] ?? null;
+            if (in_array($key, ['latitude', 'longitude'], true)) {
+                $fa = $va === null || $va === '' ? null : round((float) $va, 6);
+                $fb = $vb === null || $vb === '' ? null : round((float) $vb, 6);
+                if ($fa !== $fb) {
+                    return false;
+                }
+                continue;
+            }
+            if ($key === 'source_address_id') {
+                $ia = $va === null || $va === '' ? 0 : (int) $va;
+                $ib = $vb === null || $vb === '' ? 0 : (int) $vb;
+                if ($ia !== $ib) {
+                    return false;
+                }
+                continue;
+            }
+            if ($key === 'location_confirmed' || $key === 'serviceable') {
+                if ((bool) $va !== (bool) $vb) {
+                    return false;
+                }
+                continue;
+            }
+            if ((string) ($va ?? '') !== (string) ($vb ?? '')) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /** @param array<string, mixed> $snapshot */
     public static function store(array $snapshot): void
     {
         $snapshot['version'] = self::VERSION;
+        $current = self::current();
+        if ($current !== null && self::materiallyEquals($current, $snapshot)) {
+            return;
+        }
         $snapshot['selected_at'] = date(DATE_ATOM);
         $_SESSION[self::SESSION_KEY] = $snapshot;
+        $_SESSION[self::EPOCH_SESSION_KEY] = (int) ($_SESSION[self::EPOCH_SESSION_KEY] ?? 0) + 1;
+    }
+
+    public static function selectionEpoch(): int
+    {
+        return (int) ($_SESSION[self::EPOCH_SESSION_KEY] ?? 0);
     }
 
     /** @return array<string, mixed>|null */
@@ -286,7 +346,17 @@ final class DeliverySessionAddress
      * - Never makes the migrated address the customer's default (makeDefault = false).
      * - On any failure the guest snapshot is left untouched and stays selected.
      */
-    public static function migrateToCustomerAccount(int $customerId): void
+    public static function guestSnapshotMigratable(array $snap): bool
+    {
+        if (($snap['kind'] ?? '') !== 'guest') {
+            return false;
+        }
+        $v = self::validate(self::snapshotToValidateInput($snap));
+
+        return $v['errors'] === [];
+    }
+
+    public static function migrateToCustomerAccount(int $customerId, bool $selectAfter = true): void
     {
         $snap = self::current();
         if ($snap === null || ($snap['kind'] ?? '') !== 'guest' || $customerId <= 0) {
@@ -322,7 +392,9 @@ final class DeliverySessionAddress
                 return;
             }
 
-            self::store(self::refreshServiceability(self::snapshotFromSavedRow($row)));
+            if ($selectAfter) {
+                self::store(self::refreshServiceability(self::snapshotFromSavedRow($row)));
+            }
         } catch (Throwable $e) {
             // Migration must never break login; the guest snapshot stays selected.
             return;

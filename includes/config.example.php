@@ -74,6 +74,17 @@ return [
     ],
 
     /**
+     * Guest general delivery area memory (HttpOnly signed cookie, no house/receiver details).
+     * Restored into the PHP session on each request after server-side serviceability check.
+     */
+    'delivery' => [
+        'guest_location_remember' => [
+            'enabled' => true,
+            'max_age_days' => 30,
+        ],
+    ],
+
+    /**
      * Optional: delivery-address map (Leaflet + OpenStreetMap). No API key is used or required.
      * Defaults to the public OSM tile server (see its usage policy); override to use your own tile host.
      */

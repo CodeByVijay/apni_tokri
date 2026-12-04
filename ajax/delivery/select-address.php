@@ -63,6 +63,17 @@ if ($savedRaw !== '' && empty($snapshot['serviceable'])) {
     $snapshot['service_message'] = $copy['service_message'];
 }
 DeliverySessionAddress::store($snapshot);
+if (($snapshot['kind'] ?? '') === 'guest') {
+    GuestLocationRemember::persistFromSnapshot($snapshot);
+} else {
+    GuestLocationRemember::clearCookie();
+    if (CustomerService::isLoggedIn() && $savedRaw !== '' && ctype_digit($savedRaw)) {
+        $cid = CustomerAuth::id();
+        if ($cid !== null && $cid > 0) {
+            CustomerDeliverySelection::recordExplicitSavedSelection($cid, (int) $savedRaw);
+        }
+    }
+}
 
 // Fresh cart quote for the just-stored selection so cart/checkout UIs can update
 // without a reload. Server-side CartService resolves the session address — never
@@ -79,23 +90,5 @@ try {
     $cartError = 'Could not refresh the delivery quote. Please try again.';
 }
 
-$serviceable = $snapshot['serviceable'];
-Ajax::success([
-    'selected_kind' => (string) ($snapshot['kind'] ?? 'guest'),
-    'selected_saved_id' => ($snapshot['kind'] ?? '') === 'saved'
-        ? ($snapshot['source_address_ref'] ?? $snapshot['source_address_id'] ?? null)
-        : null,
-    'cart' => $cartPayload,
-    'cart_error' => $cartError,
-    'header' => [
-        'title' => DeliverySessionAddress::title($snapshot),
-        'subtitle' => DeliverySessionAddress::subtitle($snapshot),
-    ],
-    'address_line' => DeliverySessionAddress::readableLine($snapshot),
-    'serviceable' => $serviceable,
-    'service_checked' => $serviceable !== null,
-    'service_zone' => $snapshot['service_zone'],
-    'service_message' => $snapshot['service_message'],
-    'service_heading' => $snapshot['service_heading'] ?? null,
-    'has_coordinates' => $snapshot['latitude'] !== null && $snapshot['longitude'] !== null,
-], DeliveryCustomerMessages::selectAddressSuccessToast((bool) $serviceable));
+$payload = DeliveryAddressSync::storefrontSelectionPayload();
+Ajax::success($payload, DeliveryCustomerMessages::selectAddressSuccessToast((bool) ($payload['serviceable'] ?? false)));

@@ -159,8 +159,11 @@ $navIsCategoryPage = $activeNav === 'categories';
 
 <!-- Delivery location selector -->
 <?php
+$atDlGpsEnabled = AddressAutocompleteSettings::gpsEnabled();
 $atDlConfig = [
     'saveUrl' => $base . '/ajax/delivery/select-address.php',
+    'autoOpen' => DeliveryLocationUx::shouldOfferAutoOpen(),
+    'gpsEnabled' => $atDlGpsEnabled,
     'autocompleteUrl' => $base . '/ajax/address/autocomplete-search.php',
     'googlePlaceDetailsUrl' => $base . '/ajax/address/google-place-details.php',
     'reverseGeocodeUrl' => $base . '/ajax/address/reverse-geocode.php',
@@ -240,6 +243,7 @@ if ($selAddr !== null) {
                 </div>
 
                 <ul class="at-dl__actions">
+                    <?php if ($atDlGpsEnabled): ?>
                     <li>
                         <button type="button" class="at-dl__action at-focusable" data-at-dl-gps>
                             <span class="at-dl__action-ic"><svg class="w-5 h-5" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></span>
@@ -247,6 +251,7 @@ if ($selAddr !== null) {
                             <?= at_icon('chevron-right', 'w-4 h-4 at-dl__action-caret') ?>
                         </button>
                     </li>
+                    <?php endif; ?>
                     <li>
                         <button type="button" class="at-dl__action at-focusable" data-at-dl-map>
                             <span class="at-dl__action-ic"><?= at_icon('pin', 'w-5 h-5') ?></span>
@@ -308,7 +313,9 @@ if ($selAddr !== null) {
                     <div class="at-dl__maploading" data-at-dl-maploading><span class="at-addr-spinner is-visible" aria-hidden="true"></span> Loading map&hellip;</div>
                 </div>
                 <div class="at-dl__mapbar">
+                    <?php if ($atDlGpsEnabled): ?>
                     <button type="button" class="at-btn at-btn--secondary at-btn--sm at-focusable" data-at-dl-mapgps><?= at_icon('pin', 'w-4 h-4') ?> <span data-at-dl-mapgps-label>Use my current location</span></button>
+                    <?php endif; ?>
                     <p class="at-dl__mappoint" data-at-dl-mappoint>No location selected yet.</p>
                 </div>
                 <button type="button" class="at-btn at-btn--primary at-btn--block at-focusable" data-at-dl-mapconfirm disabled>Confirm location</button>

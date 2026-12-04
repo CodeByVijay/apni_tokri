@@ -1051,6 +1051,15 @@
   function applyDeliverySelectionResponse(data, options) {
     options = options || {};
     if (!data) return;
+    if (data.selection_epoch != null) {
+      var epoch = Number(data.selection_epoch);
+      if (isFinite(epoch) && epoch < deliverySelectionEpoch) {
+        return;
+      }
+      if (isFinite(epoch)) {
+        deliverySelectionEpoch = epoch;
+      }
+    }
     if (data.header) updateHeader(data.header.title, data.header.subtitle);
     updateSavedSelection(data);
     // Popup "Saved/Current" card must track the same session as the header strip.
@@ -1091,6 +1100,7 @@
   };
 
   function handleSaved(res) {
+    clearAutoPromptDismissed();
     var data = res && res.data ? res.data : {};
     applyDeliverySelectionResponse(data);
     var svc = data.serviceable;
@@ -1149,6 +1159,7 @@
   }
 
   var saveSeq = 0;
+  var deliverySelectionEpoch = 0;
 
   function postSave(payload, $busyBtn) {
     payload._csrf_token = csrf();
@@ -1264,5 +1275,141 @@
     setSearchLoading(false);
     syncOtherNameField();
     showStep('choose');
+  });
+
+  /* ------------------------------------------------ Phase 1: auto-open (guest, eligible pages) */
+
+  var AUTO_DISMISS_SESSION_KEY = 'at_dl_auto_dismissed';
+
+  function isConsentUiBlocking() {
+    var banner = document.getElementById('at-consent');
+    if (banner && !banner.hidden && banner.classList.contains('is-visible')) {
+      return true;
+    }
+    var consentModal = document.getElementById('at-consent-modal');
+    if (consentModal && !consentModal.hidden && consentModal.classList.contains('is-visible')) {
+      return true;
+    }
+    return false;
+  }
+
+  function isOtherModalOpen() {
+    return $('.at-modal-backdrop.is-open').not('#at-delivery-modal').length > 0;
+  }
+
+  function markAutoPromptDismissed() {
+    try {
+      window.sessionStorage.setItem(AUTO_DISMISS_SESSION_KEY, '1');
+    } catch (e0) {
+      /* ignore */
+    }
+  }
+
+  function clearAutoPromptDismissed() {
+    try {
+      window.sessionStorage.removeItem(AUTO_DISMISS_SESSION_KEY);
+    } catch (e1) {
+      /* ignore */
+    }
+  }
+
+  function autoPromptDismissed() {
+    try {
+      return window.sessionStorage.getItem(AUTO_DISMISS_SESSION_KEY) === '1';
+    } catch (e2) {
+      return false;
+    }
+  }
+
+  function prepareChooserUi() {
+    beginSelection();
+    selectedPlaceId = null;
+    showMsg('', null);
+    hideResults();
+    $search.val('');
+    syncSearchClear();
+    setSearchLoading(false);
+    syncOtherNameField();
+    showStep('choose');
+  }
+
+  function openDeliverySelectorFromScript() {
+    if (!$modal.length || $modal.hasClass('is-open')) {
+      return;
+    }
+    prepareChooserUi();
+    var $trigger = $('[data-at-open-modal="#at-delivery-modal"]').first();
+    if ($trigger.length) {
+      $trigger.trigger('click');
+      return;
+    }
+    lockPageScroll();
+    $modal.addClass('is-open').attr('aria-hidden', 'false');
+  }
+
+  function tryAutoOpenDeliveryModal() {
+    if (!CFG.autoOpen) {
+      return;
+    }
+    if (autoPromptDismissed()) {
+      return;
+    }
+    if (!$modal.length || $modal.hasClass('is-open')) {
+      return;
+    }
+    if (isOtherModalOpen()) {
+      return;
+    }
+    if (isConsentUiBlocking()) {
+      return;
+    }
+    openDeliverySelectorFromScript();
+  }
+
+  var autoOpenScheduled = false;
+  function scheduleAutoOpenDeliveryModal() {
+    if (!CFG.autoOpen || autoOpenScheduled) {
+      return;
+    }
+    autoOpenScheduled = true;
+    window.requestAnimationFrame(function () {
+      window.requestAnimationFrame(function () {
+        if (isConsentUiBlocking()) {
+          document.addEventListener('at:consent:change', function onConsent() {
+            window.setTimeout(tryAutoOpenDeliveryModal, 80);
+          }, { once: true });
+          return;
+        }
+        tryAutoOpenDeliveryModal();
+      });
+    });
+  }
+
+  function onManualDismissWithoutSave() {
+    if ($modal.attr('data-at-busy') === '1') {
+      return;
+    }
+    markAutoPromptDismissed();
+  }
+
+  $modal.on('click', '[data-at-modal-close]', function () {
+    if (!$modal.hasClass('is-open')) {
+      return;
+    }
+    onManualDismissWithoutSave();
+  });
+  $modal.on('click', function (e) {
+    if (e.target === $modal[0] && $modal.hasClass('is-open')) {
+      onManualDismissWithoutSave();
+    }
+  });
+  $(document).on('keydown', function (e) {
+    if (e.key === 'Escape' && $modal.hasClass('is-open') && $modal.attr('data-at-busy') !== '1') {
+      onManualDismissWithoutSave();
+    }
+  });
+
+  $(function () {
+    scheduleAutoOpenDeliveryModal();
   });
 })(window.jQuery, window, document);
