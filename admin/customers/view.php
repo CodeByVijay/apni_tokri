@@ -42,6 +42,7 @@ $payments = AdminCustomerService::paymentsForCustomer($customerId);
 $refunds = AdminCustomerService::refundsForCustomer($customerId);
 $subscriptions = AdminCustomerService::subscriptionsForCustomer($customerId);
 $tickets = AdminCustomerService::ticketsForCustomer($customerId);
+$cartSnapshot = AdminCustomerCartReadService::snapshotForCustomer($customerId);
 
 $displayName = trim((string) ($customer['name'] ?? '')) !== '' ? (string) $customer['name'] : 'Customer';
 $pageHeading = $displayName;
@@ -93,6 +94,8 @@ $base = url_base();
                 </div>
             <?php endif; ?>
         </div></div>
+
+        <?php require APNI_TOKRI_ROOT . '/includes/partials/admin/customer-current-cart.php'; ?>
 
         <div class="at-card"><div class="at-card__body">
             <h3 class="font-bold mb-2">Order history</h3>
