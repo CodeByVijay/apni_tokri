@@ -234,6 +234,8 @@ final class CouponOfferService
             foreach (['delivery_banner_html' => false, 'delivery_banner_html_compact' => true] as $key => $compact) {
                 $deliveryBanner = CartDeliveryBanner::fromTotals($totals);
                 $deliveryProgressCompact = $compact;
+                $benefitsBundleEmbed = !$compact;
+                $deliveryProgressCheckout = !empty($options['min_order_checkout_browse']);
                 ob_start();
                 require APNI_TOKRI_ROOT . '/includes/partials/cart-delivery-progress.php';
                 $data[$key] = (string) ob_get_clean();
@@ -247,6 +249,7 @@ final class CouponOfferService
         try {
             $minOrderBanner = CartMinOrderBanner::fromTotals($totals);
             $minOrderProgressCheckoutBrowse = !empty($options['min_order_checkout_browse']);
+            $benefitsBundleEmbed = true;
             ob_start();
             require APNI_TOKRI_ROOT . '/includes/partials/cart-min-order-progress.php';
             $data['min_order_banner_html'] = (string) ob_get_clean();

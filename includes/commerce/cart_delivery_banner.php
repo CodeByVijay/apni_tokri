@@ -14,7 +14,7 @@ final class CartDeliveryBanner
     public const MSG_SELECT_ADDRESS = 'Select your delivery address to see your delivery charge.';
     public const MSG_UPDATE_ADDRESS = 'Update your saved delivery address to see your delivery charge.';
     public const MSG_SUMMARY_NO_ADDRESS = 'Select an address to calculate delivery charge.';
-    public const MSG_UNLOCKED = 'Congratulations! You\'ve unlocked FREE delivery.';
+    public const MSG_UNLOCKED = 'You\'ve unlocked FREE delivery!';
     public const CAPTION_PREVIEW = 'Your final delivery charge is confirmed once you choose your address.';
     private const CTA_HREF = '/checkout';
     private const CTA_LABEL = 'Select delivery address';
@@ -73,7 +73,7 @@ final class CartDeliveryBanner
                 $threshold,
                 $threshold > 0 ? max($current, $unlocked ? $threshold : 0.0) : 0.0,
                 0.0,
-                $threshold > 0 && $unlocked,
+                false,
                 null
             );
         }

@@ -98,6 +98,10 @@ $totals = DemoCart::totals();
 moaOk(!empty($totals['min_order_met']), 'above zone min: min met');
 $metBanner = CartMinOrderBanner::fromTotals($totals);
 moaOk(($metBanner['state'] ?? '') === 'min_met', 'above zone min: green min_met state');
+moaOk(empty($metBanner['show_progress']), 'above zone min: no progress meter when met');
+$metHtml = (string) (CouponOfferService::cartAjaxPayload($totals)['min_order_banner_html'] ?? '');
+moaOk(!str_contains($metHtml, 'data-cart-min-order-progress'), 'ajax min_met: no progressbar markup');
+moaOk(str_contains($metHtml, 'at-dlvp--success-row'), 'ajax min_met: compact success row');
 
 $pdo->exec('UPDATE delivery_zones SET minimum_order_amount=NULL WHERE minimum_order_amount IS NOT NULL');
 DeliverySessionAddress::clear();

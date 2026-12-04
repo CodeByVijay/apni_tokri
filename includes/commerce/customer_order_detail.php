@@ -98,20 +98,22 @@ final class CustomerOrderDetailService
         if ($resolvedStatus === OrderStatus::DELIVERED && $deliveredAt !== '') {
             $whenLabel = 'Delivered on';
             $whenValue = customer_format_datetime($deliveredAt);
-        } elseif (!empty($delivery['delivery_date'])) {
-            $whenLabel = 'Scheduled delivery';
-            $whenValue = (string) $delivery['delivery_date'];
-            if (!empty($delivery['slot_display'])) {
-                $whenValue .= ' · ' . (string) $delivery['slot_display'];
-            } elseif (!empty($delivery['time_range'])) {
-                $whenValue .= ' · ' . (string) $delivery['time_range'];
+        } elseif ($resolvedStatus !== OrderStatus::CANCELLED) {
+            if (!empty($delivery['delivery_date'])) {
+                $whenLabel = 'Scheduled delivery';
+                $whenValue = (string) $delivery['delivery_date'];
+                if (!empty($delivery['slot_display'])) {
+                    $whenValue .= ' · ' . (string) $delivery['slot_display'];
+                } elseif (!empty($delivery['time_range'])) {
+                    $whenValue .= ' · ' . (string) $delivery['time_range'];
+                }
+            } elseif (!empty($delivery['delivery_eta'])) {
+                $whenLabel = 'Expected by';
+                $whenValue = (string) $delivery['delivery_eta'];
+            } elseif (!empty($orderRow['delivery_date'])) {
+                $whenLabel = 'Scheduled delivery';
+                $whenValue = (string) $orderRow['delivery_date'];
             }
-        } elseif (!empty($delivery['delivery_eta'])) {
-            $whenLabel = 'Expected by';
-            $whenValue = (string) $delivery['delivery_eta'];
-        } elseif (!empty($orderRow['delivery_date'])) {
-            $whenLabel = 'Scheduled delivery';
-            $whenValue = (string) $orderRow['delivery_date'];
         }
 
         $refundNote = null;
@@ -207,9 +209,13 @@ final class CustomerOrderDetailService
             $paymentStatusLabel = 'Payment captured — confirmation pending';
         }
         $placedAt = (string) ($orderRow['placed_at'] ?? $orderRow['created_at'] ?? '');
+        $statusPublic = (string) ($base['status'] ?? $status);
         $deliveryDate = trim((string) ($orderRow['delivery_date'] ?? ''));
         $eta = trim((string) ($orderRow['delivery_eta'] ?? ''));
-        $expected = $deliveryDate !== '' ? $deliveryDate : ($eta !== '' ? $eta : null);
+        $expected = null;
+        if ($statusPublic !== OrderStatus::CANCELLED) {
+            $expected = $deliveryDate !== '' ? $deliveryDate : ($eta !== '' ? $eta : null);
+        }
 
         return [
             'order_number' => (string) ($orderRow['order_number'] ?? ''),

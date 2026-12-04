@@ -263,8 +263,21 @@
    */
   /** Soft loading state while a cart / coupon / quote request is in flight; the replaced node clears it. */
   function setDeliveryBannerLoading(loading) {
+    $('[data-cart-benefits-bundle]').toggleClass('is-loading', !!loading).attr('aria-busy', loading ? 'true' : null);
     $('[data-cart-delivery-banner]').toggleClass('is-loading', !!loading).attr('aria-busy', loading ? 'true' : null);
     $('[data-cart-min-order-banner]').toggleClass('is-loading', !!loading).attr('aria-busy', loading ? 'true' : null);
+  }
+
+  function syncBenefitsBundleVisibility() {
+    $('[data-cart-benefits-bundle]').each(function () {
+      var $bundle = $(this);
+      var $min = $bundle.find('[data-cart-min-order-banner]');
+      var $del = $bundle.find('[data-cart-delivery-banner]');
+      var showDel = $del.length && !$del.hasClass('hidden');
+      var show = $min.length > 0 || showDel;
+      $bundle.toggleClass('hidden', !show).attr('hidden', show ? null : 'hidden');
+      $bundle.toggleClass('at-benefits-bundle--dual', $min.length > 0 && showDel);
+    });
   }
 
   function hasConfirmedApplicableMinimum(totals) {
@@ -340,6 +353,7 @@
         });
       }
     });
+    syncBenefitsBundleVisibility();
   }
 
   function refreshDeliveryBanner(data) {
@@ -374,6 +388,7 @@
         });
       }
     });
+    syncBenefitsBundleVisibility();
   }
 
   function refreshSummary(totals) {
@@ -1340,5 +1355,72 @@
     }
 
     initCheckoutQuote();
+    syncBenefitsBundleVisibility();
+
+    var cartCheckoutNavBusy = false;
+
+    function restoreCartCheckoutCtas() {
+      cartCheckoutNavBusy = false;
+      $('[data-cart-checkout-cta]').each(function () {
+        var $a = $(this);
+        var orig = $a.data('checkout-label-html');
+        if (orig) {
+          $a.html(orig);
+        }
+        $a.removeClass('is-loading').removeAttr('aria-busy aria-label');
+      });
+    }
+
+    function setCartCheckoutNavLoading(loading) {
+      $('[data-cart-checkout-cta][data-cart-checkout-mode="checkout"]').each(function () {
+        var $a = $(this);
+        if ($a.attr('data-cart-qty-blocked') === '1') {
+          return;
+        }
+        if (loading) {
+          if (!$a.data('checkout-label-html')) {
+            $a.data('checkout-label-html', $a.html());
+          }
+          $a.addClass('is-loading').attr('aria-busy', 'true').attr('aria-label', 'Opening checkout...');
+        } else {
+          var orig = $a.data('checkout-label-html');
+          if (orig) {
+            $a.html(orig);
+          }
+          $a.removeClass('is-loading').removeAttr('aria-busy aria-label');
+        }
+      });
+    }
+
+    $(document).on('click', '[data-cart-checkout-cta][data-cart-checkout-mode="checkout"]', function (e) {
+      var $a = $(this);
+      if (
+        $a.attr('aria-disabled') === 'true' ||
+        $a.hasClass('pointer-events-none') ||
+        $a.attr('data-cart-qty-blocked') === '1'
+      ) {
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+        return;
+      }
+      var href = String($a.attr('href') || '');
+      if (!href || href === '#') {
+        e.preventDefault();
+        return;
+      }
+      if (cartCheckoutNavBusy) {
+        e.preventDefault();
+        return;
+      }
+      e.preventDefault();
+      cartCheckoutNavBusy = true;
+      setCartCheckoutNavLoading(true);
+      window.location.assign(href);
+    });
+
+    window.addEventListener('pageshow', function () {
+      restoreCartCheckoutCtas();
+    });
   });
 })(jQuery);

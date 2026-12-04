@@ -82,15 +82,14 @@ final class CartMinOrderBanner
             return [
                 'visible' => true,
                 'message' => 'Minimum order completed.',
-                'caption' => (string) ($totals['min_order_message'] ?? ''),
+                'caption' => '',
                 'tone' => 'success',
                 'state' => 'min_met',
-                'show_progress' => true,
+                'show_progress' => false,
                 'progress' => 100,
                 'threshold' => $min,
                 'current' => $merch,
                 'remaining' => 0.0,
-                'note' => 'Delivery charge does not count towards the minimum order.',
             ];
         }
 

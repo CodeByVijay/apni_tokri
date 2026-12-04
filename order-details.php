@@ -282,7 +282,7 @@ $formatDeliveryDay = static function (?string $d): string {
         <div class="at-order-detail__badges at-order-detail__badges--header">
             <?= customer_status_badge($orderStatus, ucwords(str_replace('_', ' ', $orderStatus)), 'order') ?>
             <?php if ($paymentStatusLabel !== '' && $paymentStatusLabel !== '—'): ?>
-                <span class="at-order-detail__pay-badge"><?= Security::escape($paymentStatusLabel) ?></span>
+                <span class="at-order-detail__pay-badge">Payment: <?= Security::escape($paymentStatusLabel) ?></span>
             <?php endif; ?>
             <?php if (!empty($overview['order_type'])): ?>
                 <span class="at-order-detail__type"><?= Security::escape((string) $overview['order_type']) ?></span>

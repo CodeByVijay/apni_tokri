@@ -274,19 +274,9 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
         <?php endif; ?>
         <?php
         if (DemoCart::items() !== []) {
-            $minOrderBanner = CartMinOrderBanner::fromTotals($totals);
             $minOrderProgressCheckoutBrowse = true;
-            ?>
-            <div data-cart-min-order-host>
-                <?php require APNI_TOKRI_ROOT . '/includes/partials/cart-min-order-progress.php'; ?>
-            </div>
-            <?php
-            // Free-delivery progress: same component as the cart, kept above the fold on every screen size.
-            $deliveryBanner = CartDeliveryBanner::fromTotals($totals);
-            $deliveryProgressCompact = false;
             $deliveryProgressCheckout = true;
-            require APNI_TOKRI_ROOT . '/includes/partials/cart-delivery-progress.php';
-            $deliveryProgressCheckout = false;
+            require APNI_TOKRI_ROOT . '/includes/partials/cart-checkout-benefits.php';
         }
         $checkoutCoverageShow = $loggedIn && $addresses !== []
             && !empty($totals['delivery_quote_accurate'])

@@ -45,9 +45,6 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
     require APNI_TOKRI_ROOT . '/includes/partials/empty-state.php';
     ?>
 <?php else:
-    $deliveryBanner = CartDeliveryBanner::fromTotals($totals);
-    $deliveryProgressCompact = false;
-    $minOrderBanner = CartMinOrderBanner::fromTotals($totals);
     $cartQtyBlocking = false;
     $cartMinOrderBlocking = CartMinOrderBanner::checkoutBlockedByMinimum($totals);
     $cartNeedsLocationCta = empty($totals['delivery_quote_accurate']) && !$cartMinOrderBlocking;
@@ -56,10 +53,11 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
     ?>
     <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_24rem] gap-6 lg:gap-10 items-start">
         <div class="min-w-0">
-            <div data-cart-min-order-host>
-                <?php require APNI_TOKRI_ROOT . '/includes/partials/cart-min-order-progress.php'; ?>
-            </div>
-            <?php require APNI_TOKRI_ROOT . '/includes/partials/cart-delivery-progress.php'; ?>
+            <?php
+            $minOrderProgressCheckoutBrowse = false;
+            $deliveryProgressCheckout = false;
+            require APNI_TOKRI_ROOT . '/includes/partials/cart-checkout-benefits.php';
+            ?>
 
             <ul class="grid gap-3">
                 <?php foreach ($items as $item):
