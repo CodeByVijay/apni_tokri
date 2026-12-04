@@ -100,23 +100,38 @@
     }
 
     var lastItems = [];
+    var emptyActiveText = root.getAttribute('data-empty-active') || 'No active pack sizes available for this product.';
+
     function showResults(items) {
       lastItems = items;
       results.innerHTML = '';
+      var selectable = items.filter(function (it) { return it.selectable !== false; });
       if (!items.length) {
         results.appendChild(el('li', 'at-picker__empty', emptyText));
+      } else if (type === 'variants' && !selectable.length) {
+        results.appendChild(el('li', 'at-picker__empty', emptyActiveText));
       }
       items.forEach(function (it) {
+        var disabled = it.selectable === false;
         var on = !!selected[it.id];
-        var li = el('li', 'at-picker__item' + (on ? ' is-selected' : ''));
-        li.tabIndex = 0;
+        var li = el('li', 'at-picker__item' + (on ? ' is-selected' : '') + (disabled ? ' is-disabled' : ''));
+        li.tabIndex = disabled ? -1 : 0;
+        li.setAttribute('aria-disabled', disabled ? 'true' : 'false');
         li.appendChild(el('span', 'at-picker__check', on ? '✓' : ''));
         var body = el('span', 'at-picker__body');
         body.appendChild(el('strong', '', it.label));
         if (it.sub) { body.appendChild(el('small', 'at-muted', it.sub)); }
         li.appendChild(body);
         li.addEventListener('mousedown', function (e) { e.preventDefault(); });
-        li.addEventListener('click', function () { toggle(it); });
+        if (!disabled) {
+          li.addEventListener('click', function () { toggle(it); });
+          li.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              toggle(it);
+            }
+          });
+        }
         results.appendChild(li);
       });
       results.hidden = false;
@@ -167,10 +182,19 @@
             return { id: r.id, label: r.name, sub: [r.sku ? 'SKU ' + r.sku : '', r.category, r.variants].filter(Boolean).join(' · ') };
           }
           if (type === 'variants') {
+            var parts = [];
+            if (r.sku) { parts.push('SKU ' + r.sku); }
+            if (r.selling_price) { parts.push('₹' + r.selling_price); }
+            if (r.availability) { parts.push(r.availability); }
+            var active = r.is_active !== false && r.selectable !== false;
+            if (!active) {
+              parts.push(r.unavailable_reason || 'Inactive — cannot select');
+            }
             return {
               id: r.id,
               label: r.name,
-              sub: (r.sku ? 'SKU ' + r.sku : '') + (r.is_active ? '' : ' · Inactive')
+              sub: parts.join(' · '),
+              selectable: active
             };
           }
           return {
@@ -197,11 +221,19 @@
       selected = {}; order = []; render();
     });
     if (productField) {
-      document.addEventListener('picker:change', function () {
-        if (document.querySelector('input[name="' + productField + '"]')) {
+      var productPicker = document.querySelector('[data-at-picker][data-input-name="' + productField + '"]');
+      if (productPicker) {
+        productPicker.addEventListener('picker:change', function () {
           selected = {}; order = []; render();
-        }
-      });
+          search.value = '';
+          if (productIdForVariants() > 0) {
+            runSearch();
+          } else {
+            results.hidden = true;
+            status.textContent = 'Select a product first.';
+          }
+        });
+      }
     }
     render();
   }

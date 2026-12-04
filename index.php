@@ -113,14 +113,14 @@ $sectionTitle = 'Best sellers';
 $sectionSubtitle = storefront_uses_demo_catalogue()
     ? 'Our most-picked items (demo flags until real sales data exists)'
     : 'Customer favourites';
-$sectionHref = $base . '/search?q=';
+$sectionHref = catalogue_shop_url('bestsellers');
 $sectionLinkLabel = 'Browse all';
 $products = catalogue_home_eligible_products($catalogue->productsWithFlag('bestseller', PHP_INT_MAX), 5);
 if ($products !== []) {
     require APNI_TOKRI_ROOT . '/includes/partials/home-section.php';
 }
 
-// Featured products (existing is_featured flag). No dedicated browse route exists, so no link is rendered.
+// Featured products (existing is_featured flag). No browse link until a featured collection is requested.
 $sectionShowcase = true;
 $sectionModifier = 'featured';
 $sectionTitle = 'Featured products';
@@ -137,6 +137,8 @@ $sectionShowcase = true;
 $sectionModifier = 'new-arrivals';
 $sectionTitle = 'New arrivals';
 $sectionSubtitle = 'Just added to the store';
+$sectionHref = catalogue_shop_url('new');
+$sectionLinkLabel = 'Browse all';
 $products = catalogue_home_eligible_products($catalogue->productsWithFlag('new', PHP_INT_MAX), 5);
 if ($products !== []) {
     require APNI_TOKRI_ROOT . '/includes/partials/home-section.php';
@@ -152,6 +154,8 @@ $rails = [
 foreach ($rails as $rail) {
     $sectionShowcase = false;
     $sectionModifier = null;
+    $sectionHref = null;
+    $sectionLinkLabel = null;
     $sectionTitle = $rail[0];
     $sectionSubtitle = $rail[1];
     $railSlugs = $rail[2];

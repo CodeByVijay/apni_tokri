@@ -23,6 +23,7 @@ $_SESSION['admin_user_name'] = 'Super Admin';
 Permission::clearCache();
 
 $state = (string) ($_GET['state'] ?? 'connected');
+$useLiveSession = isset($_GET['session']);
 ob_start();
 layout_admin_start(['pageTitle' => 'Order #VT-20481', 'activeAdminNav' => 'orders']);
 $html = (string) ob_get_clean();
@@ -60,8 +61,13 @@ echo str_replace('</header>', '</header>' . $bar, $html);
         if (state === 'failed') { err.hidden = false; err.textContent = 'GATT connection failed. Turn the printer on and retry.'; }
     }
     window.__setState = apply;
+    <?php if (!$useLiveSession): ?>
     window.addEventListener('load', function () { setTimeout(apply, 100); });
+    <?php endif; ?>
 })();
 </script>
 <?php
+$savedScriptName = (string) ($_SERVER['SCRIPT_NAME'] ?? '');
+$_SERVER['SCRIPT_NAME'] = '/admin/orders/view.php';
 layout_admin_end();
+$_SERVER['SCRIPT_NAME'] = $savedScriptName;

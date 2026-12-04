@@ -112,6 +112,16 @@ final class SeoSitemap
                     'loc' => $faqMeta->canonicalUrl,
                 ], $redirectSources);
             }
+
+            foreach (['all', 'bestsellers', 'new'] as $shopCollection) {
+                $shopMeta = SeoResolver::forShopListing($shopCollection, false);
+                if (!$shopMeta->isIndexableForSitemap() || $shopMeta->canonicalUrl === null || $shopMeta->canonicalUrl === '') {
+                    continue;
+                }
+                self::addEntry($byLoc, [
+                    'loc' => $shopMeta->canonicalUrl,
+                ], $redirectSources);
+            }
         } catch (Throwable $e) {
             error_log('SeoSitemap::collectIndexableUrls: ' . $e->getMessage());
         }

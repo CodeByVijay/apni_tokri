@@ -25,6 +25,9 @@ $chain = [
     '1.51.0_product_ingredients_optional_qty.sql',
     '1.52.0_order_offer_snapshot.sql',
     '1.53.0_customer_last_selected_address.sql',
+    '1.54.0_customer_cart_events.sql',
+    '1.54.1_order_cart_cleanup_reservations.sql',
+    '1.55.0_cart_recovery_phase3.sql',
 ];
 
 $verBefore = Install::installedSchemaVersion();

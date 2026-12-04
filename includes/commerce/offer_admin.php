@@ -162,7 +162,10 @@ final class OfferAdminService
     }
 
     /**
-     * @return list<array{id: int, name: string, sku: string, is_active: bool}>
+     * @return list<array{
+     *   id: int, name: string, sku: string, is_active: bool, selectable: bool,
+     *   selling_price: string, availability: string, unavailable_reason: string
+     * }>
      */
     public static function variantsForProduct(int $productId, string $q = ''): array
     {
@@ -180,20 +183,39 @@ final class OfferAdminService
             array_push($params, $like, $like);
         }
         $stmt = $pdo->prepare(
-            "SELECT v.id, v.name, v.sku, v.is_active
+            "SELECT v.id, v.name, v.sku, v.is_active, v.price, v.sale_price, v.stock_qty,
+                    p.status AS product_status
              FROM product_variants v
+             INNER JOIN products p ON p.id = v.product_id
              WHERE {$where}
-             ORDER BY v.sort_order, v.id
+             ORDER BY v.is_active DESC, v.sort_order, v.id
              LIMIT 50"
         );
         $stmt->execute($params);
         $out = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
+            $variantActive = !empty($r['is_active']);
+            $published = (string) ($r['product_status'] ?? '') === 'published';
+            $prices = catalogue_variant_prices($r);
+            $selling = round((float) ($prices['display'] ?? 0), 2);
+            $stock = (int) ($r['stock_qty'] ?? 0);
+            $availability = $stock > 0 ? $stock . ' in stock' : 'Out of stock';
+            $reason = '';
+            if (!$variantActive) {
+                $reason = 'Inactive pack — choose an active pack size';
+            } elseif (!$published) {
+                $reason = 'Product not published — pack unavailable for offers';
+            }
+
             $out[] = [
                 'id' => (int) $r['id'],
                 'name' => (string) $r['name'],
                 'sku' => (string) ($r['sku'] ?? ''),
-                'is_active' => !empty($r['is_active']),
+                'is_active' => $variantActive,
+                'selectable' => $variantActive && $published,
+                'selling_price' => $selling > 0 ? number_format($selling, 2, '.', '') : '',
+                'availability' => $availability,
+                'unavailable_reason' => $reason,
             ];
         }
 

@@ -394,14 +394,27 @@ final class NotificationQueueService
             }
         }
 
-        $template = NotificationTemplateRepository::findByKey($templateKey);
-        if ($template === null) {
-            self::markFailed($jobId, $leaseToken, 'missing_template', 'Template not found or inactive.', true);
+        if ($eventType === 'cart.recovery' && !empty($payload['recovery_html'])) {
+            $reminderId = (int) ($payload['reminder_id'] ?? 0);
+            if ($reminderId > 0 && !self::revalidateCartRecoveryBeforeSend($reminderId, $job, $jobId, $leaseToken)) {
+                return ['ok' => true, 'skipped' => true];
+            }
+            $rendered = [
+                'subject' => (string) ($payload['recovery_subject'] ?? ''),
+                'html' => (string) ($payload['recovery_html'] ?? ''),
+                'text' => (string) ($payload['recovery_text'] ?? ''),
+                'list_unsubscribe' => (string) ($payload['list_unsubscribe'] ?? ''),
+            ];
+        } else {
+            $template = NotificationTemplateRepository::findByKey($templateKey);
+            if ($template === null) {
+                self::markFailed($jobId, $leaseToken, 'missing_template', 'Template not found or inactive.', true);
 
-            return ['ok' => false, 'permanent' => true];
+                return ['ok' => false, 'permanent' => true];
+            }
+
+            $rendered = NotificationTemplateRenderer::renderForChannel($template, $payload);
         }
-
-        $rendered = NotificationTemplateRenderer::renderForChannel($template, $payload);
         $channel = (string) ($job['channel'] ?? '');
 
         try {
@@ -423,6 +436,10 @@ final class NotificationQueueService
 
         if (!empty($result['ok'])) {
             if (self::markSentWithLease($jobId, $leaseToken)) {
+                if ($eventType === 'cart.recovery') {
+                    self::markCartRecoveryReminderSent($payload, $jobId);
+                }
+
                 return ['ok' => true];
             }
 
@@ -531,8 +548,21 @@ final class NotificationQueueService
         if ($subject === '' || ($text === '' && $html === '')) {
             return ['ok' => false, 'error' => 'empty_content', 'permanent' => true];
         }
+        $extraHeaders = [];
+        $unsub = trim((string) ($rendered['list_unsubscribe'] ?? ''));
+        if ($unsub !== '' && filter_var($unsub, FILTER_VALIDATE_URL)) {
+            $extraHeaders[] = 'List-Unsubscribe: <' . $unsub . '>';
+            $extraHeaders[] = 'List-Unsubscribe-Post: List-Unsubscribe=One-Click';
+        }
         $mailer = new SmtpMailer();
-        $send = $mailer->send($to, $subject, $text !== '' ? $text : strip_tags($html), $html !== '' ? $html : null);
+        $send = $mailer->send(
+            $to,
+            $subject,
+            $text !== '' ? $text : strip_tags($html),
+            $html !== '' ? $html : null,
+            [],
+            $extraHeaders
+        );
         if (empty($send['ok'])) {
             return ['ok' => false, 'error' => (string) ($send['error'] ?? 'smtp_failed'), 'retryable' => true];
         }
@@ -754,5 +784,79 @@ final class NotificationQueueService
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
         return $row ?: null;
+    }
+
+    /** @param array<string, mixed> $job */
+    private static function revalidateCartRecoveryBeforeSend(
+        int $reminderId,
+        array $job,
+        int $jobId,
+        string $leaseToken
+    ): bool {
+        if (!class_exists('CartRecoverySchema', false) || !CartRecoverySchema::ready()) {
+            return true;
+        }
+        try {
+            $stmt = Database::pdo()->prepare(
+                'SELECT customer_id, recovery_kind, order_id FROM cart_recovery_reminders WHERE id = ? LIMIT 1'
+            );
+            $stmt->execute([$reminderId]);
+            $rem = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$rem) {
+                self::markCancelledWithLease($jobId, $leaseToken, 'stale_recovery', 'Reminder missing.');
+
+                return false;
+            }
+            $customerId = (int) ($rem['customer_id'] ?? 0);
+            if (!CustomerMarketingPreferences::channelAllowed($customerId, 'email')) {
+                self::markCancelledWithLease($jobId, $leaseToken, 'consent_revoked', 'Marketing consent no longer allows email.');
+                Database::pdo()->prepare(
+                    "UPDATE cart_recovery_reminders SET status = 'cancelled' WHERE id = ? AND status = 'queued'"
+                )->execute([$reminderId]);
+
+                return false;
+            }
+            $check = AbandonedCartEligibilityService::validateBeforeSend(
+                $customerId,
+                'email',
+                (string) ($rem['recovery_kind'] ?? 'merchandise_cart'),
+                isset($rem['order_id']) ? (int) $rem['order_id'] : null,
+                null
+            );
+            if (empty($check['ok'])) {
+                self::markCancelledWithLease($jobId, $leaseToken, 'stale_recovery', 'No longer eligible.');
+                Database::pdo()->prepare(
+                    "UPDATE cart_recovery_reminders SET status = 'cancelled' WHERE id = ? AND status = 'queued'"
+                )->execute([$reminderId]);
+
+                return false;
+            }
+        } catch (Throwable $e) {
+            error_log('NotificationQueueService::revalidateCartRecoveryBeforeSend');
+
+            return true;
+        }
+
+        return true;
+    }
+
+    /** @param array<string, mixed> $payload */
+    private static function markCartRecoveryReminderSent(array $payload, int $queueId): void
+    {
+        if (!class_exists('CartRecoverySchema', false) || !CartRecoverySchema::ready()) {
+            return;
+        }
+        $reminderId = (int) ($payload['reminder_id'] ?? 0);
+        if ($reminderId <= 0) {
+            return;
+        }
+        try {
+            Database::pdo()->prepare(
+                "UPDATE cart_recovery_reminders SET status = 'sent', sent_at = NOW(), notification_queue_id = ?
+                 WHERE id = ? AND status IN ('queued','smtp_accepted')"
+            )->execute([$queueId, $reminderId]);
+        } catch (Throwable $e) {
+            error_log('NotificationQueueService::markCartRecoveryReminderSent');
+        }
     }
 }

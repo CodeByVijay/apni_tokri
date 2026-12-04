@@ -2071,6 +2071,9 @@ final class PaymentService
                     'UPDATE orders SET status = ?, payment_status = ?, placed_at = COALESCE(placed_at, NOW()), updated_at = NOW() WHERE id = ?'
                 )->execute(['confirmed', 'paid', $orderId]);
 
+                CartService::markCartCleanupDeferredOnConnection($pdo, $orderId);
+                CartService::captureCartCleanupReservationsOnConnection($pdo, $orderId, (int) ($order['customer_id'] ?? 0));
+
                 $pdo->prepare(
                     'INSERT INTO order_status_history (order_id, status, note) VALUES (?, ?, ?)'
                 )->execute([$orderId, 'Order placed', 'Payment verified server-side']);
@@ -2110,12 +2113,24 @@ final class PaymentService
                     CatalogueGateway::reset();
                 }
                 if ($custId > 0) {
-                    CartService::removeLinesForPaidOrder($oid, $custId);
+                    try {
+                        CartService::removeLinesForPaidOrder($oid, $custId);
+                    } catch (Throwable $cartCleanupError) {
+                        error_log(
+                            'Paid order cart cleanup failed order_id=' . $oid
+                            . ' customer_id=' . $custId
+                            . ' sqlstate=' . $cartCleanupError->getCode()
+                        );
+                    }
+                    CartService::ensureDeferredCleanupQueued($oid);
                 }
                 // Post-commit CAPI delivery — outside the transaction, fully
                 // guarded; also covers events whose first attempt was lost to
                 // a crash between commit and send (idempotent re-entry).
                 MetaCapi::afterOrderPaid($oid);
+                if (class_exists('CartRecoveryAttributionService', false)) {
+                    CartRecoveryAttributionService::afterOrderPaid($oid);
+                }
             }
             unset($_SESSION['payment_simulate'][$orderNumber]);
 

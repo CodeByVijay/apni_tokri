@@ -473,6 +473,10 @@ final class InstallWizardService
             }
 
             AppSettings::resetCache();
+            if (CartActivityService::cleanupColumnsReady($pdo)) {
+                AppSettings::set('commerce.cart_cleanup_active', '1');
+                AppSettings::resetCache();
+            }
             $lock = self::writeInstallLock();
             if (!$lock['ok']) {
                 return $lock;

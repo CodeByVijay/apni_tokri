@@ -34,8 +34,15 @@ final class SmtpMailer
     /**
      * @return array{ok: bool, error?: string}
      */
-    public function send(string $to, string $subject, string $textBody, ?string $htmlBody = null, array $attachments = []): array
-    {
+    /** @param list<string> $extraHeaders Complete header lines (e.g. "List-Unsubscribe: <url>") */
+    public function send(
+        string $to,
+        string $subject,
+        string $textBody,
+        ?string $htmlBody = null,
+        array $attachments = [],
+        array $extraHeaders = []
+    ): array {
         $this->attachments = $attachments;
         $ready = SmtpSettingsService::readinessError($this->config);
         if ($ready !== null) {
@@ -94,7 +101,7 @@ final class SmtpMailer
             $this->sendLine('DATA');
             $this->expectCode(354);
 
-            $message = $this->buildMessage($fromEmail, $fromName, $to, $subject, $textBody, $htmlBody);
+            $message = $this->buildMessage($fromEmail, $fromName, $to, $subject, $textBody, $htmlBody, $extraHeaders);
             $this->writeRaw($message);
             $this->sendLine('.');
             $this->expectCode(250);
@@ -221,13 +228,15 @@ final class SmtpMailer
         return ['ok' => true];
     }
 
+    /** @param list<string> $extraHeaders */
     private function buildMessage(
         string $fromEmail,
         string $fromName,
         string $to,
         string $subject,
         string $textBody,
-        ?string $htmlBody
+        ?string $htmlBody,
+        array $extraHeaders = []
     ): string {
         $fromHeader = $fromName !== ''
             ? self::encodeHeaderAddress($fromName, $fromEmail)
@@ -244,6 +253,13 @@ final class SmtpMailer
             'Message-ID: ' . $messageId,
             'MIME-Version: 1.0',
         ];
+        foreach ($extraHeaders as $h) {
+            $h = trim((string) $h);
+            if ($h === '' || SmtpSettingsService::containsHeaderInjection($h)) {
+                continue;
+            }
+            $headers[] = $h;
+        }
 
         $altBody = null;
         if ($htmlBody !== null && $htmlBody !== '') {

@@ -267,7 +267,8 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
                              data-product-field="variant_product_id"
                              data-selected="<?= $jsonAttr($selVariant) ?>"
                              data-placeholder="Search pack sizes…" data-none="No pack selected." data-empty="Pick a product first."
-                             data-hint="Active pack sizes for the selected product."></div>
+                             data-empty-active="No active pack sizes available for this product."
+                             data-hint="Active pack sizes for the selected product. Inactive packs are shown but cannot be selected."></div>
                         <?= $err('target_id') ?>
                     </div>
                 </div>

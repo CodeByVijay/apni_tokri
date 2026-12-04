@@ -294,6 +294,34 @@ final class SeoResolver
         );
     }
 
+    /**
+     * Shop listing. Filtered sort/availability pages stay noindex and canonical to the clean collection URL.
+     */
+    public static function forShopListing(string $collection, bool $filteredListing = false): SeoMetadata
+    {
+        $collections = catalogue_shop_collections();
+        if (!isset($collections[$collection])) {
+            $collection = 'all';
+        }
+        $def = $collections[$collection];
+        $site = SeoUrl::siteName();
+        $heading = (string) $def['heading'];
+        $path = $collection === 'bestsellers' || $collection === 'new'
+            ? '/shop?collection=' . $collection
+            : '/shop';
+
+        return new SeoMetadata(
+            $heading . ' — ' . $site,
+            SeoMetadata::cleanDescription((string) $def['meta_description']),
+            SeoUrl::absolute($path),
+            $filteredListing ? 'noindex, follow' : 'index, follow',
+            $heading,
+            SeoMetadata::cleanDescription((string) $def['meta_description']),
+            self::defaultOgImage(),
+            'website'
+        );
+    }
+
     private static function defaultOgImage(): ?string
     {
         return BrandingSettings::defaultOgImageUrl();

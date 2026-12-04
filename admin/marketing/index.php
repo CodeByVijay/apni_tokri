@@ -17,11 +17,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
     $result = MarketingSettings::saveFromPost($_POST);
-    if ($result['ok']) {
-        AuditLog::write('marketing.settings.save', 'settings', null, ['keys' => 'marketing.*']);
+    $recoveryResult = CartRecoverySchema::ready() ? CartRecoverySettings::saveFromPost($_POST) : ['ok' => true];
+    if ($result['ok'] && !empty($recoveryResult['ok'])) {
+        AuditLog::write('marketing.settings.save', 'settings', null, ['keys' => 'marketing.*, commerce.cart_recovery.*']);
         admin_flash_set((string) ($result['message'] ?? 'Marketing settings saved.'));
         header('Location: ' . url_base() . '/admin/marketing/index.php', true, 302);
         exit;
+    }
+    if (empty($recoveryResult['ok'])) {
+        $result = $recoveryResult;
     }
     admin_flash_set((string) ($result['message'] ?? 'Could not save.'), 'error');
     $errors = $result['errors'] ?? [];
@@ -89,5 +93,17 @@ AdminPersistence::renderUnavailableAlert();
         <p class="text-sm at-muted">Per-offer countdowns use each offer’s <strong>expiry</strong> in <a class="underline font-semibold" href="<?= Security::escape(url_base()) ?>/admin/offers/index.php">Admin → Offers</a> (Asia/Kolkata). The legacy global marketing countdown is no longer edited here.</p>
     </div></div>
     <button type="submit" class="at-btn at-btn--primary at-focusable"<?= $useDb ? '' : ' disabled' ?>>Save settings</button>
+<?php if (CartRecoverySchema::ready()):
+    $rc = CartRecoverySettings::adminFormState();
+    $tplCounts = (function () {
+        $pdo = Database::pdo();
+        $stmt = $pdo->query("SELECT channel, COUNT(*) AS cnt FROM cart_recovery_templates WHERE is_active=1 GROUP BY channel");
+        $out = ['email' => 0, 'whatsapp' => 0];
+        while ($r = $stmt->fetch(PDO::FETCH_ASSOC)) { $out[$r['channel']] = (int) $r['cnt']; }
+        return $out;
+    })();
+    $base = url_base();
+    require APNI_TOKRI_ROOT . '/includes/partials/admin/recovery-settings-premium.php';
+endif; ?>
 </form>
 <?php admin_layout_end(); ?>

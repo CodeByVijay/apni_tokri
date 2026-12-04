@@ -18,7 +18,7 @@ require_once dirname(__DIR__) . '/includes/bootstrap.php';
 require_once __DIR__ . '/includes/disposable_db_runner.php';
 
 /** Target schema label after full migration chain (must match last migration UPDATE). */
-const PRODUCTION_INSTALL_SCHEMA_VERSION = '1.53.0-customer-last-selected-address';
+const PRODUCTION_INSTALL_SCHEMA_VERSION = '1.55.0-cart-recovery-phase3';
 
 /**
  * Canonical forward migration order (see database/README.md + 1.8.0 delivery track).
@@ -107,6 +107,9 @@ function production_migration_sequence(): array
         'database/migrations/1.51.0_product_ingredients_optional_qty.sql',
         'database/migrations/1.52.0_order_offer_snapshot.sql',
         'database/migrations/1.53.0_customer_last_selected_address.sql',
+        'database/migrations/1.54.0_customer_cart_events.sql',
+        'database/migrations/1.54.1_order_cart_cleanup_reservations.sql',
+        'database/migrations/1.55.0_cart_recovery_phase3.sql',
     ];
 }
 

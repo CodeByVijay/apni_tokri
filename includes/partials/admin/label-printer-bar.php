@@ -13,7 +13,6 @@ declare(strict_types=1);
 <aside
     id="at-admin-printer-bar"
     class="at-admin-printer-bar"
-    hidden
     data-at-admin-printer-bar
     data-at-printer-state="disconnected"
     aria-label="Label printer connection"

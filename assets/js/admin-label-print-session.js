@@ -24,6 +24,7 @@
     var subscribers = [];
     var barBound = false;
     var reconnectInFlight = false;
+    var initTimedOut = false;
 
     function resolveApi() {
         if (global.AtLabelPrintNative
@@ -116,21 +117,128 @@
         els.error.textContent = '';
     }
 
-    function renderBar() {
-        var els = barEls();
-        var api = resolveApi();
-        if (!els) return;
+    function pdfFallbackHint() {
+        return document.querySelector('[data-at-label-print-root]')
+            ? ' Use PDF fallback from the label print dialog.'
+            : '';
+    }
 
-        if (!api || (!api.isSupported || !api.isSupported()) && !(global.AtLabelPrintNative && global.AtLabelPrintNative.isActive())) {
-            els.root.hidden = true;
-            return;
+    /**
+     * @returns {{ kind: string, api?: object, message?: string }}
+     */
+    function evaluateEnvironment() {
+        var nativeActive = global.AtLabelPrintNative
+            && typeof global.AtLabelPrintNative.isActive === 'function'
+            && global.AtLabelPrintNative.isActive();
+        if (nativeActive) {
+            return { kind: 'ready', api: global.AtLabelPrintNative };
         }
-        if (api.isSecureContextOk && !api.isSecureContextOk()) {
-            els.root.hidden = true;
-            return;
+        var api = global.AtLabelBle || null;
+        if (!api) {
+            if (initTimedOut) {
+                return {
+                    kind: 'unavailable',
+                    message: 'Printer unavailable. Label printing scripts could not be initialized.',
+                };
+            }
+            return { kind: 'loading' };
+        }
+        if (typeof api.isSecureContextOk === 'function' && !api.isSecureContextOk()) {
+            return {
+                kind: 'insecure',
+                message: 'Secure connection (HTTPS) is required for Bluetooth label printing.',
+                api: api,
+            };
+        }
+        if (typeof api.isSupported === 'function' && !api.isSupported()) {
+            return {
+                kind: 'unsupported',
+                message: 'Bluetooth printing is not available in this browser.' + pdfFallbackHint(),
+                api: api,
+            };
+        }
+        return { kind: 'ready', api: api };
+    }
+
+    function renderEnvironmentBar(els, env) {
+        var connect = els.connect;
+        var reconnect = els.reconnect;
+        var disconnect = els.disconnect;
+        var uiState = 'disconnected';
+        var shortLabel = 'Disconnected';
+        var deviceText = '';
+        var showEnvError = false;
+        var envMessage = env.message || '';
+
+        if (env.kind === 'loading') {
+            uiState = 'reconnecting';
+            shortLabel = 'Initializing…';
+        } else if (env.kind === 'unavailable') {
+            uiState = 'unavailable';
+            shortLabel = 'Printer unavailable';
+            deviceText = envMessage;
+            showEnvError = envMessage !== '';
+        } else if (env.kind === 'insecure') {
+            uiState = 'insecure';
+            shortLabel = 'HTTPS required';
+            deviceText = envMessage;
+            showEnvError = envMessage !== '';
+        } else if (env.kind === 'unsupported') {
+            uiState = 'unsupported';
+            shortLabel = 'Bluetooth unavailable';
+            deviceText = envMessage;
+            showEnvError = envMessage !== '';
+        } else {
+            return false;
         }
 
         els.root.hidden = false;
+        els.root.setAttribute('data-at-printer-state', uiState);
+        if (els.device) {
+            els.device.textContent = deviceText;
+        }
+        if (els.state) {
+            els.state.textContent = shortLabel;
+            els.state.classList.toggle('is-failed', env.kind === 'unavailable' || env.kind === 'insecure');
+        }
+        if (connect) {
+            connect.hidden = false;
+            connect.disabled = true;
+        }
+        if (reconnect) {
+            reconnect.hidden = true;
+            reconnect.disabled = true;
+        }
+        if (disconnect) {
+            disconnect.hidden = true;
+            disconnect.disabled = true;
+        }
+        if (els.error) {
+            if (showEnvError) {
+                els.error.hidden = false;
+                els.error.textContent = envMessage;
+            } else {
+                els.error.hidden = true;
+                els.error.textContent = '';
+            }
+        }
+        return true;
+    }
+
+    function renderBar() {
+        var els = barEls();
+        if (!els) return;
+
+        bindBarOnce();
+        els.root.hidden = false;
+
+        var env = evaluateEnvironment();
+        if (env.kind !== 'ready') {
+            renderEnvironmentBar(els, env);
+            return;
+        }
+
+        var api = env.api;
         var st = api.getState ? api.getState() : {};
         var phase = st.connectionState || 'disconnected';
         var name = displayName(st);
@@ -284,7 +392,11 @@
     }
 
     function boot() {
-        if (global[SESSION_FLAG]) return;
+        if (global[SESSION_FLAG]) {
+            renderBar();
+            renderDiagnostic();
+            return;
+        }
         global[SESSION_FLAG] = true;
         bindBarOnce();
         attachBleHooks();
@@ -301,6 +413,9 @@
     }
 
     whenReady(function () {
+        bindBarOnce();
+        renderBar();
+
         if (resolveApi()) {
             boot();
             return;
@@ -311,9 +426,15 @@
             if (resolveApi()) {
                 clearInterval(timer);
                 boot();
-            } else if (tries > 120) {
-                clearInterval(timer);
+                return;
             }
+            if (tries > 120) {
+                clearInterval(timer);
+                initTimedOut = true;
+                boot();
+                return;
+            }
+            renderBar();
         }, 50);
     });
 

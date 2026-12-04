@@ -195,6 +195,24 @@ final class SeoStructuredData
         return $graph;
     }
 
+    public static function forShopPage(string $heading, SeoMetadata $seo): ?SeoJsonLd
+    {
+        if (!$seo->isIndexableForSitemap()) {
+            return null;
+        }
+        $canonical = self::validatedUrl($seo->canonicalUrl);
+        if ($canonical === null || $heading === '') {
+            return null;
+        }
+        $graph = new SeoJsonLd();
+        $graph->add(self::breadcrumbList([
+            ['Home', SeoUrl::homepageCanonicalUrl()],
+            [$heading, $canonical],
+        ]));
+
+        return $graph;
+    }
+
     /** @param array<string, mixed> $cmsPage */
     public static function forCmsPage(array $cmsPage, SeoMetadata $seo): ?SeoJsonLd
     {

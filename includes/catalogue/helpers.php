@@ -232,6 +232,125 @@ function catalogue_home_eligible_products(array $products, int $limit = 5): arra
     return $out;
 }
 
+/**
+ * Public shop collections. One listing page serves every key.
+ *
+ * @return array<string, array{heading: string, description: string, meta_description: string, empty_title: string, empty_message: string}>
+ */
+function catalogue_shop_collections(): array
+{
+    $site = class_exists('SeoUrl') ? SeoUrl::siteName() : 'the store';
+
+    return [
+        'all' => [
+            'heading' => 'All products',
+            'description' => 'Everything currently in the store.',
+            'meta_description' => 'Browse every product currently available from ' . $site . '.',
+            'empty_title' => 'No products available right now.',
+            'empty_message' => 'Please check back shortly.',
+        ],
+        'bestsellers' => [
+            'heading' => 'Best sellers',
+            'description' => 'Customer favourites from across the store.',
+            'meta_description' => 'Shop best sellers — customer favourites from ' . $site . '.',
+            'empty_title' => 'No bestsellers available right now.',
+            'empty_message' => 'Browse the full catalogue while this shelf is being updated.',
+        ],
+        'new' => [
+            'heading' => 'New arrivals',
+            'description' => 'Just added to the store.',
+            'meta_description' => 'See the newest products added to ' . $site . '.',
+            'empty_title' => 'No new arrivals available right now.',
+            'empty_message' => 'Browse the full catalogue while new items are on the way.',
+        ],
+    ];
+}
+
+/** Storefront path for a shop collection. Unknown keys resolve to the full catalogue. */
+function catalogue_shop_url(string $collection): string
+{
+    $base = url_base() . '/shop';
+    if ($collection === 'bestsellers' || $collection === 'new') {
+        return $base . '?collection=' . $collection;
+    }
+
+    return $base;
+}
+
+/**
+ * Published, publicly visible products for a shop collection.
+ * Database catalogues use ProductRepository::publishedProductsWithFlag().
+ * Demo catalogues use the gateway flag list with no homepage cap.
+ *
+ * @return list<array<string, mixed>>
+ */
+function catalogue_shop_products(string $collection): array
+{
+    return catalogue_shop_products_from(app_catalogue(), $collection);
+}
+
+/**
+ * @return list<array<string, mixed>>
+ */
+function catalogue_shop_products_from(object $catalogue, string $collection): array
+{
+    if ($collection === 'bestsellers' || $collection === 'new') {
+        $flag = $collection === 'bestsellers' ? 'bestseller' : 'new';
+        if ($catalogue instanceof DbCatalogue) {
+            return ProductRepository::publishedProductsWithFlag($flag, $flag === 'new');
+        }
+
+        return $catalogue->productsWithFlag($flag, PHP_INT_MAX);
+    }
+
+    return $catalogue->products();
+}
+
+/**
+ * @param list<array<string, mixed>> $products
+ * @return list<array<string, mixed>>
+ */
+function catalogue_listing_apply_availability(array $products, string $availability): array
+{
+    if ($availability !== 'in_stock') {
+        return array_values($products);
+    }
+
+    return array_values(array_filter($products, 'catalogue_is_in_stock'));
+}
+
+/**
+ * Same sort options as the category listing. Relevance is alphabetical by name.
+ *
+ * @param list<array<string, mixed>> $products
+ * @return list<array<string, mixed>>
+ */
+function catalogue_listing_sort(array $products, string $sort): array
+{
+    usort($products, static function (array $a, array $b) use ($sort): int {
+        $va = catalogue_default_variant($a);
+        $vb = catalogue_default_variant($b);
+        $pa = $va ? catalogue_variant_prices($va)['display'] : 0;
+        $pb = $vb ? catalogue_variant_prices($vb)['display'] : 0;
+        if ($sort === 'price_asc') {
+            return $pa <=> $pb;
+        }
+        if ($sort === 'price_desc') {
+            return $pb <=> $pa;
+        }
+        if ($sort === 'newest') {
+            $na = in_array('new', $a['flags'] ?? [], true) ? 1 : 0;
+            $nb = in_array('new', $b['flags'] ?? [], true) ? 1 : 0;
+
+            return $nb <=> $na;
+        }
+
+        return strcmp((string) ($a['name'] ?? ''), (string) ($b['name'] ?? ''));
+    });
+
+    return $products;
+}
+
 /** @param array<string, mixed> $variant */
 function catalogue_stock_label(array $variant): ?string
 {

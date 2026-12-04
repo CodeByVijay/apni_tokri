@@ -764,6 +764,15 @@ final class CheckoutService
 
         if (!$orderReused) {
             NotificationDispatcher::orderPlacedPendingPayment($orderId);
+            if (CartActivityService::tableReady()) {
+                $pdoCart = Database::pdo();
+                $cartStmt = $pdoCart->prepare('SELECT id FROM carts WHERE customer_id = ? LIMIT 1');
+                $cartStmt->execute([$customerId]);
+                $activityCartId = (int) ($cartStmt->fetchColumn() ?: 0);
+                if ($activityCartId > 0) {
+                    CartActivityService::recordOrderPlaced($orderId, $customerId, $activityCartId);
+                }
+            }
         } else {
             $pdoHold = Database::pdo();
             PaymentSlotHoldService::synchronizeOpenPaymentHold($pdoHold, $orderId);

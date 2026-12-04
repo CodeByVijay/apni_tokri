@@ -17,22 +17,57 @@ function admin_label_print_allowed_routes(): array
 }
 
 /**
- * Normalized admin script path from SCRIPT_NAME (handles app in a subdirectory).
+ * Map request path (SCRIPT_NAME or pretty REQUEST_URI) to a canonical allowed route.
+ */
+function admin_label_print_normalize_allowed_route(string $path): string
+{
+    $path = rtrim(str_replace('\\', '/', $path), '/');
+    if ($path === '') {
+        return '';
+    }
+    foreach (admin_label_print_allowed_routes() as $canonical) {
+        $pretty = preg_replace('/\.php$/', '', $canonical) ?? $canonical;
+        if ($path === $canonical || $path === $pretty) {
+            return $canonical;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Normalized admin script path from SCRIPT_NAME / REQUEST_URI (handles subdirectory + pretty URLs).
  */
 function admin_label_print_resolve_admin_script_route(): string
 {
+    $candidates = [];
     $script = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? ''));
-    $pos = strpos($script, '/admin/');
-    if ($pos === false) {
-        return '';
+    $scriptPos = strpos($script, '/admin/');
+    if ($scriptPos !== false) {
+        $candidates[] = substr($script, $scriptPos);
+    }
+    $uriPath = parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
+    if (is_string($uriPath) && $uriPath !== '') {
+        $uriPath = str_replace('\\', '/', $uriPath);
+        $uriPos = strpos($uriPath, '/admin/');
+        if ($uriPos !== false) {
+            $candidates[] = substr($uriPath, $uriPos);
+        }
     }
 
-    return substr($script, $pos);
+    foreach ($candidates as $candidate) {
+        $normalized = admin_label_print_normalize_allowed_route($candidate);
+        if ($normalized !== '') {
+            return $normalized;
+        }
+    }
+
+    return '';
 }
 
 function admin_label_print_on_allowed_page(): bool
 {
-    return in_array(admin_label_print_resolve_admin_script_route(), admin_label_print_allowed_routes(), true);
+    return admin_label_print_resolve_admin_script_route() !== '';
 }
 
 function admin_label_print_ui_enabled(): bool

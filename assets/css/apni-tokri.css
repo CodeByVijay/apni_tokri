@@ -12220,9 +12220,10 @@ body.at-map-viewer-open {
     gap: 1rem 1.25rem;
     align-items: start;
   }
-  .at-admin-order-detail__status-card {
+  .at-admin-order-detail__aside {
     position: sticky;
     top: 0.75rem;
+    align-self: start;
   }
 }
 .at-admin-order-detail__summary,
@@ -14294,6 +14295,20 @@ body.at-dl-scroll-lock .at-consent { visibility: hidden; }
   background: #fdecec; color: #b42318; border-color: #f5c2c0;
 }
 .at-admin-printer-bar[data-at-printer-state="failed"] .at-admin-printer-bar__dot { background: #dc2626; }
+.at-admin-printer-bar[data-at-printer-state="unsupported"] .at-admin-printer-bar__status,
+.at-admin-printer-bar[data-at-printer-state="insecure"] .at-admin-printer-bar__status,
+.at-admin-printer-bar[data-at-printer-state="unavailable"] .at-admin-printer-bar__status {
+  background: #f4f5f4; color: #5b6470; border-color: #dde2dc;
+}
+.at-admin-printer-bar[data-at-printer-state="unsupported"] .at-admin-printer-bar__dot,
+.at-admin-printer-bar[data-at-printer-state="insecure"] .at-admin-printer-bar__dot,
+.at-admin-printer-bar[data-at-printer-state="unavailable"] .at-admin-printer-bar__dot {
+  background: #9ca3af;
+}
+.at-admin-printer-bar[data-at-printer-state="insecure"] .at-admin-printer-bar__status {
+  background: #fff8e1; color: #8a5a00; border-color: #f3dc8f;
+}
+.at-admin-printer-bar[data-at-printer-state="insecure"] .at-admin-printer-bar__dot { background: #f59e0b; }
 .at-admin-printer-bar[data-at-printer-state="disconnected"] .at-admin-printer-bar__dot { background: #dc2626; opacity: 0.55; }
 @keyframes at-pb-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.75); } }
 @media (prefers-reduced-motion: reduce) {
@@ -14321,6 +14336,11 @@ body.at-dl-scroll-lock .at-consent { visibility: hidden; }
 .at-admin-printer-bar__chev { transition: transform 0.15s ease; }
 .at-admin-printer-bar__diag[open] .at-admin-printer-bar__chev { transform: rotate(180deg); }
 .at-admin-printer-bar[data-at-printer-state="failed"] .at-admin-printer-bar__diag > summary { color: #b42318; font-weight: 600; }
+.at-admin-printer-bar[data-at-printer-state="unsupported"] .at-admin-printer-bar__diag > summary,
+.at-admin-printer-bar[data-at-printer-state="insecure"] .at-admin-printer-bar__diag > summary,
+.at-admin-printer-bar[data-at-printer-state="unavailable"] .at-admin-printer-bar__diag > summary {
+  color: #5b6470; font-weight: 600;
+}
 .at-admin-printer-bar__error { margin: 0.35rem 0 0; color: #b42318; overflow-wrap: anywhere; }
 .at-admin-printer-bar__error[hidden] { display: none !important; }
 .at-admin-printer-bar__diag-pre {

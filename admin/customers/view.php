@@ -43,6 +43,18 @@ $refunds = AdminCustomerService::refundsForCustomer($customerId);
 $subscriptions = AdminCustomerService::subscriptionsForCustomer($customerId);
 $tickets = AdminCustomerService::ticketsForCustomer($customerId);
 $cartSnapshot = AdminCustomerCartReadService::snapshotForCustomer($customerId);
+$activityBeforeId = isset($_GET['activity_before_id']) ? (int) $_GET['activity_before_id'] : 0;
+$activityBeforeAt = isset($_GET['activity_before_at']) && is_string($_GET['activity_before_at'])
+    ? trim($_GET['activity_before_at'])
+    : '';
+$activityCursorAt = $activityBeforeAt !== '' && $activityBeforeId > 0 ? $activityBeforeAt : null;
+$activityCursorId = $activityBeforeId > 0 ? $activityBeforeId : 0;
+$cartActivity = AdminCustomerCartActivityReadService::timelineForCustomer(
+    $customerId,
+    25,
+    $activityCursorAt,
+    $activityCursorId
+);
 
 $displayName = trim((string) ($customer['name'] ?? '')) !== '' ? (string) $customer['name'] : 'Customer';
 $pageHeading = $displayName;
@@ -61,42 +73,36 @@ $base = url_base();
 
 <div class="grid lg:grid-cols-3 gap-4">
     <div class="lg:col-span-2 space-y-4">
-        <div class="at-card"><div class="at-card__body text-sm space-y-2">
-            <h3 class="font-bold text-base">Personal details</h3>
-            <p><strong>Name:</strong> <?= Security::escape($displayName) ?></p>
-            <p><strong>Mobile:</strong> <?= Security::escape((string) ($customer['mobile'] ?? '')) ?> <span class="at-muted text-xs">(not editable here — OTP ownership flow)</span></p>
-            <p><strong>Email:</strong>
-                <?php if ((string) ($customer['email'] ?? '') !== ''): ?>
-                    <?= Security::escape((string) $customer['email']) ?>
-                <?php else: ?>
-                    <span class="at-muted">—</span>
-                <?php endif; ?>
-            </p>
-            <p><strong>Registered:</strong> <?= Security::escape(customer_format_datetime((string) ($customer['created_at'] ?? ''))) ?></p>
-            <p><strong>Status:</strong> <?= admin_status_badge($active ? 'active' : 'inactive', $active ? 'Active' : 'Inactive') ?></p>
-        </div></div>
-
-        <div class="at-card"><div class="at-card__body">
-            <h3 class="font-bold mb-2">Addresses</h3>
-            <?php if ($addresses === []): ?>
-                <p class="text-sm at-muted">No saved addresses.</p>
-            <?php else: ?>
-                <div class="space-y-3">
-                <?php foreach ($addresses as $addr):
-                    $line = trim(AddressInput::fullAddress($addr));
-                    ?>
-                    <div class="p-3 rounded-lg bg-[var(--at-surface-2)] text-sm">
-                        <p class="font-semibold"><?= Security::escape((string) ($addr['label'] ?? 'Address')) ?><?= !empty($addr['is_default']) ? ' · Default' : '' ?></p>
-                        <p class="at-muted text-xs mt-1">Receiver: <?= Security::escape((string) ($addr['receiver_name'] ?? '—')) ?> · <?= Security::escape((string) ($addr['receiver_phone'] ?? '—')) ?></p>
-                        <p class="mt-1"><?= Security::escape($line !== '' ? $line : (string) ($addr['line1'] ?? '')) ?></p>
-                    </div>
-                <?php endforeach; ?>
+        <!-- 1. Customer overview -->
+        <div class="at-card"><div class="at-card__body text-sm">
+            <div class="flex gap-3 items-start">
+                <div class="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 font-bold text-lg" style="background:var(--at-surface-2);color:var(--at-primary,#16a34a)"><?= Security::escape(mb_strtoupper(mb_substr($displayName, 0, 1))) ?></div>
+                <div class="flex-1 min-w-0">
+                    <h3 class="font-bold text-base m-0"><?= Security::escape($displayName) ?></h3>
+                    <p class="text-xs at-muted m-0 mt-0.5"><?= Security::escape((string) ($customer['mobile'] ?? '')) ?><?= (string) ($customer['email'] ?? '') !== '' ? ' · ' . Security::escape((string) $customer['email']) : '' ?></p>
                 </div>
-            <?php endif; ?>
+                <div class="text-right flex-shrink-0">
+                    <?= admin_status_badge($active ? 'active' : 'inactive', $active ? 'Active' : 'Inactive') ?>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 pt-3 border-t border-[var(--at-border)] text-xs">
+                <div><span class="at-muted">Registered</span><br><strong><?= Security::escape(customer_format_datetime((string) ($customer['created_at'] ?? ''))) ?></strong></div>
+                <div><span class="at-muted">Orders</span><br><strong><?= count($orders) ?></strong></div>
+                <div><span class="at-muted">Addresses</span><br><strong><?= count($addresses) ?></strong></div>
+                <div><span class="at-muted">Payments</span><br><strong><?= count($payments) ?></strong></div>
+            </div>
         </div></div>
 
+        <!-- 2. Current Cart -->
         <?php require APNI_TOKRI_ROOT . '/includes/partials/admin/customer-current-cart.php'; ?>
 
+        <!-- 3. Recover This Cart -->
+        <?php require APNI_TOKRI_ROOT . '/includes/partials/admin/customer-cart-recovery-shortcut.php'; ?>
+
+        <!-- 4. Shopping Activity -->
+        <?php require APNI_TOKRI_ROOT . '/includes/partials/admin/customer-cart-activity.php'; ?>
+
+        <!-- 5. Order History -->
         <div class="at-card"><div class="at-card__body">
             <h3 class="font-bold mb-2">Order history</h3>
             <?php if ($orders === []): ?>
@@ -187,6 +193,26 @@ $base = url_base();
     </div>
 
     <aside class="space-y-4">
+        <!-- 6. Saved Addresses -->
+        <div class="at-card"><div class="at-card__body">
+            <h3 class="font-bold mb-2">Saved addresses</h3>
+            <?php if ($addresses === []): ?>
+                <p class="text-sm at-muted">No saved addresses.</p>
+            <?php else: ?>
+                <div class="space-y-2">
+                <?php foreach ($addresses as $addr):
+                    $line = trim(AddressInput::fullAddress($addr));
+                    ?>
+                    <div class="p-2.5 rounded-lg bg-[var(--at-surface-2)] text-sm">
+                        <p class="font-semibold text-xs"><?= Security::escape((string) ($addr['label'] ?? 'Address')) ?><?= !empty($addr['is_default']) ? ' · Default' : '' ?></p>
+                        <p class="at-muted text-xs mt-0.5"><?= Security::escape((string) ($addr['receiver_name'] ?? '—')) ?> · <?= Security::escape((string) ($addr['receiver_phone'] ?? '—')) ?></p>
+                        <p class="mt-0.5 text-xs"><?= Security::escape($line !== '' ? $line : (string) ($addr['line1'] ?? '')) ?></p>
+                    </div>
+                <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </div></div>
+
         <div class="at-card"><div class="at-card__body text-sm">
             <h3 class="font-bold mb-2">Account status</h3>
             <form method="post" onsubmit="return confirm(<?= json_encode($active
@@ -263,4 +289,10 @@ $base = url_base();
         </div></div>
     </aside>
 </div>
+<?php if (CartRecoverySchema::ready()): ?>
+    <?php require APNI_TOKRI_ROOT . '/includes/partials/admin/abandoned-cart-recovery-drawer.php'; ?>
+    <input type="hidden" id="acr-csrf" value="<?= Security::escape(Csrf::token()) ?>">
+    <input type="hidden" id="acr-ajax" value="<?= Security::escape(url_base()) ?>/admin/ajax/cart-recovery.php">
+    <script src="<?= Security::escape(asset_url('assets/js/admin-cart-recovery.js')) ?>" defer></script>
+<?php endif; ?>
 <?php admin_layout_end(); ?>

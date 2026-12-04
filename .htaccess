@@ -52,7 +52,7 @@
     # The first URI segment must be the install folder (e.g. /veggie_tokri), never a top-level app
     # route such as /admin — otherwise /admin/login.php would 301 to /admin/admin/login.
     RewriteCond %{REQUEST_URI} ^/([^/]+)/ [NC]
-    RewriteCond %{REQUEST_URI} !^/(admin|ajax|assets|cart|category|checkout|contact|cron|faqs|health-check|install|login|logout|page|payment|payment-failed|product|search|subscriptions|uploads)(/|$) [NC]
+    RewriteCond %{REQUEST_URI} !^/(admin|ajax|assets|cart|category|checkout|contact|cron|faqs|health-check|install|login|logout|page|payment|payment-failed|product|search|shop|subscriptions|uploads)(/|$) [NC]
     RewriteRule ^ - [E=AT_URL_PREFIX:/%1]
 
     # Legacy slug routes → pretty path URLs in a single 301 hop (GET/HEAD only).

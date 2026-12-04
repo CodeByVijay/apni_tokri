@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * Customer account shell (nav + content column). Close with account-shell-end.php.
  *
- * @var string      $accountActive  overview|profile|addresses|orders|invoices|subscriptions|support|reviews|refunds
+ * @var string      $accountActive  overview|profile|addresses|orders|invoices|subscriptions|support|reviews|refunds|marketing
  * @var string      $accountTitle
  * @var string|null $accountSub
  */
@@ -22,6 +22,7 @@ $_acItems = [
     'subscriptions' => ['/my-subscriptions', 'Subscriptions', 'repeat'],
     'reviews' => ['/submit-review', 'Reviews', 'star'],
     'support' => ['/my-support', 'Support', 'chat'],
+    'marketing' => ['/my-marketing-preferences', 'Marketing', 'mail'],
 ];
 ?>
 <div class="at-pagehead<?= $accountActive === 'overview' && $_acLoggedIn ? ' at-pagehead--hub' : '' ?>">

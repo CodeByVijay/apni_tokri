@@ -1,0 +1,281 @@
+(function () {
+    'use strict';
+    var ajaxUrl = document.getElementById('acr-ajax');
+    var csrfEl = document.getElementById('acr-csrf');
+    if (!ajaxUrl || !csrfEl) return;
+
+    var base = ajaxUrl.value;
+    var csrf = csrfEl.value;
+    var drawer = document.getElementById('acr-drawer');
+    var backdrop = document.getElementById('acr-drawer-backdrop');
+    var closeBtn = document.getElementById('acr-drawer-close');
+    var customerLabel = document.getElementById('acr-drawer-customer');
+    var localeSel = document.getElementById('acr-locale');
+    var templateSel = document.getElementById('acr-template');
+    var marginBox = document.getElementById('acr-margin-box');
+    var emailSubject = document.getElementById('acr-email-subject');
+    var emailFrame = document.getElementById('acr-email-frame');
+    var waPreview = document.getElementById('acr-wa-preview');
+    var historyList = document.getElementById('acr-history');
+    var hidCust = document.getElementById('acr-drawer-customer-id');
+    var hidCart = document.getElementById('acr-drawer-cart-id');
+    var hidOrder = document.getElementById('acr-drawer-order-id');
+    var hidKind = document.getElementById('acr-drawer-recovery-kind');
+    var couponExisting = document.getElementById('acr-coupon-existing');
+    var couponCreate = document.getElementById('acr-coupon-create');
+    var busy = false;
+
+    function token() {
+        return 't' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+    }
+
+    function post(action, data, btn) {
+        if (busy && action === 'send') {
+            return Promise.resolve({ success: false, message: 'Please wait…' });
+        }
+        if (action === 'send') busy = true;
+        if (btn) {
+            btn.disabled = true;
+            btn.dataset.acrBusy = '1';
+        }
+        var body = new FormData();
+        body.append('action', action);
+        body.append('_csrf_token', csrf);
+        Object.keys(data).forEach(function (k) {
+            if (data[k] !== undefined && data[k] !== null) body.append(k, String(data[k]));
+        });
+        return fetch(base, { method: 'POST', body: body, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .finally(function () {
+                if (action === 'send') busy = false;
+                if (btn && btn.dataset.acrBusy) {
+                    btn.disabled = false;
+                    delete btn.dataset.acrBusy;
+                }
+            });
+    }
+
+    function basePayload() {
+        return {
+            customer_id: hidCust.value,
+            cart_id: hidCart.value,
+            order_id: hidOrder.value || '',
+            recovery_kind: hidKind.value,
+            locale: localeSel.value,
+            template_mode: templateSel.value,
+        };
+    }
+
+    function couponPayload() {
+        var modeEl = document.querySelector('input[name="acr-coupon-mode"]:checked');
+        var mode = modeEl ? modeEl.value : 'none';
+        var out = { coupon_mode: mode };
+        if (mode === 'existing') {
+            out.coupon_id = couponExisting ? couponExisting.value : '';
+        }
+        if (mode === 'create') {
+            out.coupon_discount_type = document.getElementById('acr-discount-type').value;
+            out.coupon_discount_value = document.getElementById('acr-discount-value').value;
+            out.coupon_min_cart = document.getElementById('acr-min-cart').value;
+            out.coupon_max_discount = document.getElementById('acr-max-discount').value;
+            out.coupon_ends_at = document.getElementById('acr-ends-at').value;
+        }
+        return out;
+    }
+
+    function renderMargin(m) {
+        if (!marginBox) return;
+        if (!m) {
+            marginBox.innerHTML = '<strong>Discount impact</strong><p class="at-muted m-0 mt-1">Choose a coupon to estimate discount. Margin appears when verified product costs exist.</p>';
+            return;
+        }
+        if (!m.available) {
+            marginBox.innerHTML = '<strong>Discount impact</strong><p class="at-muted m-0 mt-1">' + (m.message || 'Margin preview unavailable.') + '</p>';
+            return;
+        }
+        marginBox.innerHTML =
+            '<strong>Discount impact</strong>' +
+            '<p class="m-0 mt-1">Est. discount: <strong>₹' + (m.discount_inr != null ? m.discount_inr : '—') + '</strong>' +
+            (m.margin_inr != null ? ' · Est. margin after discount: <strong>₹' + m.margin_inr + '</strong>' : '') +
+            (m.margin_percent != null ? ' (' + m.margin_percent + '%)' : '') + '</p>';
+    }
+
+    function fillTemplates(meta) {
+        var opts = templateSel;
+        var cur = opts.value;
+        opts.innerHTML = '';
+        var smart = document.createElement('option');
+        smart.value = 'smart';
+        smart.textContent = 'Smart selection (recommended)';
+        opts.appendChild(smart);
+        (meta.templates && meta.templates.email ? meta.templates.email : []).forEach(function (t) {
+            var o = document.createElement('option');
+            o.value = String(t.id);
+            o.textContent = t.label;
+            opts.appendChild(o);
+        });
+        if (cur && Array.prototype.some.call(opts.options, function (o) { return o.value === cur; })) {
+            opts.value = cur;
+        }
+    }
+
+    function fillCoupons(list) {
+        if (!couponExisting) return;
+        couponExisting.innerHTML = '<option value="">— Select coupon —</option>';
+        (list || []).forEach(function (c) {
+            var o = document.createElement('option');
+            o.value = String(c.id);
+            o.textContent = c.label;
+            couponExisting.appendChild(o);
+        });
+    }
+
+    function fillHistory(rows) {
+        if (!historyList) return;
+        historyList.innerHTML = '';
+        if (!rows || !rows.length) {
+            var li = document.createElement('li');
+            li.textContent = 'No reminders sent yet.';
+            historyList.appendChild(li);
+            return;
+        }
+        rows.forEach(function (r) {
+            var li = document.createElement('li');
+            li.textContent = (r.channel || '') + ' · ' + (r.status || '') + (r.theme ? ' · ' + r.theme : '') + (r.at ? ' · ' + r.at : '');
+            historyList.appendChild(li);
+        });
+    }
+
+    function loadMeta() {
+        return post('meta', Object.assign({ customer_id: hidCust.value }, { locale: localeSel.value }), null).then(function (res) {
+            if (!res.success) return;
+            var d = res.data || {};
+            fillTemplates(d);
+            fillCoupons(d.coupons);
+            fillHistory(d.history);
+        });
+    }
+
+    function refreshPreview(btn) {
+        var payload = Object.assign({}, basePayload(), couponPayload());
+        return post('preview', payload, btn).then(function (res) {
+            if (!res.success) {
+                alert((res.error && res.error.message) || res.message || 'Preview failed');
+                return;
+            }
+            var d = res.data || res;
+            if (emailSubject) emailSubject.textContent = d.email_subject || '';
+            if (emailFrame) {
+                var doc = emailFrame.contentDocument || emailFrame.contentWindow.document;
+                doc.open();
+                doc.write(d.email_html || '<p>No preview</p>');
+                doc.close();
+            }
+            if (waPreview) waPreview.textContent = d.whatsapp_message || '';
+            renderMargin(d.margin);
+        });
+    }
+
+    function refreshMargin() {
+        var payload = Object.assign({ customer_id: hidCust.value }, couponPayload());
+        post('coupon_margin', payload, null).then(function (res) {
+            if (res.success) renderMargin((res.data || {}).margin);
+        });
+    }
+
+    function openDrawer(row) {
+        hidCust.value = row.getAttribute('data-customer-id');
+        hidCart.value = row.getAttribute('data-cart-id') || '0';
+        hidOrder.value = row.getAttribute('data-order-id') || '0';
+        hidKind.value = row.getAttribute('data-recovery-kind') || 'merchandise_cart';
+        if (customerLabel) customerLabel.textContent = row.getAttribute('data-customer-label') || ('Customer #' + hidCust.value);
+        drawer.classList.remove('hidden');
+        drawer.setAttribute('aria-hidden', 'false');
+        loadMeta().then(function () { return refreshPreview(null); });
+    }
+
+    function closeDrawer() {
+        drawer.classList.add('hidden');
+        drawer.setAttribute('aria-hidden', 'true');
+    }
+
+    document.querySelectorAll('.js-acr-open').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var row = btn.closest('[data-customer-id]');
+            if (row) openDrawer(row);
+        });
+    });
+    if (backdrop) backdrop.addEventListener('click', closeDrawer);
+    if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
+
+    if (localeSel) {
+        localeSel.addEventListener('change', function () {
+            loadMeta().then(function () { return refreshPreview(null); });
+        });
+    }
+    if (templateSel) templateSel.addEventListener('change', function () { refreshPreview(null); });
+
+    document.querySelectorAll('input[name="acr-coupon-mode"]').forEach(function (r) {
+        r.addEventListener('change', function () {
+            var mode = document.querySelector('input[name="acr-coupon-mode"]:checked');
+            var v = mode ? mode.value : 'none';
+            if (couponExisting) couponExisting.disabled = v !== 'existing';
+            if (couponCreate) couponCreate.classList.toggle('hidden', v !== 'create');
+            refreshMargin();
+            refreshPreview(null);
+        });
+    });
+    if (couponExisting) couponExisting.addEventListener('change', function () { refreshMargin(); refreshPreview(null); });
+    ['acr-discount-type', 'acr-discount-value', 'acr-min-cart', 'acr-max-discount', 'acr-ends-at'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('change', function () { refreshMargin(); refreshPreview(null); });
+    });
+
+    var refreshBtn = document.getElementById('acr-refresh-preview');
+    if (refreshBtn) refreshBtn.addEventListener('click', function () { refreshPreview(refreshBtn); });
+
+    var emailBtn = document.getElementById('acr-send-email');
+    if (emailBtn) {
+        emailBtn.addEventListener('click', function () {
+            if (!window.confirm('Queue recovery email to this customer?')) return;
+            var payload = Object.assign({}, basePayload(), couponPayload(), {
+                channel: 'email',
+                idempotency_token: token(),
+            });
+            post('send', payload, emailBtn).then(function (res) {
+                if (!res.success) {
+                    alert((res.error && res.error.message) || res.message || 'Send failed');
+                    return;
+                }
+                var d = res.data || res;
+                alert(d.duplicate ? 'Already recorded.' : 'Email queued.');
+                loadMeta();
+            });
+        });
+    }
+
+    var waBtn = document.getElementById('acr-send-whatsapp');
+    if (waBtn) {
+        waBtn.addEventListener('click', function () {
+            if (!window.confirm('Open WhatsApp compose? This does not confirm the message was delivered.')) return;
+            var payload = Object.assign({}, basePayload(), couponPayload(), {
+                channel: 'whatsapp',
+                idempotency_token: token(),
+            });
+            post('send', payload, waBtn).then(function (res) {
+                if (!res.success) {
+                    alert((res.error && res.error.message) || res.message || 'Could not open WhatsApp');
+                    return;
+                }
+                var d = res.data || res;
+                if (d.whatsapp_url) {
+                    window.open(d.whatsapp_url, '_blank', 'noopener');
+                    if (d.reminder_id && window.confirm('Mark WhatsApp as manually sent?')) {
+                        post('whatsapp_confirm', { customer_id: hidCust.value, reminder_id: d.reminder_id }, null);
+                    }
+                }
+                loadMeta();
+            });
+        });
+    }
+})();
