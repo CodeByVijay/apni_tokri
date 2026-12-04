@@ -14857,6 +14857,35 @@ body.at-label-print-open {
 /* ---------- Smart offers: limited direct cards + "View all offers" modal ---------- */
 .at-dlvp.hidden { display: none; }
 .at-dlvp.is-loading { opacity: 0.65; transition: opacity 0.15s ease; }
+
+.at-dlvp--min-order[data-min-order-banner-state="progress"],
+.at-dlvp--min-order[data-min-order-banner-state="almost"] {
+  background: #fffaf0;
+  border-color: var(--at-yellow-200, #f5d78e);
+}
+.at-dlvp--min-order[data-min-order-banner-state="progress"] .at-dlvp__icon,
+.at-dlvp--min-order[data-min-order-banner-state="almost"] .at-dlvp__icon {
+  background: var(--at-yellow-ink, #9a6700);
+  color: #fff;
+}
+.at-dlvp--min-order[data-min-order-banner-state="progress"] .at-dlvp__track,
+.at-dlvp--min-order[data-min-order-banner-state="almost"] .at-dlvp__track {
+  background: #f3e6c8;
+}
+.at-dlvp--min-order[data-min-order-banner-state="progress"] .at-dlvp__bar,
+.at-dlvp--min-order[data-min-order-banner-state="almost"] .at-dlvp__bar {
+  background: linear-gradient(90deg, #e8a317, #f5c542);
+}
+.at-dlvp--min-order[data-min-order-banner-state="progress"] .at-dlvp__marker,
+.at-dlvp--min-order[data-min-order-banner-state="almost"] .at-dlvp__marker {
+  background: #fff;
+  border-color: #e8a317;
+  color: var(--at-yellow-ink, #9a6700);
+}
+.at-dlvp--min-order[data-min-order-banner-state="min_met"] {
+  background: #f3faf5;
+  border-color: #c8e6d0;
+}
 [data-offers-ctx="checkout"] .at-vo__grid .at-vo__cell:nth-child(n+2) { display: none; }
 [data-offers-ctx="checkout"] .at-vo__grid { grid-template-columns: minmax(0, 1fr); }
 .at-vo__empty { display: flex; align-items: center; gap: 0.75rem; padding: 0.85rem 1rem; background: #fff; border: 1px dashed var(--at-line-strong); border-radius: var(--at-radius-lg); }

@@ -217,9 +217,10 @@ final class CouponOfferService
      * Totals plus refreshed offers HTML for cart AJAX responses.
      *
      * @param array<string, mixed> $totals
+     * @param array{min_order_checkout_browse?: bool} $options
      * @return array{totals: array<string, mixed>, offers_html?: string, auto_offer_html?: string}
      */
-    public static function cartAjaxPayload(array $totals): array
+    public static function cartAjaxPayload(array $totals, array $options = []): array
     {
         $data = ['totals' => $totals];
         // Free-delivery progress, rendered server-side so cart and checkout never diverge.
@@ -236,6 +237,18 @@ final class CouponOfferService
                 ob_end_clean();
             }
             error_log('cart delivery banner refresh: ' . get_class($e));
+        }
+        try {
+            $minOrderBanner = CartMinOrderBanner::fromTotals($totals);
+            $minOrderProgressCheckoutBrowse = !empty($options['min_order_checkout_browse']);
+            ob_start();
+            require APNI_TOKRI_ROOT . '/includes/partials/cart-min-order-progress.php';
+            $data['min_order_banner_html'] = (string) ob_get_clean();
+        } catch (Throwable $e) {
+            if (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+            error_log('cart min-order banner refresh: ' . get_class($e));
         }
         try {
             $offers = self::forCurrentCart($totals);

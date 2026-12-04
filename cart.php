@@ -47,12 +47,18 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
 <?php else:
     $deliveryBanner = CartDeliveryBanner::fromTotals($totals);
     $deliveryProgressCompact = false;
+    $minOrderBanner = CartMinOrderBanner::fromTotals($totals);
     $cartQtyBlocking = false;
-    $cartMinOrderBlocking = !empty($totals['min_order_enabled']) && empty($totals['min_order_met']);
+    $cartMinOrderBlocking = CartMinOrderBanner::checkoutBlockedByMinimum($totals);
+    $cartNeedsLocationCta = empty($totals['delivery_quote_accurate']) && !$cartMinOrderBlocking;
     $cartCheckoutBlocked = $cartQtyBlocking || $cartMinOrderBlocking;
+    $cartCheckoutHref = url_base() . '/checkout';
     ?>
     <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_24rem] gap-6 lg:gap-10 items-start">
         <div class="min-w-0">
+            <div data-cart-min-order-host>
+                <?php require APNI_TOKRI_ROOT . '/includes/partials/cart-min-order-progress.php'; ?>
+            </div>
             <?php require APNI_TOKRI_ROOT . '/includes/partials/cart-delivery-progress.php'; ?>
 
             <ul class="grid gap-3">
@@ -183,7 +189,11 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
             <?php if ($cartQtyBlocking): ?>
                 <p class="text-sm text-red-600 mb-3" role="alert">Fix quantity issues above before checkout.</p>
             <?php endif; ?>
-            <a href="<?= $cartCheckoutBlocked ? '#' : Security::escape(url_base()) . '/checkout' ?>" class="at-btn at-btn--primary at-btn--lg at-btn--block at-focusable mt-4 <?= $cartCheckoutBlocked ? 'pointer-events-none opacity-50' : '' ?>" data-cart-checkout-cta <?= $cartCheckoutBlocked ? 'aria-disabled="true"' : '' ?>>Proceed to checkout <?= at_icon('chevron-right', 'w-5 h-5') ?></a>
+            <?php if ($cartNeedsLocationCta): ?>
+                <a href="#" class="at-btn at-btn--primary at-btn--lg at-btn--block at-focusable mt-4" data-cart-checkout-cta data-cart-checkout-mode="location" data-at-open-modal="#at-delivery-modal" data-cart-checkout-fallback-href="<?= Security::escape($cartCheckoutHref) ?>">Select Delivery Location</a>
+            <?php else: ?>
+                <a href="<?= $cartCheckoutBlocked ? '#' : Security::escape($cartCheckoutHref) ?>" class="at-btn at-btn--primary at-btn--lg at-btn--block at-focusable mt-4 <?= $cartCheckoutBlocked ? 'pointer-events-none opacity-50' : '' ?>" data-cart-checkout-cta data-cart-checkout-mode="checkout" data-cart-checkout-fallback-href="<?= Security::escape($cartCheckoutHref) ?>" <?= $cartCheckoutBlocked ? 'aria-disabled="true"' : '' ?>>Proceed to checkout <?= at_icon('chevron-right', 'w-5 h-5') ?></a>
+            <?php endif; ?>
             <a href="<?= Security::escape(url_base()) ?>/" class="at-btn at-btn--ghost at-btn--block at-focusable mt-2">Continue shopping</a>
         </aside>
     </div>
@@ -197,7 +207,11 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
             <p class="text-xs at-muted leading-tight" data-cart-sticky-label><?= $cartStickyQuoteReady ? 'Total payable' : 'Items payable' ?></p>
             <p class="font-extrabold text-lg leading-tight tabular-nums" data-cart-total><?= Security::escape(catalogue_format_price((float) $totals['total'])) ?></p>
         </div>
-        <a href="<?= $cartCheckoutBlocked ? '#' : Security::escape(url_base()) . '/checkout' ?>" class="at-btn at-btn--primary at-focusable at-cart-sticky__cta <?= $cartCheckoutBlocked ? 'pointer-events-none opacity-50' : '' ?>" data-cart-checkout-cta <?= $cartCheckoutBlocked ? 'aria-disabled="true"' : '' ?>>Checkout <?= at_icon('chevron-right', 'w-5 h-5') ?></a>
+        <?php if ($cartNeedsLocationCta): ?>
+            <a href="#" class="at-btn at-btn--primary at-focusable at-cart-sticky__cta" data-cart-checkout-cta data-cart-checkout-mode="location" data-at-open-modal="#at-delivery-modal" data-cart-checkout-fallback-href="<?= Security::escape($cartCheckoutHref) ?>">Select location</a>
+        <?php else: ?>
+            <a href="<?= $cartCheckoutBlocked ? '#' : Security::escape($cartCheckoutHref) ?>" class="at-btn at-btn--primary at-focusable at-cart-sticky__cta <?= $cartCheckoutBlocked ? 'pointer-events-none opacity-50' : '' ?>" data-cart-checkout-cta data-cart-checkout-mode="checkout" data-cart-checkout-fallback-href="<?= Security::escape($cartCheckoutHref) ?>" <?= $cartCheckoutBlocked ? 'aria-disabled="true"' : '' ?>>Checkout <?= at_icon('chevron-right', 'w-5 h-5') ?></a>
+        <?php endif; ?>
     </div>
     <template id="at-cart-empty-template">
         <?php

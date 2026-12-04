@@ -54,6 +54,14 @@ if (is_array($totals)) {
     plOk(empty($totals['delivery_quote_accurate']), 'totals quote not accurate');
     $bn = CartDeliveryBanner::fromTotals($totals);
     plOk(empty($bn['show_progress']), 'totals banner no progress');
+    plOk(($totals['min_order_source'] ?? 'none') !== 'zone', 'totals no provisional zone minimum');
+    plOk(str_contains($html, 'data-cart-min-order-host'), 'cart min-order host present');
+    if (CartMinOrderBanner::shouldShow($totals)) {
+        plOk(str_contains($html, 'data-cart-min-order-banner'), 'cart shows confirmed global min-order bar');
+    } else {
+        plOk(!preg_match('/data-cart-min-order-host[^>]*>[\s\S]*?data-cart-min-order-banner/', $html), 'cart hides unconfirmed min-order bar');
+    }
+    plOk(str_contains($html, 'data-cart-checkout-mode="location"') || str_contains($html, 'Select Delivery Location'), 'cart checkout CTA prompts for location');
 }
 
 $guestLoc = [

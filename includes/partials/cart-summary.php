@@ -10,8 +10,11 @@ $couponApplied = catalogue_cart_coupon_applied($totals);
 $summaryQuoteReady = !empty($totals['delivery_quote_accurate'])
     && !empty($totals['delivery_serviceable'])
     && trim((string) ($totals['delivery_quote_message'] ?? '')) === '';
-$summaryPendingMsg = $summaryQuoteReady ? '' : CartDeliveryBanner::summaryPendingMessage($totals);
+$_cartSummaryDeliveryBanner = CartDeliveryBanner::fromTotals($totals);
+$suppressQuoteMessage = (string) ($_cartSummaryDeliveryBanner['state'] ?? '') === 'pending_location';
+$summaryPendingMsg = $summaryQuoteReady || $suppressQuoteMessage ? '' : CartDeliveryBanner::summaryPendingMessage($totals);
 $showDeliveryProgressInSummary = !empty($showDeliveryProgressInSummary);
+$hideLegacyMinOrderBox = CartMinOrderBanner::shouldShow($totals);
 ?>
 <div class="at-cart-summary <?= $compact ? '' : 'at-card' ?>">
     <div class="<?= $compact ? '' : 'at-card__body' ?>">
@@ -66,7 +69,7 @@ $showDeliveryProgressInSummary = !empty($showDeliveryProgressInSummary);
         <?php else: ?>
             <p class="text-xs mt-3 px-3 py-2 rounded-lg bg-[var(--at-cream-2)] at-muted hidden" data-cart-quote-message role="status"></p>
         <?php endif; ?>
-        <?php if (!$suppressSummaryMinOrder): ?>
+        <?php if (!$suppressSummaryMinOrder && !$hideLegacyMinOrderBox): ?>
             <?php if (!empty($totals['min_order_enabled']) && empty($totals['min_order_met'])): ?>
                 <div data-cart-min-order class="at-cart-min-order text-sm mt-3 px-3 py-3 rounded-lg bg-[var(--at-yellow-100)] border border-[var(--at-yellow-200,var(--at-line))] space-y-1" role="status">
                     <p class="font-semibold text-[var(--at-yellow-ink)] leading-snug" data-cart-min-order-remaining>

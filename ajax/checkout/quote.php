@@ -74,7 +74,7 @@ if (!$checkoutCoverage && ($quoteMsg === '' || $canPay)) {
     $checkoutBody = $quoteMsg;
 }
 
-$payload = CouponOfferService::cartAjaxPayload($totals);
+$payload = CouponOfferService::cartAjaxPayload($totals, ['min_order_checkout_browse' => true]);
 $payload['checkout'] = [
     'can_pay' => $canPay,
     'address_id' => $addressId,

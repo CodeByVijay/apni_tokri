@@ -264,6 +264,75 @@
   /** Soft loading state while a cart / coupon / quote request is in flight; the replaced node clears it. */
   function setDeliveryBannerLoading(loading) {
     $('[data-cart-delivery-banner]').toggleClass('is-loading', !!loading).attr('aria-busy', loading ? 'true' : null);
+    $('[data-cart-min-order-banner]').toggleClass('is-loading', !!loading).attr('aria-busy', loading ? 'true' : null);
+  }
+
+  function hasConfirmedApplicableMinimum(totals) {
+    if (!totals || !totals.min_order_enabled) {
+      return false;
+    }
+    if (totals.delivery_quote_accurate) {
+      return true;
+    }
+    return String(totals.min_order_source || 'none') === 'global';
+  }
+
+  function minOrderBlocksCheckout(totals) {
+    if (!totals || !totals.min_order_enabled || minOrderMetFromTotals(totals)) {
+      return false;
+    }
+    return hasConfirmedApplicableMinimum(totals);
+  }
+
+  function needsLocationCheckoutCta(totals) {
+    if (!totals) {
+      return false;
+    }
+    return !totals.delivery_quote_accurate && !minOrderBlocksCheckout(totals);
+  }
+
+  function isPendingLocationBanner() {
+    var $b = $('[data-cart-delivery-banner]').first();
+    return $b.length && $b.attr('data-delivery-banner-state') === 'pending_location';
+  }
+
+  function refreshMinOrderBanner(data) {
+    if (!data) return;
+    var html = data.min_order_banner_html;
+    $('[data-cart-min-order-host]').each(function () {
+      var $host = $(this);
+      if (typeof html !== 'string' || $.trim(html) === '') {
+        $host.empty();
+        return;
+      }
+      var $old = $host.find('[data-cart-min-order-banner]').first();
+      var prevW = $old.find('[data-cart-min-order-progress-bar]')[0];
+      var from = prevW ? prevW.style.width : null;
+      var $new = $($.parseHTML($.trim(html))).filter('[data-cart-min-order-banner]').first();
+      if (!$new.length) {
+        $host.empty();
+        return;
+      }
+      if ($old.length) {
+        $old.replaceWith($new);
+      } else {
+        $host.append($new);
+      }
+      var bar = $new.find('[data-cart-min-order-progress-bar]')[0];
+      var marker = $new.find('.at-dlvp__marker')[0];
+      if (bar && from) {
+        var target = bar.style.width;
+        var targetLeft = marker ? marker.style.left : null;
+        bar.style.width = from;
+        if (marker) marker.style.left = from;
+        window.requestAnimationFrame(function () {
+          window.requestAnimationFrame(function () {
+            bar.style.width = target;
+            if (marker && targetLeft !== null) marker.style.left = targetLeft;
+          });
+        });
+      }
+    });
   }
 
   function refreshDeliveryBanner(data) {
@@ -433,33 +502,77 @@
       );
   }
 
+  function refreshCartCheckoutCtas(totals) {
+    if (!$('[data-cart-checkout-cta]').length) {
+      return;
+    }
+    var minBlock = minOrderBlocksCheckout(totals);
+    var location = needsLocationCheckoutCta(totals);
+    $('[data-cart-checkout-cta]').each(function () {
+      var $a = $(this);
+      if ($a.attr('data-cart-qty-blocked') === '1') {
+        return;
+      }
+      var fallback = String($a.attr('data-cart-checkout-fallback-href') || baseUrl() + '/checkout');
+      var labelHtml = $a.data('checkout-label-html');
+      if (!labelHtml) {
+        labelHtml = $a.html();
+        $a.data('checkout-label-html', labelHtml);
+      }
+      var sticky = $a.hasClass('at-cart-sticky__cta');
+      if (location) {
+        $a
+          .attr('data-cart-checkout-mode', 'location')
+          .attr('href', '#')
+          .attr('data-at-open-modal', '#at-delivery-modal')
+          .removeClass('pointer-events-none opacity-50')
+          .removeAttr('aria-disabled');
+        $a.text(sticky ? 'Select location' : 'Select Delivery Location');
+        return;
+      }
+      $a.removeAttr('data-at-open-modal');
+      if (minBlock) {
+        $a
+          .attr('data-cart-checkout-mode', 'checkout')
+          .attr('href', '#')
+          .addClass('pointer-events-none opacity-50')
+          .attr('aria-disabled', 'true')
+          .html(labelHtml);
+      } else {
+        $a
+          .attr('data-cart-checkout-mode', 'checkout')
+          .attr('href', fallback)
+          .removeClass('pointer-events-none opacity-50')
+          .removeAttr('aria-disabled')
+          .html(labelHtml);
+      }
+    });
+  }
+
   function refreshMinimumOrder(totals) {
     if (!totals) {
       return;
     }
     var enabled = !!totals.min_order_enabled;
     var met = minOrderMetFromTotals(totals);
+    var confirmed = hasConfirmedApplicableMinimum(totals);
     var $wrap = $('[data-cart-min-order]');
-    if (!enabled || met) {
+    if (!enabled || met || confirmed) {
       $wrap.addClass('hidden');
     } else {
       $wrap.removeClass('hidden');
       fillMinOrderSummary($wrap, totals);
     }
-    var block = enabled && !met;
-    $('[data-cart-checkout-cta]').each(function () {
-      var $a = $(this);
-      if (block) {
-        $a.attr('href', '#').addClass('pointer-events-none opacity-50').attr('aria-disabled', 'true');
-      } else if ($a.attr('data-cart-qty-blocked') !== '1') {
-        $a.attr('href', baseUrl() + '/checkout').removeClass('pointer-events-none opacity-50').removeAttr('aria-disabled');
-      }
-    });
+    refreshCartCheckoutCtas(totals);
   }
 
   function refreshQuoteMessage(totals) {
     var $msg = $('[data-cart-quote-message]');
     if (!$msg.length || !totals) return;
+    if (isPendingLocationBanner()) {
+      $msg.addClass('hidden').text('');
+      return;
+    }
     var text = summaryPendingMessage(totals);
     if (text) {
       $msg.removeClass('hidden').text(text);
@@ -499,8 +612,9 @@
     if (!totals) return;
     var $blocked = $('[data-checkout-pay-blocked]');
     if (!$blocked.length) return;
-    var blocked = !!(totals.min_order_enabled && !minOrderMetFromTotals(totals));
-    if (blocked) {
+    var minBlock = !!(totals.min_order_enabled && !minOrderMetFromTotals(totals));
+    var hideLegacyBox = minBlock && hasConfirmedApplicableMinimum(totals);
+    if (minBlock) {
       var shortfall = parseFloat(totals.min_order_shortfall) || 0;
       var minAmt = parseFloat(totals.min_order_amount_inr) || 0;
       var merch = parseFloat(totals.min_order_merchandise_inr) || 0;
@@ -514,8 +628,8 @@
         .find('[data-checkout-pay-blocked-merch]')
         .text(formatMoney(merch));
     }
-    $blocked.toggleClass('hidden', !blocked);
-    $('[data-checkout-pay-allowed]').toggleClass('hidden', blocked);
+    $blocked.toggleClass('hidden', !minBlock || hideLegacyBox);
+    $('[data-checkout-pay-allowed]').toggleClass('hidden', minBlock);
   }
 
   function parseAjaxError(xhr, fallback) {
@@ -562,6 +676,9 @@
     var totals = res.data.totals || null;
     refreshSummary(totals);
     refreshDeliveryBanner(res.data);
+    refreshMinOrderBanner(res.data);
+    refreshQuoteMessage(totals);
+    syncMinOrderBlocked(totals);
     if (typeof res.data.offers_html === 'string') {
       replaceOffers(res.data.offers_html);
     }
@@ -704,6 +821,8 @@
         var totals = res.data && res.data.totals ? res.data.totals : null;
         refreshSummary(totals);
         refreshDeliveryBanner(res.data);
+        refreshMinOrderBanner(res.data);
+        refreshQuoteMessage(totals);
         updateCheckoutPayAmounts(totals);
         syncMinOrderBlocked(totals);
         var $couponSub = $('[data-at-coupon-sub]');
@@ -879,6 +998,9 @@
       if (!totals) return; // empty cart — no quote UI on this page
       refreshSummary(totals);
       refreshDeliveryBanner(cart);
+      refreshMinOrderBanner(cart);
+      refreshQuoteMessage(totals);
+      syncMinOrderBlocked(totals);
       if (typeof cart.offers_html === 'string') {
         replaceOffers(cart.offers_html);
       }
@@ -943,6 +1065,8 @@
         var checkout = res.data.checkout || {};
         refreshSummary(totals);
         refreshDeliveryBanner(res.data);
+        refreshMinOrderBanner(res.data);
+        refreshQuoteMessage(totals);
         if (typeof res.data.offers_html === 'string') {
           replaceOffers(res.data.offers_html);
         }

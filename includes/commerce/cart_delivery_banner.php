@@ -21,7 +21,7 @@ final class CartDeliveryBanner
     private const CTA_LOCATION_LABEL = 'Select Location';
     private const CTA_CHANGE_LABEL = 'Change address';
     private const MSG_PENDING_LOCATION_TITLE = 'Select your delivery location';
-    private const MSG_PENDING_LOCATION_BODY = 'Check delivery charges and free delivery benefits in your area.';
+    private const MSG_PENDING_LOCATION_BODY = 'Check delivery charges, minimum order and free delivery benefits in your area.';
     /** Within this share of the threshold the copy switches to "almost there". */
     private const ALMOST_RATIO = 0.25;
 

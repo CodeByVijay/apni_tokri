@@ -106,6 +106,17 @@ feeOk(empty($bnNoAddr['show_progress']), 'no-address: banner hides progress mete
 feeOk(($bnNoAddr['state'] ?? '') === 'pending_location', 'no-address: pending_location state');
 feeOk(!empty($bnNoAddr['cta_opens_location_modal']), 'no-address: cart opens location modal');
 feeOk(stripos((string) ($bnNoAddr['message'] ?? ''), 'FREE delivery at') === false, 'no-address: no assumed threshold copy');
+feeOk(($totals['min_order_source'] ?? 'none') !== 'zone', 'no-address: totals do not use provisional zone minimum');
+$minBnNoAddr = CartMinOrderBanner::fromTotals($totals);
+if (CartMinOrderBanner::shouldShow($totals)) {
+    feeOk(!empty($minBnNoAddr['visible']) && ($totals['min_order_source'] ?? '') === 'global', 'no-address: min banner only for confirmed global minimum');
+    $minPayload = CouponOfferService::cartAjaxPayload($totals);
+    feeOk(str_contains((string) ($minPayload['min_order_banner_html'] ?? ''), 'data-cart-min-order-banner'), 'no-address: ajax min-order HTML when global applies');
+} else {
+    feeOk(empty($minBnNoAddr['visible']), 'no-address: hide min-order progress when minimum unconfirmed');
+    $minPayload = CouponOfferService::cartAjaxPayload($totals);
+    feeOk(trim((string) ($minPayload['min_order_banner_html'] ?? '')) === '', 'no-address: empty ajax min-order HTML when hidden');
+}
 
 // ---- 3. Unserviceable address → honest message ------------------------------
 guestSelect(['pincode' => '700001', 'latitude' => '22.5726', 'longitude' => '88.3639']);
@@ -137,8 +148,9 @@ $cCart = guestCart($variantId, 2, $variantPrice);
 $pdo->exec("UPDATE carts SET customer_id=$cd, session_id=NULL WHERE id=$cCart");
 DeliverySessionAddress::clear();
 $totals = DemoCart::totals();
-feeOk(!empty($totals['delivery_serviceable']), 'logged-in default: serviceable');
-feeOk(abs((float) ($totals['delivery_fee'] ?? 0) - $zoneFee) < 0.01, 'logged-in default: zone flat fee');
+feeOk(empty($totals['delivery_quote_accurate']), 'logged-in no session: quote not accurate');
+feeOk((float) ($totals['delivery_fee'] ?? 1) === 0.0, 'logged-in no session: no provisional delivery fee');
+feeOk(empty($totals['delivery_serviceable']), 'logged-in no session: not serviceable until location selected');
 
 // Non-default saved address selected in session
 $pdo->prepare("INSERT INTO customer_addresses (customer_id,label,receiver_name,receiver_phone,line1,area,city,state,pincode,is_default) VALUES (?,'Work','Fee Default','9700222002','1 Work St','Palasia','Indore','MP','452001',0)")

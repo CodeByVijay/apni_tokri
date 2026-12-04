@@ -147,8 +147,9 @@ final class PricingService
                 - (float) ($totals['coupon_discount'] ?? 0));
             $totals['total'] = round($after, 2);
             $totals['amount_to_free_delivery'] = 0.0;
+            $totals['delivery_serviceable'] = false;
 
-            return $totals;
+            return MarketingSettings::withZoneMinimumOrder($totals, null);
         }
 
         if ($address === null) {
@@ -160,7 +161,7 @@ final class PricingService
             $totals['total'] = round($after, 2);
             $totals['delivery_serviceable'] = false;
 
-            return $totals;
+            return MarketingSettings::withZoneMinimumOrder($totals, null);
         }
 
         $store = DeliveryConfig::store();

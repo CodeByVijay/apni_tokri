@@ -182,6 +182,7 @@ require_once APNI_TOKRI_ROOT . '/includes/commerce/coupon_admin.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/pricing.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/cart_quantity.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/cart_delivery_banner.php';
+require_once APNI_TOKRI_ROOT . '/includes/commerce/cart_min_order_banner.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/cart.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/cart_coupon_handler.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/coupon_storefront.php';

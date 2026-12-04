@@ -273,6 +273,13 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
         <?php endif; ?>
         <?php
         if (DemoCart::items() !== []) {
+            $minOrderBanner = CartMinOrderBanner::fromTotals($totals);
+            $minOrderProgressCheckoutBrowse = true;
+            ?>
+            <div data-cart-min-order-host>
+                <?php require APNI_TOKRI_ROOT . '/includes/partials/cart-min-order-progress.php'; ?>
+            </div>
+            <?php
             // Free-delivery progress: same component as the cart, kept above the fold on every screen size.
             $deliveryBanner = CartDeliveryBanner::fromTotals($totals);
             $deliveryProgressCompact = false;
@@ -280,6 +287,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
             require APNI_TOKRI_ROOT . '/includes/partials/cart-delivery-progress.php';
             $deliveryProgressCheckout = false;
         }
+        $checkoutHideLegacyMinOrderWarning = CartMinOrderBanner::shouldShow($totals) && empty($totals['min_order_met']);
         $checkoutCoverageShow = $loggedIn && $addresses !== []
             && !empty($totals['delivery_quote_accurate'])
             && empty($totals['delivery_serviceable']);
@@ -590,7 +598,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
                 $slotsOk = $slotsOkInitial;
                 ?>
                 <div class="at-alert at-alert--warning text-sm mb-3 hidden" data-checkout-quote-error role="alert"></div>
-                <div class="at-checkout-pay__blocked px-3.5 py-3.5 rounded-lg bg-[var(--at-yellow-100)] border border-[var(--at-yellow-200,var(--at-line))] text-sm space-y-1.5<?= $checkoutMinOrderMet ? ' hidden' : '' ?>" data-checkout-pay-blocked role="status">
+                <div class="at-checkout-pay__blocked px-3.5 py-3.5 rounded-lg bg-[var(--at-yellow-100)] border border-[var(--at-yellow-200,var(--at-line))] text-sm space-y-1.5<?= ($checkoutMinOrderMet || !empty($checkoutHideLegacyMinOrderWarning)) ? ' hidden' : '' ?>" data-checkout-pay-blocked role="status">
                     <p class="font-semibold text-[var(--at-yellow-ink)] leading-snug">
                         Add <span class="font-bold tabular-nums" data-checkout-pay-blocked-shortfall><?= Security::escape(catalogue_format_price((float) ($totals['min_order_shortfall'] ?? 0))) ?></span> more in products to place your order.
                     </p>
