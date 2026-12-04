@@ -87,15 +87,39 @@ for (const w of widths) {
       return r.width > 0 && r.height > 0;
     });
     ok(tableVisible, `${w}px: desktop cart table visible`);
-  } else {
-    const cardsVisible = await page.evaluate(() => {
+    const mobileListHidden = await page.evaluate(() => {
       const cartHead = [...document.querySelectorAll('h3')].find((el) => el.textContent.trim() === 'Current cart');
       const list = cartHead?.closest('.at-card')?.querySelector('ul.md\\:hidden');
-      if (!list) return false;
+      if (!list) return true;
       const r = list.getBoundingClientRect();
-      return r.width > 0;
+      return r.width === 0 || r.height === 0;
     });
-    ok(cardsVisible, `${w}px: mobile cart cards visible`);
+    ok(mobileListHidden, `${w}px: mobile cards not shown on desktop`);
+  } else {
+    const mobileUi = await page.evaluate(() => {
+      const cartHead = [...document.querySelectorAll('h3')].find((el) => el.textContent.trim() === 'Current cart');
+      const root = cartHead?.closest('.at-admin-customer-cart');
+      const list = root?.querySelector('ul.md\\:hidden');
+      const thumb = root?.querySelector('.at-admin-customer-cart__m-thumb');
+      const img = thumb?.querySelector('img');
+      const grid = root?.querySelector('.at-admin-customer-cart__m-grid');
+      if (!list || !thumb || !img || !grid) {
+        return { ok: false };
+      }
+      const thumbBox = thumb.getBoundingClientRect();
+      const imgStyle = getComputedStyle(img);
+      const listR = list.getBoundingClientRect();
+      return {
+        ok: listR.width > 0,
+        thumbSize: Math.abs(thumbBox.width - 76) < 2 && Math.abs(thumbBox.height - 76) < 2,
+        objectFit: imgStyle.objectFit === 'contain',
+      };
+    });
+    ok(mobileUi.ok, `${w}px: mobile cart cards visible`);
+  if (mobileUi.ok) {
+      ok(mobileUi.thumbSize, `${w}px: 76px thumbnail box`);
+      ok(mobileUi.objectFit, `${w}px: image object-fit contain`);
+    }
   }
   ok(checks.sidebar, `${w}px: admin sidebar present`);
   await page.close();
