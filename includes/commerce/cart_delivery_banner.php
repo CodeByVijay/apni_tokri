@@ -18,7 +18,10 @@ final class CartDeliveryBanner
     public const CAPTION_PREVIEW = 'Your final delivery charge is confirmed once you choose your address.';
     private const CTA_HREF = '/checkout';
     private const CTA_LABEL = 'Select delivery address';
+    private const CTA_LOCATION_LABEL = 'Select Location';
     private const CTA_CHANGE_LABEL = 'Change address';
+    private const MSG_PENDING_LOCATION_TITLE = 'Select your delivery location';
+    private const MSG_PENDING_LOCATION_BODY = 'Check delivery charges and free delivery benefits in your area.';
     /** Within this share of the threshold the copy switches to "almost there". */
     private const ALMOST_RATIO = 0.25;
 
@@ -131,34 +134,29 @@ final class CartDeliveryBanner
     }
 
     /**
-     * No address yet: show the standard threshold as a preview so the bar is never missing.
-     * Falls back to the plain "select address" prompt when no threshold is configured.
+     * Delivery quote not confirmed yet — no free-delivery progress until zone is known.
      *
      * @param array<string, mixed> $totals
      * @return array<string, mixed>
      */
     private static function pendingAddress(array $totals): array
     {
-        $threshold = (float) ($totals['delivery_preview_threshold'] ?? 0);
-        $current = (float) ($totals['delivery_preview_eligible_subtotal'] ?? 0);
-        if ($threshold <= 0 || $current <= 0) {
-            return self::withCta(self::neutral(self::MSG_SELECT_ADDRESS), self::CTA_LABEL);
+        $quoteMsg = trim((string) ($totals['delivery_quote_message'] ?? ''));
+        if ($quoteMsg !== '' && self::isUpdateAddressMessage($quoteMsg)) {
+            return self::withLocationModalCta(self::neutral($quoteMsg), self::CTA_LOCATION_LABEL);
         }
-        $remaining = max(0.0, $threshold - $current);
-        // Never claim FREE delivery before an address-based quote confirms it.
-        $banner = self::progressBanner(
-            $remaining > 0 ? self::remainingMessage($remaining, $threshold) : 'Great news — your cart qualifies for free delivery. Choose your address to confirm.',
-            'progress',
-            $remaining > 0 && $remaining <= $threshold * self::ALMOST_RATIO ? 'almost' : 'progress',
-            $threshold,
-            $current,
-            $remaining,
-            true,
-            self::CAPTION_PREVIEW
-        );
-        $banner['preview'] = true;
 
-        return self::withCta($banner, self::CTA_LABEL);
+        return self::withLocationModalCta(self::pendingLocationPrompt(), self::CTA_LOCATION_LABEL);
+    }
+
+    /** @return array<string, mixed> */
+    private static function pendingLocationPrompt(): array
+    {
+        $banner = self::neutral(self::MSG_PENDING_LOCATION_TITLE);
+        $banner['caption'] = self::MSG_PENDING_LOCATION_BODY;
+        $banner['state'] = 'pending_location';
+
+        return $banner;
     }
 
     /** @return array<string, mixed> */
@@ -237,6 +235,27 @@ final class CartDeliveryBanner
         $banner['cta_label'] = $label;
 
         return $banner;
+    }
+
+    /**
+     * @param array<string, mixed> $banner
+     * @return array<string, mixed>
+     */
+    private static function withLocationModalCta(array $banner, string $label = self::CTA_LOCATION_LABEL): array
+    {
+        $banner['cta_opens_location_modal'] = true;
+        $banner['cta_label'] = $label;
+
+        return $banner;
+    }
+
+    public static function isUpdateAddressMessage(string $quoteMsg): bool
+    {
+        $lower = strtolower($quoteMsg);
+
+        return str_contains($lower, 'update your saved delivery address')
+            || str_contains($lower, 'update your delivery address')
+            || str_contains($lower, 'delivery address with a confirmed location');
     }
 
     public static function isSelectAddressMessage(string $quoteMsg): bool

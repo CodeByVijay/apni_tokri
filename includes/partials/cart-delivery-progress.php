@@ -61,8 +61,12 @@ $ctaClass = 'at-btn at-btn--secondary at-btn--sm at-focusable at-dlvp__cta';
             </div>
         <?php endif; ?>
     <?php endif; ?>
-    <?php if (!$deliveryProgressCompact && !$deliveryProgressNoCta && !empty($deliveryBanner['cta_href'])): ?>
-        <a href="<?= Security::escape((string) $deliveryBanner['cta_href']) ?>" class="<?= $ctaClass ?>" data-cart-delivery-banner-cta><?= Security::escape((string) ($deliveryBanner['cta_label'] ?? 'Select delivery address')) ?></a>
+    <?php if (!$deliveryProgressCompact && !$deliveryProgressNoCta): ?>
+        <?php if (!empty($deliveryBanner['cta_opens_location_modal'])): ?>
+            <button type="button" class="<?= $ctaClass ?>" data-at-open-modal="#at-delivery-modal" data-cart-delivery-banner-cta><?= Security::escape((string) ($deliveryBanner['cta_label'] ?? 'Select Location')) ?></button>
+        <?php elseif (!empty($deliveryBanner['cta_href'])): ?>
+            <a href="<?= Security::escape((string) $deliveryBanner['cta_href']) ?>" class="<?= $ctaClass ?>" data-cart-delivery-banner-cta><?= Security::escape((string) ($deliveryBanner['cta_label'] ?? 'Select delivery address')) ?></a>
+        <?php endif; ?>
     <?php endif; ?>
 <?php endif; ?>
 </div>

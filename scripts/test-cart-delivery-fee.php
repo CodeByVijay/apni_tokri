@@ -101,6 +101,11 @@ DeliveryContext::clearPin();
 $totals = DemoCart::totals();
 feeOk(empty($totals['delivery_quote_accurate']), 'no-address: quote not accurate');
 feeOk(strpos((string) ($totals['delivery_quote_message'] ?? ''), 'delivery address') !== false, 'no-address: select-address message');
+$bnNoAddr = CartDeliveryBanner::fromTotals($totals);
+feeOk(empty($bnNoAddr['show_progress']), 'no-address: banner hides progress meter');
+feeOk(($bnNoAddr['state'] ?? '') === 'pending_location', 'no-address: pending_location state');
+feeOk(!empty($bnNoAddr['cta_opens_location_modal']), 'no-address: cart opens location modal');
+feeOk(stripos((string) ($bnNoAddr['message'] ?? ''), 'FREE delivery at') === false, 'no-address: no assumed threshold copy');
 
 // ---- 3. Unserviceable address → honest message ------------------------------
 guestSelect(['pincode' => '700001', 'latitude' => '22.5726', 'longitude' => '88.3639']);
