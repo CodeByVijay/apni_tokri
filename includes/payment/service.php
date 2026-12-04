@@ -190,6 +190,261 @@ final class PaymentService
     }
 
     /**
+     * Single storefront rule for new payment initiation / retry (payment.php, order details, emails).
+     *
+     * @return array{eligible: bool, code: string, title: string, message: string}
+     */
+    public static function storefrontPaymentEligibility(array $orderRow): array
+    {
+        $ineligible = static function (string $code, string $title, string $message): array {
+            return ['eligible' => false, 'code' => $code, 'title' => $title, 'message' => $message];
+        };
+
+        if ((string) ($orderRow['payment_status'] ?? '') === 'paid') {
+            return $ineligible(
+                'paid',
+                'Payment already received',
+                'This order is already paid.'
+            );
+        }
+
+        $orderId = (int) ($orderRow['id'] ?? 0);
+        if ($orderId > 0 && OrderEmailContext::capturedPaymentForOrder($orderId) !== null) {
+            return $ineligible(
+                'captured',
+                'Payment already received',
+                'This order already has a captured payment.'
+            );
+        }
+
+        if ($orderId > 0 && self::storefrontFulfilmentReconciliationContext($orderId) !== null) {
+            return $ineligible(
+                'reconciliation',
+                'Payment received',
+                'Payment was already received. Confirmation is pending — use Check payment status or contact support.'
+            );
+        }
+
+        $status = (string) ($orderRow['status'] ?? '');
+        if ($status === OrderStatus::CANCELLED) {
+            return $ineligible(
+                'cancelled',
+                'This order has been cancelled',
+                'Payment is no longer available for this order. Please place a new order to continue shopping.'
+            );
+        }
+
+        if (!in_array($status, [OrderStatus::PENDING_PAYMENT, OrderStatus::PAYMENT_FAILED], true)) {
+            return $ineligible(
+                'ineligible_status',
+                'Payment not available',
+                'This order cannot accept payment right now.'
+            );
+        }
+
+        $payStatus = (string) ($orderRow['payment_status'] ?? '');
+        if (!in_array($payStatus, ['pending', 'failed'], true)) {
+            return $ineligible(
+                'ineligible_payment_status',
+                'Payment not available',
+                'This order cannot accept payment right now.'
+            );
+        }
+
+        if (!UnpaidOrderExpiryService::isPaymentWindowOpen($orderRow)) {
+            return $ineligible(
+                'payment_window_closed',
+                'Payment window closed',
+                'The payment window for this order has expired. If the order was not cancelled automatically yet, '
+                . 'it will be cancelled shortly. Please place a new order to continue shopping.'
+            );
+        }
+
+        return [
+            'eligible' => true,
+            'code' => 'eligible',
+            'title' => '',
+            'message' => '',
+        ];
+    }
+
+    public static function customerCanRetryStorefrontPayment(array $orderRow): bool
+    {
+        return self::storefrontPaymentEligibility($orderRow)['eligible'];
+    }
+
+    /**
+     * Eligibility re-check + payment attempt allocation under a single order row lock.
+     *
+     * @return array{ok: true, order: array<string, mixed>, payment_id: int, idempotency_key: string}|array{ok: false, error: string, eligibility?: array{eligible: bool, code: string, title: string, message: string}}
+     */
+    private static function allocatePaymentAttemptUnderOrderLock(
+        int $orderId,
+        string $orderNumber,
+        string $gateway,
+        float $amountInr
+    ): array {
+        if ($orderId <= 0) {
+            $elig = [
+                'eligible' => false,
+                'code' => 'not_found',
+                'title' => 'Order not found',
+                'message' => 'Order not found.',
+            ];
+
+            return ['ok' => false, 'error' => $elig['message'], 'eligibility' => $elig];
+        }
+
+        return Database::transaction(static function () use ($orderId, $orderNumber, $gateway, $amountInr): array {
+            $pdo = Database::pdo();
+            $stmt = $pdo->prepare('SELECT * FROM orders WHERE id = ? LIMIT 1 FOR UPDATE');
+            $stmt->execute([$orderId]);
+            $order = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$order) {
+                $elig = [
+                    'eligible' => false,
+                    'code' => 'not_found',
+                    'title' => 'Order not found',
+                    'message' => 'Order not found.',
+                ];
+
+                return ['ok' => false, 'error' => $elig['message'], 'eligibility' => $elig];
+            }
+            $eligibility = self::storefrontPaymentEligibility($order);
+            if (!$eligibility['eligible']) {
+                return [
+                    'ok' => false,
+                    'error' => $eligibility['message'] !== ''
+                        ? $eligibility['message']
+                        : 'This order is not eligible for payment.',
+                    'eligibility' => $eligibility,
+                ];
+            }
+            if ($gateway !== 'simulate' && !StorefrontPaymentDeadline::remainingWindowSufficientForGateway($order, $gateway)) {
+                return [
+                    'ok' => false,
+                    'error' => 'The payment window is closing. Please place a new order if needed.',
+                    'eligibility' => [
+                        'eligible' => false,
+                        'code' => 'payment_window_closing',
+                        'title' => 'Payment window closed',
+                        'message' => 'The payment window is closing. Please place a new order if needed.',
+                    ],
+                ];
+            }
+
+            $attempt = self::allocatePaymentAttemptRow($pdo, $orderId, $orderNumber, $gateway, $amountInr);
+
+            return [
+                'ok' => true,
+                'order' => $order,
+                'payment_id' => (int) $attempt['payment_id'],
+                'idempotency_key' => (string) $attempt['idempotency_key'],
+            ];
+        });
+    }
+
+    /**
+     * @param array{gateway_order_id?: string, payment_session_id?: string} $gatewayPersist
+     * @param array<string, mixed> $checkoutPayload
+     * @return array{ok: bool, payment_id?: int, checkout?: array<string, mixed>, error?: string}
+     */
+    private static function publishStorefrontCheckoutAfterGateway(
+        int $orderId,
+        int $paymentId,
+        string $gateway,
+        array $gatewayPersist,
+        ?DateTimeInterface $sessionExpires,
+        array $checkoutPayload
+    ): array {
+        return Database::transaction(static function () use ($orderId, $paymentId, $gateway, $gatewayPersist, $sessionExpires, $checkoutPayload): array {
+            $pdo = Database::pdo();
+            $stmt = $pdo->prepare('SELECT * FROM orders WHERE id = ? LIMIT 1 FOR UPDATE');
+            $stmt->execute([$orderId]);
+            $order = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$order) {
+                return ['ok' => false, 'error' => 'Order not found.'];
+            }
+            $eligibility = self::storefrontPaymentEligibility($order);
+            if (!$eligibility['eligible']) {
+                self::persistGatewayAttemptWithoutCustomerSession($pdo, $paymentId, $gatewayPersist, $sessionExpires);
+                $message = $eligibility['message'] !== ''
+                    ? $eligibility['message']
+                    : 'This order is not eligible for payment.';
+
+                return ['ok' => false, 'error' => $message];
+            }
+
+            $gwOrderId = trim((string) ($gatewayPersist['gateway_order_id'] ?? ''));
+            if ($gwOrderId !== '') {
+                $pdo->prepare('UPDATE payments SET gateway_order_id = ?, status = ? WHERE id = ?')
+                    ->execute([$gwOrderId, 'pending', $paymentId]);
+            } else {
+                $pdo->prepare('UPDATE payments SET status = ? WHERE id = ?')->execute(['pending', $paymentId]);
+            }
+
+            if ($gateway !== 'simulate') {
+                $capped = $sessionExpires !== null
+                    ? StorefrontPaymentDeadline::capSessionExpiryToOrderDeadline($order, $sessionExpires)
+                    : null;
+                PaymentSlotHoldService::afterPaymentSessionStarted($pdo, $orderId, $gateway, $capped);
+                if ($capped !== null) {
+                    PaymentSlotHoldService::storeSessionExpiryOnPayment($pdo, $paymentId, $capped);
+                }
+            }
+
+            return [
+                'ok' => true,
+                'payment_id' => $paymentId,
+                'checkout' => $checkoutPayload,
+            ];
+        });
+    }
+
+    /** @param array{gateway_order_id?: string, payment_session_id?: string} $gatewayPersist */
+    private static function persistGatewayAttemptWithoutCustomerSession(
+        PDO $pdo,
+        int $paymentId,
+        array $gatewayPersist,
+        ?DateTimeInterface $sessionExpires
+    ): void {
+        if ($paymentId <= 0) {
+            return;
+        }
+        $gwOrderId = trim((string) ($gatewayPersist['gateway_order_id'] ?? ''));
+        $stmt = $pdo->prepare('SELECT metadata_json FROM payments WHERE id = ? LIMIT 1');
+        $stmt->execute([$paymentId]);
+        $raw = (string) ($stmt->fetchColumn() ?: '');
+        $meta = [];
+        if ($raw !== '') {
+            try {
+                $decoded = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+                if (is_array($decoded)) {
+                    $meta = $decoded;
+                }
+            } catch (Throwable $e) {
+                $meta = [];
+            }
+        }
+        if ($sessionExpires !== null) {
+            $meta['payment_session_expires_at'] = $sessionExpires->format(DateTimeInterface::ATOM);
+        }
+        $meta['withheld_from_customer'] = true;
+        $sessionId = trim((string) ($gatewayPersist['payment_session_id'] ?? ''));
+        if ($sessionId !== '') {
+            $meta['gateway_payment_session_id'] = $sessionId;
+        }
+        $sets = ['status = ?', 'metadata_json = ?'];
+        $params = ['failed', json_encode($meta, JSON_UNESCAPED_UNICODE)];
+        if ($gwOrderId !== '') {
+            $sets[] = 'gateway_order_id = ?';
+            $params[] = $gwOrderId;
+        }
+        $params[] = $paymentId;
+        $pdo->prepare('UPDATE payments SET ' . implode(', ', $sets) . ' WHERE id = ?')->execute($params);
+    }
+
+    /**
      * @return array{ok: bool, payment_id?: int, checkout?: array<string, mixed>, error?: string}
      */
     public static function initiateForOrder(int $orderId, string $orderNumber, float $amountInr, string $customerMobile): array
@@ -233,22 +488,35 @@ final class PaymentService
             return $resume;
         }
 
-        $attempt = self::allocatePaymentAttemptRow($pdo, $orderId, $orderNumber, $gateway, $amountInr);
-        $paymentId = (int) $attempt['payment_id'];
-        $idempotency = (string) $attempt['idempotency_key'];
+        $allocated = self::allocatePaymentAttemptUnderOrderLock($orderId, $orderNumber, $gateway, $amountInr);
+        if (empty($allocated['ok'])) {
+            return [
+                'ok' => false,
+                'error' => (string) ($allocated['error'] ?? 'This order is not eligible for payment.'),
+                'reference_id' => $referenceId,
+            ];
+        }
+        $orderRow = $allocated['order'];
+        $paymentId = (int) $allocated['payment_id'];
+        $idempotency = (string) $allocated['idempotency_key'];
 
         if ($gateway === 'simulate') {
             $token = self::issueSimulateToken($orderNumber);
+            $checkout = ['mode' => 'simulate', 'token' => $token, 'idempotency_key' => $idempotency];
 
-            return [
-                'ok' => true,
-                'payment_id' => $paymentId,
-                'checkout' => ['mode' => 'simulate', 'token' => $token, 'idempotency_key' => $idempotency],
-            ];
+            return self::publishStorefrontCheckoutAfterGateway($orderId, $paymentId, 'simulate', [], null, $checkout);
         }
 
         if ($gateway === 'razorpay') {
-            $created = RazorpayGateway::createOrder(self::amountToPaise($amountInr), $orderNumber, $idempotency, $referenceId, $orderId);
+            $expireAt = StorefrontPaymentDeadline::razorpayExpireAtUnixForOrder($orderRow);
+            $created = RazorpayGateway::createOrder(
+                self::amountToPaise($amountInr),
+                $orderNumber,
+                $idempotency,
+                $referenceId,
+                $orderId,
+                $expireAt
+            );
             if (!$created['ok']) {
                 $pdo->prepare('UPDATE payments SET status = ? WHERE id = ?')->execute(['failed', $paymentId]);
 
@@ -259,33 +527,40 @@ final class PaymentService
                 ];
             }
             $gwOrderId = (string) $created['gateway_order_id'];
-            $pdo->prepare('UPDATE payments SET gateway_order_id = ?, status = ? WHERE id = ?')
-                ->execute([$gwOrderId, 'pending', $paymentId]);
             $sessionExpires = isset($created['expire_at'])
                 ? (new DateTimeImmutable())->setTimestamp((int) $created['expire_at'])
                 : null;
-            PaymentSlotHoldService::afterPaymentSessionStarted($pdo, $orderId, 'razorpay', $sessionExpires);
-            if ($sessionExpires !== null) {
-                PaymentSlotHoldService::storeSessionExpiryOnPayment($pdo, $paymentId, $sessionExpires);
-            }
-
-            return [
-                'ok' => true,
-                'payment_id' => $paymentId,
-                'checkout' => [
-                    'mode' => 'razorpay',
-                    'key_id' => RazorpayGateway::keyId(),
-                    'amount_paise' => self::amountToPaise($amountInr),
-                    'gateway_order_id' => $gwOrderId,
-                    'order_number' => $orderNumber,
-                    'idempotency_key' => $idempotency,
-                    'reference_id' => $referenceId,
-                ],
+            $checkout = [
+                'mode' => 'razorpay',
+                'key_id' => RazorpayGateway::keyId(),
+                'amount_paise' => self::amountToPaise($amountInr),
+                'gateway_order_id' => $gwOrderId,
+                'order_number' => $orderNumber,
+                'idempotency_key' => $idempotency,
+                'reference_id' => $referenceId,
             ];
+
+            return self::publishStorefrontCheckoutAfterGateway(
+                $orderId,
+                $paymentId,
+                'razorpay',
+                ['gateway_order_id' => $gwOrderId],
+                $sessionExpires,
+                $checkout
+            );
         }
 
         $returnUrl = SeoUrl::storefrontAbsolute('/payment.php?order=' . rawurlencode($orderNumber));
-        $created = CashfreeGateway::createOrder($amountInr, $orderNumber, $customerMobile, $returnUrl, $referenceId, $orderId);
+        $cfExpiry = StorefrontPaymentDeadline::cashfreeOrderExpiryForOrder($orderRow);
+        $created = CashfreeGateway::createOrder(
+            $amountInr,
+            $orderNumber,
+            $customerMobile,
+            $returnUrl,
+            $referenceId,
+            $orderId,
+            $cfExpiry
+        );
         if (!$created['ok']) {
             $pdo->prepare('UPDATE payments SET status = ? WHERE id = ?')->execute(['failed', $paymentId]);
 
@@ -295,8 +570,6 @@ final class PaymentService
                 'reference_id' => $created['reference_id'] ?? $referenceId,
             ];
         }
-        $pdo->prepare('UPDATE payments SET gateway_order_id = ?, status = ? WHERE id = ?')
-            ->execute([(string) $created['gateway_order_id'], 'pending', $paymentId]);
         $sessionExpires = null;
         if (!empty($created['order_expiry_time'])) {
             try {
@@ -305,23 +578,29 @@ final class PaymentService
                 $sessionExpires = null;
             }
         }
-        PaymentSlotHoldService::afterPaymentSessionStarted($pdo, $orderId, 'cashfree', $sessionExpires);
-        if ($sessionExpires !== null) {
-            PaymentSlotHoldService::storeSessionExpiryOnPayment($pdo, $paymentId, $sessionExpires);
+        if ($sessionExpires === null) {
+            $sessionExpires = $cfExpiry;
         }
-
-        return [
-            'ok' => true,
-            'payment_id' => $paymentId,
-            'checkout' => [
-                'mode' => 'cashfree',
-                'app_id' => CashfreeGateway::appId(),
-                'payment_session_id' => (string) ($created['payment_session_id'] ?? ''),
-                'order_number' => $orderNumber,
-                'idempotency_key' => $idempotency,
-                'reference_id' => $referenceId,
-            ],
+        $checkout = [
+            'mode' => 'cashfree',
+            'app_id' => CashfreeGateway::appId(),
+            'payment_session_id' => (string) ($created['payment_session_id'] ?? ''),
+            'order_number' => $orderNumber,
+            'idempotency_key' => $idempotency,
+            'reference_id' => $referenceId,
         ];
+
+        return self::publishStorefrontCheckoutAfterGateway(
+            $orderId,
+            $paymentId,
+            'cashfree',
+            [
+                'gateway_order_id' => (string) ($created['gateway_order_id'] ?? ''),
+                'payment_session_id' => (string) ($created['payment_session_id'] ?? ''),
+            ],
+            $sessionExpires,
+            $checkout
+        );
     }
 
     /**
@@ -365,60 +644,95 @@ final class PaymentService
             return null;
         }
 
-        $latest = PaymentRepository::latestPaymentForOrder($orderId);
-        $paymentRow = $open ?? $latest;
-        $paymentId = 0;
-        $idempotencyKey = '';
-        if ($paymentRow !== null && (string) ($paymentRow['gateway'] ?? '') === 'cashfree'
-            && (string) ($paymentRow['status'] ?? '') === 'failed') {
-            $paymentId = (int) $paymentRow['id'];
-            $idempotencyKey = (string) ($paymentRow['idempotency_key'] ?? '');
-            $pdo->prepare('UPDATE payments SET status = ?, gateway_order_id = ? WHERE id = ?')
-                ->execute(['pending', (string) ($existing['cf_order_id'] ?? ''), $paymentId]);
-        } elseif ($paymentRow === null || (string) ($paymentRow['status'] ?? '') === 'failed') {
-            $idempotencyKey = self::nextIdempotencyKey($orderNumber);
-            $envMeta = json_encode(
-                ['payment_environment' => PaymentGatewayConfig::recordedPaymentEnvironment('cashfree')],
-                JSON_UNESCAPED_UNICODE
-            );
-            $pdo->prepare(
-                'INSERT INTO payments (order_id, gateway, amount, currency, status, idempotency_key, gateway_order_id, metadata_json)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-            )->execute([
-                $orderId,
-                'cashfree',
-                round($amountInr, 2),
-                'INR',
-                'pending',
-                $idempotencyKey,
-                (string) ($existing['cf_order_id'] ?? ''),
-                $envMeta,
-            ]);
-            $paymentId = (int) $pdo->lastInsertId();
-        } else {
-            $paymentId = (int) ($paymentRow['id'] ?? 0);
-            $idempotencyKey = (string) ($paymentRow['idempotency_key'] ?? '');
-        }
+        $lockedResume = Database::transaction(static function () use (
+            $pdo,
+            $orderId,
+            $orderNumber,
+            $amountInr,
+            $existing,
+            $open,
+            $session
+        ): ?array {
+            $stmt = $pdo->prepare('SELECT * FROM orders WHERE id = ? LIMIT 1 FOR UPDATE');
+            $stmt->execute([$orderId]);
+            $order = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$order) {
+                return null;
+            }
+            if (!self::storefrontPaymentEligibility($order)['eligible']) {
+                return null;
+            }
+            if (!StorefrontPaymentDeadline::remainingWindowSufficientForGateway($order, 'cashfree')) {
+                return null;
+            }
 
-        $cfExpiry = PaymentSlotHoldService::cashfreeExpiryFromFetchOrder($existing);
-        PaymentSlotHoldService::afterPaymentSessionResumed($pdo, $orderId, $cfExpiry);
-        if ($paymentId > 0 && $cfExpiry !== null) {
+            $latest = PaymentRepository::latestPaymentForOrder($orderId);
+            $paymentRow = $open ?? $latest;
+            $paymentId = 0;
+            $idempotencyKey = '';
+            if ($paymentRow !== null && (string) ($paymentRow['gateway'] ?? '') === 'cashfree'
+                && (string) ($paymentRow['status'] ?? '') === 'failed') {
+                $paymentId = (int) $paymentRow['id'];
+                $idempotencyKey = (string) ($paymentRow['idempotency_key'] ?? '');
+                $pdo->prepare('UPDATE payments SET status = ?, gateway_order_id = ? WHERE id = ?')
+                    ->execute(['pending', (string) ($existing['cf_order_id'] ?? ''), $paymentId]);
+            } elseif ($paymentRow === null || (string) ($paymentRow['status'] ?? '') === 'failed') {
+                $idempotencyKey = self::nextIdempotencyKey($orderNumber);
+                $envMeta = json_encode(
+                    ['payment_environment' => PaymentGatewayConfig::recordedPaymentEnvironment('cashfree')],
+                    JSON_UNESCAPED_UNICODE
+                );
+                $pdo->prepare(
+                    'INSERT INTO payments (order_id, gateway, amount, currency, status, idempotency_key, gateway_order_id, metadata_json)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+                )->execute([
+                    $orderId,
+                    'cashfree',
+                    round($amountInr, 2),
+                    'INR',
+                    'pending',
+                    $idempotencyKey,
+                    (string) ($existing['cf_order_id'] ?? ''),
+                    $envMeta,
+                ]);
+                $paymentId = (int) $pdo->lastInsertId();
+            } else {
+                $paymentId = (int) ($paymentRow['id'] ?? 0);
+                $idempotencyKey = (string) ($paymentRow['idempotency_key'] ?? '');
+            }
+
+            if ($paymentId <= 0 || $session === '') {
+                return null;
+            }
+
+            $cfExpiry = PaymentSlotHoldService::cashfreeExpiryFromFetchOrder($existing);
+            if ($cfExpiry !== null) {
+                $cfExpiry = StorefrontPaymentDeadline::capSessionExpiryToOrderDeadline($order, $cfExpiry);
+            } else {
+                $cfExpiry = StorefrontPaymentDeadline::cashfreeOrderExpiryForOrder($order);
+            }
+            PaymentSlotHoldService::afterPaymentSessionResumed($pdo, $orderId, $cfExpiry);
             PaymentSlotHoldService::storeSessionExpiryOnPayment($pdo, $paymentId, $cfExpiry);
-        }
 
-        if ($paymentId <= 0 || $session === '') {
+            return [
+                'payment_id' => $paymentId,
+                'idempotency_key' => $idempotencyKey !== '' ? $idempotencyKey : self::nextIdempotencyKey($orderNumber),
+            ];
+        });
+
+        if ($lockedResume === null) {
             return null;
         }
 
         return [
             'ok' => true,
-            'payment_id' => $paymentId,
+            'payment_id' => (int) $lockedResume['payment_id'],
             'checkout' => [
                 'mode' => 'cashfree',
                 'app_id' => CashfreeGateway::appId(),
                 'payment_session_id' => $session,
                 'order_number' => $orderNumber,
-                'idempotency_key' => $idempotencyKey !== '' ? $idempotencyKey : self::nextIdempotencyKey($orderNumber),
+                'idempotency_key' => (string) $lockedResume['idempotency_key'],
                 'reference_id' => $referenceId,
             ],
         ];
@@ -499,6 +813,20 @@ final class PaymentService
      */
     public static function resumeCashfreeCheckout(string $orderNumber, array $payment): array
     {
+        $orderRow = PaymentRepository::orderByNumber($orderNumber);
+        if ($orderRow === null) {
+            return ['ok' => false, 'error' => 'Order not found.'];
+        }
+        $eligibility = self::storefrontPaymentEligibility($orderRow);
+        if (!$eligibility['eligible']) {
+            return [
+                'ok' => false,
+                'error' => $eligibility['message'] !== ''
+                    ? $eligibility['message']
+                    : 'This order is not eligible for payment.',
+            ];
+        }
+
         $recordedEnv = self::cashfreeRecordedEnvironmentFromPaymentRow($payment);
         $fetched = CashfreeGateway::fetchOrder($orderNumber, $recordedEnv);
         if (!$fetched['ok']) {
@@ -514,27 +842,47 @@ final class PaymentService
             return ['ok' => false, 'error' => 'Cashfree session unavailable.'];
         }
 
-        $orderRow = PaymentRepository::orderByNumber($orderNumber);
-        if ($orderRow !== null) {
+        $orderId = (int) ($orderRow['id'] ?? 0);
+        $cfExpiryRaw = PaymentSlotHoldService::cashfreeExpiryFromFetchOrder($fetched);
+        $checkout = [
+            'mode' => 'cashfree',
+            'app_id' => CashfreeGateway::appId(),
+            'payment_session_id' => $session,
+            'order_number' => $orderNumber,
+            'idempotency_key' => (string) ($payment['idempotency_key'] ?? ''),
+        ];
+
+        return Database::transaction(static function () use ($orderId, $orderNumber, $payment, $checkout, $cfExpiryRaw, $fetched): array {
             $pdo = Database::pdo();
-            $cfExpiry = PaymentSlotHoldService::cashfreeExpiryFromFetchOrder($fetched);
-            PaymentSlotHoldService::afterPaymentSessionResumed($pdo, (int) $orderRow['id'], $cfExpiry);
+            $stmt = $pdo->prepare('SELECT * FROM orders WHERE id = ? LIMIT 1 FOR UPDATE');
+            $stmt->execute([$orderId]);
+            $order = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$order) {
+                return ['ok' => false, 'error' => 'Order not found.'];
+            }
+            $eligibility = self::storefrontPaymentEligibility($order);
+            if (!$eligibility['eligible']) {
+                return [
+                    'ok' => false,
+                    'error' => $eligibility['message'] !== ''
+                        ? $eligibility['message']
+                        : 'This order is not eligible for payment.',
+                ];
+            }
+            $cfExpiry = $cfExpiryRaw;
+            if ($cfExpiry !== null) {
+                $cfExpiry = StorefrontPaymentDeadline::capSessionExpiryToOrderDeadline($order, $cfExpiry);
+            } elseif ($fetched !== []) {
+                $cfExpiry = StorefrontPaymentDeadline::cashfreeOrderExpiryForOrder($order);
+            }
+            PaymentSlotHoldService::afterPaymentSessionResumed($pdo, $orderId, $cfExpiry);
             $paymentId = (int) ($payment['id'] ?? 0);
             if ($paymentId > 0 && $cfExpiry !== null) {
                 PaymentSlotHoldService::storeSessionExpiryOnPayment($pdo, $paymentId, $cfExpiry);
             }
-        }
 
-        return [
-            'ok' => true,
-            'checkout' => [
-                'mode' => 'cashfree',
-                'app_id' => CashfreeGateway::appId(),
-                'payment_session_id' => $session,
-                'order_number' => $orderNumber,
-                'idempotency_key' => (string) ($payment['idempotency_key'] ?? ''),
-            ],
-        ];
+            return ['ok' => true, 'checkout' => $checkout];
+        });
     }
 
     /**
@@ -775,7 +1123,7 @@ final class PaymentService
                 $gatewayReady = ($modeExisting === 'cashfree' && trim((string) ($existingCheckout['payment_session_id'] ?? '')) !== '')
                     || ($modeExisting === 'razorpay' && trim((string) ($existingCheckout['gateway_order_id'] ?? '')) !== '')
                     || $modeExisting === 'simulate';
-                if ($gatewayReady) {
+                if ($gatewayReady && self::customerCanRetryStorefrontPayment($order)) {
                     return ['ok' => true, 'checkout' => $existingCheckout, 'order' => $order];
                 }
             }
@@ -811,6 +1159,10 @@ final class PaymentService
         }
 
         $checkout = $_SESSION['checkout_payment'][$orderNumber] ?? null;
+        if ($checkout !== null && is_array($checkout) && !self::customerCanRetryStorefrontPayment($order)) {
+            unset($_SESSION['checkout_payment'][$orderNumber]);
+            $checkout = null;
+        }
         if ($checkout === null || !is_array($checkout)) {
             if (self::hasOpenCashfreePayment($latestPayment) && is_array($latestPayment)) {
                 $resume = self::resumeCashfreeCheckout($orderNumber, $latestPayment);
@@ -850,26 +1202,6 @@ final class PaymentService
         PaymentSlotHoldService::synchronizeOpenPaymentHold($pdo, (int) $order['id']);
 
         return ['ok' => true, 'checkout' => $checkout, 'info' => $info, 'order' => $order];
-    }
-
-    public static function customerCanRetryStorefrontPayment(array $orderRow): bool
-    {
-        if ((string) ($orderRow['payment_status'] ?? '') === 'paid') {
-            return false;
-        }
-        $orderId = (int) ($orderRow['id'] ?? 0);
-        if ($orderId > 0 && self::storefrontFulfilmentReconciliationContext($orderId) !== null) {
-            return false;
-        }
-        $status = (string) ($orderRow['status'] ?? '');
-        if (in_array($status, ['cancelled', 'confirmed', 'delivered', 'completed'], true)) {
-            return false;
-        }
-        if (!UnpaidOrderExpiryService::isPaymentWindowOpen($orderRow)) {
-            return false;
-        }
-
-        return in_array((string) ($orderRow['payment_status'] ?? ''), ['pending', 'failed'], true);
     }
 
     /**

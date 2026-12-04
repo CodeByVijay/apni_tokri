@@ -39,7 +39,8 @@ final class PaymentSlotHoldService
         if (!self::orderAllowsHoldExtension($pdo, $orderId)) {
             return;
         }
-        $target = self::targetExpiryForGateway($gateway, $gatewaySessionExpires);
+        $orderRow = self::orderRowForHoldCap($pdo, $orderId);
+        $target = self::targetExpiryForGateway($gateway, $gatewaySessionExpires, $orderRow);
         self::applyHoldTarget($pdo, $orderId, $target);
     }
 
@@ -92,7 +93,8 @@ final class PaymentSlotHoldService
         }
         $gateway = (string) ($payment['gateway'] ?? '');
         $sessionExpires = self::sessionExpiryFromPaymentMetadata($payment);
-        $target = self::targetExpiryForGateway($gateway, $sessionExpires);
+        $orderRow = self::orderRowForHoldCap($pdo, $orderId);
+        $target = self::targetExpiryForGateway($gateway, $sessionExpires, $orderRow);
 
         return self::applyHoldTarget($pdo, $orderId, $target);
     }
@@ -216,8 +218,22 @@ final class PaymentSlotHoldService
         }
     }
 
-    private static function targetExpiryForGateway(string $gateway, ?DateTimeInterface $gatewaySessionExpires): DateTimeImmutable
+    /** @return array<string, mixed>|null */
+    private static function orderRowForHoldCap(PDO $pdo, int $orderId): ?array
     {
+        $stmt = $pdo->prepare('SELECT id, payment_expires_at, payment_status, status FROM orders WHERE id = ? LIMIT 1');
+        $stmt->execute([$orderId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ?: null;
+    }
+
+    /** @param array<string, mixed>|null $orderRow */
+    private static function targetExpiryForGateway(
+        string $gateway,
+        ?DateTimeInterface $gatewaySessionExpires,
+        ?array $orderRow = null
+    ): DateTimeImmutable {
         $now = DeliveryConfig::now();
         $policyMinutes = match ($gateway) {
             'cashfree' => self::CASHFREE_SESSION_MINUTES,
@@ -225,13 +241,16 @@ final class PaymentSlotHoldService
             default => DeliverySlotReservationService::DEFAULT_HOLD_MINUTES,
         };
         $policyEnd = $now->modify('+' . $policyMinutes . ' minutes');
+        $target = $policyEnd;
         if ($gatewaySessionExpires !== null) {
             $gw = DateTimeImmutable::createFromInterface($gatewaySessionExpires);
-
-            return $gw < $policyEnd ? $gw : $policyEnd;
+            $target = $gw < $policyEnd ? $gw : $policyEnd;
+        }
+        if ($orderRow !== null) {
+            $target = StorefrontPaymentDeadline::capSessionExpiryToOrderDeadline($orderRow, $target);
         }
 
-        return $policyEnd;
+        return $target;
     }
 
     private static function applyHoldTarget(PDO $pdo, int $orderId, DateTimeInterface $targetExpires): bool

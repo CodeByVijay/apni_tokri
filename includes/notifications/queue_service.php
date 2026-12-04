@@ -373,6 +373,14 @@ final class NotificationQueueService
                 return ['ok' => true, 'skipped' => true];
             }
         }
+        if ($eventType === 'payment.failed' || $templateKey === 'payment.failed.email') {
+            $orderId = OrderEmailContext::orderIdFromPaymentFailedEmailIdempotencyKey((string) ($job['idempotency_key'] ?? ''));
+            if ($orderId !== null && !OrderEmailContext::shouldSendPaymentFailedEmail($orderId)) {
+                self::markCancelledWithLease($jobId, $leaseToken, 'payment_retry_unavailable', 'Payment failure email no longer applicable.');
+
+                return ['ok' => true, 'skipped' => true];
+            }
+        }
 
         $payload = [];
         if (!empty($job['payload_json'])) {

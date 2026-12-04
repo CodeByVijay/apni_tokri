@@ -397,12 +397,17 @@ final class OfferStorefront
             return [];
         }
 
+        $unix = isset($card['countdown_end_unix']) ? (int) $card['countdown_end_unix'] : 0;
+        $timedUnix = $unix > time() ? $unix : null;
+
         return [
             'headline' => $card['headline'],
             'conditions' => $card['conditions_line'],
-            'validity' => $card['validity_line'],
+            'validity' => $timedUnix !== null ? '' : $card['validity_line'],
             'foot' => $card['foot_line'],
             'needs_login' => $card['needs_login'],
+            'countdown_end_unix' => $timedUnix,
+            'offer_id' => (int) ($card['offer_id'] ?? 0) ?: null,
         ];
     }
 
@@ -472,15 +477,22 @@ final class OfferStorefront
         self::ensureProductCardIndex($customerId);
         $productId = $ids['product_id'];
         $categoryId = $ids['category_id'];
-        $best = self::pickProductCardOffer($productId, $categoryId, $variantId);
+        $best = self::pickProductCardOffer($productId, $categoryId, $variantId, $customerId);
 
         return $best;
     }
 
     /**
-     * @return array{headline: string, pack_hint: ?string}|null
+     * @return array{
+     *   headline: string,
+     *   pack_hint: ?string,
+     *   qualifier: string,
+     *   conditional: bool,
+     *   limited_time: bool,
+     *   show_headline_on_image: bool,
+     * }|null
      */
-    private static function pickProductCardOffer(int $productId, int $categoryId, ?int $variantId): ?array
+    private static function pickProductCardOffer(int $productId, int $categoryId, ?int $variantId, ?int $customerId = null): ?array
     {
         if (self::$productCardByProductId === null) {
             return null;
@@ -538,6 +550,10 @@ final class OfferStorefront
                     return [
                         'headline' => '',
                         'pack_hint' => 'Offer on ' . $pack . ' pack',
+                        'qualifier' => '',
+                        'conditional' => true,
+                        'limited_time' => false,
+                        'show_headline_on_image' => false,
                     ];
                 }
             }
@@ -549,11 +565,41 @@ final class OfferStorefront
         if ($scope === 'variant' && $variantId !== null && (int) ($bestRow['target_id'] ?? 0) === $variantId) {
             $packHint = 'Offer on ' . self::variantPackLabel($variantId) . ' pack';
         }
+        $headline = self::headlineFromRow($bestRow);
+        $qualifier = self::productCardQualifierLine($bestRow, $customerId);
+        $conditional = $qualifier !== '' || $headline === '';
+        $unix = self::endsAtToUnix(isset($bestRow['ends_at']) ? (string) $bestRow['ends_at'] : null);
+        $limitedTime = $unix !== null && $unix > time();
+        $offerId = (int) ($bestRow['id'] ?? 0);
 
         return [
-            'headline' => self::headlineFromRow($bestRow),
+            'headline' => $headline,
             'pack_hint' => $packHint,
+            'qualifier' => $qualifier,
+            'conditional' => $conditional,
+            'limited_time' => $limitedTime,
+            'limited_ends_unix' => $limitedTime && $unix !== null ? $unix : null,
+            'offer_id' => $offerId > 0 ? $offerId : null,
+            'show_headline_on_image' => !$conditional && $headline !== '',
         ];
+    }
+
+    /** @param array<string, mixed> $row */
+    private static function productCardQualifierLine(array $row, ?int $customerId): string
+    {
+        $parts = [];
+        $min = (float) ($row['min_cart_value'] ?? 0);
+        if ($min > 0) {
+            $parts[] = 'Min cart ' . catalogue_format_price($min);
+        }
+        if ((string) ($row['scope'] ?? '') === 'first_order') {
+            $parts[] = 'First paid order only';
+            if ($customerId === null) {
+                $parts[] = 'Sign in to check eligibility';
+            }
+        }
+
+        return implode(' · ', $parts);
     }
 
     /** @param array<string, mixed> $row */

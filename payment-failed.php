@@ -29,7 +29,16 @@ layout_public_start([
             <a href="<?= Security::escape(url_base()) ?>/checkout" class="at-btn at-btn--primary at-btn--lg at-focusable at-btn--block">Back to checkout</a>
             <?php
             $retryOrder = isset($_GET['order']) && is_string($_GET['order']) ? trim($_GET['order']) : '';
-            if ($retryOrder !== '' && CommerceGateway::useDatabase() && CustomerService::isLoggedIn()):
+            $showRetryOrderLink = false;
+            if ($retryOrder !== '' && CommerceGateway::useDatabase() && CustomerService::isLoggedIn()) {
+                $retryCustomerId = CustomerAuth::id();
+                if ($retryCustomerId !== null) {
+                    $retryOrderRow = PaymentRepository::orderByNumberForCustomer($retryOrder, (int) $retryCustomerId);
+                    $showRetryOrderLink = $retryOrderRow !== null
+                        && PaymentService::customerCanRetryStorefrontPayment($retryOrderRow);
+                }
+            }
+            if ($showRetryOrderLink):
                 ?>
             <a href="<?= Security::escape(url_base()) ?>/payment?order=<?= rawurlencode($retryOrder) ?>" class="at-btn at-btn--secondary at-focusable at-btn--block">Retry payment for <?= Security::escape($retryOrder) ?></a>
             <?php endif; ?>

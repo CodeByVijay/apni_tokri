@@ -82,7 +82,7 @@ $cartPayload = null;
 $cartError = null;
 try {
     if (CartService::itemCount() > 0) {
-        $cartPayload = CouponOfferService::cartAjaxPayload(CartService::totals());
+        $cartPayload = CouponOfferService::cartAjaxPayload(CartService::totals(), CouponOfferService::cartPageAjaxOptions());
         $cartPayload['count'] = CartService::itemCount();
     }
 } catch (Throwable $e) {

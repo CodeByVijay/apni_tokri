@@ -59,6 +59,17 @@ $categoryHints = [
 
 <?php HomepageTrustRenderer::renderSections($base, $catalogue, 'after_hero'); ?>
 
+<?php if (!storefront_catalogue_coming_soon()): ?>
+<?php
+if (CommerceGateway::useDatabase()) {
+    $storefrontOffers = OfferStorefront::activeCards(CustomerAuth::id());
+    if ($storefrontOffers !== []) {
+        require APNI_TOKRI_ROOT . '/includes/partials/home-store-offers.php';
+    }
+}
+?>
+<?php endif; ?>
+
 <!-- Categories -->
 <section class="at-section at-home-cats" aria-labelledby="home-cats">
     <div class="at-container">
@@ -129,15 +140,6 @@ $sectionSubtitle = 'Just added to the store';
 $products = catalogue_home_eligible_products($catalogue->productsWithFlag('new', PHP_INT_MAX), 5);
 if ($products !== []) {
     require APNI_TOKRI_ROOT . '/includes/partials/home-section.php';
-}
-?>
-
-<?php
-if (CommerceGateway::useDatabase()) {
-    $storefrontOffers = OfferStorefront::activeCards(CustomerAuth::id());
-    if ($storefrontOffers !== []) {
-        require APNI_TOKRI_ROOT . '/includes/partials/home-store-offers.php';
-    }
 }
 ?>
 

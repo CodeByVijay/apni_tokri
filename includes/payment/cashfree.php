@@ -71,7 +71,8 @@ final class CashfreeGateway
         string $customerPhone,
         string $returnUrl,
         string $referenceId,
-        ?int $internalOrderId = null
+        ?int $internalOrderId = null,
+        ?DateTimeInterface $orderExpiry = null
     ): array {
         if ($amountInr < 1.0) {
             PaymentInitDiagnostics::logInitFailure('cashfree', $referenceId, 'validation', $internalOrderId, 0, null, 'amount_below_minimum');
@@ -79,7 +80,10 @@ final class CashfreeGateway
             return ['ok' => false, 'error' => PaymentInitDiagnostics::customerMessage('Cashfree', $referenceId), 'reference_id' => $referenceId];
         }
         $phone = preg_replace('/\D+/', '', $customerPhone) ?: '9999999999';
-        $orderExpiry = PaymentSlotHoldService::cashfreeOrderExpiryTime();
+        $orderExpiry = $orderExpiry ?? PaymentSlotHoldService::cashfreeOrderExpiryTime();
+        $orderExpiry = $orderExpiry instanceof DateTimeImmutable
+            ? $orderExpiry
+            : DateTimeImmutable::createFromInterface($orderExpiry);
         $body = [
             'order_id' => $orderId,
             'order_amount' => round($amountInr, 2),

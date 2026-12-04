@@ -12,7 +12,7 @@ final class CartAutomaticOfferService
      * @param array<string, mixed> $totals server totals (offer_discount, offer_label, …)
      * @return array{
      *   render: bool,
-     *   applied: ?array{name: string, amount: float, stack_with_coupons: bool},
+     *   applied: ?array{name: string, amount: float, stack_with_coupons: bool, countdown_end_unix: ?int},
      *   unlock: ?array<string, mixed>,
      *   notice: ?string,
      * }
@@ -39,10 +39,18 @@ final class CartAutomaticOfferService
         $notice = null;
 
         if ($offerDisc > 0 && $offerLabel !== '') {
+            $countdownUnix = null;
+            $rawUnix = (int) ($totals['offer_countdown_end_unix'] ?? 0);
+            if ($rawUnix > time()) {
+                $countdownUnix = $rawUnix;
+            }
+            $offerId = isset($totals['offer_id']) ? (int) $totals['offer_id'] : 0;
             $applied = [
                 'name' => $offerLabel,
                 'amount' => $offerDisc,
                 'stack_with_coupons' => $stacks,
+                'countdown_end_unix' => $countdownUnix,
+                'offer_id' => $offerId > 0 ? $offerId : null,
             ];
             if (!$stacks && $couponError !== '') {
                 $notice = $couponError;

@@ -181,34 +181,54 @@ final class OrderEmailContext
      */
     public static function shouldSendPendingPaymentEmail(int $orderId): bool
     {
-        if ($orderId <= 0) {
-            return false;
-        }
-        if (self::isOrderPaidAndCaptured($orderId)) {
-            return false;
-        }
-        if (self::capturedPaymentForOrder($orderId) !== null) {
+        if ($orderId <= 0 || !Install::isSchemaReady()) {
             return false;
         }
         Install::ensureConnection();
-        $st = Database::pdo()->prepare('SELECT payment_status, status FROM orders WHERE id = ? LIMIT 1');
+        $st = Database::pdo()->prepare('SELECT * FROM orders WHERE id = ? LIMIT 1');
         $st->execute([$orderId]);
         $row = $st->fetch(PDO::FETCH_ASSOC);
         if (!$row) {
             return false;
         }
-        if ((string) ($row['payment_status'] ?? '') === 'paid') {
+
+        return PaymentService::storefrontPaymentEligibility($row)['eligible'];
+    }
+
+    /**
+     * Payment-failure email (`payment.failed.email`) only while retry is still allowed.
+     */
+    public static function shouldSendPaymentFailedEmail(int $orderId): bool
+    {
+        if ($orderId <= 0 || !Install::isSchemaReady()) {
             return false;
         }
-        $status = strtolower(trim((string) ($row['status'] ?? '')));
-        if ($status === OrderStatus::CANCELLED) {
-            return false;
-        }
-        if (!in_array($status, [OrderStatus::PENDING_PAYMENT, OrderStatus::PAYMENT_FAILED], true)) {
+        Install::ensureConnection();
+        $stmt = Database::pdo()->prepare('SELECT * FROM orders WHERE id = ? LIMIT 1');
+        $stmt->execute([$orderId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
             return false;
         }
 
-        return true;
+        return PaymentService::storefrontPaymentEligibility($row)['eligible'];
+    }
+
+    public static function orderIdFromPaymentFailedEmailIdempotencyKey(string $idempotencyKey): ?int
+    {
+        if (preg_match('/^payment\.failed:order:([^:]+):email$/', trim($idempotencyKey), $m) !== 1) {
+            return null;
+        }
+        $orderNumber = trim((string) ($m[1] ?? ''));
+        if ($orderNumber === '') {
+            return null;
+        }
+        Install::ensureConnection();
+        $st = Database::pdo()->prepare('SELECT id FROM orders WHERE order_number = ? LIMIT 1');
+        $st->execute([$orderNumber]);
+        $id = (int) ($st->fetchColumn() ?: 0);
+
+        return $id > 0 ? $id : null;
     }
 
     public static function orderIdFromPlacedEmailIdempotencyKey(string $idempotencyKey): ?int

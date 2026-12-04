@@ -504,3 +504,129 @@ function catalogue_can_quick_add(array $product): bool
 
     return (int) ($variants[0]['stock'] ?? 0) > 0;
 }
+
+/** Ready-to-cook combo shelves (category slug; no per-card DB lookup). */
+function catalogue_product_is_combo_deal(array $product): bool
+{
+    $slug = strtolower(trim((string) ($product['category_slug'] ?? '')));
+    if ($slug === '') {
+        return false;
+    }
+
+    return in_array($slug, ProductCosting::MULTI_INGREDIENT_CATEGORY_SLUGS, true);
+}
+
+/**
+ * Product image promo badges (one dominant + optional secondaries; sold out rendered separately).
+ *
+ * @param array<string, mixed> $product
+ * @param array{
+ *   headline?: string,
+ *   pack_hint?: string|null,
+ *   limited_time?: bool,
+ *   show_headline_on_image?: bool,
+ * }|null $autoOffer
+ * @return array{
+ *   dominant: ?array{type: string, label: string},
+ *   secondaries: list<array{type: string, label: string}>,
+ * }
+ */
+function catalogue_product_card_promo_badges(
+    bool $inStock,
+    int $discountPct,
+    array $product,
+    ?array $autoOffer
+): array {
+    $flags = $product['flags'] ?? [];
+    $isNew = in_array('new', $flags, true);
+    $isBest = in_array('bestseller', $flags, true);
+    $isCombo = catalogue_product_is_combo_deal($product);
+    $limitedTime = !empty($autoOffer['limited_time']);
+    $extraLabel = !empty($autoOffer['show_headline_on_image'])
+        ? trim((string) ($autoOffer['headline'] ?? ''))
+        : '';
+
+    $dominantType = null;
+    if (!$inStock) {
+        $dominantType = null;
+    } elseif ($discountPct > 0) {
+        $dominantType = 'sale';
+    } elseif ($limitedTime) {
+        $dominantType = 'limited';
+    } elseif ($extraLabel !== '') {
+        $dominantType = 'extra';
+    } elseif ($isNew) {
+        $dominantType = 'new';
+    } elseif ($isBest) {
+        $dominantType = 'bestseller';
+    } elseif ($isCombo) {
+        $dominantType = 'combo';
+    }
+
+    $labelFor = static function (string $type) use ($discountPct, $extraLabel): string {
+        return match ($type) {
+            'sale' => (int) $discountPct . '% off',
+            'limited' => 'Limited time',
+            'extra' => $extraLabel,
+            'new' => 'New',
+            'bestseller' => 'Bestseller',
+            'combo' => 'Combo deal',
+            default => '',
+        };
+    };
+
+    $dominant = null;
+    if ($dominantType !== null) {
+        $dominant = ['type' => $dominantType, 'label' => $labelFor($dominantType)];
+    }
+
+    $secondaries = [];
+    if ($inStock) {
+        $candidates = [];
+        if ($discountPct > 0 && $dominantType !== 'sale') {
+            $candidates[] = 'sale';
+        }
+        if ($limitedTime && $dominantType !== 'limited') {
+            $candidates[] = 'limited';
+        }
+        if ($isNew && $dominantType !== 'new') {
+            $candidates[] = 'new';
+        }
+        if ($isBest && $dominantType !== 'bestseller') {
+            $candidates[] = 'bestseller';
+        }
+        if ($isCombo && $dominantType !== 'combo') {
+            $candidates[] = 'combo';
+        }
+        foreach ($candidates as $type) {
+            $secondaries[] = ['type' => $type, 'label' => $labelFor($type)];
+        }
+    }
+
+    return ['dominant' => $dominant, 'secondaries' => $secondaries];
+}
+
+function catalogue_product_card_badge_class(string $type): string
+{
+    return match ($type) {
+        'sale' => 'at-badge--sale',
+        'limited' => 'at-badge--limited',
+        'extra' => 'at-badge--info',
+        'new' => 'at-badge--green',
+        'bestseller' => 'at-badge--bestseller',
+        'combo' => 'at-badge--neutral',
+        default => 'at-badge--neutral',
+    };
+}
+
+/**
+ * @param array{dominant: ?array{type: string, label: string}, secondaries: list<array{type: string, label: string}>} $promo
+ * @return array<string, mixed>
+ */
+function catalogue_product_card_promo_spec(array $promo): array
+{
+    return [
+        'dominant' => $promo['dominant'],
+        'secondaries' => $promo['secondaries'],
+    ];
+}

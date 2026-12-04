@@ -16,4 +16,7 @@ if (!$result['ok']) {
 }
 
 $totals = $result['totals'] ?? DemoCart::totals();
-Ajax::success(CouponOfferService::cartAjaxPayload($totals), $result['message'] ?? 'Coupon applied.');
+Ajax::success(
+    CouponOfferService::cartAjaxPayload($totals, CouponOfferService::cartPageAjaxOptions()),
+    $result['message'] ?? 'Coupon applied.'
+);

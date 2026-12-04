@@ -115,14 +115,22 @@ $ok(!empty($ctxLow['unlock']), 'unlock still from eligible store offer');
 $ok(array_key_exists('offer_stack_with_coupons', $totalsApplied), 'totals include offer_stack_with_coupons');
 $ok(!empty($totalsApplied['offer_stack_with_coupons']), 'stack flag true for test offer');
 
-$payload = CouponOfferService::cartAjaxPayload($totalsApplied);
+$payload = CouponOfferService::cartAjaxPayload($totalsApplied, CouponOfferService::cartPageAjaxOptions());
 $ok(array_key_exists('auto_offer_html', $payload), 'ajax payload includes auto_offer_html key');
+$post['ends_at'] = (new DateTimeImmutable('+3 days', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d\TH:i');
+$post['name'] = 'Phase3 store timed';
+OfferAdminService::save(null, $post);
+$totalsTimed = PricingService::totalsFromLines($linesApplied, null);
+$ctxTimed = CartAutomaticOfferService::forCart($linesApplied, null, $totalsTimed);
+$ok(!empty($ctxTimed['applied']['countdown_end_unix']), 'applied context includes countdown_end_unix when offer has ends_at');
 ob_start();
-$autoOfferCtx = $ctxApplied;
-$totals = $totalsApplied;
+$autoOfferCtx = $ctxTimed;
+$totals = $totalsTimed;
+$autoOfferCountdownInBlock = true;
 require APNI_TOKRI_ROOT . '/includes/partials/cart-automatic-offer.php';
 $htmlApplied = (string) ob_get_clean();
 $ok(str_contains($htmlApplied, 'applied!'), 'partial renders applied confirmation');
+$ok(str_contains($htmlApplied, 'data-cart-auto-applied-countdown-wrap'), 'partial renders applied countdown wrap');
 
 // Empty cart → no render
 $ctxEmpty = CartAutomaticOfferService::forCart([], null, PricingService::totalsFromLines([], null));

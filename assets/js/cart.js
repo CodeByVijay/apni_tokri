@@ -421,21 +421,49 @@
         $offerRow.addClass('hidden');
       }
     }
-    var $offerCdWrap = $('[data-cart-offer-countdown-wrap]');
-    if ($offerCdWrap.length) {
-      var endUnix = parseInt(totals.offer_countdown_end_unix, 10) || 0;
-      if (offerDisc > 0 && endUnix > 0) {
-        $offerCdWrap.removeClass('hidden');
-        var $cd = $offerCdWrap.find('[data-at-offer-countdown]');
+    var endUnix = parseInt(totals.offer_countdown_end_unix, 10) || 0;
+    var showOfferCountdown = offerDisc > 0 && endUnix > 0;
+    var onCheckout = $('[data-checkout-summary]').length > 0;
+    var $autoCdWrap = $('[data-cart-auto-applied-countdown-wrap]');
+    var $summaryCdWrap = $('[data-cart-summary-offer-countdown-wrap]');
+    var autoApplied = $('[data-cart-auto-applied]').length > 0;
+    var autoCountdownNode = $autoCdWrap.find('[data-at-offer-countdown]');
+    var useAutoPrimary = !onCheckout && autoApplied && $autoCdWrap.length > 0 && autoCountdownNode.length > 0;
+    window.AT_lastCartTotals = totals;
+
+    function syncCountdownWrap($wrap, visible) {
+      if (!$wrap.length) {
+        return;
+      }
+      if (visible) {
+        $wrap.removeClass('hidden').removeAttr('hidden');
+        var $cd = $wrap.find('[data-at-offer-countdown]');
         if ($cd.length) {
-          $cd.attr('data-countdown-end', String(endUnix));
-        }
-        if (typeof window.ATOfferCountdownTick === 'function') {
-          window.ATOfferCountdownTick();
+          $cd.attr('data-countdown-end', String(endUnix)).removeClass('hidden').removeAttr('hidden');
         }
       } else {
-        $offerCdWrap.addClass('hidden');
+        $wrap.addClass('hidden').attr('hidden', 'hidden');
+        var $cdHide = $wrap.find('[data-at-offer-countdown]');
+        if ($cdHide.length) {
+          $cdHide.attr('data-countdown-end', '0');
+        }
       }
+    }
+
+    if (showOfferCountdown) {
+      if (useAutoPrimary) {
+        syncCountdownWrap($autoCdWrap, true);
+        syncCountdownWrap($summaryCdWrap, false);
+      } else {
+        syncCountdownWrap($autoCdWrap, false);
+        syncCountdownWrap($summaryCdWrap, true);
+      }
+      if (typeof window.ATOfferCountdownTick === 'function') {
+        window.ATOfferCountdownTick();
+      }
+    } else {
+      syncCountdownWrap($autoCdWrap, false);
+      syncCountdownWrap($summaryCdWrap, false);
     }
 
     var $couponRow = $('[data-cart-coupon-row]');
@@ -684,17 +712,17 @@
     }
     if (!res || !res.success || !res.data) return;
     var totals = res.data.totals || null;
-    refreshSummary(totals);
-    refreshDeliveryBanner(res.data);
-    refreshMinOrderBanner(res.data);
-    refreshQuoteMessage(totals);
-    syncMinOrderBlocked(totals);
     if (typeof res.data.offers_html === 'string') {
       replaceOffers(res.data.offers_html);
     }
     if (typeof res.data.auto_offer_html === 'string') {
       replaceAutoOffer(res.data.auto_offer_html);
     }
+    refreshSummary(totals);
+    refreshDeliveryBanner(res.data);
+    refreshMinOrderBanner(res.data);
+    refreshQuoteMessage(totals);
+    syncMinOrderBlocked(totals);
     if (res.data.count !== undefined) {
       updateHeaderCount(res.data.count);
     }
@@ -807,6 +835,123 @@
     window.scrollTo(0, y);
   }
 
+  var offerExpiryRefreshSeq = 0;
+  var offerExpiryRefreshBusy = false;
+
+  function totalsSignature(totals) {
+    if (!totals) {
+      return '';
+    }
+    return [
+      totals.offer_id || '',
+      totals.offer_discount || 0,
+      totals.offer_countdown_end_unix || 0,
+      totals.total || 0,
+      totals.coupon_code || '',
+      totals.coupon_discount || 0,
+    ].join('|');
+  }
+
+  function applyOfferExpiryPayload(res, seq, prevSig) {
+    if (seq !== offerExpiryRefreshSeq) {
+      return;
+    }
+    offerExpiryRefreshBusy = false;
+    if (!res || !res.success || !res.data) {
+      toast('Could not refresh offer pricing. Please check your cart.', 'error');
+      return;
+    }
+    var totals = res.data.totals || null;
+    var newSig = totalsSignature(totals);
+    cartMutationSeq += 1;
+    if (typeof res.data.offers_html === 'string') {
+      replaceOffers(res.data.offers_html);
+    }
+    if (typeof res.data.auto_offer_html === 'string') {
+      replaceAutoOffer(res.data.auto_offer_html);
+    }
+    refreshSummary(totals);
+    refreshDeliveryBanner(res.data);
+    refreshMinOrderBanner(res.data);
+    refreshQuoteMessage(totals);
+    syncMinOrderBlocked(totals);
+    if (res.data.count !== undefined) {
+      updateHeaderCount(res.data.count);
+    }
+    if (prevSig && newSig !== prevSig) {
+      toast('Offer pricing has been updated.', 'success');
+    }
+  }
+
+  function refreshCartAfterOfferExpiry() {
+    if (offerExpiryRefreshBusy || qtyBusy || couponBusy) {
+      return;
+    }
+    offerExpiryRefreshBusy = true;
+    var seq = ++offerExpiryRefreshSeq;
+    var prevSig = totalsSignature(window.AT_lastCartTotals || null);
+    setDeliveryBannerLoading(true);
+    $.ajax({
+      url: cartAjaxUrl('refresh.php'),
+      method: 'POST',
+      dataType: 'json',
+      data: { _csrf_token: csrfToken() },
+    })
+      .done(function (res) {
+        setDeliveryBannerLoading(false);
+        applyOfferExpiryPayload(res, seq, prevSig);
+      })
+      .fail(function () {
+        if (seq !== offerExpiryRefreshSeq) {
+          return;
+        }
+        setDeliveryBannerLoading(false);
+        offerExpiryRefreshBusy = false;
+        toast('Could not refresh offer pricing. Please try again.', 'error');
+      });
+  }
+
+  document.addEventListener('at:offer-countdown-expired', function (ev) {
+    var detail = (ev && ev.detail) || {};
+    if (!detail.requiresPricingRefresh) {
+      return;
+    }
+    var ctx = detail.context || '';
+    if (ctx !== 'cart-applied' && ctx !== 'cart-summary' && ctx !== 'checkout-summary') {
+      return;
+    }
+    var dedupeKey = detail.dedupeKey || '';
+    if (dedupeKey && window.AT_lastOfferExpiryHandledKey === dedupeKey) {
+      return;
+    }
+    if (dedupeKey) {
+      window.AT_lastOfferExpiryHandledKey = dedupeKey;
+    }
+    if ($('[data-checkout-summary]').length) {
+      if (offerExpiryRefreshBusy || qtyBusy || couponBusy) {
+        return;
+      }
+      offerExpiryRefreshBusy = true;
+      window.AT_pendingOfferExpiryCheckout = {
+        prevSig: totalsSignature(window.AT_lastCartTotals || null),
+      };
+      $('#checkout-proceed-pay').attr('data-at-quote-ready', '0');
+      if (typeof window.AT_CHECKOUT_SYNC_PAY === 'function') {
+        window.AT_CHECKOUT_SYNC_PAY();
+      }
+      if (typeof window.AT_CHECKOUT_REFRESH_QUOTE === 'function') {
+        window.AT_CHECKOUT_REFRESH_QUOTE();
+      } else {
+        offerExpiryRefreshBusy = false;
+        window.AT_pendingOfferExpiryCheckout = null;
+      }
+      return;
+    }
+    if ($('[data-cart-auto-offer-host]').length || $('.at-line-item[data-line-key]').length) {
+      refreshCartAfterOfferExpiry();
+    }
+  });
+
   function postCoupon(payload, done) {
     if (couponBusy) return;
     couponBusy = true;
@@ -829,6 +974,12 @@
       }
       if (res.success) {
         var totals = res.data && res.data.totals ? res.data.totals : null;
+        if (res.data && typeof res.data.offers_html === 'string') {
+          replaceOffers(res.data.offers_html);
+        }
+        if (res.data && typeof res.data.auto_offer_html === 'string') {
+          replaceAutoOffer(res.data.auto_offer_html);
+        }
         refreshSummary(totals);
         refreshDeliveryBanner(res.data);
         refreshMinOrderBanner(res.data);
@@ -838,12 +989,6 @@
         var $couponSub = $('[data-at-coupon-sub]');
         if ($couponSub.length) {
           $couponSub.removeClass('is-applied').text('Select an offer or enter a coupon code');
-        }
-        if (res.data && typeof res.data.offers_html === 'string') {
-          replaceOffers(res.data.offers_html);
-        }
-        if (res.data && typeof res.data.auto_offer_html === 'string') {
-          replaceAutoOffer(res.data.auto_offer_html);
         }
         // On checkout, re-run the delivery quote so the pay button and
         // summary reflect server-validated totals incl. the coupon change.
@@ -1006,17 +1151,17 @@
       }
       var totals = cart && cart.totals ? cart.totals : null;
       if (!totals) return; // empty cart — no quote UI on this page
-      refreshSummary(totals);
-      refreshDeliveryBanner(cart);
-      refreshMinOrderBanner(cart);
-      refreshQuoteMessage(totals);
-      syncMinOrderBlocked(totals);
       if (typeof cart.offers_html === 'string') {
         replaceOffers(cart.offers_html);
       }
       if (typeof cart.auto_offer_html === 'string') {
         replaceAutoOffer(cart.auto_offer_html);
       }
+      refreshSummary(totals);
+      refreshDeliveryBanner(cart);
+      refreshMinOrderBanner(cart);
+      refreshQuoteMessage(totals);
+      syncMinOrderBlocked(totals);
       if (cart.count !== undefined) {
         updateHeaderCount(cart.count);
       }
@@ -1073,16 +1218,16 @@
         }
         var totals = res.data.totals;
         var checkout = res.data.checkout || {};
-        refreshSummary(totals);
-        refreshDeliveryBanner(res.data);
-        refreshMinOrderBanner(res.data);
-        refreshQuoteMessage(totals);
         if (typeof res.data.offers_html === 'string') {
           replaceOffers(res.data.offers_html);
         }
         if (typeof res.data.auto_offer_html === 'string') {
           replaceAutoOffer(res.data.auto_offer_html);
         }
+        refreshSummary(totals);
+        refreshDeliveryBanner(res.data);
+        refreshMinOrderBanner(res.data);
+        refreshQuoteMessage(totals);
         updateCheckoutPayAmounts(totals);
         syncMinOrderBlocked(totals);
         if ($alert.length) {
@@ -1099,6 +1244,15 @@
         }
         $('#checkout-proceed-pay').attr('data-at-quote-ready', checkout.can_pay ? '1' : '0');
         syncCheckoutPayState();
+        if (window.AT_pendingOfferExpiryCheckout) {
+          var pending = window.AT_pendingOfferExpiryCheckout;
+          window.AT_pendingOfferExpiryCheckout = null;
+          offerExpiryRefreshBusy = false;
+          var newSig = totalsSignature(totals);
+          if (pending.prevSig && newSig !== pending.prevSig) {
+            toast('Offer pricing has been updated. Please review your total before paying.', 'success');
+          }
+        }
       }
 
       function selectedAddressId() {
@@ -1149,6 +1303,10 @@
           .fail(function (xhr) {
             if (seq !== quoteSeq) return;
             setQuoteLoading(false);
+            if (window.AT_pendingOfferExpiryCheckout) {
+              window.AT_pendingOfferExpiryCheckout = null;
+              offerExpiryRefreshBusy = false;
+            }
             var failMsg = parseAjaxError(xhr, 'Could not update delivery quote.');
             if ($alert.length) $alert.removeClass('hidden').text(failMsg);
             // A rejected slot/date (full, expired, weekday-blocked) must not stay

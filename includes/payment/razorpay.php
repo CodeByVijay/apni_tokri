@@ -39,14 +39,20 @@ final class RazorpayGateway
     /**
      * @return array{ok: bool, gateway_order_id?: string, error?: string}
      */
-    public static function createOrder(int $amountPaise, string $receipt, string $idempotencyKey, string $referenceId, ?int $orderId = null): array
-    {
+    public static function createOrder(
+        int $amountPaise,
+        string $receipt,
+        string $idempotencyKey,
+        string $referenceId,
+        ?int $orderId = null,
+        ?int $expireAtUnix = null
+    ): array {
         if ($amountPaise < 100) {
             PaymentInitDiagnostics::logInitFailure('razorpay', $referenceId, 'validation', $orderId, 0, null, 'amount_below_minimum');
 
             return ['ok' => false, 'error' => PaymentInitDiagnostics::customerMessage('Razorpay', $referenceId), 'reference_id' => $referenceId];
         }
-        $expireAt = PaymentSlotHoldService::razorpayExpireAtUnix();
+        $expireAt = $expireAtUnix ?? PaymentSlotHoldService::razorpayExpireAtUnix();
         $resp = PaymentHttp::request(
             'POST',
             'https://api.razorpay.com/v1/orders',

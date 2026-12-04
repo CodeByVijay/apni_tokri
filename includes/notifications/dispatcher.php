@@ -342,6 +342,9 @@ final class NotificationDispatcher
                 return;
             }
             $orderId = (int) ($recipient['order_id'] ?? 0);
+            if ($orderId <= 0 || !OrderEmailContext::shouldSendPaymentFailedEmail($orderId)) {
+                return;
+            }
             $payload = OrderEmailContext::enrichOrderPayload(
                 $orderId,
                 [

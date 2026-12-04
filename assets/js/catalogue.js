@@ -2,6 +2,58 @@
   'use strict';
 
   /** Match PHP catalogue_format_price: whole rupees compact; paise show 2 decimals. */
+  var promoBadgeClass = {
+    sale: 'at-badge--sale',
+    limited: 'at-badge--limited',
+    extra: 'at-badge--info',
+    new: 'at-badge--green',
+    bestseller: 'at-badge--bestseller',
+    combo: 'at-badge--neutral'
+  };
+
+  function parsePromoSpec(raw) {
+    if (!raw) return null;
+    try {
+      var spec = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      return spec && typeof spec === 'object' ? spec : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function renderCardPromoStack($card, spec) {
+    var $stack = $card.find('[data-card-promo-stack]');
+    if (!$stack.length) return;
+    $stack.empty();
+    if (!spec) return;
+    function appendBadge(entry, role, index) {
+      if (!entry || !entry.type || !entry.label) return;
+      var mod = promoBadgeClass[entry.type] || 'at-badge--neutral';
+      var extra = role === 'dominant' && entry.type === 'sale' ? ' data-card-discount' : '';
+      var idxAttr = index > 0 ? ' data-promo-index="' + index + '"' : '';
+      $(
+        '<span class="at-badge ' +
+          mod +
+          '" data-card-promo-badge data-promo-role="' +
+          role +
+          '" data-promo-type="' +
+          entry.type +
+          '"' +
+          extra +
+          idxAttr +
+          '></span>'
+      )
+        .text(entry.label)
+        .appendTo($stack);
+    }
+    appendBadge(spec.dominant, 'dominant', 0);
+    var secs = spec.secondaries || [];
+    for (var i = 0; i < secs.length; i++) {
+      appendBadge(secs[i], 'secondary', i + 1);
+    }
+    $stack.attr('data-card-promo-spec', JSON.stringify(spec));
+  }
+
   function formatCatalogueMoney(amount) {
     var n = Math.round((Number(amount) || 0) * 100) / 100;
     var whole = Math.abs(n - Math.round(n)) < 0.00001;
@@ -50,6 +102,7 @@
         regularHidden: typeof $was.attr('hidden') !== 'undefined',
         discount: $discount.text(),
         discountHidden: typeof $discount.attr('hidden') !== 'undefined',
+        promoSpec: $card.find('[data-card-promo-stack]').attr('data-card-promo-spec') || '',
         stock: $stockline.text(),
         stockHidden: typeof $stockline.attr('hidden') !== 'undefined',
         stockOut: $stockline.hasClass('at-stockline--out'),
@@ -74,8 +127,13 @@
       $card.find('.at-price__now').text(state.price);
       $was.text(state.regular);
       if (state.regularHidden) $was.attr('hidden', 'hidden'); else $was.removeAttr('hidden');
-      $discount.text(state.discount);
-      if (state.discountHidden) $discount.attr('hidden', 'hidden'); else $discount.removeAttr('hidden');
+      if ($discount.length) {
+        $discount.text(state.discount);
+        if (state.discountHidden) $discount.attr('hidden', 'hidden'); else $discount.removeAttr('hidden');
+      }
+      if (state.promoSpec) {
+        renderCardPromoStack($card, parsePromoSpec(state.promoSpec));
+      }
       $stockline.text(state.stock).toggleClass('at-stockline--out', !!state.stockOut);
       if (state.stockHidden) $stockline.attr('hidden', 'hidden'); else $stockline.removeAttr('hidden');
       $select.val(state.selectedValue);
@@ -115,6 +173,7 @@
       var $discount = $card.find('[data-card-discount]');
       var $stockline = $card.find('[data-card-stock]');
       var discount = parseInt($option.data('discount'), 10) || 0;
+      var promoSpec = parsePromoSpec($option.attr('data-promo-spec'));
       var serverState = $card.data('serverVariantState') || {};
 
       if (optionCanQuickAdd($option)) {
@@ -136,10 +195,24 @@
         $was.attr('hidden', 'hidden');
       }
 
-      if (discount > 0) {
-        $discount.text(discount + '% off').removeAttr('hidden');
-      } else {
-        $discount.attr('hidden', 'hidden');
+      if (promoSpec) {
+        renderCardPromoStack($card, promoSpec);
+        var endsAt = parseInt($option.attr('data-offer-ends-at'), 10) || 0;
+        if (endsAt > 0) {
+          $card
+            .find('[data-card-promo-badge][data-promo-type="limited"], [data-card-promo-badge][data-promo-type="extra"]')
+            .attr('data-offer-ends-at', String(endsAt));
+          var $ao = $card.find('[data-card-auto-offer]');
+          if ($ao.length) {
+            $ao.attr('data-offer-ends-at', String(endsAt));
+          }
+        }
+      } else if ($discount.length) {
+        if (discount > 0) {
+          $discount.text(discount + '% off').removeAttr('hidden');
+        } else {
+          $discount.attr('hidden', 'hidden');
+        }
       }
 
       if (stock <= 0) {
@@ -154,22 +227,28 @@
       if ($autoOffer.length) {
         var offerHead = String($option.data('auto-offer-headline') || '');
         var offerPack = String($option.data('auto-offer-pack') || '');
+        var offerQual = String($option.data('auto-offer-qual') || '');
         var $headEl = $autoOffer.find('[data-card-auto-offer-headline]');
         var $packEl = $autoOffer.find('[data-card-auto-offer-pack]');
+        var $qualEl = $autoOffer.find('[data-card-auto-offer-qual]');
         if (offerHead) {
-          $headEl.text(offerHead);
-          $autoOffer.removeAttr('hidden');
-        } else if (offerPack) {
-          $headEl.text('');
-          $packEl.text(offerPack);
-          $packEl.removeAttr('hidden');
+          $headEl.text(offerHead).removeAttr('hidden');
+        } else {
+          $headEl.text('').attr('hidden', 'hidden');
+        }
+        if (offerQual) {
+          $qualEl.text(offerQual).removeAttr('hidden');
+        } else {
+          $qualEl.text('').attr('hidden', 'hidden');
+        }
+        if (offerHead || offerPack || offerQual) {
           $autoOffer.removeAttr('hidden');
         } else {
           $autoOffer.attr('hidden', 'hidden');
         }
-        if (offerHead && offerPack) {
+        if (offerPack) {
           $packEl.text(offerPack).removeAttr('hidden');
-        } else if (!offerPack) {
+        } else {
           $packEl.attr('hidden', 'hidden').text('');
         }
       }
@@ -665,6 +744,25 @@
       refreshPdpAutoOffer($opt);
     }
 
+    function pdpOfferTimedExpired(pdp) {
+      if (!pdp) return false;
+      var endUnix = parseInt(pdp.countdown_end_unix, 10) || 0;
+      return endUnix > 0 && endUnix * 1000 <= Date.now();
+    }
+
+    function purgeExpiredPdpMapEntry(map, vid, endUnix) {
+      if (!map[vid]) return;
+      var pdp = map[vid].pdp;
+      if (!pdp) return;
+      var eu = parseInt(pdp.countdown_end_unix, 10) || 0;
+      if (!endUnix || eu === endUnix || eu * 1000 <= Date.now()) {
+        delete map[vid].pdp;
+        if (!map[vid].hint) {
+          delete map[vid];
+        }
+      }
+    }
+
     function refreshPdpAutoOffer($opt) {
       var $block = $('#at-pdp-auto-offer');
       if (!$block.length) return;
@@ -676,6 +774,11 @@
       }
       var vid = $opt && $opt.length ? String($opt.val()) : '';
       var entry = vid !== '' ? map[vid] : null;
+      if (entry && entry.pdp && pdpOfferTimedExpired(entry.pdp)) {
+        purgeExpiredPdpMapEntry(map, vid, parseInt(entry.pdp.countdown_end_unix, 10) || 0);
+        $block.attr('data-pdp-offer-map', JSON.stringify(map));
+        entry = vid !== '' ? map[vid] : null;
+      }
       var pdp = entry && entry.pdp ? entry.pdp : null;
       var hint = entry && entry.hint ? entry.hint : '';
       var $head = $block.find('[data-pdp-offer-headline]');
@@ -683,6 +786,8 @@
       var $valid = $block.find('[data-pdp-offer-validity]');
       var $foot = $block.find('[data-pdp-offer-foot]');
       var $hint = $block.find('[data-pdp-offer-hint]');
+      var $cdWrap = $block.find('[data-pdp-offer-countdown-wrap]');
+      var $cd = $cdWrap.find('[data-at-offer-countdown]');
       if (!pdp && !hint) {
         $block.attr('hidden', 'hidden');
         return;
@@ -695,15 +800,41 @@
         } else {
           $cond.attr('hidden', 'hidden').text('');
         }
-        if (pdp.validity) {
-          $valid.text(pdp.validity).removeAttr('hidden');
-        } else {
+        var endUnix = parseInt(pdp.countdown_end_unix, 10) || 0;
+        if (endUnix > 0 && endUnix * 1000 <= Date.now()) {
+          purgeExpiredPdpMapEntry(map, vid, endUnix);
+          $block.attr('data-pdp-offer-map', JSON.stringify(map));
+          refreshPdpAutoOffer($opt);
+          return;
+        }
+        if (endUnix > 0 && $cdWrap.length) {
+          $cdWrap.removeClass('hidden').removeAttr('hidden');
+          if ($cd.length) {
+            $cd.attr('data-countdown-end', String(endUnix)).removeClass('hidden').removeAttr('hidden');
+          }
           $valid.attr('hidden', 'hidden').text('');
+          if (typeof window.ATOfferCountdownTick === 'function') {
+            window.ATOfferCountdownTick();
+          }
+        } else {
+          $cdWrap.addClass('hidden').attr('hidden', 'hidden');
+          if ($cd.length) {
+            $cd.attr('data-countdown-end', '0').addClass('hidden').attr('hidden', 'hidden');
+          }
+          if (pdp.validity) {
+            $valid.text(pdp.validity).removeAttr('hidden');
+          } else {
+            $valid.attr('hidden', 'hidden').text('');
+          }
         }
         $foot.text(pdp.foot || '').removeAttr('hidden');
       } else {
         $head.attr('hidden', 'hidden').text('');
         $cond.attr('hidden', 'hidden').text('');
+        $cdWrap.addClass('hidden').attr('hidden', 'hidden');
+        if ($cd.length) {
+          $cd.attr('data-countdown-end', '0');
+        }
         $valid.attr('hidden', 'hidden').text('');
         $foot.attr('hidden', 'hidden').text('');
       }
@@ -724,6 +855,31 @@
     }
     if ($checked.length) updateFromVariant($checked);
     else refreshPdpCartButton();
+
+    document.addEventListener('at:offer-countdown-expired', function (ev) {
+      var detail = (ev && ev.detail) || {};
+      if (detail.context !== 'pdp') {
+        return;
+      }
+      var $block = $('#at-pdp-auto-offer');
+      if (!$block.length) {
+        return;
+      }
+      var map = {};
+      try {
+        map = JSON.parse($block.attr('data-pdp-offer-map') || '{}');
+      } catch (e) {
+        map = {};
+      }
+      Object.keys(map).forEach(function (vid) {
+        purgeExpiredPdpMapEntry(map, vid, detail.endUnix || 0);
+      });
+      $block.attr('data-pdp-offer-map', JSON.stringify(map));
+      var $sel = $form.find('input[name=variant_id]:checked');
+      if ($sel.length) {
+        refreshPdpAutoOffer($sel);
+      }
+    });
 
     window.addEventListener('pageshow', function (ev) {
       if (!ev.persisted) return;

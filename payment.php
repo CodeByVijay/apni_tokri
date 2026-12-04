@@ -49,14 +49,17 @@ if ((string) $order['payment_status'] === 'paid') {
 
 $orderId = (int) $order['id'];
 $fulfilmentReconciliation = PaymentService::storefrontFulfilmentReconciliationContext($orderId);
+$paymentEligibility = PaymentService::storefrontPaymentEligibility($order);
 
 if (isset($_GET['retry']) && (string) $_GET['retry'] === '1') {
     if ($fulfilmentReconciliation !== null) {
         header('Location: ' . url_base() . '/payment?order=' . rawurlencode($orderNumber), true, 302);
         exit;
     }
-    unset($_SESSION['checkout_payment'][$orderNumber]);
-    $_SESSION['checkout_payment_autolaunch'][$orderNumber] = true;
+    if ($paymentEligibility['eligible']) {
+        unset($_SESSION['checkout_payment'][$orderNumber]);
+        $_SESSION['checkout_payment_autolaunch'][$orderNumber] = true;
+    }
 }
 
 $latestPayment = PaymentRepository::latestPaymentForOrder($orderId);
@@ -93,6 +96,17 @@ if ($cashfreeActive || PaymentService::hasOpenCashfreePayment($latestPayment)) {
     }
     $latestPayment = PaymentRepository::latestPaymentForOrder($orderId);
     $fulfilmentReconciliation = PaymentService::storefrontFulfilmentReconciliationContext($orderId) ?? $fulfilmentReconciliation;
+    $paymentEligibility = PaymentService::storefrontPaymentEligibility($order);
+}
+
+if ($fulfilmentReconciliation === null && !$paymentEligibility['eligible']) {
+    PaymentService::clearStorefrontCheckoutSession($orderNumber);
+    layout_public_start(['pageTitle' => 'Payment — Veggie Tokri', 'activeNav' => 'cart', 'showBottomNav' => false]);
+    $ineligibleTitle = (string) $paymentEligibility['title'];
+    $ineligibleMessage = (string) $paymentEligibility['message'];
+    require APNI_TOKRI_ROOT . '/includes/partials/payment-ineligible.php';
+    layout_public_end();
+    exit;
 }
 
 if ($fulfilmentReconciliation !== null) {
@@ -100,6 +114,10 @@ if ($fulfilmentReconciliation !== null) {
     $checkout = null;
 } else {
     $checkout = $_SESSION['checkout_payment'][$orderNumber] ?? null;
+    if ($checkout !== null && is_array($checkout) && !PaymentService::customerCanRetryStorefrontPayment($order)) {
+        PaymentService::clearStorefrontCheckoutSession($orderNumber);
+        $checkout = null;
+    }
     if ($checkout === null || !is_array($checkout)) {
         if (PaymentService::hasOpenCashfreePayment($latestPayment) && is_array($latestPayment)) {
             $resume = PaymentService::resumeCashfreeCheckout($orderNumber, $latestPayment);
@@ -149,7 +167,9 @@ if ($orderEnvironmentBadge === null && $mode !== 'simulate') {
     }
 }
 $payReference = is_array($checkout) ? (string) ($checkout['reference_id'] ?? '') : '';
-$canRetry = $error !== '' && $fulfilmentReconciliation === null && (string) ($order['payment_status'] ?? '') !== 'paid';
+$canRetry = $error !== ''
+    && $fulfilmentReconciliation === null
+    && PaymentService::customerCanRetryStorefrontPayment($order);
 $autoLaunchGatewayCheckout = false;
 if ($fulfilmentReconciliation === null && $error === '' && is_array($checkout) && !empty($_SESSION['checkout_payment_autolaunch'][$orderNumber])) {
     $gatewayCheckoutReady = ($mode === 'cashfree' && (string) ($checkout['payment_session_id'] ?? '') !== '')

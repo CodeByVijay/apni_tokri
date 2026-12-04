@@ -18,12 +18,31 @@ if (empty($autoOfferCtx['render'])) {
 $applied = $autoOfferCtx['applied'] ?? null;
 $unlock = $autoOfferCtx['unlock'] ?? null;
 $notice = trim((string) ($autoOfferCtx['notice'] ?? ''));
+$autoOfferCountdownInBlock = !empty($autoOfferCountdownInBlock);
+$appliedCountdownUnix = 0;
+if ($autoOfferCountdownInBlock && is_array($applied)) {
+    $appliedCountdownUnix = (int) ($applied['countdown_end_unix'] ?? 0);
+}
+$showAppliedCountdown = $appliedCountdownUnix > 0;
 ?>
 <div class="at-cart-auto-offer" data-cart-auto-offer-wrap>
     <?php if (is_array($applied)): ?>
         <div class="at-cart-auto-offer__block at-cart-auto-offer__block--applied" data-cart-auto-applied role="status">
             <p class="at-cart-auto-offer__title"><?= Security::escape($applied['name']) ?> applied!</p>
             <p class="at-cart-auto-offer__save">You saved <strong><?= Security::escape(catalogue_format_price((float) $applied['amount'])) ?></strong> with this offer.</p>
+            <?php if ($autoOfferCountdownInBlock): ?>
+                <div data-cart-auto-applied-countdown-wrap class="<?= $showAppliedCountdown ? '' : 'hidden' ?>"<?= $showAppliedCountdown ? '' : ' hidden' ?>>
+                    <?php
+                    $countdownEndUnix = $showAppliedCountdown ? $appliedCountdownUnix : 0;
+                    $countdownForceShell = true;
+                    $countdownContext = 'cart-applied';
+                    $countdownOfferId = (int) ($applied['offer_id'] ?? 0);
+                    $countdownPricingRefresh = true;
+                    require APNI_TOKRI_ROOT . '/includes/partials/offer-countdown.php';
+                    unset($countdownForceShell, $countdownContext, $countdownOfferId, $countdownPricingRefresh);
+                    ?>
+                </div>
+            <?php endif; ?>
             <p class="at-cart-auto-offer__foot">Automatically applied. No coupon code required.</p>
             <?php if (empty($applied['stack_with_coupons'])): ?>
                 <p class="at-cart-auto-offer__note">Cannot be combined with coupon codes while this offer applies.</p>

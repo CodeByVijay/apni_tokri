@@ -77,6 +77,26 @@ $ok(
 );
 $ok(!str_contains($homeBaseline, 'at-pdp-auto-offer'), 'baseline home: no PDP-only markup on index');
 $ok(preg_match('/Best sellers[\s\S]*Featured products[\s\S]*New arrivals/', $homeBaseline) === 1, 'home section order unchanged');
+$ok(
+    preg_match('/at-home-trust-strip[\s\S]*(?:at-home-offers[\s\S]*)?id="home-cats"/', $homeBaseline) === 1,
+    'home: trust strip before categories'
+);
+if ($engineExpectsHomeOffers) {
+    $ok(
+        preg_match('/at-home-trust-strip[\s\S]*at-home-offers[\s\S]*id="home-cats"/', $homeBaseline) === 1,
+        'home: deals for you after trust strip and before categories'
+    );
+    $ok(
+        preg_match('/id="home-cats"[\s\S]*Best sellers/', $homeBaseline) === 1,
+        'home: categories before best sellers'
+    );
+    $ok(substr_count($homeBaseline, 'at-home-offers') === 1, 'home: single deals for you section');
+} else {
+    $ok(
+        preg_match('/at-home-trust-strip[\s\S]*id="home-cats"[\s\S]*Best sellers/', $homeBaseline) === 1,
+        'home: no deals section between trust strip and product shelves'
+    );
+}
 
 /* --- Zero-offer state on disposable DB (isolated; does not touch permanent local offers) --- */
 $zeroCmd = PHP_BINARY . ' ' . escapeshellarg(dirname(__DIR__) . '/scripts/run-in-disposable-db.php') . ' '
@@ -87,6 +107,8 @@ exec($zeroCmd . ' 2>&1', $zeroOut, $zeroCode);
 $zeroText = implode("\n", $zeroOut);
 $ok($zeroCode === 0 && str_contains($zeroText, 'ALL OK'), 'disposable zero-offer baseline (isolated DB)');
 
+$p2Tz = new DateTimeZone(OfferStorefront::DISPLAY_TZ);
+$p2FutureEnds = (new DateTimeImmutable('+4 days', $p2Tz))->format('Y-m-d\TH:i');
 $postVar = [
     'name' => $marker . '_var12',
     'scope' => 'variant',
@@ -96,6 +118,7 @@ $postVar = [
     'priority' => '3',
     'customer_mode' => OfferAdminService::CUSTOMERS_ALL,
     'is_active' => '1',
+    'ends_at' => $p2FutureEnds,
 ];
 $r1 = OfferAdminService::save(null, $postVar);
 $seededIds[] = (int) ($r1['id'] ?? 0);
@@ -127,6 +150,12 @@ OfferStorefront::resetProductCardIndex();
 
 $homeOffer = httpGet($base . '/');
 $ok(str_contains($homeOffer, 'at-home-offers'), 'with offers: home section renders');
+$ok(
+    preg_match('/at-home-trust-strip[\s\S]*at-home-offers[\s\S]*id="home-cats"/', $homeOffer) === 1,
+    'seeded offers: deals section after trust strip before categories'
+);
+$ok(substr_count($homeOffer, 'at-home-offers') === 1, 'seeded offers: single deals section');
+$ok(str_contains($homeOffer, 'data-at-offer-countdown'), 'seeded offers: countdown markup present on home');
 $ok(str_contains($homeOffer, $marker . '_var12') || str_contains($homeOffer, 'Extra'), 'home shows offer card content');
 $ok(!str_contains($homeOffer, $privName), 'guest HTML: private offer name absent on home');
 
@@ -136,6 +165,12 @@ $ok(str_contains($pdpHtml, 'best eligible automatic offer'), 'PDP copy: best eli
 $ok(!str_contains($pdpHtml, $privName), 'guest HTML: private name absent on PDP');
 $ok(str_contains($pdpHtml, 'data-pdp-offer-map'), 'PDP variant map JSON present');
 $ok(!str_contains($pdpHtml, '"name":"' . $privName), 'guest PDP JSON: private offer not in map keys by name leak');
+$ok(str_contains($pdpHtml, 'data-pdp-offer-countdown-wrap'), 'PDP: countdown wrap present for timed variant offer');
+$ok(str_contains($pdpHtml, 'data-at-offer-countdown'), 'PDP: shared countdown markup present');
+$ok(
+    !preg_match('/data-pdp-offer-countdown-wrap[\s\S]{0,800}Valid till/', $pdpHtml),
+    'PDP: no duplicate Valid till beside active countdown'
+);
 
 $ok(OfferRepository::find($privId) !== null, 'private offer row exists in DB (admin only)');
 $visGuest = OfferStorefront::visibleRows(null);

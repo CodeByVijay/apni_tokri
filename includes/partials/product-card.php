@@ -78,23 +78,39 @@ if (CommerceGateway::useDatabase() && Install::isSchemaReady()) {
     $cardVariantId = $displayVariant !== null ? (int) ($displayVariant['id'] ?? 0) : null;
     $autoOfferBadge = OfferStorefront::productCardBadge($product, $cardVariantId, CustomerAuth::id());
 }
+$cardPromoBadges = catalogue_product_card_promo_badges($inStock, $discountPct, $product, $autoOfferBadge);
+$cardLimitedEndsUnix = !empty($autoOfferBadge['limited_ends_unix']) ? (int) $autoOfferBadge['limited_ends_unix'] : 0;
+$renderCardPromoBadge = static function (?array $entry, string $role, int $index = 0) use ($homeVariantPicker, $cardLimitedEndsUnix): void {
+    if ($entry === null || ($entry['label'] ?? '') === '') {
+        return;
+    }
+    $type = (string) ($entry['type'] ?? '');
+    $extraAttr = '';
+    if ($role === 'dominant' && $type === 'sale' && $homeVariantPicker) {
+        $extraAttr = ' data-card-discount';
+    }
+    if ($cardLimitedEndsUnix > 0 && ($type === 'limited' || $type === 'extra')) {
+        $extraAttr .= ' data-offer-ends-at="' . $cardLimitedEndsUnix . '"';
+    }
+    ?>
+    <span class="at-badge <?= catalogue_product_card_badge_class($type) ?>" data-card-promo-badge data-promo-role="<?= Security::escape($role) ?>" data-promo-type="<?= Security::escape($type) ?>"<?= $index > 0 ? ' data-promo-index="' . $index . '"' : '' ?><?= $extraAttr ?>><?= Security::escape((string) $entry['label']) ?></span>
+    <?php
+};
 ?>
 <article class="at-product-card<?= $homeProductCard ? ' at-product-card--home' : '' ?>">
     <a href="<?= Security::escape($productUrl) ?>" class="at-product-card__media at-focusable" tabindex="-1" aria-hidden="true">
         <img src="<?= Security::escape($image) ?>" alt="" loading="lazy" width="400" height="400">
         <span class="at-product-card__flags">
-            <span class="flex flex-col items-start gap-1">
-                <?php if ($homeVariantPicker): ?>
-                    <span class="at-badge at-badge--sale" data-card-discount<?= $discountPct === 0 ? ' hidden' : '' ?>><?= (int) $discountPct ?>% off</span>
-                <?php elseif ($discountPct > 0): ?>
-                    <span class="at-badge at-badge--sale"><?= (int) $discountPct ?>% off</span>
-                <?php endif; ?>
-                <?php if (in_array('new', $product['flags'] ?? [], true)): ?>
-                    <span class="at-badge at-badge--green">New</span>
-                <?php endif; ?>
+            <span class="flex flex-col items-start gap-1" data-card-promo-stack data-card-promo-spec="<?= Security::escape(json_encode(catalogue_product_card_promo_spec($cardPromoBadges), JSON_UNESCAPED_UNICODE)) ?>">
+                <?php
+                $renderCardPromoBadge($cardPromoBadges['dominant'], 'dominant');
+                foreach ($cardPromoBadges['secondaries'] as $secIdx => $secondaryBadge) {
+                    $renderCardPromoBadge($secondaryBadge, 'secondary', $secIdx + 1);
+                }
+                ?>
             </span>
             <?php if (!$inStock): ?>
-                <span class="at-badge at-badge--dark">Sold out</span>
+                <span class="at-badge at-badge--dark" data-card-sold-out>Sold out</span>
             <?php endif; ?>
         </span>
     </a>
@@ -135,9 +151,18 @@ if (CommerceGateway::useDatabase() && Install::isSchemaReady()) {
                     <span class="at-price__was"><?= Security::escape(catalogue_format_price($prices['regular'])) ?></span>
                 <?php endif; ?>
             </div>
-            <?php if ($autoOfferBadge !== null && ((string) ($autoOfferBadge['headline'] ?? '') !== '' || !empty($autoOfferBadge['pack_hint']))): ?>
-                <p class="at-product-card__auto-offer" data-card-auto-offer>
+            <?php
+            $autoQualifier = trim((string) ($autoOfferBadge['qualifier'] ?? ''));
+            $showAutoOfferLine = $autoOfferBadge !== null && (
+                (string) ($autoOfferBadge['headline'] ?? '') !== ''
+                || !empty($autoOfferBadge['pack_hint'])
+                || $autoQualifier !== ''
+            );
+            ?>
+            <?php if ($showAutoOfferLine): ?>
+                <p class="at-product-card__auto-offer" data-card-auto-offer<?= $cardLimitedEndsUnix > 0 ? ' data-offer-ends-at="' . (int) $cardLimitedEndsUnix . '"' : '' ?>>
                     <span data-card-auto-offer-headline<?= (string) ($autoOfferBadge['headline'] ?? '') === '' ? ' hidden' : '' ?>><?= Security::escape((string) ($autoOfferBadge['headline'] ?? '')) ?></span>
+                    <span class="at-product-card__auto-offer-qual" data-card-auto-offer-qual<?= $autoQualifier === '' ? ' hidden' : '' ?>><?= Security::escape($autoQualifier) ?></span>
                     <?php if (!empty($autoOfferBadge['pack_hint'])): ?>
                         <span class="at-product-card__auto-offer-pack" data-card-auto-offer-pack><?= Security::escape((string) $autoOfferBadge['pack_hint']) ?></span>
                     <?php else: ?>
@@ -176,6 +201,12 @@ if (CommerceGateway::useDatabase() && Install::isSchemaReady()) {
                     $optBadge = OfferStorefront::productCardBadge($product, $optVid > 0 ? $optVid : null, CustomerAuth::id());
                     $optOfferHead = $optBadge !== null ? (string) $optBadge['headline'] : '';
                     $optOfferPack = $optBadge !== null ? (string) ($optBadge['pack_hint'] ?? '') : '';
+                    $optOfferQual = $optBadge !== null ? trim((string) ($optBadge['qualifier'] ?? '')) : '';
+                    $optDisc = $optionPrices['on_sale'] && $optionPrices['regular'] > 0
+                        ? (int) round((1 - $optionPrices['display'] / $optionPrices['regular']) * 100)
+                        : 0;
+                    $optInStock = $optionStock > 0;
+                    $optPromo = catalogue_product_card_promo_badges($optInStock, $optDisc, $product, $optBadge);
                     ?>
                     <option value="<?= Security::escape((string) ($variantOption['id'] ?? '')) ?>"
                         data-label="<?= Security::escape((string) ($variantOption['label'] ?? '')) ?>"
@@ -192,6 +223,9 @@ if (CommerceGateway::useDatabase() && Install::isSchemaReady()) {
                         data-order-min="<?= $optionMin ?>"
                         data-auto-offer-headline="<?= Security::escape($optOfferHead) ?>"
                         data-auto-offer-pack="<?= Security::escape($optOfferPack) ?>"
+                        data-auto-offer-qual="<?= Security::escape($optOfferQual) ?>"
+                        data-promo-spec="<?= Security::escape(json_encode(catalogue_product_card_promo_spec($optPromo), JSON_UNESCAPED_UNICODE)) ?>"
+                        data-offer-ends-at="<?= !empty($optBadge['limited_ends_unix']) ? (int) $optBadge['limited_ends_unix'] : 0 ?>"
                         <?= $optionState['purchasable'] && $optionMin > 1 ? 'data-pdp-url="' . Security::escape($optionPdpUrl) . '"' : '' ?>
                         <?= !$optionState['purchasable'] ? 'disabled' : '' ?>
                         <?= (string) ($variantOption['id'] ?? '') === (string) ($pickerVariant['id'] ?? '') ? 'selected' : '' ?>>

@@ -19,7 +19,7 @@ if (!$result['ok']) {
 }
 
 $totals = $result['totals'] ?? DemoCart::totals();
-$data = CouponOfferService::cartAjaxPayload($totals);
+$data = CouponOfferService::cartAjaxPayload($totals, CouponOfferService::cartPageAjaxOptions());
 $data['count'] = DemoCart::itemCount();
 
 Ajax::success($data, 'Cart updated');

@@ -156,6 +156,8 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
 
             <div class="mt-6" data-cart-auto-offer-host>
                 <?php
+                $autoOfferCountdownInBlock = true;
+                $suppressSummaryOfferCountdown = true;
                 try {
                     $autoOfferCtx = CartAutomaticOfferService::forCart(
                         CartService::currentPricingLines(),

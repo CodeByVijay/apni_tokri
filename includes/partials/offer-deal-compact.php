@@ -53,7 +53,10 @@ $foot = trim((string) ($offer['foot_line'] ?? ''));
         <div class="at-offer-deal__timer">
             <?php
             $countdownEndUnix = (int) $offer['countdown_end_unix'];
+            $countdownContext = 'deal-home';
+            $countdownOfferId = (int) ($offer['offer_id'] ?? 0);
             require APNI_TOKRI_ROOT . '/includes/partials/offer-countdown.php';
+            unset($countdownContext, $countdownOfferId);
             ?>
         </div>
     <?php endif; ?>

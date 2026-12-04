@@ -213,11 +213,17 @@ final class CouponOfferService
         }
     }
 
+    /** Cart page AJAX: countdown in applied automatic-offer block (checkout quote omits this). */
+    public static function cartPageAjaxOptions(): array
+    {
+        return ['auto_offer_countdown_in_block' => true];
+    }
+
     /**
      * Totals plus refreshed offers HTML for cart AJAX responses.
      *
      * @param array<string, mixed> $totals
-     * @param array{min_order_checkout_browse?: bool} $options
+     * @param array{min_order_checkout_browse?: bool, auto_offer_countdown_in_block?: bool} $options
      * @return array{totals: array<string, mixed>, offers_html?: string, auto_offer_html?: string}
      */
     public static function cartAjaxPayload(array $totals, array $options = []): array
@@ -264,9 +270,11 @@ final class CouponOfferService
         try {
             $lines = CartService::currentPricingLines();
             $autoOfferCtx = CartAutomaticOfferService::forCart($lines, CustomerAuth::id(), $totals);
+            $autoOfferCountdownInBlock = !empty($options['auto_offer_countdown_in_block']);
             ob_start();
             require APNI_TOKRI_ROOT . '/includes/partials/cart-automatic-offer.php';
             $data['auto_offer_html'] = (string) ob_get_clean();
+            unset($autoOfferCountdownInBlock);
         } catch (Throwable $e) {
             if (ob_get_level() > 0) {
                 ob_end_clean();

@@ -15,6 +15,13 @@ $suppressQuoteMessage = (string) ($_cartSummaryDeliveryBanner['state'] ?? '') ==
 $summaryPendingMsg = $summaryQuoteReady || $suppressQuoteMessage ? '' : CartDeliveryBanner::summaryPendingMessage($totals);
 $showDeliveryProgressInSummary = !empty($showDeliveryProgressInSummary);
 $showLegacyMinOrderWarning = CartMinOrderBanner::showLegacyOrderSummaryWarning($totals);
+$suppressSummaryOfferCountdown = !empty($suppressSummaryOfferCountdown);
+$summaryOfferCountdownVisible = (float) ($totals['offer_discount'] ?? 0) > 0
+    && (int) ($totals['offer_countdown_end_unix'] ?? 0) > 0
+    && !$suppressSummaryOfferCountdown;
+$summaryCountdownFallbackShell = $suppressSummaryOfferCountdown;
+$summaryCountdownContext = !empty($compact) || !empty($suppressSummaryMinOrder) ? 'checkout-summary' : 'cart-summary';
+$summaryCountdownOfferId = (int) ($totals['offer_id'] ?? 0);
 ?>
 <div class="at-cart-summary <?= $compact ? '' : 'at-card' ?>">
     <div class="<?= $compact ? '' : 'at-card__body' ?>">
@@ -33,11 +40,27 @@ $showLegacyMinOrderWarning = CartMinOrderBanner::showLegacyOrderSummaryWarning($
             <?php else: ?>
                 <div class="is-saving hidden" data-cart-offer-row><dt data-cart-offer-label>Automatic offer</dt><dd data-cart-offer-amount></dd></div>
             <?php endif; ?>
-            <div data-cart-offer-countdown-wrap class="<?= !empty($totals['offer_countdown_end_unix']) ? '' : 'hidden' ?>">
-                <?php
-                $countdownEndUnix = (int) ($totals['offer_countdown_end_unix'] ?? 0);
-                require APNI_TOKRI_ROOT . '/includes/partials/offer-countdown.php';
-                ?>
+            <div data-cart-offer-countdown-wrap data-cart-summary-offer-countdown-wrap class="<?= $summaryOfferCountdownVisible ? '' : 'hidden' ?>"<?= $summaryOfferCountdownVisible ? '' : ' hidden' ?>>
+                <?php if (!$suppressSummaryOfferCountdown): ?>
+                    <?php
+                    $countdownEndUnix = (int) ($totals['offer_countdown_end_unix'] ?? 0);
+                    $countdownContext = $summaryCountdownContext;
+                    $countdownOfferId = $summaryCountdownOfferId;
+                    $countdownPricingRefresh = true;
+                    require APNI_TOKRI_ROOT . '/includes/partials/offer-countdown.php';
+                    unset($countdownContext, $countdownOfferId, $countdownPricingRefresh);
+                    ?>
+                <?php elseif ($summaryCountdownFallbackShell): ?>
+                    <?php
+                    $countdownEndUnix = 0;
+                    $countdownForceShell = true;
+                    $countdownContext = $summaryCountdownContext;
+                    $countdownOfferId = $summaryCountdownOfferId;
+                    $countdownPricingRefresh = true;
+                    require APNI_TOKRI_ROOT . '/includes/partials/offer-countdown.php';
+                    unset($countdownForceShell, $countdownContext, $countdownOfferId, $countdownPricingRefresh);
+                    ?>
+                <?php endif; ?>
             </div>
             <div class="is-saving<?= $couponApplied ? '' : ' hidden' ?>" data-cart-coupon-row<?= $couponApplied ? '' : ' hidden' ?>>
                 <dt>Coupon discount (<span data-cart-coupon-code><?= $couponApplied ? Security::escape(trim((string) $totals['coupon_code'])) : '' ?></span>)</dt>
