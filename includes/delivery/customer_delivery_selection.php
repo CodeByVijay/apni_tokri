@@ -51,26 +51,71 @@ final class CustomerDeliverySelection
                 $prior = null;
             }
         }
-        $guestPrior = ($prior !== null && ($prior['kind'] ?? '') === 'guest') ? $prior : null;
+
+        // Explicit session selection (complete guest or owned saved) outranks account defaults.
+        if ($prior !== null && ($prior['kind'] ?? '') === 'guest' && DeliverySessionAddress::guestSnapshotMigratable($prior)) {
+            DeliverySessionAddress::store(DeliverySessionAddress::refreshServiceability($prior));
+            DeliverySessionAddress::migrateToCustomerAccount($customerId, true);
+            self::recordMigrationAsExplicitSelection($customerId);
+            GuestLocationRemember::clearCookie();
+
+            return;
+        }
+
+        if ($prior !== null && ($prior['kind'] ?? '') === 'saved') {
+            $ownedId = DeliverySessionAddress::selectedAddressId();
+            if ($ownedId !== null) {
+                $row = CustomerService::address($ownedId, $customerId);
+                if ($row !== null) {
+                    DeliverySessionAddress::store(
+                        DeliverySessionAddress::refreshServiceability(
+                            DeliverySessionAddress::snapshotFromSavedRow($row)
+                        )
+                    );
+                    GuestLocationRemember::clearCookie();
+
+                    return;
+                }
+            }
+        }
+
+        $guestGeneral = ($prior !== null && ($prior['kind'] ?? '') === 'guest' && self::hasValidPinSelection($prior))
+            ? $prior
+            : null;
 
         $accountSnap = self::restoreSavedPriority($customerId);
         if ($accountSnap !== null) {
             DeliverySessionAddress::store($accountSnap);
-        } elseif ($guestPrior !== null && self::hasValidPinSelection($guestPrior)) {
-            DeliverySessionAddress::store(DeliverySessionAddress::refreshServiceability($guestPrior));
-        }
-
-        if ($guestPrior !== null && DeliverySessionAddress::guestSnapshotMigratable($guestPrior)) {
-            if ($accountSnap !== null) {
-                DeliverySessionAddress::store($guestPrior);
-                DeliverySessionAddress::migrateToCustomerAccount($customerId, false);
-                DeliverySessionAddress::store($accountSnap);
-            } else {
-                DeliverySessionAddress::migrateToCustomerAccount($customerId, true);
-            }
+        } elseif ($guestGeneral !== null) {
+            DeliverySessionAddress::store(DeliverySessionAddress::refreshServiceability($guestGeneral));
         }
 
         GuestLocationRemember::clearCookie();
+    }
+
+    /**
+     * Logged-in shoppers with a complete guest snapshot that has not been persisted yet
+     * (e.g. migration skipped on an earlier request) — idempotent with migrateToCustomerAccount.
+     */
+    public static function maybeMigrateCompleteGuestSnapshot(int $customerId): void
+    {
+        if ($customerId <= 0 || !AppEnvironment::usePersistedStorefront()) {
+            return;
+        }
+        $snap = DeliverySessionAddress::current();
+        if ($snap === null || ($snap['kind'] ?? '') !== 'guest' || !DeliverySessionAddress::guestSnapshotMigratable($snap)) {
+            return;
+        }
+        DeliverySessionAddress::migrateToCustomerAccount($customerId, true);
+        self::recordMigrationAsExplicitSelection($customerId);
+    }
+
+    private static function recordMigrationAsExplicitSelection(int $customerId): void
+    {
+        $migratedId = DeliverySessionAddress::selectedAddressId();
+        if ($migratedId !== null && $migratedId > 0) {
+            self::recordExplicitSavedSelection($customerId, $migratedId);
+        }
     }
 
     /**

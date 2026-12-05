@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Inline bootstrap: disable native SwipeRefreshLayout before deferred footer scripts run.
+ * Inline bootstrap: apply default native PTR state before deferred footer scripts run.
  * Safe no-op in normal browsers; pairs with assets/js/native-ptr.js.
  */
 function native_ptr_emit_head_bootstrap(): void
@@ -15,13 +15,13 @@ function native_ptr_emit_head_bootstrap(): void
       var attempts = 0;
       var maxAttempts = 50;
       var iv = null;
-      function applyOff() {
+      function applyDefault() {
         attempts += 1;
         try {
           var b = w.VeggieTokriAndroid;
           if (b && typeof b.setPullToRefreshEnabled === 'function') {
-            b.setPullToRefreshEnabled(false);
-            w.__atNativePtrBootstrap = { ok: true, at: Date.now(), attempts: attempts };
+            b.setPullToRefreshEnabled(true);
+            w.__atNativePtrBootstrap = { ok: true, at: Date.now(), attempts: attempts, enabled: true };
             return true;
           }
         } catch (e) {
@@ -36,18 +36,18 @@ function native_ptr_emit_head_bootstrap(): void
         }
       }
       function tick() {
-        if (applyOff() || attempts >= maxAttempts) {
+        if (applyDefault() || attempts >= maxAttempts) {
           stop();
         }
       }
-      applyOff();
+      applyDefault();
       iv = setInterval(tick, 80);
       w.addEventListener('pageshow', function () {
         attempts = 0;
         if (!iv) {
           iv = setInterval(tick, 80);
         }
-        applyOff();
+        applyDefault();
       });
     })(window);
     </script>

@@ -36,11 +36,13 @@ final class AdminLabelPrintService
                        oi.id AS order_item_id, oi.variant_id, oi.product_name, oi.variant_name, oi.sku,
                        oi.quantity, oi.unit_price,
                        pv.product_id, pv.weight_kg, pv.price AS variant_list_price,
-                       p.product_type
+                       p.product_type,
+                       cust.name AS customer_name
                 FROM orders o
                 INNER JOIN order_items oi ON oi.order_id = o.id
                 LEFT JOIN product_variants pv ON pv.id = oi.variant_id
                 LEFT JOIN products p ON p.id = pv.product_id
+                LEFT JOIN customers cust ON cust.id = o.customer_id
                 WHERE o.id = ?';
         $params = [$orderId];
         if ($orderItemId !== null && $orderItemId > 0) {
@@ -164,9 +166,15 @@ final class AdminLabelPrintService
             }
         }
 
+        $customerName = trim((string) ($row['customer_name'] ?? ''));
+        if (strcasecmp($customerName, 'Guest') === 0) {
+            $customerName = '';
+        }
+
         return [
             'order_id' => (int) ($row['order_id'] ?? 0),
             'order_number' => (string) ($row['order_number'] ?? ''),
+            'customer_name' => $customerName,
             'order_item_id' => (int) ($row['order_item_id'] ?? 0),
             'product_id' => $row['product_id'] !== null ? (int) $row['product_id'] : null,
             'variant_id' => $row['variant_id'] !== null ? (int) ($row['variant_id'] ?? 0) : null,

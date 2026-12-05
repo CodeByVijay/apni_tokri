@@ -52,10 +52,21 @@ if (!empty($totals['coupon_error'])) {
 }
 
 $minOrderMet = empty($totals['min_order_enabled']) || !empty($totals['min_order_met']);
+$cartIssue = null;
+$addressIssue = null;
+try {
+    $cartIssue = CheckoutAction::cartIssueMessage();
+    $quoteProfile = CustomerService::profile();
+    $addressIssue = CheckoutAction::addressIssue($address, is_array($quoteProfile) ? $quoteProfile : null);
+} catch (Throwable $e) {
+    error_log('checkout quote eligibility: ' . get_class($e));
+}
 $canPay = !empty($totals['delivery_quote_accurate'])
     && ($totals['delivery_serviceable'] ?? false)
     && trim((string) ($totals['delivery_quote_message'] ?? '')) === ''
-    && $minOrderMet;
+    && $minOrderMet
+    && $cartIssue === null
+    && $addressIssue === null;
 
 $quoteMsg = trim((string) ($totals['delivery_quote_message'] ?? ''));
 $failureCode = isset($totals['delivery_quote_failure_code']) ? (string) $totals['delivery_quote_failure_code'] : '';
@@ -75,6 +86,20 @@ if (!$checkoutCoverage && ($quoteMsg === '' || $canPay)) {
 }
 
 $payload = CouponOfferService::cartAjaxPayload($totals, ['min_order_checkout_browse' => true]);
+$smartAction = CheckoutAction::resolve([
+    'logged_in' => true,
+    'skip_contact' => true,
+    'has_address' => true,
+    'address_issue' => $addressIssue ?? '',
+    'totals' => $totals,
+    'slots_enabled' => DeliveryConfig::slotsEnabled(),
+    'has_slot_selection' => true,
+    'slot_rejected' => false,
+    'slots_available' => true,
+    'cart_issue' => $cartIssue ?? '',
+    'gateway_ready' => true,
+    'quote_busy' => false,
+]);
 $payload['checkout'] = [
     'can_pay' => $canPay,
     'address_id' => $addressId,
@@ -86,6 +111,9 @@ $payload['checkout'] = [
     'min_order_met' => $minOrderMet,
     'min_order_message' => (string) ($totals['min_order_message'] ?? ''),
     'min_order_shortfall' => (float) ($totals['min_order_shortfall'] ?? 0),
+    'cart_issue' => $cartIssue ?? '',
+    'address_issue' => $addressIssue ?? '',
+    'action' => $smartAction,
 ];
 
 Ajax::success($payload);

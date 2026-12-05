@@ -1,6 +1,6 @@
 # Admin Bluetooth label printing (50×30 mm dynamic product sticker)
 
-Pre-printed packaging already carries Veggie Tokri / FSSAI / QR branding. Thermal output is **product information only** (table), sized to fit the ~52×32&nbsp;mm void on the artwork at **203 DPI**.
+Pre-printed packaging already carries Veggie Tokri / FSSAI / QR branding. Thermal output is **product information only** (premium black-and-white layout), sized to fit the ~52×32&nbsp;mm void on the artwork at **203 DPI**.
 
 Integrated on **Admin → Orders → Order detail** in the **Order items & pricing** section.
 
@@ -59,12 +59,20 @@ Integrated on **Admin → Orders → Order detail** in the **Order items & prici
 - Label data and logs are validated server-side (`AdminLabelPrintService`).
 - Log POST requires CSRF token.
 
+## Label layout (modal options)
+
+- **Print Order Number** — optional footer row; uses public `order_number` (e.g. `VT-261128-FCC519`), never `order_id`. Unchecked by default; not persisted.
+- **Print Customer Name** — optional inverted header with customer name from `customers.name` on the order. If enabled but the name is empty (guest / missing), the default header is used (`FRESHLY PACKED` / `Especially For You`). Unchecked by default; not persisted.
+- Packed On / Use By remain editable in the modal (server shelf-life defaults still apply on first open).
+
+Preview, CPCL, and `admin/orders/label-sheet.php` share `AtLabelCpcl.buildLabelPlan()`.
+
 ## Known limitations
 
-- CPCL uses ASCII-safe text (Unicode product names may transliterate or drop glyphs).
-- Preview and CPCL share `AtLabelCpcl.buildLabelPlan` (5 or 6 table rows, no brand/batch on thermal).
-- Optional **Print Order Number** uses `order_number` (e.g. `VT-261128-FCC519`), never `order_id`.
-- **Net Wt.** prefers `product_variants.weight_kg` (e.g. `500 g`). If mass is missing, uses variant/pack text (e.g. `6-serving family pack`) — never silent `Not set` when that text exists. **Product** shows the product name only (wrap up to 2 lines); pack text never duplicates under Product.
-- CPCL uses font **1** (~11×10 dot glyphs), dot-based width with **1.14×** print safety, **34%** label column + **10-dot** label/value gap, and dynamic row heights at **203 DPI** (400×240 dots). Multi-line values use **line advance = glyph extent + 4 dots** (no vertical overlap). Product names with four or more words use balanced **2-line** wrap; long net-weight strings wrap when &gt; ~52% of column width.
+- CPCL uses ASCII-safe text (Unicode product names may transliterate or drop glyphs). MRP prints as `Rs. xx.xx` on thermal.
+- **INVERSE-LINE** CPCL bands implement black headers / Use By bars (standard CPCL). Confirm appearance on your Seznik firmware; set `CPCL_USE_INVERSE_BANDS = false` in `admin-label-print-cpcl.js` for outlined fallback if needed.
+- Leaf, calendar, and clock decorations use **LINE** art in CPCL; the admin preview uses SVG. No Unicode emojis on thermal.
+- **Net weight** prefers `product_variants.weight_kg`. Product name is centered, multi-line, bold (no separate Product label row). No brand/FSSAI/QR on this sticker.
 - No automatic retry after uncertain failure — use explicit **Retry** on failed queue jobs only.
 - Browsers without **`getDevices()`** require **Connect printer** each session; saved id/name still shows in the UI.
+- Modal **Use By** auto-offset (+2 days when Packed On changes) may differ from server product-type shelf days — unchanged from prior behaviour (out of scope for layout work).

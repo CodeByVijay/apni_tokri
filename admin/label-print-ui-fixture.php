@@ -57,21 +57,21 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/order-label-print-modal.php'
     if (qty) qty.textContent = '1 label';
     var preview = root.querySelector('[data-at-label-preview]');
     if (preview) {
-        preview.innerHTML = '<article class="at-label-preview__card"><table class="at-label-preview__table" role="presentation"><tbody>'
-            + '<tr class="at-label-preview__row"><th scope="row" class="at-label-preview__cell at-label-preview__cell--label">Product</th>'
-            + '<td class="at-label-preview__cell at-label-preview__cell--value">Fresh Tomato — Premium</td></tr>'
-            + '<tr class="at-label-preview__row"><th scope="row" class="at-label-preview__cell at-label-preview__cell--label">Net Wt.</th>'
-            + '<td class="at-label-preview__cell at-label-preview__cell--value">500 g</td></tr>'
-            + '<tr class="at-label-preview__row"><th scope="row" class="at-label-preview__cell at-label-preview__cell--label">Packed On</th>'
-            + '<td class="at-label-preview__cell at-label-preview__cell--value">29 Nov 2026</td></tr>'
-            + '<tr class="at-label-preview__row"><th scope="row" class="at-label-preview__cell at-label-preview__cell--label">Use By</th>'
-            + '<td class="at-label-preview__cell at-label-preview__cell--value">01 Dec 2026</td></tr>'
-            + '<tr class="at-label-preview__row"><th scope="row" class="at-label-preview__cell at-label-preview__cell--label">Order #</th>'
-            + '<td class="at-label-preview__cell at-label-preview__cell--value at-label-preview__cell--compact">VT-20481</td></tr>'
-            + '</tbody></table></article>';
+        preview.innerHTML = '<article class="at-label-preview__card at-label-v2">'
+            + '<header class="at-label-v2__header"><p class="at-label-v2__header-tag">FRESHLY PACKED FOR</p>'
+            + '<p class="at-label-v2__header-main is-emphasis">Priya Sharma</p></header>'
+            + '<div class="at-label-v2__product"><span class="at-label-v2__product-line">Chole Preparation Kit</span></div>'
+            + '<div class="at-label-v2__metrics"><div class="at-label-v2__metric-box">'
+            + '<span class="at-label-v2__metric-label">NET WEIGHT</span><span class="at-label-v2__metric-value">500 g</span></div>'
+            + '<div class="at-label-v2__metric-box"><span class="at-label-v2__metric-label">MRP (Incl. taxes)</span>'
+            + '<span class="at-label-v2__metric-value">Rs. 79.00</span></div></div>'
+            + '<div class="at-label-v2__packed"><span class="at-label-v2__date-label">Packed On</span>'
+            + '<span class="at-label-v2__date-value">29/11/2026</span></div>'
+            + '<div class="at-label-v2__useby"><span class="at-label-v2__date-label">USE BY</span>'
+            + '<span class="at-label-v2__date-value">01/12/2026</span></div></article>';
     }
     var note = root.querySelector('[data-at-label-preview-note]');
-    if (note) note.textContent = 'Five-row layout (order number hidden).';
+    if (note) note.textContent = 'Premium layout fixture (customer header sample).';
     var packed = root.querySelector('[data-at-label-packed-on]');
     var useBy = root.querySelector('[data-at-label-use-by]');
     if (packed) packed.value = '2026-11-29';

@@ -89,6 +89,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $loggedIn = CustomerService::isLoggedIn();
+if (!$loggedIn) {
+    $_SESSION['checkout_return'] = url_base() . '/checkout';
+}
 $persistedCheckout = AppEnvironment::usePersistedStorefront();
 $dbAddressMode = $persistedCheckout && $loggedIn && CustomerAuth::id() !== null;
 $addressRows = $dbAddressMode ? CustomerAccountService::listAddresses((int) CustomerAuth::id()) : [];
@@ -244,6 +247,99 @@ $checkoutQuoteReady = $loggedIn
     && ($totals['delivery_serviceable'] ?? false)
     && trim((string) ($totals['delivery_quote_message'] ?? '')) === ''
     && $checkoutMinOrderMet;
+$checkoutCartIssue = null;
+$checkoutAddressIssue = null;
+if ($loggedIn) {
+    try {
+        $checkoutCartIssue = CheckoutAction::cartIssueMessage();
+    } catch (Throwable $e) {
+        error_log('checkout cart issue: ' . get_class($e));
+    }
+    if ($selectedAddressRow !== null) {
+        try {
+            $profileForAddress = CustomerService::profile();
+            $checkoutAddressIssue = CheckoutAction::addressIssue(
+                $selectedAddressRow,
+                is_array($profileForAddress) ? $profileForAddress : null
+            );
+        } catch (Throwable $e) {
+            error_log('checkout address issue: ' . get_class($e));
+        }
+    }
+}
+if ($checkoutCartIssue !== null || $checkoutAddressIssue !== null) {
+    $checkoutQuoteReady = false;
+}
+$checkoutSlotsEnabled = DeliveryConfig::slotsEnabled();
+$checkoutActionContext = [
+    'logged_in' => $loggedIn,
+    'contact_name' => $checkoutContactName,
+    'contact_email' => $checkoutContactEmail,
+    'has_address' => $loggedIn && $selectedAddressId !== '',
+    'address_issue' => $checkoutAddressIssue ?? '',
+    'totals' => $totals,
+    'slots_enabled' => $checkoutSlotsEnabled,
+    'has_slot_selection' => !$checkoutSlotsEnabled || $checkoutSlots !== [],
+    'slot_rejected' => false,
+    'slots_available' => !$checkoutSlotsEnabled || $checkoutSlots !== [],
+    'cart_issue' => $checkoutCartIssue ?? '',
+    'gateway_ready' => $paymentGatewayReady,
+    'gateway_message' => $paymentGatewayBlockedMessage,
+    'quote_busy' => false,
+];
+$checkoutSmartAction = CheckoutAction::resolve($checkoutActionContext);
+$checkoutServerAction = CheckoutAction::resolve($checkoutActionContext + ['skip_contact' => true]);
+$checkoutPriced = CheckoutAction::deliveryPriced($totals);
+$checkoutStickyLabel = $checkoutPriced ? 'Total to pay' : 'Items payable';
+$checkoutStickyAmount = $checkoutPriced ? (float) $totals['total'] : CheckoutAction::itemsPayable($totals);
+$checkoutActionNote = trim((string) ($checkoutSmartAction['note'] ?? ''));
+$checkoutActionHref = static function (array $action): string {
+    $base = url_base();
+    switch ((string) ($action['target'] ?? '')) {
+        case 'login':
+            return $base . '/login';
+        case 'contact':
+            return '#checkout-contact';
+        case 'address':
+            return '#checkout-address';
+        case 'slot':
+            return '#checkout-slot';
+        case 'browse':
+            return ($base === '' ? '' : $base) . '/';
+        case 'cart':
+            return $base . '/cart';
+        case 'coupon':
+            return '#checkout-coupon';
+        default:
+            return '#checkout-payment';
+    }
+};
+$checkoutActionButton = static function (string $id, array $action, string $extraClass) use ($checkoutActionHref, $totals): void {
+    $icon = at_icon((string) ($action['icon'] ?? 'info'), 'w-5 h-5');
+    $label = Security::escape((string) ($action['label'] ?? ''));
+    $amount = '';
+    if (!empty($action['show_amount'])) {
+        $amount = ' <span data-checkout-pay-amount>' . Security::escape(catalogue_format_price((float) $totals['total'])) . '</span>';
+    }
+    $attrs = ' id="' . Security::escape($id) . '" data-checkout-action-btn data-checkout-action="'
+        . Security::escape((string) ($action['id'] ?? '')) . '" data-checkout-target="'
+        . Security::escape((string) ($action['target'] ?? '')) . '"';
+    $class = trim('at-btn at-btn--primary at-focusable at-checkout-action-btn ' . $extraClass);
+    if (!empty($action['disabled'])) {
+        $attrs .= ' aria-disabled="true"';
+    }
+    if (!empty($action['submit'])) {
+        echo '<button type="submit"' . $attrs . ' class="' . $class . '"'
+            . (!empty($action['disabled']) ? ' disabled' : '') . '>'
+            . $icon . ' <span data-checkout-action-label>' . $label . '</span>' . $amount . '</button>';
+
+        return;
+    }
+    $loginAttr = (($action['id'] ?? '') === 'login') ? ' data-checkout-login' : '';
+    echo '<a href="' . Security::escape($checkoutActionHref($action)) . '"' . $attrs . $loginAttr
+        . ' class="' . $class . '">'
+        . $icon . ' <span data-checkout-action-label>' . $label . '</span>' . $amount . '</a>';
+};
 
 /** Map-free address form whenever persisted checkout addresses are used; optional search when autocomplete is enabled in settings. */
 $checkoutAddrMapFree = $dbAddressMode;
@@ -290,7 +386,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
             </div>
         <?php endif; ?>
 
-        <section class="at-checkout-block">
+        <section class="at-checkout-block" id="checkout-contact">
             <div class="at-checkout-block__head"><span class="at-checkout-block__num">1</span><h2 class="at-h3">Contact</h2></div>
             <?php if ($loggedIn): ?>
                 <?php
@@ -319,11 +415,11 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
                 </div>
             <?php else: ?>
                 <p class="text-sm at-muted">Log in with your mobile number to continue.</p>
-                <a href="<?= Security::escape(url_base()) ?>/login" class="at-btn at-btn--primary at-focusable mt-3">Log in with mobile OTP</a>
+                <a href="<?= Security::escape(url_base()) ?>/login" class="at-btn at-btn--primary at-focusable mt-3" data-checkout-login>Log in with mobile OTP</a>
             <?php endif; ?>
         </section>
 
-        <section class="at-checkout-block">
+        <section class="at-checkout-block" id="checkout-address">
             <div class="at-checkout-block__head justify-between flex-wrap gap-2">
                 <span class="flex items-center gap-3"><span class="at-checkout-block__num">2</span><h2 class="at-h3">Delivery address</h2></span>
                 <span class="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -430,7 +526,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
             <?php endif; ?>
         </section>
 
-        <section class="at-checkout-block">
+        <section class="at-checkout-block" id="checkout-slot">
             <div class="at-checkout-block__head justify-between flex-wrap gap-2">
                 <span class="flex items-center gap-3"><span class="at-checkout-block__num">3</span><h2 class="at-h3">Choose your delivery slot</h2></span>
                 <?php if ($canShowDeliverySlots && $checkoutSelectedSlot !== null && $checkoutSlotOptionCount > 0): ?>
@@ -543,10 +639,10 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
             <?php endif; ?>
         </section>
 
-        <section class="at-checkout-block at-checkout-pay">
+        <section class="at-checkout-block at-checkout-pay" id="checkout-payment">
             <div class="at-checkout-block__head"><span class="at-checkout-block__num">4</span><h2 class="at-h3">Payment</h2></div>
             <?php if (CommerceGateway::useDatabase()): ?>
-                <div class="at-checkout-pay__card<?= $checkoutMinOrderMet ? '' : ' hidden' ?>" data-checkout-pay-allowed>
+                <div class="at-checkout-pay__card" data-checkout-pay-allowed>
                     <div class="at-checkout-pay__row">
                         <span class="at-checkout-pay__label">Payment method</span>
                         <span class="at-checkout-pay__value"><?= Security::escape($paymentGatewayLabel) ?>
@@ -555,8 +651,8 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
                         </span>
                     </div>
                     <div class="at-checkout-pay__row">
-                        <span class="at-checkout-pay__label">Total payable</span>
-                        <span class="at-checkout-pay__value at-checkout-pay__amount tabular-nums" data-checkout-pay-card-amount><?= Security::escape(catalogue_format_price((float) $totals['total'])) ?></span>
+                        <span class="at-checkout-pay__label" data-checkout-pay-card-label><?= $checkoutPriced ? 'Total payable' : 'Items payable' ?></span>
+                        <span class="at-checkout-pay__value at-checkout-pay__amount tabular-nums" data-checkout-pay-card-amount><?= Security::escape(catalogue_format_price($checkoutPriced ? (float) $totals['total'] : $checkoutStickyAmount)) ?></span>
                     </div>
                     <p class="at-checkout-pay__hint text-xs at-muted">Pay via UPI, cards or netbanking on the next screen.</p>
                     <?php if (!$paymentGatewayReady): ?>
@@ -564,7 +660,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
                     <?php endif; ?>
                 </div>
             <?php else: ?>
-                <div class="at-option !cursor-default<?= $checkoutMinOrderMet ? '' : ' hidden' ?>" data-checkout-pay-allowed>
+                <div class="at-option !cursor-default" data-checkout-pay-allowed>
                     <span class="text-[var(--at-green)] mt-0.5"><?= at_icon('wallet', 'w-5 h-5') ?></span>
                     <span class="text-sm"><strong>Pay online</strong><br><span class="at-muted">UPI, cards and netbanking preview — use the demo buttons below.</span></span>
                 </div>
@@ -600,15 +696,16 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
                         <a href="<?= Security::escape(url_base()) ?>/" class="at-btn at-btn--secondary at-btn--sm at-focusable">Browse products</a>
                     </div>
                 </div>
-                <div class="flex flex-col sm:flex-row gap-3<?= $checkoutMinOrderMet ? '' : ' hidden' ?>" data-checkout-pay-allowed>
+                <p class="at-checkout-action__note" data-checkout-action-note<?= $checkoutActionNote === '' ? ' hidden' : '' ?>><?= Security::escape($checkoutActionNote) ?></p>
+                <div class="flex flex-col sm:flex-row gap-3" data-checkout-pay-allowed>
                     <?php if (CommerceGateway::useDatabase()): ?>
-                        <button type="submit" id="checkout-proceed-pay" class="at-btn at-btn--primary at-btn--lg at-focusable flex-1" data-at-checkout-submit data-at-quote-ready="<?= ($checkoutQuoteReady && $paymentGatewayReady) ? '1' : '0' ?>" <?= ($canPay && $slotsOk && $paymentGatewayReady && $checkoutQuoteReady) ? '' : 'disabled' ?>><?= at_icon('lock', 'w-5 h-5') ?> Pay securely <span data-checkout-pay-amount><?= Security::escape(catalogue_format_price((float) $totals['total'])) ?></span></button>
+                        <?php $checkoutActionButton('checkout-proceed-pay', $checkoutSmartAction, 'at-btn--lg flex-1'); ?>
                     <?php else: ?>
                         <button type="submit" name="payment_sim" value="success" class="at-btn at-btn--primary at-btn--lg at-focusable flex-1" <?= $canPay ? '' : 'disabled' ?>><?= at_icon('lock', 'w-5 h-5') ?> Pay <?= Security::escape(catalogue_format_price((float) $totals['total'])) ?> (demo success)</button>
                         <button type="submit" name="payment_sim" value="fail" class="at-btn at-btn--secondary at-btn--lg at-focusable" <?= $canPay ? '' : 'disabled' ?>>Simulate payment failure</button>
                     <?php endif; ?>
                 </div>
-                <div class="<?= $checkoutMinOrderMet ? '' : ' hidden' ?>" data-checkout-pay-allowed>
+                <div data-checkout-pay-allowed>
                     <?php require APNI_TOKRI_ROOT . '/includes/partials/checkout-policy-ack.php'; ?>
                 </div>
             </form>
@@ -643,7 +740,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
             }
             ?>
         </div>
-        <div class="at-card at-checkout-coupon-card">
+        <div class="at-card at-checkout-coupon-card" id="checkout-coupon">
             <details class="at-checkout-coupon"<?= $coCouponApplied ? ' open' : '' ?>>
                 <summary class="at-checkout-coupon__head at-focusable">
                     <span class="at-checkout-coupon__icon"><?= at_icon('tag', 'w-4 h-4') ?></span>
@@ -678,17 +775,15 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
     </aside>
 </div>
 <?php if (CommerceGateway::useDatabase()): ?>
-<div class="at-checkout-sticky-pay<?= $checkoutMinOrderMet ? '' : ' hidden' ?>" data-checkout-pay-allowed role="region" aria-label="Payment total and pay button">
+<div class="at-checkout-sticky-pay" data-checkout-pay-allowed role="region" aria-label="Payment total and pay button">
     <div class="at-checkout-sticky-pay__inner">
         <div class="at-checkout-sticky-pay__total">
-            <span class="at-checkout-sticky-pay__label">Total to pay</span>
-            <span class="at-checkout-sticky-pay__amt tabular-nums" data-checkout-sticky-total><?= Security::escape(catalogue_format_price((float) $totals['total'])) ?></span>
+            <span class="at-checkout-sticky-pay__label" data-checkout-sticky-label><?= Security::escape($checkoutStickyLabel) ?></span>
+            <span class="at-checkout-sticky-pay__amt tabular-nums" data-checkout-sticky-total><?= Security::escape(catalogue_format_price($checkoutStickyAmount)) ?></span>
         </div>
-        <button type="button" id="checkout-sticky-pay" class="at-btn at-btn--primary at-focusable at-checkout-sticky-pay__btn" data-at-checkout-sticky-submit
-            <?= ($canPay && $slotsOk && $paymentGatewayReady && $checkoutQuoteReady) ? '' : 'disabled' ?>>
-            <?= at_icon('lock', 'w-5 h-5') ?> Pay securely <span data-checkout-pay-amount><?= Security::escape(catalogue_format_price((float) $totals['total'])) ?></span>
-        </button>
+        <?php $checkoutActionButton('checkout-sticky-pay', $checkoutSmartAction, 'at-checkout-sticky-pay__btn'); ?>
     </div>
+    <p class="at-checkout-action__note at-checkout-action__note--sticky" data-checkout-action-note<?= $checkoutActionNote === '' ? ' hidden' : '' ?>><?= Security::escape($checkoutActionNote) ?></p>
     <?php
     $checkoutPolicyAckClass = 'at-checkout-policy-note--sticky';
     require APNI_TOKRI_ROOT . '/includes/partials/checkout-policy-ack.php';
@@ -755,58 +850,41 @@ window.AT_CHECKOUT = {
 </script>
 <?php endif; ?>
 <script <?= Security::cspNonceAttr() ?>>
-(function () {
-  var form = document.getElementById('checkout-form');
-  var btn = document.getElementById('checkout-proceed-pay');
-  var stickyBtn = document.getElementById('checkout-sticky-pay');
-
-  function setPayBusy(submitting) {
-    [btn, stickyBtn].forEach(function (b) {
-      if (!b) return;
-      if (submitting) {
-        b.disabled = true;
-        b.setAttribute('aria-busy', 'true');
-        b.classList.add('is-loading');
-        if (!b.dataset.origText) b.dataset.origText = b.textContent.trim();
-        b.textContent = 'Starting payment…';
-      }
-    });
-  }
-
-  function syncPayButton() {
-    if (typeof window.AT_CHECKOUT_SYNC_PAY === 'function') {
-      window.AT_CHECKOUT_SYNC_PAY();
-      return;
-    }
-    if (!btn || btn.hasAttribute('data-at-checkout-hard-disabled')) return;
-    var gatewayOk = btn.getAttribute('data-at-gateway-ready') === '1';
-    var quoteOk = btn.getAttribute('data-at-quote-ready') !== '0';
-    var quoteReady = gatewayOk && quoteOk;
-    btn.disabled = !quoteReady;
-    if (stickyBtn) stickyBtn.disabled = !quoteReady;
-  }
-
-  if (btn) {
-    btn.setAttribute('data-at-gateway-ready', <?= ($paymentGatewayReady && $loggedIn && $addresses !== [] && $slotsOk) ? "'1'" : "'0'" ?>);
-    if (!<?= ($loggedIn && $addresses !== [] && $slotsOk && $paymentGatewayReady) ? 'true' : 'false' ?>) {
-      btn.setAttribute('data-at-checkout-hard-disabled', '1');
-    }
-    syncPayButton();
-  }
-  if (stickyBtn && btn && form) {
-    stickyBtn.addEventListener('click', function () {
-      if (btn.disabled) return;
-      if (typeof form.requestSubmit === 'function') {
-        form.requestSubmit(btn);
-      } else {
-        btn.click();
-      }
-    });
-  }
-  if (!form || !btn) return;
-  form.addEventListener('submit', function () {
-    setPayBusy(true);
-  });
-})();
+window.AT_CHECKOUT_UX = {
+  loggedIn: <?= $loggedIn ? 'true' : 'false' ?>,
+  slotsEnabled: <?= $checkoutSlotsEnabled ? 'true' : 'false' ?>,
+  gatewayReady: <?= $paymentGatewayReady ? 'true' : 'false' ?>,
+  gatewayMessage: <?= json_encode($paymentGatewayBlockedMessage, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+  loginUrl: <?= json_encode(url_base() . '/login', JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+  icons: <?= json_encode([
+      'user' => at_icon('user', 'w-5 h-5'),
+      'pin' => at_icon('pin', 'w-5 h-5'),
+      'calendar' => at_icon('calendar', 'w-5 h-5'),
+      'cart' => at_icon('cart', 'w-5 h-5'),
+      'lock' => at_icon('lock', 'w-5 h-5'),
+      'refresh' => at_icon('refresh', 'w-5 h-5'),
+      'tag' => at_icon('tag', 'w-5 h-5'),
+      'info' => at_icon('info', 'w-5 h-5'),
+  ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+  action: <?= json_encode($checkoutSmartAction, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+  serverAction: <?= json_encode($checkoutServerAction, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+  totals: <?= json_encode([
+      'total' => (float) $totals['total'],
+      'subtotal' => (float) ($totals['subtotal'] ?? 0),
+      'offer_discount' => (float) ($totals['offer_discount'] ?? 0),
+      'coupon_discount' => (float) ($totals['coupon_discount'] ?? 0),
+      'delivery_quote_accurate' => !empty($totals['delivery_quote_accurate']),
+      'delivery_serviceable' => !empty($totals['delivery_serviceable']),
+      'delivery_quote_message' => (string) ($totals['delivery_quote_message'] ?? ''),
+      'min_order_enabled' => !empty($totals['min_order_enabled']),
+      'min_order_met' => !empty($totals['min_order_met']),
+      'min_order_shortfall' => (float) ($totals['min_order_shortfall'] ?? 0),
+      'coupon_error' => (string) ($totals['coupon_error'] ?? ''),
+  ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+  quoteBusy: false,
+  paying: false,
+  loginBusy: false,
+  slotRejected: false
+};
 </script>
 <?php layout_public_end(); ?>

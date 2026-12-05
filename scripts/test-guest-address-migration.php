@@ -192,5 +192,25 @@ CustomerService::logout();
 migOk(DeliverySessionAddress::current() === null, 'logout clears session address');
 migOk(DeliveryContext::sessionPin() === null, 'logout clears session pin');
 
+// ---- 10. onCustomerAuthenticated: complete guest beats account default -------
+$pdo->prepare('INSERT INTO customers (mobile, name, email, is_active) VALUES (?, ?, NULL, 1)')->execute(['9700111003', 'Auth Priority']);
+$c3 = (int) $pdo->query("SELECT id FROM customers WHERE mobile='9700111003'")->fetchColumn();
+$pdo->prepare('INSERT INTO customer_addresses (customer_id, label, receiver_name, receiver_phone, line1, house_number, street, area, city, state, pincode, is_default) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)')
+    ->execute([$c3, 'Home', 'Auth Priority', '9700111003', '9 Main', '9', 'Main Rd', 'Account Default Area', 'Indore', 'Madhya Pradesh', $zone]);
+$accountDefId = (int) $pdo->lastInsertId();
+CustomerAuth::logout();
+DeliverySessionAddress::clear();
+selectGuest($guestAddr);
+CustomerAuth::loginById($c3);
+CustomerDeliverySelection::onCustomerAuthenticated($c3);
+$authCur = DeliverySessionAddress::current();
+$migGuestId = (int) ($pdo->query("SELECT id FROM customer_addresses WHERE customer_id=$c3 AND area='Vijay Nagar' LIMIT 1")->fetchColumn() ?: 0);
+migOk(($authCur['area'] ?? '') === 'Vijay Nagar', 'onCustomerAuthenticated keeps explicit guest area over account default');
+migOk(DeliverySessionAddress::selectedAddressId() === $migGuestId, 'onCustomerAuthenticated selects migrated guest row not account default');
+$defStill = (int) $pdo->query("SELECT is_default FROM customer_addresses WHERE id=$accountDefId")->fetchColumn();
+migOk($defStill === 1, 'onCustomerAuthenticated migration does not steal default flag from existing row');
+$pdo->exec("DELETE FROM customer_addresses WHERE customer_id=$c3");
+$pdo->exec("DELETE FROM customers WHERE id=$c3");
+
 echo ($fail === 0 ? 'ALL OK' : "FAILURES: $fail") . PHP_EOL;
 exit($fail === 0 ? 0 : 1);

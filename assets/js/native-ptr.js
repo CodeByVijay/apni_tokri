@@ -2,13 +2,14 @@
  * Veggie Tokri — Android WebView native pull-to-refresh (SwipeRefreshLayout).
  * No-op in normal browsers.
  *
- * Policy: gesture-based native PTR is always off (all scroll positions).
- * Admin manual refresh uses the in-page Refresh control, not SwipeRefreshLayout.
+ * Policy: native PTR follows siteDefaultEnabled when no overlay suppresses it.
+ * The delivery-location modal calls forceDisable / releaseForce so SwipeRefreshLayout
+ * does not steal vertical gestures while the modal is open.
  */
 (function (window, document) {
   'use strict';
 
-  var POLICY_ID = 'always-disabled-v2';
+  var POLICY_ID = 'delivery-overlay-v1';
   var TOP_EPSILON_PX = 3;
   var BRIDGE_RETRY_MS = 80;
   var BRIDGE_RETRY_MAX = 50;
@@ -17,7 +18,8 @@
   var bridgeOk = null;
   var bridgeAttempts = 0;
   var lastApplyAt = 0;
-  var ignoredEnableRequests = 0;
+  var lastAppliedEnabled = null;
+  var overlaySuppressDepth = 0;
   var navCount = 0;
   var lastPageshowType = '';
   var reloadSeenAt = 0;
@@ -81,14 +83,25 @@
     return { count: srcs.length, srcs: srcs, policyId: POLICY_ID };
   }
 
-  function bridgeApplyDisabled() {
+  var siteDefaultEnabled = true;
+
+  function desiredPtrEnabled() {
+    if (overlaySuppressDepth > 0) {
+      return false;
+    }
+    return siteDefaultEnabled !== false;
+  }
+
+  function bridgeApplyRaw(enabled) {
+    var target = !!enabled;
     bridgeAttempts += 1;
     var ok = false;
     try {
       var bridge = window.VeggieTokriAndroid;
       if (bridge && typeof bridge.setPullToRefreshEnabled === 'function') {
-        bridge.setPullToRefreshEnabled(false);
+        bridge.setPullToRefreshEnabled(target);
         ok = true;
+        lastAppliedEnabled = target;
       }
     } catch (err) {
       ok = false;
@@ -99,20 +112,19 @@
   }
 
   /**
-   * Public apply — always forces native PTR off; never enables.
-   * @param {boolean} enabled ignored if true (logged in diag only)
+   * @param {boolean} enabled requested PTR state (honored unless overlay suppresses)
    */
   function bridgeApply(enabled) {
-    if (enabled) {
-      ignoredEnableRequests += 1;
+    if (overlaySuppressDepth > 0) {
+      enabled = false;
     }
-    return bridgeApplyDisabled();
+    return bridgeApplyRaw(enabled);
   }
 
-  function dispatchPtrEvent() {
+  function dispatchPtrEvent(enabled) {
     try {
       window.dispatchEvent(
-        new CustomEvent('veggietokri:pull-to-refresh', { detail: { enabled: false } })
+        new CustomEvent('veggietokri:pull-to-refresh', { detail: { enabled: !!enabled } })
       );
     } catch (e) {
       /* CustomEvent unsupported — ignore */
@@ -120,11 +132,28 @@
   }
 
   function syncNativePtr() {
-    bridgeApplyDisabled();
-    dispatchPtrEvent();
+    var enabled = desiredPtrEnabled();
+    bridgeApplyRaw(enabled);
+    dispatchPtrEvent(enabled);
     if (diagEnabled()) {
       renderDiagPanel();
     }
+  }
+
+  function forceDisableNativePtr() {
+    overlaySuppressDepth += 1;
+    bridgeApplyRaw(false);
+    dispatchPtrEvent(false);
+    if (diagEnabled()) {
+      renderDiagPanel();
+    }
+  }
+
+  function releaseNativePtrForce() {
+    if (overlaySuppressDepth > 0) {
+      overlaySuppressDepth -= 1;
+    }
+    syncNativePtr();
   }
 
   var retryIv = null;
@@ -176,26 +205,33 @@
     return /Android/i.test(ua) && /\bwv\b|Version\/[\d.]+.*Chrome/i.test(ua);
   }
 
-  window.VeggieTokriNativePtr = {
-    siteDefaultEnabled: false,
+  var nativePtrApi = {
+    get siteDefaultEnabled() {
+      return siteDefaultEnabled;
+    },
+    set siteDefaultEnabled(v) {
+      siteDefaultEnabled = !!v;
+    },
     policyId: POLICY_ID,
     atTop: atScrollTop,
     scrollRoot: scrollRoot,
     apply: bridgeApply,
     sync: syncNativePtr,
-    forceDisable: syncNativePtr,
-    releaseForce: syncNativePtr,
+    forceDisable: forceDisableNativePtr,
+    releaseForce: releaseNativePtrForce,
     getDiagnostics: function () {
       var root = scrollRoot();
       var navType = navTypeLabel();
       return {
-        policy: 'native_ptr_always_disabled',
+        policy: 'native_ptr_delivery_overlay',
         policyId: POLICY_ID,
         bridgePresent: bridgePresent(),
         lastBridgeCallReturnedOk: bridgeOk,
         bridgeCallProvesNativeDisabled: false,
         bridgeAttempts: bridgeAttempts,
-        ignoredEnableRequests: ignoredEnableRequests,
+        overlaySuppressDepth: overlaySuppressDepth,
+        desiredEnabled: desiredPtrEnabled(),
+        lastAppliedEnabled: lastAppliedEnabled,
         lastApplyAt: lastApplyAt,
         bootstrap: window.__atNativePtrBootstrap || null,
         scriptTag: scriptTagInfo(),
@@ -211,6 +247,8 @@
       };
     },
   };
+
+  window.VeggieTokriNativePtr = nativePtrApi;
 
   var diagEl = null;
   function renderDiagPanel() {
@@ -253,7 +291,7 @@
       : d.lastBridgeCallReturnedOk
         ? 'bridge called'
         : 'bridge FAIL';
-    diagEl.textContent = label + ' · ptr off';
+    diagEl.textContent = label + ' · ptr ' + (d.desiredEnabled ? 'on' : 'off');
     diagEl.style.borderColor =
       d.bridgePresent && d.lastBridgeCallReturnedOk ? '#245c3a' : '#b42318';
     diagEl.style.color =

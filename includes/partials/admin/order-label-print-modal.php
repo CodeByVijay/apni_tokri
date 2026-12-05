@@ -53,6 +53,13 @@ if ($orderId <= 0) {
                                 <span class="text-xs at-muted at-label-print__option-hint">Shows the public order number on the sticker when enabled.</span>
                             </span>
                         </label>
+                        <label class="at-label-print__option text-sm">
+                            <input type="checkbox" data-at-label-show-customer-name value="1">
+                            <span class="at-label-print__option-text">
+                                <span class="at-label-print__option-label">Print Customer Name</span>
+                                <span class="text-xs at-muted at-label-print__option-hint">Shows the customer name in the header when enabled and available.</span>
+                            </span>
+                        </label>
                     </fieldset>
                 </div>
 

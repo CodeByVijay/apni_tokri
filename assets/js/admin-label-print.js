@@ -105,6 +105,7 @@
         preview: root.querySelector('[data-at-label-preview]'),
         previewNote: root.querySelector('[data-at-label-preview-note]'),
         showOrderNumber: root.querySelector('[data-at-label-show-order-number]'),
+        showCustomerName: root.querySelector('[data-at-label-show-customer-name]'),
         packedOn: root.querySelector('[data-at-label-packed-on]'),
         useBy: root.querySelector('[data-at-label-use-by]'),
         dateHint: root.querySelector('[data-at-label-date-hint]'),
@@ -298,6 +299,7 @@
         return {
             dpi: getDpi(),
             showOrderNumber: !!(els.showOrderNumber && els.showOrderNumber.checked),
+            showCustomerName: !!(els.showCustomerName && els.showCustomerName.checked),
         };
     }
 
@@ -468,6 +470,7 @@
     function resetModalFormState() {
         useByManuallyEdited = false;
         if (els.showOrderNumber) els.showOrderNumber.checked = false;
+        if (els.showCustomerName) els.showCustomerName.checked = false;
         if (els.dateHint) {
             els.dateHint.hidden = true;
             els.dateHint.textContent = '';
@@ -575,6 +578,42 @@
         }
     }
 
+    function renderPreviewLeafSvg() {
+        return '<svg class="at-label-v2__leaf" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">'
+            + '<path fill="currentColor" d="M5 1C3 4 2 7 2 8s1.5-1 3-1 3 0 3 1-1-4-3-7z"/></svg>';
+    }
+
+    function renderPreviewIconCalendar() {
+        return '<svg class="at-label-v2__icon" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">'
+            + '<rect x="1" y="2" width="10" height="9" fill="none" stroke="currentColor" stroke-width="1"/>'
+            + '<path d="M4 1v2M8 1v2" stroke="currentColor"/></svg>';
+    }
+
+    function renderPreviewIconClock() {
+        return '<svg class="at-label-v2__icon" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">'
+            + '<circle cx="6" cy="6" r="5" fill="none" stroke="currentColor" stroke-width="1"/>'
+            + '<path d="M6 3.5V6h2.5" stroke="currentColor"/></svg>';
+    }
+
+    function previewHeaderNote(opts, label, model) {
+        var parts = [];
+        if (opts.showCustomerName) {
+            var nm = String(label.customer_name || '').trim();
+            parts.push(nm !== ''
+                ? 'Customer header: ' + nm
+                : 'Customer name not available — default header shown.');
+        }
+        if (opts.showOrderNumber) {
+            parts.push('Order No. enabled (' + (label.order_number || '') + ').');
+        } else {
+            parts.push('Order No. hidden.');
+        }
+        if (model && model.cpclCompatibility) {
+            parts.push('Thermal: CPCL INVERSE-LINE bands + LINE icons (verify on printer).');
+        }
+        return parts.join(' ');
+    }
+
     function renderPreview(label) {
         label = materializeLabel(label);
         if (!els.preview || !label) {
@@ -587,7 +626,6 @@
             ? global.AtLabelCpcl.buildPreviewModel(label, opts)
             : null;
         if (els.previewNote) {
-            var noteParts = [];
             if (model && model.error) {
                 els.previewNote.textContent = model.error;
                 els.previewNote.classList.add('at-label-preview__note--error');
@@ -596,15 +634,12 @@
                     return /not configured/i.test(w);
                 }) : [];
                 if (critical.length) {
-                    noteParts = noteParts.concat(critical);
+                    els.previewNote.textContent = critical.join(' ');
+                    els.previewNote.classList.add('at-label-preview__note--error');
+                } else {
+                    els.previewNote.textContent = previewHeaderNote(opts, label, model);
+                    els.previewNote.classList.remove('at-label-preview__note--error');
                 }
-                if (!noteParts.length) {
-                    noteParts.push(opts.showOrderNumber
-                        ? 'Using public order number: ' + (label.order_number || '')
-                        : 'Five-row layout (order number hidden).');
-                }
-                els.previewNote.textContent = noteParts.join(' ');
-                els.previewNote.classList.toggle('at-label-preview__note--error', critical.length > 0);
             }
         }
         if (model && model.error) {
@@ -612,22 +647,54 @@
             updateActionButtons();
             return;
         }
-        var rows = model ? model.rows : [];
-        var rowHtml = rows.map(function (row) {
-            var val = (row.valueLines && row.valueLines.length)
-                ? row.valueLines.map(function (ln) { return escapeHtml(ln); }).join('<br>')
-                : escapeHtml(row.value || '');
-            var compact = row.compact ? ' at-label-preview__cell--compact' : '';
-            return '<tr class="at-label-preview__row">'
-                + '<th scope="row" class="at-label-preview__cell at-label-preview__cell--label">' + escapeHtml(row.label) + '</th>'
-                + '<td class="at-label-preview__cell at-label-preview__cell--value' + compact + '">' + val + '</td>'
-                + '</tr>';
+        var copy = model.header && model.header.copy ? model.header.copy : {};
+        var leaf = renderPreviewLeafSvg();
+        var productLines = (model.product && model.product.lines) ? model.product.lines : [];
+        var productHtml = productLines.map(function (ln) {
+            return '<span class="at-label-v2__product-line">' + escapeHtml(ln) + '</span>';
         }).join('');
+        var metrics = model.metrics || {};
+        var packed = model.packed || {};
+        var useBy = model.useBy || {};
+        var order = model.order;
+        var orderHtml = '';
+        if (order) {
+            orderHtml = '<div class="at-label-v2__order">'
+                + '<span class="at-label-v2__order-label">' + escapeHtml(order.label) + '</span>'
+                + '<span class="at-label-v2__order-value">' + escapeHtml(order.value) + '</span>'
+                + '</div>';
+        }
         els.preview.innerHTML =
-            '<article class="at-label-preview__card">'
-            + '<table class="at-label-preview__table" role="presentation"><tbody>'
-            + rowHtml
-            + '</tbody></table>'
+            '<article class="at-label-preview__card at-label-v2">'
+            + '<header class="at-label-v2__header">'
+            + '<div class="at-label-v2__header-leaves">' + leaf + '</div>'
+            + '<p class="at-label-v2__header-tag">' + escapeHtml(copy.line1 || '') + '</p>'
+            + '<p class="at-label-v2__header-main' + (copy.line2Emphasis ? ' is-emphasis' : '') + '">'
+            + escapeHtml(copy.line2 || '') + '</p>'
+            + '<div class="at-label-v2__header-leaves is-right">' + leaf + '</div>'
+            + '</header>'
+            + '<div class="at-label-v2__product">' + productHtml + '</div>'
+            + '<div class="at-label-v2__metrics">'
+            + '<div class="at-label-v2__metric-box">'
+            + '<span class="at-label-v2__metric-label">' + escapeHtml(metrics.netLabel || 'NET WEIGHT') + '</span>'
+            + '<span class="at-label-v2__metric-value">' + escapeHtml(metrics.netValue || '') + '</span>'
+            + '</div>'
+            + '<div class="at-label-v2__metric-box">'
+            + '<span class="at-label-v2__metric-label">' + escapeHtml(metrics.mrpLabel || 'MRP (Incl. taxes)') + '</span>'
+            + '<span class="at-label-v2__metric-value">' + escapeHtml(metrics.mrpValue || '') + '</span>'
+            + '</div>'
+            + '</div>'
+            + '<div class="at-label-v2__packed">'
+            + renderPreviewIconCalendar()
+            + '<span class="at-label-v2__date-label">' + escapeHtml(packed.label || 'Packed On') + '</span>'
+            + '<span class="at-label-v2__date-value">' + escapeHtml(packed.value || '') + '</span>'
+            + '</div>'
+            + '<div class="at-label-v2__useby">'
+            + renderPreviewIconClock()
+            + '<span class="at-label-v2__date-label">' + escapeHtml(useBy.label || 'USE BY') + '</span>'
+            + '<span class="at-label-v2__date-value">' + escapeHtml(useBy.value || '') + '</span>'
+            + '</div>'
+            + orderHtml
             + '</article>';
         updateActionButtons();
     }
@@ -1044,6 +1111,9 @@
         if (els.showOrderNumber && els.showOrderNumber.checked) {
             url += '&show_order_number=1';
         }
+        if (els.showCustomerName && els.showCustomerName.checked) {
+            url += '&show_customer_name=1';
+        }
         var dates = readSessionDates();
         if (dates.packed) url += '&packed_on=' + encodeURIComponent(dates.packed);
         if (dates.useBy) url += '&use_by=' + encodeURIComponent(dates.useBy);
@@ -1212,6 +1282,11 @@
     }
     if (els.showOrderNumber) {
         els.showOrderNumber.addEventListener('change', function () {
+            refreshPreviewAndQueue();
+        });
+    }
+    if (els.showCustomerName) {
+        els.showCustomerName.addEventListener('change', function () {
             refreshPreviewAndQueue();
         });
     }

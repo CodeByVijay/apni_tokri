@@ -21,6 +21,8 @@ final class DeliveryAddressSync
             return;
         }
 
+        CustomerDeliverySelection::maybeMigrateCompleteGuestSnapshot($customerId);
+
         $snap = DeliverySessionAddress::current();
         if ($snap === null) {
             return;

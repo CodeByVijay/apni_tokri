@@ -1,79 +1,48 @@
 /**
- * CPCL + shared layout for 50×30 mm dynamic product stickers (paste into branded packaging window).
+ * CPCL + shared layout for 50×30 mm premium product stickers (branded packaging window).
+ * Preview, PDF sheet, and thermal output share buildLabelPlan().
  */
 (function (global) {
     'use strict';
 
     var LABEL_MM = { w: 50, h: 30 };
 
-    /** Dot-width budgets for CPCL `T` on Seznik @ 203 DPI (conservative for physical print). */
     var PRINT_WIDTH_SAFETY = 1.14;
-    var MIN_LABEL_VALUE_GAP = 8;
-    var LABEL_ROW_FONT = 1;
-    var LABEL_ROW_METRICS = { font: 1, h: 11, w: 10 };
+    var PRODUCT_GLYPH_ADVANCE_DOTS = 12;
+    var PRINTHEAD_DOTS = 384;
+    var PRODUCT_PRINT_RIGHT_MARGIN = 6;
+
     var FONT_METRICS = {
         0: { h: 13, w: 13 },
         1: { h: 11, w: 10 },
     };
-    /** ~12% smaller than prior tiers; stricter width on later tiers. */
-    var FIT_TIERS = [
-        { font: 1, h: 11, w: 11 },
-        { font: 1, h: 11, w: 10 },
-        { font: 1, h: 10, w: 9 },
-    ];
-    /** Slightly smaller glyphs when Product / Net Wt. need multiple lines. */
-    var MULTI_LINE_FIT_TIERS = [
-        { font: 1, h: 10, w: 10 },
-        { font: 1, h: 10, w: 9 },
-        { font: 1, h: 9, w: 8 },
-    ];
-    /**
-     * Product value uses real printer-dot metrics (NOT the proportional estimate used elsewhere).
-     * CPCL `T 1 0` is a fixed bitmap font: glyph size never changes with a tier's `w`, and every
-     * character (including i/l/t) advances the same distance. Calibrated on Seznik 2in1 @ 203 dpi:
-     * "Chole Preparation K" (19 chars) starting at x=156 was cut at x=384 (48 mm printhead) =>
-     * advance 12 dots/char. Width = chars * advance, no per-letter multipliers.
-     */
-    var PRODUCT_GLYPH_ADVANCE_DOTS = 12;
-    var PRODUCT_TIERS = [
-        { font: 1, h: 11, w: 10, adv: PRODUCT_GLYPH_ADVANCE_DOTS },
-    ];
-    /** Printable width of the 2-inch printhead in dots; text must end before this (+ margin). */
-    var PRINTHEAD_DOTS = 384;
-    var PRODUCT_PRINT_RIGHT_MARGIN = 6;
-    var LABEL_ROW_TIERS = [
-        { font: 1, h: 11, w: 10 },
-        { font: 1, h: 11, w: 9 },
-        { font: 1, h: 10, w: 8 },
-    ];
+
     var CHAR_WIDTH_MULT = {
         'i': 0.72, 'l': 0.72, 'I': 0.75, 'j': 0.72, 't': 0.82, 'f': 0.82,
         'M': 1.12, 'W': 1.12, 'm': 1.05, 'w': 1.05,
         ' ': 0.55, '-': 0.7,
     };
-    var VALUE_RIGHT_INSET = 14;
-    var LABEL_COL_FRAC = 0.34;
-    var LABEL_VALUE_GAP = 10;
-    var MIN_WORD_LEN_FOR_CHAR_SPLIT = 6;
-    var LABEL_FONT = 1;
-    var BORDER_W = 2;
-    var LINE_W = 1;
-    /** Minimum dots between ink extents of consecutive CPCL text lines (Seznik font 1 prints tall). */
+
     var MIN_VERT_CLEARANCE = 4;
     var GLYPH_HEIGHT_MULT = 1.22;
-    var TEXT_SAFE_BOTTOM = 2;
-    var MM_MARGIN_X = 0.85;
-    var MM_MARGIN_TOP = 0.6;
-    var MM_MARGIN_BOTTOM = 0.75;
-    var MM_COL_PAD = 0.75;
+    var TEXT_SAFE = 2;
+    var BORDER_W = 2;
+    var LINE_W = 1;
+    var MIN_WORD_LEN_FOR_CHAR_SPLIT = 6;
 
-    var BASE_ROW_DEFS = [
-        { key: 'Product', field: 'product_name', fit: 'product' },
-        { key: 'Net Wt.', field: 'net_weight', fit: 'netweight' },
-        { key: 'MRP', keyDisplay: 'MRP', field: 'mrp_display', fit: 'mrp', asciiValue: true },
-        { key: 'Packed On', field: 'packed_date', fit: 'plain', date: true, displayField: 'packed_date_display' },
-        { key: 'Use By', field: 'best_before', fit: 'plain', date: true, displayField: 'best_before_display' },
-    ];
+    /**
+     * CPCL INVERSE-LINE (Zebra / Citizen / many mobile CPCL printers including Seznik-class devices).
+     * Text is drawn first, then a thick INVERSE-LINE flips ink inside the band (white on black).
+     * Physical verification on target hardware is still required.
+     */
+    var CPCL_USE_INVERSE_BANDS = true;
+
+    var HEADER_FONT = 1;
+    var HEADER_NAME_FONT = 0;
+    var PRODUCT_FONT = 0;
+    var METRIC_LABEL_FONT = 1;
+    var METRIC_VALUE_FONT = 0;
+    var FOOTER_FONT = 1;
 
     function mmToDots(mm, dpi) {
         return Math.round((mm * dpi) / 25.4);
@@ -99,12 +68,20 @@
         return String(displayFallback || ymd || '').trim();
     }
 
+    function glyphExtentDots(fontH) {
+        return Math.ceil(fontH * GLYPH_HEIGHT_MULT);
+    }
+
+    function lineAdvanceDots(fontH) {
+        return glyphExtentDots(fontH) + MIN_VERT_CLEARANCE;
+    }
+
     function measureLineWidthDots(text, tier) {
         var s = asciiSafe(text);
         if (tier && tier.adv != null) {
             return s.length * tier.adv;
         }
-        var base = tier && tier.w != null ? tier.w : FONT_METRICS[LABEL_FONT].w;
+        var base = tier && tier.w != null ? tier.w : FONT_METRICS[1].w;
         var sum = 0;
         var i;
         for (i = 0; i < s.length; i++) {
@@ -113,14 +90,6 @@
             sum += base * (mult != null ? mult : 1);
         }
         return Math.ceil(sum * PRINT_WIDTH_SAFETY);
-    }
-
-    function textWidthDots(text, tier) {
-        return measureLineWidthDots(text, tier);
-    }
-
-    function effectiveValueWidth(maxWidthDots) {
-        return Math.max(24, maxWidthDots - VALUE_RIGHT_INSET);
     }
 
     function normalizeWords(text) {
@@ -141,6 +110,15 @@
         return a === b;
     }
 
+    function normalizePlanOpts(opts) {
+        opts = opts || {};
+        return {
+            dpi: opts.dpi || 203,
+            showOrderNumber: opts.showOrderNumber === true,
+            showCustomerName: opts.showCustomerName === true,
+        };
+    }
+
     function resolvePublicOrderNumber(label) {
         var pub = String(label.order_number || '').trim();
         var oid = label.order_id != null ? String(label.order_id) : '';
@@ -156,13 +134,67 @@
         return { ok: true, value: pub };
     }
 
-    /**
-     * Word wrap using dot width — never drops words; may split a single long token across lines.
-     * @returns {{ lines: string[], complete: boolean }}
-     */
+    function resolveHeaderCopy(label, opts) {
+        var name = asciiSafe(String(label.customer_name || '').trim());
+        if (opts.showCustomerName && name !== '') {
+            return {
+                mode: 'customer',
+                line1: 'FRESHLY PACKED FOR',
+                line2: name,
+                line2Emphasis: true,
+                leaves: true,
+            };
+        }
+        return {
+            mode: 'default',
+            line1: 'FRESHLY PACKED',
+            line2: 'Especially For You',
+            line2Emphasis: true,
+            leaves: true,
+        };
+    }
+
+    function formatMrpForLabel(mrpDisplay) {
+        var raw = asciiSafe(mrpDisplay);
+        var stripped = raw.replace(/^Rs\.?\s*/i, '').replace(/\/-\s*$/, '').replace(/,/g, '').trim();
+        var num = parseFloat(stripped);
+        if (!isFinite(num)) {
+            return raw.indexOf('Rs') === 0 ? raw : 'Rs. ' + raw;
+        }
+        return 'Rs. ' + num.toFixed(2);
+    }
+
+    function netWeightValue(label) {
+        return String(label.net_weight == null ? '' : label.net_weight).trim();
+    }
+
+    function netWeightDisplay(label) {
+        var w = netWeightValue(label);
+        if (w !== '') {
+            return asciiSafe(w);
+        }
+        if (label.net_weight_missing) {
+            return 'Not set';
+        }
+        return 'Not set';
+    }
+
+    function centerXForLine(text, x0, x1, tier) {
+        var w = measureLineWidthDots(text, tier);
+        var mid = Math.floor((x0 + x1) / 2);
+        var x = mid - Math.floor(w / 2);
+        return Math.max(x0 + TEXT_SAFE, x);
+    }
+
+    function centerXFixedAdvance(text, x0, x1, advance) {
+        var w = text.length * advance;
+        var mid = Math.floor((x0 + x1) / 2);
+        return Math.max(x0 + TEXT_SAFE, mid - Math.floor(w / 2));
+    }
+
     function wrapWordsDotBased(text, maxWidthDots, tier, maxLines) {
-        maxLines = maxLines || 2;
-        var budget = effectiveValueWidth(maxWidthDots);
+        maxLines = maxLines || 3;
+        var budget = Math.max(24, maxWidthDots - 8);
         var words = normalizeWords(text);
         var lines = [];
         var cur = '';
@@ -229,8 +261,7 @@
                 if (lines.length >= maxLines) {
                     return { lines: lines, complete: false };
                 }
-                next = word;
-                if (lineFits(next)) {
+                if (lineFits(word)) {
                     cur = word;
                     continue;
                 }
@@ -251,26 +282,11 @@
         return { lines: lines, complete: textPreserved(text, lines) };
     }
 
-    /**
-     * Split at a word boundary so both lines fit; pick the break with the narrowest longest line.
-     */
     function wrapBalancedTwoLines(text, maxWidthDots, tier) {
-        var budget = effectiveValueWidth(maxWidthDots);
+        var budget = Math.max(24, maxWidthDots - 8);
         var words = normalizeWords(text);
         if (words.length <= 1) {
-            var one = wrapWordsDotBased(text, maxWidthDots, tier, 1);
-            return one;
-        }
-        if (words.length === 3) {
-            var l1three = words[0] + ' ' + words[1];
-            var l2three = words[2];
-            if (measureLineWidthDots(l1three, tier) <= budget
-                && measureLineWidthDots(l2three, tier) <= budget) {
-                return {
-                    lines: [l1three, l2three],
-                    complete: textPreserved(text, [l1three, l2three]),
-                };
-            }
+            return wrapWordsDotBased(text, maxWidthDots, tier, 1);
         }
         var splitOrder = [];
         var wi;
@@ -286,15 +302,10 @@
             var i = splitOrder[si];
             var l1 = words.slice(0, i).join(' ');
             var l2 = words.slice(i).join(' ');
-            var w1 = measureLineWidthDots(l1, tier);
-            var w2 = measureLineWidthDots(l2, tier);
-            if (w1 <= budget && w2 <= budget) {
-                var score = Math.max(w1, w2);
-                var balance = Math.abs(i - words.length / 2);
-                if (!best || score < best.score
-                    || (score === best.score && balance < best.balance)
-                    || (score === best.score && balance === best.balance && i > best.split)) {
-                    best = { lines: [l1, l2], score: score, split: i, balance: balance };
+            if (measureLineWidthDots(l1, tier) <= budget && measureLineWidthDots(l2, tier) <= budget) {
+                var score = Math.max(measureLineWidthDots(l1, tier), measureLineWidthDots(l2, tier));
+                if (!best || score < best.score) {
+                    best = { lines: [l1, l2], score: score };
                 }
             }
         }
@@ -304,443 +315,54 @@
         return wrapWordsDotBased(text, maxWidthDots, tier, 2);
     }
 
-    function linesFitInWidth(lines, maxWidthDots, tier) {
-        var budget = effectiveValueWidth(maxWidthDots);
-        var i;
-        for (i = 0; i < lines.length; i++) {
-            if (measureLineWidthDots(lines[i], tier) > budget) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /** Printed ink height for one CPCL `T` line (y = top of glyph box on Seznik). */
-    function glyphExtentDots(fontH) {
-        return Math.ceil(fontH * GLYPH_HEIGHT_MULT);
-    }
-
-    /** Vertical distance between baselines / line tops for multi-line value cells. */
-    function lineAdvanceDots(fontH) {
-        return glyphExtentDots(fontH) + MIN_VERT_CLEARANCE;
-    }
-
-    function blockHeight(lines, tier) {
-        var fontH = tier.h;
-        if (!lines.length) {
-            return glyphExtentDots(fontH);
-        }
-        if (lines.length === 1) {
-            return glyphExtentDots(fontH);
-        }
-        return glyphExtentDots(fontH) + (lines.length - 1) * lineAdvanceDots(fontH);
-    }
-
-    function tiersForFit(mode, maxLines) {
-        if (mode === 'product') {
-            return PRODUCT_TIERS;
-        }
-        var multi = mode === 'product' || mode === 'netweight';
-        if (multi && maxLines > 1) {
-            return MULTI_LINE_FIT_TIERS;
-        }
-        return FIT_TIERS;
-    }
-
-    function valueLineYCoords(textY, fontH, lineCount) {
-        var ys = [];
-        var li;
-        for (li = 0; li < lineCount; li++) {
-            ys.push(textY + li * lineAdvanceDots(fontH));
-        }
-        return ys;
-    }
-
-    /**
-     * @param {string} text
-     * @param {number} maxWidthDots
-     * @param {'product'|'netweight'|'plain'|'mrp'|'order'} mode
-     */
-    function fitValueCell(text, maxWidthDots, mode) {
-        var safe = asciiSafe(text) || ' ';
-        var multi = mode === 'product' || mode === 'netweight';
-        var maxLineCap = multi ? 3 : 1;
-        var lineAttempts = [1];
-        if (mode === 'product') {
-            lineAttempts = [1, 2, 3];
-        } else if (mode === 'netweight') {
-            lineAttempts = [1, 2, 3];
-        }
-        var valueBudget = effectiveValueWidth(maxWidthDots);
-        var ti;
-        var tier;
+    function fitProductBlock(productName, innerW, maxHeightDots) {
+        var tierList = [
+            { font: 0, h: 13, w: 13, adv: PRODUCT_GLYPH_ADVANCE_DOTS },
+            { font: 1, h: 11, w: 10, adv: PRODUCT_GLYPH_ADVANCE_DOTS },
+            { font: 1, h: 10, w: 9, adv: 11 },
+            { font: 1, h: 9, w: 8, adv: 10 },
+        ];
+        var lineAttempts = [1, 2, 3];
         var ai;
-        var ml;
+        var ti;
         for (ai = 0; ai < lineAttempts.length; ai++) {
-            ml = lineAttempts[ai];
-            if (ml > maxLineCap) {
-                continue;
-            }
-            var tierList = tiersForFit(mode, ml);
+            var maxLines = lineAttempts[ai];
             for (ti = 0; ti < tierList.length; ti++) {
-                tier = tierList[ti];
+                var tier = tierList[ti];
                 var wrapped;
-                if (multi) {
-                    if (ml === 2) {
-                        wrapped = wrapBalancedTwoLines(safe, maxWidthDots, tier);
-                    } else {
-                        wrapped = wrapWordsDotBased(safe, maxWidthDots, tier, ml);
-                    }
+                if (maxLines === 1) {
+                    wrapped = wrapWordsDotBased(productName, innerW, tier, 1);
+                } else if (maxLines === 2) {
+                    wrapped = wrapBalancedTwoLines(productName, innerW, tier);
                 } else {
-                    wrapped = { lines: [safe], complete: lineFitsPlain(safe, maxWidthDots, tier) };
-                    if (!wrapped.complete) {
-                        continue;
-                    }
+                    wrapped = wrapWordsDotBased(productName, innerW, tier, 3);
                 }
                 if (!wrapped.complete) {
                     continue;
                 }
-                if (!linesFitInWidth(wrapped.lines, maxWidthDots, tier)) {
+                var blockH = glyphExtentDots(tier.h)
+                    + (wrapped.lines.length - 1) * lineAdvanceDots(tier.h);
+                if (blockH > maxHeightDots) {
                     continue;
                 }
-                var wordCount = normalizeWords(safe).length;
-                if (mode === 'product' && ml === 1 && wordCount >= 4) {
-                    continue;
-                }
-                if (mode === 'netweight' && ml === 1 && wordCount >= 3) {
+                var wordCount = normalizeWords(productName).length;
+                if (maxLines === 1 && wordCount >= 4) {
                     continue;
                 }
                 return {
+                    ok: true,
                     font: tier.font,
-                    tierIndex: ti,
-                    lines: wrapped.lines,
                     fontH: tier.h,
                     fontW: tier.w,
                     fontAdv: tier.adv,
-                    blockH: blockHeight(wrapped.lines, tier),
-                    lineCount: wrapped.lines.length,
-                    textComplete: true,
-                    limitation: '',
+                    lines: wrapped.lines,
+                    blockH: blockH,
                 };
             }
         }
-        var err = new Error('Could not fit value in column without clipping: ' + safe.slice(0, 40));
         return {
-            font: FIT_TIERS[FIT_TIERS.length - 1].font,
-            tierIndex: FIT_TIERS.length - 1,
-            lines: [safe],
-            fontH: FIT_TIERS[FIT_TIERS.length - 1].h,
-            fontW: FIT_TIERS[FIT_TIERS.length - 1].w,
-            blockH: blockHeight([safe], FIT_TIERS[FIT_TIERS.length - 1]),
-            lineCount: 1,
-            textComplete: false,
-            limitation: err.message,
-        };
-    }
-
-    function lineFitsPlain(text, maxWidthDots, tier) {
-        return measureLineWidthDots(text, tier) <= effectiveValueWidth(maxWidthDots);
-    }
-
-    function netWeightValue(label) {
-        return String(label.net_weight == null ? '' : label.net_weight).trim();
-    }
-
-    function netWeightDisplay(label) {
-        var w = netWeightValue(label);
-        if (w !== '') {
-            return asciiSafe(w);
-        }
-        if (label.net_weight_missing) {
-            return 'Not set';
-        }
-        return 'Not set';
-    }
-
-    function fieldValue(label, def) {
-        if (def.fit === 'product') {
-            return String(label.product_name == null ? '' : label.product_name).trim();
-        }
-        if (def.fit === 'netweight') {
-            return netWeightDisplay(label);
-        }
-        if (def.date) {
-            return compactDate(label[def.field], label[def.displayField || '']);
-        }
-        var raw = label[def.field];
-        if (def.asciiValue) {
-            return asciiSafe(raw || '');
-        }
-        return String(raw == null ? '' : raw).trim();
-    }
-
-    function displayValueFromFit(fit) {
-        return fit.lines.join(' / ');
-    }
-
-    function buildRowSpecs(label, opts, valueColInnerW) {
-        var specs = [];
-        var limitations = [];
-        BASE_ROW_DEFS.forEach(function (def) {
-            var fit;
-            var raw = fieldValue(label, def);
-            if (def.fit === 'product') {
-                fit = fitValueCell(raw, valueColInnerW, 'product');
-            } else if (def.fit === 'netweight') {
-                fit = fitValueCell(raw, valueColInnerW, 'netweight');
-            } else {
-                fit = fitValueCell(raw, valueColInnerW, 'plain');
-            }
-            if (!fit.textComplete) {
-                return {
-                    error: def.key + ': text does not fit — ' + (fit.limitation || 'layout overflow'),
-                    rows: [],
-                    limitations: [],
-                };
-            }
-            if (fit.limitation) {
-                limitations.push(def.key + ': ' + fit.limitation);
-            }
-            specs.push({
-                label: def.keyDisplay || def.key,
-                labelCpcl: def.key,
-                value: displayValueFromFit(fit),
-                valueLines: fit.lines.slice(),
-                fit: fit,
-            });
-        });
-        if (opts.showOrderNumber) {
-            var ord = resolvePublicOrderNumber(label);
-            if (!ord.ok) {
-                return { error: ord.message, rows: [], limitations: [] };
-            }
-            var ordFit = fitValueCell(ord.value, valueColInnerW, 'order');
-            if (ordFit.limitation) {
-                limitations.push('Order No.: ' + ordFit.limitation);
-            }
-            specs.push({
-                label: 'Order No.',
-                labelCpcl: 'Order No.',
-                value: displayValueFromFit(ordFit),
-                valueLines: ordFit.lines.slice(),
-                fit: ordFit,
-                orderNumber: ord.value,
-            });
-        }
-        return {
-            rows: specs,
-            limitations: limitations,
-            error: null,
-            layoutRowCount: specs.length,
-        };
-    }
-
-    var CELL_PAD = 4;
-
-    /**
-     * Min height from glyph blocks; leftover table height goes to single-line rows (MRP, dates, order).
-     * @returns {number[]|null} null if content cannot fit without clipping.
-     */
-    function computeRowHeights(tableH, specs, labelFontH) {
-        var minHeights = specs.map(function (spec) {
-            return Math.max(
-                spec.fit.blockH + CELL_PAD * 2,
-                labelFontH + CELL_PAD * 2
-            );
-        });
-        var sumMin = 0;
-        minHeights.forEach(function (h) { sumMin += h; });
-        if (sumMin > tableH) {
-            return null;
-        }
-        var heights = minHeights.slice();
-        var extra = tableH - sumMin;
-        var flexRows = [];
-        specs.forEach(function (spec, idx) {
-            if (spec.fit.lineCount === 1) {
-                flexRows.push(idx);
-            }
-        });
-        var i;
-        if (extra > 0 && flexRows.length) {
-            var per = Math.floor(extra / flexRows.length);
-            var rem = extra - per * flexRows.length;
-            for (i = 0; i < flexRows.length; i++) {
-                heights[flexRows[i]] += per + (i < rem ? 1 : 0);
-            }
-        } else if (extra > 0) {
-            var rowCount = specs.length;
-            var bonus = rowCount ? Math.floor(extra / rowCount) : 0;
-            var remEven = rowCount ? extra - bonus * rowCount : 0;
-            for (i = 0; i < rowCount; i++) {
-                heights[i] += bonus + (i < remEven ? 1 : 0);
-            }
-        }
-        return heights;
-    }
-
-    function centerTextY(rowTop, rowH, blockH) {
-        var y = rowTop + Math.floor((rowH - blockH) / 2);
-        return Math.max(rowTop + 1, y);
-    }
-
-    function pickLabelRowMetrics(specs, labelColInnerW) {
-        var longest = '';
-        specs.forEach(function (spec) {
-            var t = String(spec.labelCpcl || spec.label || '');
-            if (t.length > longest.length) {
-                longest = t;
-            }
-        });
-        var i;
-        var tier;
-        for (i = 0; i < LABEL_ROW_TIERS.length; i++) {
-            tier = LABEL_ROW_TIERS[i];
-            if (measureLineWidthDots(longest, tier) <= labelColInnerW) {
-                return tier;
-            }
-        }
-        return LABEL_ROW_TIERS[LABEL_ROW_TIERS.length - 1];
-    }
-
-    function buildLabelPlan(label, opts) {
-        opts = opts || {};
-        var dpi = opts.dpi || label.cpcl_dpi_default || 203;
-        var width = mmToDots(LABEL_MM.w, dpi);
-        var height = mmToDots(LABEL_MM.h, dpi);
-        var marginX = Math.max(5, mmToDots(MM_MARGIN_X, dpi));
-        var marginTop = Math.max(4, mmToDots(MM_MARGIN_TOP, dpi));
-        var marginBottom = Math.max(5, mmToDots(MM_MARGIN_BOTTOM, dpi));
-        var pad = Math.max(5, mmToDots(MM_COL_PAD, dpi));
-        var x0 = marginX;
-        var y0 = marginTop;
-        var x1 = width - marginX;
-        var y1 = height - marginBottom;
-        var innerW = x1 - x0;
-        var labelColW = Math.round(innerW * LABEL_COL_FRAC);
-        var colSplitX = x0 + labelColW;
-        var valueColW = innerW - labelColW;
-        var labelColInnerW = Math.max(40, labelColW - pad - 2);
-        var valueColInnerW = Math.max(48, valueColW - LABEL_VALUE_GAP - pad * 2);
-        var labelTextX = x0 + pad;
-        var valueTextX = colSplitX + LABEL_VALUE_GAP + pad;
-
-        var tableH = y1 - y0;
-
-        var built = buildRowSpecs(label, opts, valueColInnerW);
-        if (built.error) {
-            return {
-                dpi: dpi,
-                width: width,
-                height: height,
-                error: built.error,
-                rows: [],
-                showOrderNumber: !!opts.showOrderNumber,
-                layoutRowCount: opts.showOrderNumber ? 6 : 5,
-            };
-        }
-
-        var specs = built.rows;
-        var rowCount = specs.length;
-        var labelMetrics = pickLabelRowMetrics(specs, labelColInnerW);
-        var rowHeights = computeRowHeights(tableH, specs, labelMetrics.h);
-        if (!rowHeights) {
-            return {
-                dpi: dpi,
-                width: width,
-                height: height,
-                error: 'Label table height insufficient for multi-line rows — shorten text or reduce line count.',
-                rows: [],
-                showOrderNumber: !!opts.showOrderNumber,
-                layoutRowCount: rowCount,
-            };
-        }
-
-        var rows = [];
-        var yCursor = y0;
-        specs.forEach(function (spec, idx) {
-            var rh = rowHeights[idx];
-            var yTop = yCursor;
-            var yBottom = yTop + rh;
-            if (idx === rowCount - 1) {
-                yBottom = y1;
-                rh = yBottom - yTop;
-            }
-            var valueBlockH = spec.fit.blockH;
-            var valueLines = spec.fit.lines.slice();
-            var fontH = spec.fit.fontH;
-            var labelTextY = centerTextY(yTop, rh, glyphExtentDots(labelMetrics.h));
-            var valueTextY = centerTextY(yTop, rh, valueBlockH);
-            var valueLineYs = valueLineYCoords(valueTextY, fontH, valueLines.length);
-            var lastInkBottom = valueLineYs[valueLineYs.length - 1] + glyphExtentDots(fontH);
-            if (lastInkBottom + TEXT_SAFE_BOTTOM > yBottom) {
-                valueTextY = Math.max(yTop + CELL_PAD, yBottom - TEXT_SAFE_BOTTOM - valueBlockH);
-                valueLineYs = valueLineYCoords(valueTextY, fontH, valueLines.length);
-            }
-            if (labelTextY + glyphExtentDots(labelMetrics.h) + TEXT_SAFE_BOTTOM > yBottom) {
-                labelTextY = Math.max(yTop + 1, yBottom - TEXT_SAFE_BOTTOM - glyphExtentDots(labelMetrics.h));
-            }
-            rows.push({
-                label: spec.label,
-                labelCpcl: spec.labelCpcl,
-                value: spec.value,
-                valueLines: valueLines,
-                cpclValueLines: valueLines.map(function (ln) { return asciiSafe(ln); }),
-                valueFont: spec.fit.font,
-                valueFontH: spec.fit.fontH,
-                valueFontW: spec.fit.fontW,
-                valueFontAdv: spec.fit.fontAdv,
-                fitTierIndex: spec.fit.tierIndex,
-                labelFont: labelMetrics.font,
-                labelFontH: labelMetrics.h,
-                labelFontW: labelMetrics.w,
-                labelTextY: labelTextY,
-                textY: valueTextY,
-                valueLineYs: valueLineYs,
-                valueLineAdvance: lineAdvanceDots(fontH),
-                valueGlyphExtent: glyphExtentDots(fontH),
-                yTop: yTop,
-                yBottom: yBottom,
-                rowH: rh,
-                valueColMaxX: x1 - pad,
-                limitation: spec.fit.limitation,
-            });
-            yCursor = yBottom;
-        });
-
-        return {
-            dpi: dpi,
-            width: width,
-            height: height,
-            labelMm: LABEL_MM,
-            marginX: marginX,
-            marginTop: marginTop,
-            marginBottom: marginBottom,
-            pad: pad,
-            x0: x0,
-            y0: y0,
-            x1: x1,
-            y1: y1,
-            tableH: tableH,
-            tableY0: y0,
-            tableY1: y1,
-            colSplitX: colSplitX,
-            labelTextX: labelTextX,
-            valueTextX: valueTextX,
-            labelColW: labelColW,
-            valueColW: valueColW,
-            valueColInnerW: valueColInnerW,
-            labelFont: labelMetrics.font,
-            labelFontH: labelMetrics.h,
-            labelFontW: labelMetrics.w,
-            labelColInnerW: labelColInnerW,
-            labelValueGap: LABEL_VALUE_GAP,
-            showOrderNumber: !!opts.showOrderNumber,
-            layoutRowCount: rowCount,
-            uniformRowH: rowCount ? Math.floor(tableH / rowCount) : 0,
-            rows: rows,
-            limitations: built.limitations,
-            error: null,
+            ok: false,
+            error: 'Product name does not fit at a readable size — shorten the product name or print fewer optional rows.',
         };
     }
 
@@ -748,18 +370,201 @@
         L.push('LINE ' + x1 + ' ' + y1 + ' ' + x2 + ' ' + y2 + ' ' + w);
     }
 
-    /** Full rectangle on all four sides (Seznik often needs explicit left/right). */
-    function emitTableFrame(plan, L) {
-        var x0 = plan.x0;
-        var y0 = plan.y0;
-        var x1 = plan.x1;
-        var y1 = plan.y1;
-        var bw = BORDER_W;
-        pushLine(L, x0, y0, x1, y0, bw);
-        pushLine(L, x0, y1, x1, y1, bw);
-        pushLine(L, x0, y0, x0, y1, bw);
-        pushLine(L, x1, y0, x1, y1, bw);
-        pushLine(L, plan.colSplitX, y0, plan.colSplitX, y1, LINE_W);
+    function pushInverseBand(L, x0, y0, x1, y1) {
+        if (!CPCL_USE_INVERSE_BANDS) {
+            pushLine(L, x0, y0, x1, y0, LINE_W);
+            pushLine(L, x0, y1, x1, y1, LINE_W);
+            return;
+        }
+        var h = y1 - y0;
+        var thick = Math.max(LINE_W, Math.floor(h / 2) + 1);
+        L.push('INVERSE-LINE ' + x0 + ' ' + y0 + ' ' + x1 + ' ' + y1 + ' ' + thick);
+    }
+
+    function emitLeafLines(L, x, y) {
+        pushLine(L, x + 3, y, x, y + 6, 1);
+        pushLine(L, x + 3, y, x + 6, y + 6, 1);
+        pushLine(L, x + 1, y + 5, x + 5, y + 5, 1);
+    }
+
+    function emitCalendarIcon(L, x, y) {
+        pushLine(L, x, y + 2, x + 7, y + 2, 1);
+        pushLine(L, x, y + 2, x, y + 8, 1);
+        pushLine(L, x + 7, y + 2, x + 7, y + 8, 1);
+        pushLine(L, x, y + 8, x + 7, y + 8, 1);
+        pushLine(L, x + 3, y, x + 3, y + 4, 1);
+        pushLine(L, x + 5, y, x + 5, y + 4, 1);
+    }
+
+    function emitClockIcon(L, x, y) {
+        pushLine(L, x + 4, y + 1, x + 4, y + 4, 1);
+        pushLine(L, x + 4, y + 4, x + 7, y + 4, 1);
+        pushLine(L, x + 2, y + 5, x + 6, y + 5, 1);
+        pushLine(L, x + 1, y + 6, x + 7, y + 6, 1);
+    }
+
+    function buildLabelPlan(label, opts) {
+        opts = normalizePlanOpts(opts);
+        var dpi = opts.dpi || label.cpcl_dpi_default || 203;
+        var width = mmToDots(LABEL_MM.w, dpi);
+        var height = mmToDots(LABEL_MM.h, dpi);
+        var pad = Math.max(6, mmToDots(0.85, dpi));
+        var x0 = pad;
+        var y0 = pad;
+        var x1 = width - pad;
+        var y1 = height - pad;
+        var innerW = x1 - x0;
+
+        var headerCopy = resolveHeaderCopy(label, opts);
+        var orderBlock = null;
+        if (opts.showOrderNumber) {
+            var ord = resolvePublicOrderNumber(label);
+            if (!ord.ok) {
+                return {
+                    error: ord.message,
+                    dpi: dpi,
+                    width: width,
+                    height: height,
+                    showOrderNumber: true,
+                    showCustomerName: opts.showCustomerName,
+                };
+            }
+            orderBlock = { value: ord.value };
+        }
+
+        var headerH = 36;
+        var metricsH = 40;
+        var packedH = 17;
+        var useByH = 19;
+        var orderH = orderBlock ? 16 : 0;
+        var dividerH = 4;
+        var fixedBelowProduct = metricsH + packedH + useByH + orderH + dividerH * 2;
+        var productMaxH = (y1 - y0) - headerH - fixedBelowProduct - dividerH;
+        if (productMaxH < glyphExtentDots(9)) {
+            return {
+                error: 'Label height insufficient for required sections.',
+                dpi: dpi,
+                width: width,
+                height: height,
+            };
+        }
+
+        var productName = asciiSafe(String(label.product_name || '').trim()) || ' ';
+        var productFit = fitProductBlock(productName, innerW, productMaxH);
+        if (!productFit.ok) {
+            return {
+                error: productFit.error,
+                dpi: dpi,
+                width: width,
+                height: height,
+                showOrderNumber: opts.showOrderNumber,
+                showCustomerName: opts.showCustomerName,
+            };
+        }
+
+        var y = y0;
+        var header = {
+            y0: y,
+            y1: y + headerH,
+            copy: headerCopy,
+            line1Font: HEADER_FONT,
+            line2Font: headerCopy.line2Emphasis ? HEADER_NAME_FONT : HEADER_FONT,
+        };
+        y = header.y1 + LINE_W;
+
+        var product = {
+            y0: y,
+            y1: y + productFit.blockH + 6,
+            font: productFit.font,
+            fontH: productFit.fontH,
+            fontAdv: productFit.fontAdv,
+            lines: productFit.lines,
+        };
+        y = product.y1 + LINE_W;
+
+        var metricsY0 = y;
+        var metricsY1 = metricsY0 + metricsH;
+        var midX = Math.floor((x0 + x1) / 2);
+        var metrics = {
+            y0: metricsY0,
+            y1: metricsY1,
+            midX: midX,
+            netLabel: 'NET WEIGHT',
+            netValue: netWeightDisplay(label),
+            mrpLabel: 'MRP (Incl. taxes)',
+            mrpValue: formatMrpForLabel(label.mrp_display || ''),
+        };
+        y = metricsY1 + LINE_W;
+
+        var packed = {
+            y0: y,
+            y1: y + packedH,
+            label: 'Packed On',
+            value: compactDate(label.packed_date, label.packed_date_display),
+        };
+        y = packed.y1 + LINE_W;
+
+        var useBy = {
+            y0: y,
+            y1: y + useByH,
+            label: 'USE BY',
+            value: compactDate(label.best_before, label.best_before_display),
+            inverted: true,
+        };
+        y = useBy.y1;
+
+        var order = null;
+        if (orderBlock) {
+            order = {
+                y0: y + LINE_W,
+                y1: y + LINE_W + orderH,
+                label: 'Order No.',
+                value: orderBlock.value,
+            };
+            y = order.y1;
+        }
+
+        if (y > y1 + 2) {
+            return {
+                error: 'Label content exceeds 50×30 mm — reduce text length or disable optional rows.',
+                dpi: dpi,
+                width: width,
+                height: height,
+            };
+        }
+
+        return {
+            error: null,
+            dpi: dpi,
+            width: width,
+            height: height,
+            labelMm: LABEL_MM,
+            x0: x0,
+            y0: y0,
+            x1: x1,
+            y1: y1,
+            innerW: innerW,
+            header: header,
+            product: product,
+            metrics: metrics,
+            packed: packed,
+            useBy: useBy,
+            order: order,
+            showOrderNumber: opts.showOrderNumber,
+            showCustomerName: opts.showCustomerName,
+            productNameSource: productName,
+            cpclCompatibility: {
+                inverseBands: CPCL_USE_INVERSE_BANDS,
+                icons: 'cpcl-line-art',
+                mrpAscii: true,
+                note: 'INVERSE-LINE and LINE icons follow standard CPCL; confirm on Seznik hardware.',
+            },
+        };
+    }
+
+    function textYCenteredInBand(y0, y1, fontH) {
+        var ext = glyphExtentDots(fontH);
+        return Math.max(y0 + 1, y0 + Math.floor((y1 - y0 - ext) / 2));
     }
 
     function buildCpclLines(plan) {
@@ -770,20 +575,80 @@
         L.push('! 0 ' + plan.dpi + ' ' + plan.dpi + ' ' + plan.height + ' 1');
         L.push('PAGE-WIDTH ' + plan.width);
         L.push('LEFT');
-        emitTableFrame(plan, L);
-        plan.rows.forEach(function (row, idx) {
-            if (idx > 0) {
-                pushLine(L, plan.x0, row.yTop, plan.x1, row.yTop, LINE_W);
-            }
-            L.push('T ' + row.labelFont + ' 0 ' + plan.labelTextX + ' ' + row.labelTextY + ' '
-                + asciiSafe(row.labelCpcl || row.label));
-            row.cpclValueLines.forEach(function (vl, li) {
-                var vy = row.valueLineYs && row.valueLineYs.length > li
-                    ? row.valueLineYs[li]
-                    : row.textY + li * lineAdvanceDots(row.valueFontH);
-                L.push('T ' + row.valueFont + ' 0 ' + plan.valueTextX + ' ' + vy + ' ' + vl);
-            });
+
+        pushLine(L, plan.x0, plan.y0, plan.x1, plan.y0, BORDER_W);
+        pushLine(L, plan.x0, plan.y1, plan.x1, plan.y1, BORDER_W);
+        pushLine(L, plan.x0, plan.y0, plan.x0, plan.y1, BORDER_W);
+        pushLine(L, plan.x1, plan.y0, plan.x1, plan.y1, BORDER_W);
+
+        var h = plan.header;
+        var line1Tier = { font: h.line1Font, h: FONT_METRICS[h.line1Font].h, w: FONT_METRICS[h.line1Font].w };
+        var line2Tier = { font: h.line2Font, h: FONT_METRICS[h.line2Font].h, w: FONT_METRICS[h.line2Font].w };
+        var hY1 = textYCenteredInBand(h.y0, h.y1, line1Tier.h);
+        var hY2 = hY1 + lineAdvanceDots(line1Tier.h);
+        var l1 = asciiSafe(h.copy.line1);
+        var l2 = asciiSafe(h.copy.line2);
+        if (h.copy.leaves) {
+            emitLeafLines(L, plan.x0 + 4, h.y0 + 6);
+            emitLeafLines(L, plan.x1 - 10, h.y0 + 6);
+        }
+        L.push('T ' + line1Tier.font + ' 0 ' + centerXForLine(l1, plan.x0, plan.x1, line1Tier) + ' ' + hY1 + ' ' + l1);
+        L.push('T ' + line2Tier.font + ' 0 ' + centerXForLine(l2, plan.x0, plan.x1, line2Tier) + ' ' + hY2 + ' ' + l2);
+        pushInverseBand(L, plan.x0, h.y0, plan.x1, h.y1);
+
+        pushLine(L, plan.x0, plan.product.y1, plan.x1, plan.product.y1, LINE_W);
+
+        var p = plan.product;
+        var pTier = { font: p.font, h: p.fontH, w: FONT_METRICS[p.font].w, adv: p.fontAdv };
+        var pY = p.y0 + 3;
+        p.lines.forEach(function (ln) {
+            var x = p.fontAdv
+                ? centerXFixedAdvance(ln, plan.x0, plan.x1, p.fontAdv)
+                : centerXForLine(ln, plan.x0, plan.x1, pTier);
+            L.push('T ' + p.font + ' 0 ' + x + ' ' + pY + ' ' + asciiSafe(ln));
+            pY += lineAdvanceDots(p.fontH);
         });
+
+        var m = plan.metrics;
+        pushLine(L, plan.x0, m.y0, plan.x1, m.y0, LINE_W);
+        pushLine(L, plan.x0, m.y1, plan.x1, m.y1, LINE_W);
+        pushLine(L, m.midX, m.y0, m.midX, m.y1, LINE_W);
+
+        var lblTier = { font: METRIC_LABEL_FONT, h: FONT_METRICS[METRIC_LABEL_FONT].h, w: FONT_METRICS[METRIC_LABEL_FONT].w };
+        var valTier = { font: METRIC_VALUE_FONT, h: FONT_METRICS[METRIC_VALUE_FONT].h, w: FONT_METRICS[METRIC_VALUE_FONT].w };
+        var lblY = m.y0 + 3;
+        var valY = lblY + lineAdvanceDots(lblTier.h) + 2;
+        L.push('T ' + METRIC_LABEL_FONT + ' 0 ' + centerXForLine(m.netLabel, plan.x0, m.midX, lblTier) + ' ' + lblY + ' ' + m.netLabel);
+        L.push('T ' + METRIC_VALUE_FONT + ' 0 ' + centerXForLine(m.netValue, plan.x0, m.midX, valTier) + ' ' + valY + ' ' + m.netValue);
+        L.push('T ' + METRIC_LABEL_FONT + ' 0 ' + centerXForLine(m.mrpLabel, m.midX, plan.x1, lblTier) + ' ' + lblY + ' ' + asciiSafe(m.mrpLabel));
+        L.push('T ' + METRIC_VALUE_FONT + ' 0 ' + centerXForLine(m.mrpValue, m.midX, plan.x1, valTier) + ' ' + valY + ' ' + m.mrpValue);
+
+        var pk = plan.packed;
+        pushLine(L, plan.x0, pk.y1, plan.x1, pk.y1, LINE_W);
+        var pkY = textYCenteredInBand(pk.y0, pk.y1, FONT_METRICS[FOOTER_FONT].h);
+        emitCalendarIcon(L, plan.x0 + 4, pk.y0 + 4);
+        L.push('T ' + FOOTER_FONT + ' 0 ' + (plan.x0 + 14) + ' ' + pkY + ' ' + pk.label);
+        var pkVal = pk.value;
+        var pkValW = measureLineWidthDots(pkVal, { w: FONT_METRICS[FOOTER_FONT].w });
+        L.push('T ' + FOOTER_FONT + ' 0 ' + Math.max(plan.x0 + 80, plan.x1 - pkValW - 4) + ' ' + pkY + ' ' + pkVal);
+
+        var ub = plan.useBy;
+        var ubY = textYCenteredInBand(ub.y0, ub.y1, FONT_METRICS[FOOTER_FONT].h);
+        emitClockIcon(L, plan.x0 + 4, ub.y0 + 5);
+        L.push('T ' + FOOTER_FONT + ' 0 ' + (plan.x0 + 14) + ' ' + ubY + ' ' + ub.label);
+        var ubValW = measureLineWidthDots(ub.value, { w: FONT_METRICS[FOOTER_FONT].w });
+        L.push('T ' + FOOTER_FONT + ' 0 ' + Math.max(plan.x0 + 80, plan.x1 - ubValW - 4) + ' ' + ubY + ' ' + ub.value);
+        pushInverseBand(L, plan.x0, ub.y0, plan.x1, ub.y1);
+
+        if (plan.order) {
+            var o = plan.order;
+            pushLine(L, plan.x0, o.y0, plan.x1, o.y0, LINE_W);
+            var oY = textYCenteredInBand(o.y0, o.y1, FONT_METRICS[FOOTER_FONT].h);
+            L.push('T ' + FOOTER_FONT + ' 0 ' + (plan.x0 + 4) + ' ' + oY + ' ' + o.label);
+            var oValW = measureLineWidthDots(o.value, { w: FONT_METRICS[FOOTER_FONT].w });
+            L.push('T ' + FOOTER_FONT + ' 0 ' + Math.max(plan.x0 + 70, plan.x1 - oValW - 4) + ' ' + oY + ' ' + o.value);
+        }
+
         L.push('FORM');
         L.push('PRINT');
         return L;
@@ -803,13 +668,15 @@
             mrp_display: 'Rs 49.00/-',
             packed_date: '2026-11-29',
             best_before: '2026-12-01',
+            customer_name: 'Priya Sharma',
             order_number: 'VT-261128-FCC519',
             order_id: 99999,
             cpcl_dpi_default: dpi,
-        }, {
+        }, normalizePlanOpts({
             dpi: dpi,
             showOrderNumber: opts.showOrderNumber === true,
-        });
+            showCustomerName: opts.showCustomerName === true,
+        }));
     }
 
     function encodeCpcl(cpclText) {
@@ -821,32 +688,28 @@
         if (plan.error) {
             return {
                 error: plan.error,
-                rows: [],
                 mm: LABEL_MM,
                 dpi: plan.dpi,
-                showOrderNumber: !!opts.showOrderNumber,
-                layoutRowCount: opts.showOrderNumber ? 6 : 5,
+                showOrderNumber: !!(opts && opts.showOrderNumber),
+                showCustomerName: !!(opts && opts.showCustomerName),
             };
         }
         var warnings = Array.isArray(label.label_warnings) ? label.label_warnings.slice() : [];
         return {
-            rows: plan.rows.map(function (r) {
-                return {
-                    label: r.label,
-                    value: r.value,
-                    valueLines: r.valueLines,
-                    compact: r.fitTierIndex >= 1 || r.valueLines.length > 1,
-                    valueFont: r.valueFont,
-                    rowH: r.rowH,
-                };
-            }),
-            warnings: warnings,
-            limitations: plan.limitations,
+            error: null,
             mm: LABEL_MM,
             dpi: plan.dpi,
             showOrderNumber: plan.showOrderNumber,
-            layoutRowCount: plan.layoutRowCount,
-            uniformRowH: plan.uniformRowH,
+            showCustomerName: plan.showCustomerName,
+            header: plan.header,
+            product: plan.product,
+            metrics: plan.metrics,
+            packed: plan.packed,
+            useBy: plan.useBy,
+            order: plan.order,
+            warnings: warnings,
+            cpclCompatibility: plan.cpclCompatibility,
+            productNameSource: plan.productNameSource,
         };
     }
 
@@ -856,112 +719,49 @@
             return 'PLAN ERROR: ' + plan.error;
         }
         var lines = [
-            'Layout ' + (plan.showOrderNumber ? 'B (6 rows)' : 'A (5 rows)') + ' @ ' + plan.dpi + ' dpi',
-            'Table frame: (' + plan.x0 + ',' + plan.y0 + ')–(' + plan.x1 + ',' + plan.y1 + ') h=' + plan.tableH
-                + ' valueColInnerW=' + plan.valueColInnerW,
+            'Premium layout @ ' + plan.dpi + ' dpi (' + plan.width + 'x' + plan.height + ' dots)',
+            'Header: ' + plan.header.copy.mode + ' | product lines: ' + plan.product.lines.length,
+            'Order row: ' + (plan.order ? 'yes' : 'no'),
         ];
-        var budget = effectiveValueWidth(plan.valueColInnerW);
-        plan.rows.forEach(function (r, i) {
-            var tier = { font: r.valueFont, h: r.valueFontH, w: r.valueFontW, adv: r.valueFontAdv };
-            var dotWs = r.valueLines.map(function (ln) {
-                return measureLineWidthDots(ln, tier);
-            });
-            var yDetail = (r.valueLineYs || []).map(function (y, li) {
-                return 'y' + li + '=' + y;
-            }).join(' ');
-            lines.push('Row ' + (i + 1) + ' [' + r.yTop + '–' + r.yBottom + '] h=' + r.rowH
-                + ' font=' + r.valueFont + ' adv=' + r.valueLineAdvance + ' tier=' + r.fitTierIndex
-                + ' dots=' + dotWs.join('+') + '/' + budget + ' ' + yDetail
-                + ' | ' + r.label + ' => ' + r.valueLines.join(' | '));
+        plan.product.lines.forEach(function (ln, i) {
+            lines.push('  Product[' + i + ']: ' + ln);
         });
-        if (plan.limitations && plan.limitations.length) {
-            lines.push('Limits: ' + plan.limitations.join('; '));
-        }
         return lines.join('\n');
     }
 
     function assertLayoutFits(label, opts) {
         var plan = buildLabelPlan(label, opts);
         if (plan.error) {
-            return { ok: false, error: plan.error };
+            return { ok: false, error: plan.error, violations: [plan.error] };
         }
         var violations = [];
-        var budget = effectiveValueWidth(plan.valueColInnerW);
-        var fieldMap = {
-            Product: fieldValue(label, { fit: 'product' }),
-            'Net Wt.': netWeightDisplay(label),
-        };
-        var labelTier = {
-            font: plan.labelFont,
-            h: plan.labelFontH,
-            w: plan.labelFontW || LABEL_ROW_METRICS.w,
-        };
-        plan.rows.forEach(function (r) {
-            var tier = { font: r.valueFont, h: r.valueFontH, w: r.valueFontW, adv: r.valueFontAdv };
-            var labelW = measureLineWidthDots(r.labelCpcl || r.label, labelTier);
-            var gap = plan.valueTextX - (plan.labelTextX + labelW);
-            if (gap < MIN_LABEL_VALUE_GAP) {
-                violations.push(r.label + ': label/value gap ' + gap + ' dots < ' + MIN_LABEL_VALUE_GAP);
-            }
-            r.valueLines.forEach(function (ln) {
-                var w = measureLineWidthDots(ln, tier);
-                if (r.label === 'Product' && plan.valueTextX + w > PRINTHEAD_DOTS - PRODUCT_PRINT_RIGHT_MARGIN) {
-                    violations.push('Product: line ends at dot ' + (plan.valueTextX + w) + ' > printhead limit '
-                        + (PRINTHEAD_DOTS - PRODUCT_PRINT_RIGHT_MARGIN) + ' (“' + ln + '”)');
+        if (!textPreserved(plan.productNameSource, plan.product.lines)) {
+            violations.push('Product: layout lines omit words from source name');
+        }
+        plan.product.lines.forEach(function (ln) {
+            if (plan.product.fontAdv) {
+                var endX = centerXFixedAdvance(ln, plan.x0, plan.x1, plan.product.fontAdv) + ln.length * plan.product.fontAdv;
+                if (endX > PRINTHEAD_DOTS - PRODUCT_PRINT_RIGHT_MARGIN) {
+                    violations.push('Product line exceeds printhead: "' + ln + '"');
                 }
-                if (w > budget) {
-                    violations.push(r.label + ': dots ' + w + ' > budget ' + budget + ' (“' + ln + '”)');
-                }
-            });
-            if (fieldMap[r.label] != null && !textPreserved(fieldMap[r.label], r.valueLines)) {
-                violations.push(r.label + ': CPCL lines omit text from source');
-            }
-            if (r.yBottom > plan.y1) {
-                violations.push(r.label + ': row below table bottom');
-            }
-            if (r.yTop < plan.y0) {
-                violations.push(r.label + ': row above table top');
-            }
-            var ext = r.valueGlyphExtent || glyphExtentDots(r.valueFontH);
-            var adv = r.valueLineAdvance || lineAdvanceDots(r.valueFontH);
-            var lineYs = r.valueLineYs || valueLineYCoords(r.textY, r.valueFontH, r.valueLines.length);
-            var labelExt = glyphExtentDots(plan.labelFontH);
-            if (r.labelTextY + labelExt > r.yBottom - TEXT_SAFE_BOTTOM) {
-                violations.push(r.label + ': label ink below row (' + (r.labelTextY + labelExt) + ' > ' + (r.yBottom - TEXT_SAFE_BOTTOM) + ')');
-            }
-            if (r.labelTextY < r.yTop + CELL_PAD) {
-                violations.push(r.label + ': label above row top');
-            }
-            var prevBottom = -1;
-            lineYs.forEach(function (yTopLine, li) {
-                var inkBottom = yTopLine + ext;
-                if (prevBottom >= 0 && yTopLine < prevBottom + MIN_VERT_CLEARANCE) {
-                    violations.push(r.label + ': value lines ' + (li - 1) + '/' + li + ' overlap vertically (gap '
-                        + (yTopLine - prevBottom) + ' < ' + MIN_VERT_CLEARANCE + ')');
-                }
-                if (inkBottom > r.yBottom - TEXT_SAFE_BOTTOM) {
-                    violations.push(r.label + ': line ' + li + ' exceeds row bottom (' + inkBottom + ' > ' + (r.yBottom - TEXT_SAFE_BOTTOM) + ')');
-                }
-                if (yTopLine < r.yTop + CELL_PAD) {
-                    violations.push(r.label + ': line ' + li + ' above row top');
-                }
-                prevBottom = inkBottom;
-            });
-            if (lineYs.length > 1 && adv < ext + MIN_VERT_CLEARANCE) {
-                violations.push(r.label + ': line advance ' + adv + ' insufficient for glyph extent ' + ext);
             }
         });
+        if (plan.order && opts && opts.showOrderNumber) {
+            var ord = resolvePublicOrderNumber(label);
+            if (!ord.ok) {
+                violations.push(ord.message);
+            }
+        }
         return { ok: violations.length === 0, violations: violations, plan: plan };
     }
 
     global.AtLabelCpcl = {
         LABEL_MM: LABEL_MM,
         FONT_METRICS: FONT_METRICS,
-        FIT_TIERS: FIT_TIERS,
         mmToDots: mmToDots,
         asciiSafe: asciiSafe,
         resolvePublicOrderNumber: resolvePublicOrderNumber,
-        textWidthDots: textWidthDots,
+        textWidthDots: measureLineWidthDots,
         measureLineWidthDots: measureLineWidthDots,
         PRODUCT_GLYPH_ADVANCE_DOTS: PRODUCT_GLYPH_ADVANCE_DOTS,
         PRINTHEAD_DOTS: PRINTHEAD_DOTS,
@@ -974,5 +774,7 @@
         buildCpcl: buildCpcl,
         buildTestCpcl: buildTestCpcl,
         encodeCpcl: encodeCpcl,
+        formatMrpForLabel: formatMrpForLabel,
+        CPCL_USE_INVERSE_BANDS: CPCL_USE_INVERSE_BANDS,
     };
 })(typeof window !== 'undefined' ? window : globalThis);

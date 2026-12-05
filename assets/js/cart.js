@@ -652,12 +652,25 @@
     }
   }
 
+  function itemsPayableAmount(totals) {
+    var after =
+      (parseFloat(totals && totals.subtotal) || 0) -
+      (parseFloat(totals && totals.offer_discount) || 0) -
+      (parseFloat(totals && totals.coupon_discount) || 0);
+    return Math.max(0, after);
+  }
+
   function updateCheckoutPayAmounts(totals) {
     if (!totals) return;
-    var amt = formatMoney(totals.total);
-    $('[data-checkout-pay-amount]').text(amt);
-    $('[data-checkout-pay-card-amount]').text(amt);
-    $('[data-checkout-sticky-total]').text(amt);
+    if (window.AT_CHECKOUT_UX) {
+      window.AT_CHECKOUT_UX.totals = Object.assign({}, window.AT_CHECKOUT_UX.totals || {}, totals);
+    }
+    var priced = isSummaryQuoteReady(totals);
+    var show = formatMoney(priced ? totals.total : itemsPayableAmount(totals));
+    $('[data-checkout-pay-card-amount]').text(show);
+    $('[data-checkout-pay-card-label]').text(priced ? 'Total payable' : 'Items payable');
+    $('[data-checkout-sticky-total]').text(show);
+    $('[data-checkout-sticky-label]').text(priced ? 'Total to pay' : 'Items payable');
   }
 
   function syncMinOrderBlocked(totals) {
@@ -682,7 +695,6 @@
     $blocked
       .toggleClass('hidden', !minBlock || hasConfirmedApplicableMinimum(totals))
       .attr('hidden', !minBlock || hasConfirmedApplicableMinimum(totals) ? 'hidden' : null);
-    $('[data-checkout-pay-allowed]').toggleClass('hidden', minBlock);
   }
 
   function parseAjaxError(xhr, fallback) {
@@ -950,7 +962,7 @@
       window.AT_pendingOfferExpiryCheckout = {
         prevSig: totalsSignature(window.AT_lastCartTotals || null),
       };
-      $('#checkout-proceed-pay').attr('data-at-quote-ready', '0');
+      if (checkoutUx()) checkoutUx().quoteBusy = true;
       if (typeof window.AT_CHECKOUT_SYNC_PAY === 'function') {
         window.AT_CHECKOUT_SYNC_PAY();
       }
@@ -1001,6 +1013,10 @@
         refreshQuoteMessage(totals);
         updateCheckoutPayAmounts(totals);
         syncMinOrderBlocked(totals);
+        if (checkoutUx() && typeof window.AT_CHECKOUT_REFRESH_QUOTE === 'function') {
+          checkoutUx().quoteBusy = true;
+          syncCheckoutAction();
+        }
         var $couponSub = $('[data-at-coupon-sub]');
         if ($couponSub.length) {
           $couponSub.removeClass('is-applied').text('Select an offer or enter a coupon code');
@@ -1041,7 +1057,395 @@
     });
   }
 
+  function checkoutUx() {
+    return window.AT_CHECKOUT_UX || null;
+  }
+
+  function localCheckoutAction(id, label, note, icon, target, extra) {
+    return Object.assign(
+      {
+        id: id,
+        label: label,
+        note: note || '',
+        icon: icon,
+        target: target,
+        submit: false,
+        disabled: false,
+        show_amount: false
+      },
+      extra || {}
+    );
+  }
+
+  function checkoutContactIssue() {
+    var nameEl = document.getElementById('checkout-customer-name');
+    if (!nameEl) return '';
+    var name = String(nameEl.value || '').replace(/\s+/g, ' ').trim();
+    var emailEl = document.getElementById('checkout-customer-email');
+    var email = emailEl ? String(emailEl.value || '').trim() : '';
+    if (name === '' || name.length < 2) return 'Add your name to continue.';
+    if (name.length > 100 || /[\u0000-\u001F<>]/.test(name)) return 'Check your name and try again.';
+    if (email !== '' && (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+      return 'Enter a valid email address or leave it blank.';
+    }
+    return '';
+  }
+
+  function checkoutSelectedAddressId() {
+    var r = document.querySelector('input[name="address_id"][form="checkout-form"]:checked');
+    return r ? String(r.value || '') : '';
+  }
+
+  function checkoutSlotDomState() {
+    var ux = checkoutUx();
+    if (!ux || !ux.slotsEnabled) return 'ok';
+    var radios = document.querySelectorAll('input[type="radio"][name="delivery_slot"][form="checkout-form"]');
+    if (!radios.length) {
+      var hidden = document.querySelector('input[type="hidden"][name="delivery_slot"][form="checkout-form"]');
+      return hidden && String(hidden.value || '') !== '' ? 'ok' : 'missing';
+    }
+    var checked = document.querySelector('input[type="radio"][name="delivery_slot"][form="checkout-form"]:checked');
+    if (!checked) return ux.slotRejected ? 'unavailable' : 'missing';
+    if (checked.disabled) return 'unavailable';
+    return 'ok';
+  }
+
+  function pickCheckoutAction() {
+    var ux = checkoutUx();
+    if (!ux) return null;
+    if (ux.paying) {
+      return localCheckoutAction('processing', 'Starting payment…', '', 'lock', 'pay', { submit: true, disabled: true });
+    }
+    if (!ux.loggedIn) {
+      return localCheckoutAction(
+        'login',
+        'Log in to continue',
+        'Verify your mobile number to complete your order.',
+        'user',
+        'login'
+      );
+    }
+    var contactNote = checkoutContactIssue();
+    if (contactNote) {
+      return localCheckoutAction('contact', 'Complete contact details', contactNote, 'user', 'contact');
+    }
+    if (!checkoutSelectedAddressId()) {
+      return localCheckoutAction(
+        'address',
+        'Select delivery address',
+        'Choose where we should deliver this order.',
+        'pin',
+        'address'
+      );
+    }
+    if (ux.quoteBusy) {
+      return localCheckoutAction('updating', 'Updating order...', 'Checking delivery and offers.', 'refresh', 'none', {
+        disabled: true
+      });
+    }
+    var slotState = checkoutSlotDomState();
+    var server = ux.serverAction || null;
+    var higher = { unserviceable: 1, address_incomplete: 1, minimum: 1, cart: 1 };
+    if (slotState === 'missing' && (!server || !higher[server.id])) {
+      return localCheckoutAction('slot', 'Choose delivery slot', 'Pick a delivery window to continue.', 'calendar', 'slot');
+    }
+    if (slotState === 'unavailable' && (!server || !higher[server.id])) {
+      return localCheckoutAction(
+        'slot_unavailable',
+        'Choose another slot',
+        'That delivery slot is no longer available.',
+        'calendar',
+        'slot'
+      );
+    }
+    if (server && server.id === 'pay' && !ux.gatewayReady) {
+      return localCheckoutAction(
+        'gateway',
+        'Payment unavailable',
+        ux.gatewayMessage || 'Online payment is temporarily unavailable.',
+        'lock',
+        'none',
+        { disabled: true }
+      );
+    }
+    if (server && server.id) return server;
+    return localCheckoutAction('blocked', 'Review checkout', 'Review checkout before paying.', 'info', 'none', {
+      disabled: true
+    });
+  }
+
+  function checkoutActionHref(action) {
+    var ux = checkoutUx();
+    var base = typeof window.AT_BASE === 'string' ? window.AT_BASE : '';
+    switch (action.target) {
+      case 'login':
+        return (ux && ux.loginUrl) || base + '/login';
+      case 'contact':
+        return '#checkout-contact';
+      case 'address':
+        return '#checkout-address';
+      case 'slot':
+        return '#checkout-slot';
+      case 'browse':
+        return base + '/';
+      case 'cart':
+        return base + '/cart';
+      case 'coupon':
+        return '#checkout-coupon';
+      default:
+        return '#checkout-payment';
+    }
+  }
+
+  function renderCheckoutActionControl(id, action, className) {
+    var ux = checkoutUx();
+    var el = document.getElementById(id);
+    if (!el || !action) return;
+    var tag = action.submit ? 'button' : 'a';
+    var next = el;
+    if (el.tagName.toLowerCase() !== tag) {
+      next = document.createElement(tag);
+      el.parentNode.replaceChild(next, el);
+    }
+    next.id = id;
+    next.className = className;
+    next.setAttribute('data-checkout-action-btn', '');
+    next.setAttribute('data-checkout-action', action.id);
+    next.setAttribute('data-checkout-target', action.target || '');
+    if (action.submit) {
+      next.type = 'submit';
+      next.disabled = !!action.disabled;
+      next.removeAttribute('href');
+      next.removeAttribute('data-checkout-login');
+      if (action.disabled) next.setAttribute('aria-disabled', 'true');
+      else next.removeAttribute('aria-disabled');
+    } else {
+      next.removeAttribute('disabled');
+      next.href = checkoutActionHref(action);
+      if (action.id === 'login') next.setAttribute('data-checkout-login', '');
+      else next.removeAttribute('data-checkout-login');
+      if (action.disabled) next.setAttribute('aria-disabled', 'true');
+      else next.removeAttribute('aria-disabled');
+    }
+    if (action.id === 'processing' || (ux && ux.loginBusy && action.id === 'login')) {
+      next.classList.add('is-loading');
+      next.setAttribute('aria-busy', 'true');
+    } else {
+      next.classList.remove('is-loading');
+      next.removeAttribute('aria-busy');
+    }
+    if (action.id === 'updating') next.classList.add('is-updating');
+    else next.classList.remove('is-updating');
+    next.replaceChildren();
+    var iconName = action.icon || 'info';
+    var iconHtml = ux && ux.icons ? ux.icons[iconName] || '' : '';
+    if (iconHtml) {
+      var iconWrap = document.createElement('span');
+      iconWrap.className = 'at-checkout-action__icon';
+      iconWrap.innerHTML = iconHtml;
+      next.appendChild(iconWrap);
+    }
+    var label = document.createElement('span');
+    label.setAttribute('data-checkout-action-label', '');
+    label.textContent = action.label || '';
+    next.appendChild(label);
+    if (action.show_amount && ux && ux.totals) {
+      var amt = document.createElement('span');
+      amt.setAttribute('data-checkout-pay-amount', '');
+      amt.textContent = formatMoney(ux.totals.total || 0);
+      next.appendChild(document.createTextNode(' '));
+      next.appendChild(amt);
+    }
+  }
+
+  function syncCheckoutAction() {
+    var ux = checkoutUx();
+    if (!ux) return;
+    if (!document.getElementById('checkout-proceed-pay') && !document.getElementById('checkout-sticky-pay')) return;
+    if (!ux.serverAction && ux.action) ux.serverAction = ux.action;
+    var action = pickCheckoutAction();
+    ux.action = action;
+    renderCheckoutActionControl(
+      'checkout-proceed-pay',
+      action,
+      'at-btn at-btn--primary at-btn--lg at-focusable at-checkout-action-btn flex-1'
+    );
+    renderCheckoutActionControl(
+      'checkout-sticky-pay',
+      action,
+      'at-btn at-btn--primary at-focusable at-checkout-action-btn at-checkout-sticky-pay__btn'
+    );
+    var notes = document.querySelectorAll('[data-checkout-action-note]');
+    for (var i = 0; i < notes.length; i++) {
+      var note = action && action.note ? action.note : '';
+      notes[i].textContent = note;
+      if (note) notes[i].removeAttribute('hidden');
+      else notes[i].setAttribute('hidden', '');
+    }
+    if (ux.totals) updateCheckoutPayAmounts(ux.totals);
+  }
+
+  window.AT_CHECKOUT_SYNC_ACTION = syncCheckoutAction;
+  window.AT_CHECKOUT_SYNC_PAY = syncCheckoutAction;
+
+  function scrollToCheckoutTarget(sectionId) {
+    if (sectionId === 'checkout-address') {
+      var pick = document.querySelector('[data-checkout-pick="address"]');
+      if (pick && pick.getAttribute('data-collapsed') !== 'false') {
+        var toggle = document.querySelector('[data-checkout-pick-target="address"]');
+        if (toggle) toggle.click();
+      }
+      var details = document.getElementById('checkout-address-form');
+      var anyRadio = document.querySelector('input[name="address_id"][form="checkout-form"]');
+      if (details && details.tagName === 'DETAILS' && !anyRadio) details.open = true;
+    }
+    if (sectionId === 'checkout-slot') {
+      var slotPick = document.querySelector('[data-checkout-pick="slot"]');
+      if (slotPick && slotPick.getAttribute('data-collapsed') !== 'false') {
+        var slotToggle = document.querySelector('[data-checkout-pick-target="slot"]');
+        if (slotToggle) slotToggle.click();
+      }
+    }
+    if (sectionId === 'checkout-coupon') {
+      var coupon = document.querySelector('#checkout-coupon details, #checkout-coupon .at-checkout-coupon');
+      if (coupon && coupon.tagName === 'DETAILS') coupon.open = true;
+    }
+    var el = document.getElementById(sectionId);
+    if (!el) return;
+    window.requestAnimationFrame(function () {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el.classList.add('at-checkout-target');
+      window.setTimeout(function () {
+        el.classList.remove('at-checkout-target');
+      }, 1600);
+    });
+  }
+
+  function beginCheckoutLogin(el) {
+    var ux = checkoutUx();
+    if (!ux || ux.loginBusy || ux.paying) return;
+    ux.loginBusy = true;
+    var nodes = document.querySelectorAll('[data-checkout-login]');
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].classList.add('is-loading');
+      nodes[i].setAttribute('aria-busy', 'true');
+    }
+    var href = (el && el.getAttribute && el.getAttribute('href')) || ux.loginUrl || '/login';
+    if (!href || href === '#') href = ux.loginUrl || '/login';
+    window.location.assign(href);
+  }
+
+  function clearRejectedCheckoutSlot() {
+    var radios = document.querySelectorAll('input[type="radio"][name="delivery_slot"][form="checkout-form"]');
+    for (var i = 0; i < radios.length; i++) {
+      if (radios[i].disabled || radios[i].checked) radios[i].checked = false;
+    }
+    var hiddenDate = document.getElementById('checkout-delivery-date');
+    if (hiddenDate) hiddenDate.value = '';
+  }
+
+  var checkoutActionUiBound = false;
+  function bindCheckoutActionUi() {
+    if (checkoutActionUiBound || !checkoutUx()) return;
+    checkoutActionUiBound = true;
+    $(document).on('click', '[data-checkout-login]', function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (typeof e.button === 'number' && e.button !== 0)) return;
+      var action = this.getAttribute('data-checkout-action');
+      if (action && action !== 'login') return;
+      e.preventDefault();
+      beginCheckoutLogin(this);
+    });
+    $(document).on('click', '[data-checkout-action-btn]', function (e) {
+      var ux = checkoutUx();
+      if (!ux) return;
+      var id = this.getAttribute('data-checkout-action') || '';
+      if (this.getAttribute('aria-disabled') === 'true' || this.disabled) {
+        e.preventDefault();
+        return;
+      }
+      if (id === 'login') return;
+      if (id === 'pay') {
+        if (this.id === 'checkout-sticky-pay') {
+          e.preventDefault();
+          if (ux.paying) return;
+          var form = document.getElementById('checkout-form');
+          var main = document.getElementById('checkout-proceed-pay');
+          if (!form || !main || main.tagName !== 'BUTTON') return;
+          if (typeof form.requestSubmit === 'function') form.requestSubmit(main);
+          else main.click();
+        }
+        return;
+      }
+      if (id === 'minimum' || id === 'cart') {
+        if (ux.navBusy) {
+          e.preventDefault();
+          return;
+        }
+        ux.navBusy = true;
+        this.classList.add('is-loading');
+        this.setAttribute('aria-busy', 'true');
+        return;
+      }
+      e.preventDefault();
+      if (id === 'slot_unavailable') {
+        ux.slotRejected = false;
+        clearRejectedCheckoutSlot();
+        scrollToCheckoutTarget('checkout-slot');
+        if (typeof window.AT_CHECKOUT_REFRESH_QUOTE === 'function') window.AT_CHECKOUT_REFRESH_QUOTE();
+        else syncCheckoutAction();
+        return;
+      }
+      var target = this.getAttribute('data-checkout-target') || '';
+      var map = {
+        contact: 'checkout-contact',
+        address: 'checkout-address',
+        slot: 'checkout-slot',
+        coupon: 'checkout-coupon'
+      };
+      if (map[target]) scrollToCheckoutTarget(map[target]);
+    });
+    $(document).on('input', '#checkout-customer-name, #checkout-customer-email', function () {
+      syncCheckoutAction();
+    });
+    var form = document.getElementById('checkout-form');
+    if (form) {
+      form.addEventListener('submit', function (e) {
+        var ux = checkoutUx();
+        var action = pickCheckoutAction();
+        if (!ux || !action || action.id !== 'pay' || ux.paying) {
+          e.preventDefault();
+          return;
+        }
+        ux.paying = true;
+        syncCheckoutAction();
+        var submitter = e.submitter;
+        if (submitter && submitter.classList) {
+          submitter.classList.add('is-loading');
+          submitter.setAttribute('aria-busy', 'true');
+          submitter.disabled = true;
+        }
+      });
+    }
+    var checkoutPages = 0;
+    window.addEventListener('pageshow', function (ev) {
+      var ux = checkoutUx();
+      if (!ux) return;
+      checkoutPages += 1;
+      ux.paying = false;
+      ux.loginBusy = false;
+      ux.navBusy = false;
+      ux.quoteBusy = false;
+      if (checkoutPages === 1 && !ev.persisted) {
+        syncCheckoutAction();
+        return;
+      }
+      if (typeof window.AT_CHECKOUT_REFRESH_QUOTE === 'function') window.AT_CHECKOUT_REFRESH_QUOTE();
+      else syncCheckoutAction();
+    });
+  }
+
   $(function () {
+    bindCheckoutActionUi();
     $('.js-cart-qty').on('focus', function () {
       $(this).data('prev-qty', $(this).val());
     });
@@ -1180,6 +1584,10 @@
       if (cart.count !== undefined) {
         updateHeaderCount(cart.count);
       }
+      if (checkoutUx() && typeof window.AT_CHECKOUT_REFRESH_QUOTE === 'function') {
+        checkoutUx().quoteBusy = true;
+        syncCheckoutAction();
+      }
     });
 
     function initCheckoutQuote() {
@@ -1192,43 +1600,47 @@
       var $alert = $('[data-checkout-quote-error]');
 
       function syncCheckoutPayState() {
-        var $btn = $('#checkout-proceed-pay');
-        var $sticky = $('#checkout-sticky-pay');
-        if (!$btn.length || $btn.attr('data-at-checkout-hard-disabled') === '1') {
-          if ($sticky.length) $sticky.prop('disabled', true);
-          return;
-        }
-        var gatewayOk = $btn.attr('data-at-gateway-ready') === '1';
-        var quoteOk = $btn.attr('data-at-quote-ready') === '1';
-        var quoteReady = gatewayOk && quoteOk && !quoteBusy;
-        $btn.prop('disabled', !quoteReady);
-        if ($sticky.length) {
-          $sticky.prop('disabled', !quoteReady);
-          $sticky.toggleClass('is-loading', quoteBusy);
-          $sticky.attr('aria-busy', quoteBusy ? 'true' : 'false');
-        }
+        var ux = checkoutUx();
+        if (ux) ux.quoteBusy = quoteBusy;
+        syncCheckoutAction();
       }
 
       function setQuoteLoading(loading) {
         quoteBusy = loading;
-      setDeliveryBannerLoading(loading);
+        var ux = checkoutUx();
+        if (ux) ux.quoteBusy = loading;
+        setDeliveryBannerLoading(loading);
         if ($summary.length) {
           $summary.attr('aria-busy', loading ? 'true' : 'false');
           $summary.toggleClass('opacity-60', loading);
         }
-        syncCheckoutPayState();
+        syncCheckoutAction();
       }
 
-      window.AT_CHECKOUT_SYNC_PAY = syncCheckoutPayState;
+      window.AT_CHECKOUT_SYNC_PAY = syncCheckoutAction;
 
       function applyQuoteResponse(res, seq) {
         if (seq !== quoteSeq) return;
-        setQuoteLoading(false);
+        var ux = checkoutUx();
+        if (ux && ux.paying) {
+          quoteBusy = false;
+          ux.quoteBusy = false;
+          return;
+        }
+        quoteBusy = false;
+        if (ux) ux.quoteBusy = false;
+        setDeliveryBannerLoading(false);
+        if ($summary.length) {
+          $summary.attr('aria-busy', 'false');
+          $summary.removeClass('opacity-60');
+        }
         if (!res || !res.success || !res.data || !res.data.totals) {
           var failMsg = (res && res.error && res.error.message) || 'Could not update delivery quote.';
           if ($alert.length) $alert.removeClass('hidden').text(failMsg);
-          $('#checkout-proceed-pay').attr('data-at-quote-ready', '0');
-          syncCheckoutPayState();
+          if (ux) {
+            ux.serverAction = localCheckoutAction('blocked', 'Review checkout', failMsg, 'info', 'none', { disabled: true });
+          }
+          syncCheckoutAction();
           return;
         }
         var totals = res.data.totals;
@@ -1257,8 +1669,21 @@
             $('[data-checkout-coverage-banner]').removeClass('hidden');
           }
         }
-        $('#checkout-proceed-pay').attr('data-at-quote-ready', checkout.can_pay ? '1' : '0');
-        syncCheckoutPayState();
+        if (ux) {
+          ux.slotRejected = false;
+          if (checkout.action && checkout.action.id) ux.serverAction = checkout.action;
+          else if (!checkout.can_pay) {
+            ux.serverAction = localCheckoutAction(
+              'blocked',
+              'Review checkout',
+              checkout.quote_message || 'Review checkout before paying.',
+              'info',
+              'none',
+              { disabled: true }
+            );
+          }
+        }
+        syncCheckoutAction();
         if (window.AT_pendingOfferExpiryCheckout) {
           var pending = window.AT_pendingOfferExpiryCheckout;
           window.AT_pendingOfferExpiryCheckout = null;
@@ -1293,8 +1718,9 @@
       function fetchQuote() {
         var addressId = selectedAddressId();
         if (!addressId) {
-          $('#checkout-proceed-pay').attr('data-at-quote-ready', '0');
-          syncCheckoutPayState();
+          quoteBusy = false;
+          if (checkoutUx()) checkoutUx().quoteBusy = false;
+          syncCheckoutAction();
           return;
         }
         var seq = ++quoteSeq;
@@ -1317,7 +1743,14 @@
           })
           .fail(function (xhr) {
             if (seq !== quoteSeq) return;
-            setQuoteLoading(false);
+            quoteBusy = false;
+            var uxFail = checkoutUx();
+            if (uxFail) uxFail.quoteBusy = false;
+            setDeliveryBannerLoading(false);
+            if ($summary.length) {
+              $summary.attr('aria-busy', 'false');
+              $summary.removeClass('opacity-60');
+            }
             if (window.AT_pendingOfferExpiryCheckout) {
               window.AT_pendingOfferExpiryCheckout = null;
               offerExpiryRefreshBusy = false;
@@ -1329,9 +1762,14 @@
             if (/slot|delivery date/i.test(failMsg)) {
               $('input[name="delivery_slot"][form="checkout-form"]').prop('checked', false);
               $('#checkout-delivery-date').val('');
+              if (uxFail) uxFail.slotRejected = true;
+            } else if (uxFail) {
+              uxFail.slotRejected = false;
+              uxFail.serverAction = localCheckoutAction('blocked', 'Review checkout', failMsg, 'info', 'none', {
+                disabled: true
+              });
             }
-            $('#checkout-proceed-pay').attr('data-at-quote-ready', '0');
-            syncCheckoutPayState();
+            syncCheckoutAction();
           });
       }
 

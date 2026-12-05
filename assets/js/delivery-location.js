@@ -74,20 +74,21 @@
   }
 
   function nativePullToRefresh(enable) {
+    var wantEnable = !!enable;
     try {
       if (window.VeggieTokriNativePtr) {
-        if (enable) {
+        if (wantEnable) {
           if (typeof window.VeggieTokriNativePtr.releaseForce === 'function') {
             window.VeggieTokriNativePtr.releaseForce();
-          } else {
+          } else if (typeof window.VeggieTokriNativePtr.sync === 'function') {
             window.VeggieTokriNativePtr.sync();
           }
         } else if (typeof window.VeggieTokriNativePtr.forceDisable === 'function') {
           window.VeggieTokriNativePtr.forceDisable();
-        } else {
+        } else if (typeof window.VeggieTokriNativePtr.apply === 'function') {
           window.VeggieTokriNativePtr.apply(false);
         }
-        dlLog('native ptr', 'sync-always-off');
+        dlLog('native ptr overlay', wantEnable ? 'release' : 'suppress');
         return;
       }
     } catch (e0) {
@@ -95,18 +96,13 @@
     }
     try {
       if (window.VeggieTokriAndroid && typeof window.VeggieTokriAndroid.setPullToRefreshEnabled === 'function') {
-        window.VeggieTokriAndroid.setPullToRefreshEnabled(false);
-        dlLog('native setPullToRefreshEnabled', false);
+        window.VeggieTokriAndroid.setPullToRefreshEnabled(wantEnable);
+        dlLog('native setPullToRefreshEnabled', wantEnable);
       } else {
         dlLog('native bridge unavailable');
       }
     } catch (e1) {
       dlLog('native bridge error', e1);
-    }
-    try {
-      window.dispatchEvent(new CustomEvent('veggietokri:pull-to-refresh', { detail: { enabled: false } }));
-    } catch (e2) {
-      /* */
     }
   }
 

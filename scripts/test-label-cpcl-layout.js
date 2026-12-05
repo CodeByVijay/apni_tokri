@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Headless layout checks for admin-label-print-cpcl.js (no physical printer).
+ * Headless layout checks for admin-label-print-cpcl.js (premium 50×30 mm layout).
  */
 'use strict';
 
@@ -16,204 +16,128 @@ sandbox.window = sandbox;
 vm.runInNewContext(code, sandbox);
 const AtLabelCpcl = sandbox.AtLabelCpcl;
 
-const cases = [
-    {
-        name: '1 Bharwa Shimla Mirch Kit + 6-serving family pack (5 rows)',
-        label: {
-            product_name: 'Bharwa Shimla Mirch Kit',
-            net_weight: '6-serving family pack',
-            pack_description: '6-serving family pack',
-            mrp_display: 'Rs219',
-            packed_date: '2026-11-29',
-            best_before: '2026-12-01',
-        },
-        opts: { dpi: 203, showOrderNumber: false },
-    },
-    {
-        name: '2 Fresh Salad Mix 500g (5 rows)',
-        label: {
-            product_name: 'Fresh Salad Mix',
-            net_weight: '500 g',
-            mrp_display: 'Rs 49.00/-',
-            packed_date: '2026-11-29',
-            best_before: '2026-12-01',
-            order_number: 'VT-261128-FCC519',
-            order_id: 99999,
-        },
-        opts: { dpi: 203, showOrderNumber: false },
-    },
-    {
-        name: '3 Long product + 2-line Net Wt. (5 rows)',
-        label: {
-            product_name: 'Premium Artisan Vegetable Medley Preparation Kit',
-            net_weight: '8-serving extra large family celebration pack',
-            mrp_display: 'Rs 399/-',
-            packed_date: '2026-11-29',
-            best_before: '2026-12-01',
-        },
-        opts: { dpi: 203, showOrderNumber: false },
-    },
-    {
-        name: '4 Order Number OFF (5 rows)',
-        label: {
-            product_name: 'Chole Preparation Kit',
-            net_weight: '500 g',
-            mrp_display: 'Rs 99/-',
-            packed_date: '2026-11-29',
-            best_before: '2026-12-01',
-        },
-        opts: { dpi: 203, showOrderNumber: false },
-    },
-    {
-        name: '5 Order Number ON (6 rows)',
-        label: {
-            product_name: 'Fresh Salad Mix',
-            net_weight: '500 g',
-            mrp_display: 'Rs 49.00/-',
-            packed_date: '2026-11-29',
-            best_before: '2026-12-01',
-            order_number: 'VT-261128-FCC519',
-            order_id: 99999,
-        },
-        opts: { dpi: 203, showOrderNumber: true },
-    },
+const baseLabel = {
+    product_name: 'Chole Preparation Kit with Fresh Chopped Vegetables',
+    net_weight: '500 g',
+    mrp_display: '₹79',
+    packed_date: '2026-11-29',
+    best_before: '2026-12-01',
+    customer_name: 'Priya Sharma',
+    order_number: 'VT-261128-FCC519',
+    order_id: 99999,
+};
+
+const comboCases = [
+    { name: 'Customer OFF + Order OFF', opts: { dpi: 203, showOrderNumber: false, showCustomerName: false } },
+    { name: 'Customer ON + Order OFF', opts: { dpi: 203, showOrderNumber: false, showCustomerName: true } },
+    { name: 'Customer OFF + Order ON', opts: { dpi: 203, showOrderNumber: true, showCustomerName: false } },
+    { name: 'Customer ON + Order ON', opts: { dpi: 203, showOrderNumber: true, showCustomerName: true } },
 ];
 
-function checkVerticalSpacing(plan) {
-    const issues = [];
-    if (!plan || !plan.rows) {
-        return issues;
-    }
-    const extFn = AtLabelCpcl.glyphExtentDots;
-    const clearance = 4;
-    plan.rows.forEach(function (r) {
-        const ext = r.valueGlyphExtent || extFn(r.valueFontH);
-        const ys = r.valueLineYs || [];
-        let prevBottom = -1;
-        ys.forEach(function (y, li) {
-            const bottom = y + ext;
-            if (prevBottom >= 0 && y < prevBottom + clearance) {
-                issues.push(r.label + ': lines ' + (li - 1) + '/' + li + ' too close');
-            }
-            if (bottom > r.yBottom - 2) {
-                issues.push(r.label + ': line ' + li + ' past row bottom');
-            }
-            prevBottom = bottom;
-        });
-    });
-    return issues;
-}
-
 let failed = 0;
-cases.forEach(function (tc) {
-    const res = AtLabelCpcl.assertLayoutFits(tc.label, tc.opts);
-    const vert = res.plan ? checkVerticalSpacing(res.plan) : ['no plan'];
-    const productRow = res.plan && res.plan.rows ? res.plan.rows[0] : null;
-    const netRow = res.plan && res.plan.rows ? res.plan.rows.find(function (r) { return r.label === 'Net Wt.'; }) : null;
-    const ok = res.ok && vert.length === 0;
+
+comboCases.forEach(function (tc) {
+    const res = AtLabelCpcl.assertLayoutFits(baseLabel, tc.opts);
+    const plan = res.plan;
+    const ok = res.ok && plan && !plan.error;
     if (!ok) {
         failed += 1;
     }
     console.log((ok ? 'OK' : 'FAIL') + ' ' + tc.name);
-    if (productRow) {
-        console.log('  Product lines: ' + JSON.stringify(productRow.valueLines)
-            + ' Ys=' + JSON.stringify(productRow.valueLineYs)
-            + ' adv=' + productRow.valueLineAdvance);
+    if (!ok) {
+        (res.violations || [res.error]).forEach(function (v) { console.log('  ! ' + v); });
+        return;
     }
-    if (netRow) {
-        console.log('  Net Wt. lines: ' + JSON.stringify(netRow.valueLines)
-            + ' Ys=' + JSON.stringify(netRow.valueLineYs));
+    const mode = plan.header.copy.mode;
+  const expectCustomerHeader = tc.opts.showCustomerName && String(baseLabel.customer_name).trim() !== '';
+    if (expectCustomerHeader && mode !== 'customer') {
+        failed += 1;
+        console.log('  ! expected customer header mode');
     }
-    if (!res.ok && res.violations) {
-        res.violations.forEach(function (v) { console.log('  ! ' + v); });
+    if (!expectCustomerHeader && mode !== 'default') {
+        failed += 1;
+        console.log('  ! expected default header mode');
     }
-    vert.forEach(function (v) { console.log('  ! ' + v); });
-    if (res.plan && res.ok) {
-        console.log(AtLabelCpcl.formatPlanSummary(tc.label, tc.opts));
+    if (tc.opts.showOrderNumber && !plan.order) {
+        failed += 1;
+        console.log('  ! missing order row');
     }
-    if (tc.name.indexOf('Bharwa') >= 0 && res.plan && res.ok) {
-        console.log('--- CPCL Bharwa ---');
-        console.log(AtLabelCpcl.buildCpcl(tc.label, tc.opts));
-        console.log('---');
+    if (!tc.opts.showOrderNumber && plan.order) {
+        failed += 1;
+        console.log('  ! unexpected order row');
+    }
+    if (!textPreserved(plan)) {
+        failed += 1;
+        console.log('  ! product name not preserved');
     }
 });
 
-/**
- * Regression: full product name must survive layout (word-boundary wrap only), and every Product
- * line must end before the printhead limit (384 dots @ Seznik 2in1) using fixed-advance dot widths.
- */
-const PRODUCT_NAMES = [
-    'Chole Preparation Kit',
-    'Fresh Salad Mix',
-    'Bharwa Shimla Mirch Kit',
-    'Premium Artisan Vegetable Medley Preparation Kit',
+function textPreserved(plan) {
+    const joined = plan.product.lines.join(' ');
+    const src = String(plan.productNameSource || '').replace(/\s+/g, ' ').trim();
+    return joined.replace(/\s+/g, ' ').trim() === src;
+}
+
+const edgeCases = [
+    {
+        name: 'empty customer + customer toggle ON uses default header',
+        label: Object.assign({}, baseLabel, { customer_name: '' }),
+        opts: { dpi: 203, showCustomerName: true, showOrderNumber: false },
+        expectHeader: 'default',
+    },
+    {
+        name: 'long product name',
+        label: Object.assign({}, baseLabel, {
+            product_name: 'Premium Artisan Vegetable Medley Preparation Kit with Fresh Chopped Vegetables',
+        }),
+        opts: { dpi: 203, showCustomerName: false, showOrderNumber: false },
+    },
+    {
+        name: 'long customer name',
+        label: Object.assign({}, baseLabel, {
+            customer_name: 'Priya Sharma Kulkarni Venkatesan',
+        }),
+        opts: { dpi: 203, showCustomerName: true, showOrderNumber: false },
+    },
 ];
-const ADV = AtLabelCpcl.PRODUCT_GLYPH_ADVANCE_DOTS;
-const HEAD_LIMIT = AtLabelCpcl.PRINTHEAD_DOTS - 6;
-console.log('\n=== Product-name regression (advance ' + ADV + ' dots/char, head limit ' + HEAD_LIMIT + ') ===');
-[false, true].forEach(function (withOrder) {
-    PRODUCT_NAMES.forEach(function (name) {
-        const label = {
-            product_name: name,
-            net_weight: '500 g',
-            mrp_display: 'Rs 99/-',
-            packed_date: '2026-11-29',
-            best_before: '2026-12-01',
-            order_number: 'VT-261128-FCC519',
-            order_id: 99999,
-        };
-        const opts = { dpi: 203, showOrderNumber: withOrder };
-        const res = AtLabelCpcl.assertLayoutFits(label, opts);
-        const problems = [];
-        if (!res.ok) {
-            (res.violations || [res.error]).forEach(function (v) { problems.push(v); });
-        }
-        let row = null;
-        if (res.plan && res.plan.rows) {
-            row = res.plan.rows[0];
-            const joined = row.valueLines.join(' ');
-            if (joined !== name) {
-                problems.push('name not preserved: "' + joined + '" != "' + name + '"');
-            }
-            row.valueLines.forEach(function (ln) {
-                const w = ln.length * ADV;
-                const endX = res.plan.valueTextX + w;
-                if (endX > HEAD_LIMIT) {
-                    problems.push('line "' + ln + '" ends at dot ' + endX + ' > ' + HEAD_LIMIT);
-                }
-                if (ln !== ln.trim() || ln.split(' ').some(function (w2) { return w2 === ''; })) {
-                    problems.push('malformed line "' + ln + '"');
-                }
-            });
-            const expectedRows = withOrder ? 6 : 5;
-            if (res.plan.rows.length !== expectedRows) {
-                problems.push('row count ' + res.plan.rows.length + ' != ' + expectedRows);
-            }
-            ['Net Wt.', 'MRP', 'Packed On', 'Use By'].forEach(function (k) {
-                const r = res.plan.rows.find(function (x) { return x.label === k; });
-                if (!r) { problems.push('missing row ' + k); return; }
-                if (r.valueFontAdv != null) { problems.push(k + ' unexpectedly uses product metrics'); }
-            });
-        }
-        const ok = problems.length === 0;
-        if (!ok) {
-            failed += 1;
-        }
-        console.log((ok ? 'OK ' : 'FAIL ') + (withOrder ? '[6 rows] ' : '[5 rows] ') + name);
-        if (row) {
-            console.log('  lines=' + JSON.stringify(row.valueLines)
-                + ' dots=' + row.valueLines.map(function (l) { return l.length * ADV; }).join('+')
-                + ' endX=' + row.valueLines.map(function (l) { return res.plan.valueTextX + l.length * ADV; }).join('+')
-                + ' rowH=' + row.rowH + ' font=' + row.valueFont);
-        }
-        problems.forEach(function (p) { console.log('  ! ' + p); });
-        if (!withOrder) {
-            console.log('  --- layout ---');
-            console.log(AtLabelCpcl.formatPlanSummary(label, opts).split('\n').map(function (l) { return '  ' + l; }).join('\n'));
-            console.log('  --- CPCL ---');
-            console.log(AtLabelCpcl.buildCpcl(label, opts).split('\r\n').map(function (l) { return '  ' + l; }).join('\n'));
-        }
-    });
+
+edgeCases.forEach(function (tc) {
+    const res = AtLabelCpcl.assertLayoutFits(tc.label, tc.opts);
+    const ok = res.ok && res.plan && !res.plan.error;
+    if (!ok) {
+        failed += 1;
+        console.log('FAIL ' + tc.name);
+        (res.violations || [res.error]).forEach(function (v) { console.log('  ! ' + v); });
+        return;
+    }
+    console.log('OK ' + tc.name);
+    if (tc.expectHeader && res.plan.header.copy.mode !== tc.expectHeader) {
+        failed += 1;
+        console.log('  ! header mode ' + res.plan.header.copy.mode);
+    }
 });
+
+const cpcl = AtLabelCpcl.buildCpcl(baseLabel, comboCases[3].opts);
+if (!/INVERSE-LINE/.test(cpcl)) {
+    failed += 1;
+    console.log('FAIL CPCL missing INVERSE-LINE');
+} else {
+    console.log('OK CPCL includes INVERSE-LINE bands');
+}
+if (!/Rs\. 79\.00/.test(cpcl)) {
+    failed += 1;
+    console.log('FAIL CPCL MRP ASCII formatting');
+} else {
+    console.log('OK CPCL MRP uses Rs. formatting');
+}
+
+const w = AtLabelCpcl.mmToDots(50, 203);
+const h = AtLabelCpcl.mmToDots(30, 203);
+if (w < 390 || w > 410 || h < 235 || h > 245) {
+    failed += 1;
+    console.log('FAIL dimensions ' + w + 'x' + h);
+} else {
+    console.log('OK dimensions ~50×30 mm @ 203 dpi (' + w + 'x' + h + ')');
+}
 
 process.exit(failed ? 1 : 0);
