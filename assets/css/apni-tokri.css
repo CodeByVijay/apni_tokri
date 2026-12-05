@@ -16015,3 +16015,29 @@ body:has(.at-admin-layout).at-modal-open {
 .at-admin-main .at-admin-table--entry .at-select {
   max-width: 14rem;
 }
+
+/* Product edit — server validation summary & tab error badges */
+.at-product-edit .at-tab-error-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  margin-left: 0.35rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  background: var(--at-danger, #b91c1c);
+  vertical-align: middle;
+}
+.at-product-edit-validation__msg {
+  flex: 1 1 auto;
+  min-width: min(100%, 12rem);
+}
+.at-admin-main .at-textarea.at-input--error,
+.at-admin-main .at-select.at-input--error {
+  border-color: #b91c1c;
+}

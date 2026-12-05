@@ -248,7 +248,7 @@ layout_public_start([
                                 value="<?= Security::escape($displayEmail) ?>"
                                 aria-invalid="<?= isset($fieldErrors['email']) ? 'true' : 'false' ?>"
                                 aria-describedby="reg-email-hint<?= isset($fieldErrors['email']) ? ' reg-email-error' : '' ?>">
-                            <p id="reg-email-hint" class="at-field-hint mt-1">Get order updates and invoices by email.</p>
+                            <p id="reg-email-hint" class="at-field-hint mt-1">Get order updates, invoices and exclusive offers via Email &amp; WhatsApp.</p>
                             <?php if (isset($fieldErrors['email'])): ?>
                                 <p id="reg-email-error" class="at-field-error" role="alert"><?= Security::escape($fieldErrors['email']) ?></p>
                             <?php endif; ?>

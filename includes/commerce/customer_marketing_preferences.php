@@ -44,6 +44,12 @@ final class CustomerMarketingPreferences
         )->execute([$customerId, $token]);
     }
 
+    /** Normalize recovery channel names (e.g. whatsapp_compose → whatsapp). */
+    public static function normalizeChannel(string $channel): string
+    {
+        return str_starts_with($channel, 'whatsapp') ? 'whatsapp' : 'email';
+    }
+
     public static function channelAllowed(int $customerId, string $channel, ?PDO $pdo = null): bool
     {
         if ($customerId <= 0) {
@@ -54,10 +60,75 @@ final class CustomerMarketingPreferences
         if ($row === null) {
             return false;
         }
-        $col = $channel === 'whatsapp' ? 'whatsapp_status' : 'email_status';
+        $norm = self::normalizeChannel($channel);
+        $col = $norm === 'whatsapp' ? 'whatsapp_status' : 'email_status';
         $status = (string) ($row[$col] ?? self::STATUS_UNKNOWN);
 
         return $status === self::STATUS_OPTED_IN;
+    }
+
+    /** Opt in to email and WhatsApp recovery after account registration consent (new customers only). */
+    public static function optInFromRegistration(int $customerId, ?PDO $pdo = null): void
+    {
+        if ($customerId <= 0 || !self::tableReady()) {
+            return;
+        }
+        $pdo = $pdo ?? Database::pdo();
+        self::ensureRow($customerId, $pdo);
+        $pdo->prepare(
+            'UPDATE customer_marketing_preferences SET
+                email_status = ?, email_status_at = NOW(), email_status_source = ?,
+                whatsapp_status = ?, whatsapp_status_at = NOW(), whatsapp_status_source = ?
+             WHERE customer_id = ?
+               AND email_status = ? AND whatsapp_status = ?'
+        )->execute([
+            self::STATUS_OPTED_IN,
+            'registration',
+            self::STATUS_OPTED_IN,
+            'registration',
+            $customerId,
+            self::STATUS_UNKNOWN,
+            self::STATUS_UNKNOWN,
+        ]);
+    }
+
+    /**
+     * Admin-assisted consent update (customer-authorized change recorded in audit).
+     *
+     * @param array<string, mixed> $post
+     * @return array{ok: bool, message?: string}
+     */
+    public static function saveFromAdmin(int $customerId, array $post, int $adminUserId): array
+    {
+        if ($customerId <= 0 || !self::tableReady()) {
+            return ['ok' => false, 'message' => 'Preferences are not available.'];
+        }
+        if ($adminUserId <= 0) {
+            return ['ok' => false, 'message' => 'Admin session required.'];
+        }
+        $pdo = Database::pdo();
+        self::ensureRow($customerId, $pdo);
+        $emailIn = !empty($post['email_recovery_opt_in']);
+        $waIn = !empty($post['whatsapp_recovery_opt_in']);
+        $pdo->prepare(
+            'UPDATE customer_marketing_preferences SET
+                email_status = ?, email_status_at = NOW(), email_status_source = ?,
+                whatsapp_status = ?, whatsapp_status_at = NOW(), whatsapp_status_source = ?
+             WHERE customer_id = ?'
+        )->execute([
+            $emailIn ? self::STATUS_OPTED_IN : self::STATUS_OPTED_OUT,
+            'admin_assisted:' . $adminUserId,
+            $waIn ? self::STATUS_OPTED_IN : self::STATUS_OPTED_OUT,
+            'admin_assisted:' . $adminUserId,
+            $customerId,
+        ]);
+        AuditLog::write('customer.marketing_preferences', 'customer', (string) $customerId, [
+            'email' => $emailIn ? self::STATUS_OPTED_IN : self::STATUS_OPTED_OUT,
+            'whatsapp' => $waIn ? self::STATUS_OPTED_IN : self::STATUS_OPTED_OUT,
+            'admin_user_id' => $adminUserId,
+        ]);
+
+        return ['ok' => true, 'message' => 'Marketing preferences updated.'];
     }
 
     /**

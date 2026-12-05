@@ -328,6 +328,93 @@
     });
   }
 
+  function initProductEditValidation() {
+    var $root = $('[data-at-product-edit]');
+    var $form = $('#at-product-edit-form');
+    if (!$root.length || !$form.length) {
+      return;
+    }
+    var raw = $form.attr('data-at-validation-issues');
+    if (!raw) {
+      return;
+    }
+    var issues;
+    try {
+      issues = JSON.parse(raw);
+    } catch (e) {
+      return;
+    }
+    if (!issues || !issues.length) {
+      return;
+    }
+
+    function openTab(tabId) {
+      var $btn = $root.find('[data-admin-tab="' + tabId + '"]').first();
+      if ($btn.length) {
+        $btn.trigger('click');
+      }
+    }
+
+    function markInvalid($el) {
+      if (!$el || !$el.length) {
+        return;
+      }
+      $el.addClass('at-input--error').attr('aria-invalid', 'true');
+    }
+
+    function focusIssue(issue) {
+      if (!issue) {
+        return;
+      }
+      openTab(issue.tab || 'general');
+      var anchor = issue.anchor || '';
+      var $target = anchor ? $root.find(anchor).first() : $();
+      if (!$target.length && issue.field) {
+        $target = $root.find('[data-validation-field="' + issue.field + '"]').first();
+      }
+      if ($target.length) {
+        var $focus = $target.is('input, select, textarea, button') ? $target : $target.find('input, select, textarea').filter(':visible').first();
+        if ($focus.length) {
+          markInvalid($focus);
+          $focus.trigger('focus');
+        } else {
+          markInvalid($target);
+        }
+        if ($target[0] && $target[0].scrollIntoView) {
+          $target[0].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+      }
+    }
+
+    issues.forEach(function (issue) {
+      if (issue.anchor) {
+        var $anchor = $root.find(issue.anchor).first();
+        if ($anchor.length) {
+          markInvalid($anchor.is('input, select, textarea') ? $anchor : $anchor.find('input, select, textarea').first());
+        }
+      }
+    });
+
+    openTab(issues[0].tab || 'general');
+    window.setTimeout(function () {
+      focusIssue(issues[0]);
+    }, 80);
+
+    $root.on('click', '[data-at-validation-fix]', function () {
+      var $btn = $(this);
+      focusIssue({
+        tab: $btn.attr('data-validation-tab'),
+        anchor: $btn.attr('data-validation-anchor'),
+        field: $btn.attr('data-validation-field')
+      });
+    });
+
+    $form.on('input change', 'input, select, textarea', function () {
+      var $el = $(this);
+      $el.removeClass('at-input--error').removeAttr('aria-invalid');
+    });
+  }
+
   function initProductInlineReorder($root) {
     var $tbody = $root.find('[data-at-product-reorder-body]');
     if (!$tbody.length) {
@@ -2917,6 +3004,7 @@
     initAdminSlugSync();
     initAdminSkuFill();
     initAdminTabbedFormValidation();
+    initProductEditValidation();
     initAdminProductDynamicRows();
     initUnifiedProductIngredients();
     initAdminProductPricingPanel();

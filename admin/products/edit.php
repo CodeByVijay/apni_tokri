@@ -277,23 +277,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
         $wantPricing = !empty($_POST['pricing_present']);
         $preserveVariantSelling = $wantPricing && $postId > 0 && Permission::canModule('pricing');
+        $costingChanged = $wantPricing && $postId && Permission::canModule('pricing')
+            && ProductPricingAdmin::postedCostingDiffersFromStored($postId, $_POST);
         $pricingErrors = [];
-        if ($wantPricing && $postId && Permission::canModule('pricing')) {
+        if ($costingChanged) {
             $pricingErrors = ProductPricingAdmin::applySimpleModeToPost($postId, $_POST)['errors'];
-        } elseif ($wantPricing && $postId) {
+        } elseif ($wantPricing && $postId && !Permission::canModule('pricing')) {
             $pricingErrors['pricing'] = 'You do not have permission to change pricing settings.';
         }
         $errors = array_merge($errors, $pricingErrors);
         $atomicUpdate = $wantPricing && $postId && Permission::canModule('pricing') && $errors === [];
         $result = ['ok' => false];
         if ($errors === []) {
+            $savePost = $_POST;
             try {
                 if ($atomicUpdate) {
                     $adminId = (int) (AdminAuth::id() ?? 0);
-                    Database::transaction(static function () use ($postId, $generalInput, $variantRows, $adminId, $preserveVariantSelling): void {
+                    $persistCosting = $costingChanged;
+                    Database::transaction(static function () use (
+                        $postId,
+                        $generalInput,
+                        $variantRows,
+                        $adminId,
+                        $preserveVariantSelling,
+                        $savePost,
+                        $persistCosting
+                    ): void {
                         $r = ProductRepository::saveGeneral($postId, $generalInput);
                         if (empty($r['ok'])) {
-                            throw new RuntimeException((string) ($r['message'] ?? 'Could not save product.'));
+                            throw new ProductAdminSaveException(
+                                $r['errors'] ?? ['form' => (string) ($r['message'] ?? 'Could not save product details.')]
+                            );
                         }
                         $savedId = (int) $r['id'];
                         $vRes = ProductRepository::saveVariants(
@@ -302,18 +316,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $preserveVariantSelling
                         );
                         if (empty($vRes['ok'])) {
-                            throw new RuntimeException((string) ($vRes['message'] ?? 'Variant save failed.'));
+                            throw new ProductAdminSaveException(
+                                ['variants' => (string) ($vRes['message'] ?? 'Variant save failed.')]
+                            );
                         }
-                        $save = ProductPricingAdmin::savePricingConfig($savedId, $_POST, $adminId);
-                        if (empty($save['ok'])) {
-                            throw new RuntimeException(implode(' ', array_values($save['errors'] ?? ['Cost and pricing could not be saved.'])));
+                        if ($persistCosting) {
+                            $save = ProductPricingAdmin::savePricingConfig($savedId, $savePost, $adminId);
+                            if (empty($save['ok'])) {
+                                throw new ProductAdminSaveException(
+                                    $save['errors'] ?? ['pricing' => 'Cost and pricing could not be saved.']
+                                );
+                            }
                         }
                         ProductRepository::saveAttributes(
                             $savedId,
                             ProductIngredientSync::applyAttributesOnSave(
                                 $savedId,
-                                ProductAdminForm::attributesFromPost($_POST),
-                                $_POST
+                                ProductAdminForm::attributesFromPost($savePost),
+                                $savePost
                             )
                         );
                     });
@@ -321,17 +341,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } else {
                     $result = ProductRepository::saveGeneral($postId, $generalInput);
                 }
+            } catch (ProductAdminSaveException $e) {
+                $errors = array_merge($errors, $e->errors);
+                $result = ['ok' => false];
             } catch (Throwable $e) {
-                error_log('admin/products/edit.php save: ' . $e->getMessage());
-                $errors['form'] = $atomicUpdate
-                    ? 'Could not save product and costing together. Nothing was changed — fix the issues below and try again.'
-                    : 'Could not save product. Please try again or contact support.';
+                $errorRef = strtoupper(substr(bin2hex(random_bytes(8)), 0, 8));
+                error_log('admin/products/edit.php save [' . $errorRef . ']: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+                $errors['form'] = 'Something went wrong while saving. Nothing was changed. Try again or contact support and quote reference '
+                    . $errorRef . '.';
                 $result = ['ok' => false];
             }
         }
         if (!empty($result['ok']) && $atomicUpdate) {
             CatalogueGateway::reset();
-            admin_flash_set('Product details and costing saved (selling prices unchanged unless you used Save prices).');
+            $flash = $costingChanged
+                ? 'Product details and costing saved (selling prices unchanged unless you used Save prices).'
+                : 'Product details saved (costing unchanged — selling prices unchanged).';
+            admin_flash_set($flash);
             header('Location: ' . url_base() . '/admin/products/edit.php?id=' . (int) $postId, true, 302);
             exit;
         }
@@ -345,12 +371,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
                 if (!$vRes['ok']) {
                     $errors['variants'] = $vRes['message'] ?? 'Variant save failed.';
-                } elseif ($wantPricing && Permission::canModule('pricing')) {
+                } elseif ($costingChanged && Permission::canModule('pricing')) {
                     $save = ProductPricingAdmin::savePricingConfig($savedId, $_POST, (int) (AdminAuth::id() ?? 0));
                     if (empty($save['ok'])) {
                         $errors = array_merge($errors, $save['errors'] ?? ['pricing' => 'Pricing settings could not be saved.']);
                     }
-                } elseif ($wantPricing) {
+                } elseif ($wantPricing && !Permission::canModule('pricing')) {
                     $errors['pricing'] = 'You do not have permission to change pricing settings.';
                 }
                 if ($errors === []) {
@@ -411,16 +437,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($errors !== []) && in_array((strin
         $attributes = ProductAdminForm::attributesForDisplay($_POST);
     }
 }
-if (!$product && $_SERVER['REQUEST_METHOD'] === 'POST' && ($errors !== [])) {
-    $defaults['name'] = trim((string) ($_POST['name'] ?? ''));
-    $defaults['slug'] = trim((string) ($_POST['slug'] ?? ''));
-    $defaults['sku'] = trim((string) ($_POST['sku'] ?? ''));
-    $defaults['category_id'] = trim((string) ($_POST['category_id'] ?? ''));
-    $defaults['short_description'] = trim((string) ($_POST['short_description'] ?? ''));
-    $defaults['description'] = trim((string) ($_POST['description'] ?? ''));
-    $defaults['status'] = trim((string) ($_POST['status'] ?? 'draft'));
-    $defaults['product_type'] = trim((string) ($_POST['product_type'] ?? ProductTypeRepository::defaultCode()));
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $errors !== [] && (string) ($_POST['action'] ?? '') === 'save') {
+    $defaults = array_merge($defaults, ProductAdminForm::generalDefaultsFromPost($_POST));
 }
+$validationIssues = $errors !== [] ? ProductAdminForm::validationIssues($errors) : [];
 $productTypeOptions = ProductTypeRepository::optionsForProductForm((string) ($defaults['product_type'] ?? ''));
 $nextSkuHint = ($useDb && !$product) ? ProductSkuService::peekNext() : '';
 $canPricing = $useDb && Permission::canModule('pricing');
@@ -484,20 +504,26 @@ $pageHeading = $product ? 'Edit product' : 'Add product';
 $pageDescription = $useDb ? 'Published products appear on the storefront. Draft and archived products are hidden.' : 'Sign in with database admin to save live catalogue data.';
 require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
 
-if ($errors !== []) {
+if ($validationIssues !== []) {
+    require APNI_TOKRI_ROOT . '/includes/partials/admin/product-edit-validation-summary.php';
+} elseif ($errors !== []) {
     echo '<div class="at-alert at-alert--error mb-4">' . Security::escape(implode(' ', $errors)) . '</div>';
+}
+$tabErrorCounts = [];
+foreach ($validationIssues as $vi) {
+    $tabErrorCounts[$vi['tab']] = 1 + (int) ($tabErrorCounts[$vi['tab']] ?? 0);
 }
 ?>
 <div class="at-product-edit mt-4" data-at-product-edit>
-<div class="at-admin-tabs">
-    <button type="button" class="is-active at-focusable" data-admin-tab="general">General</button>
-    <button type="button" class="at-focusable" data-admin-tab="variants">Variants & stock</button>
+<div class="at-admin-tabs" data-at-product-edit-tabs>
+    <button type="button" class="is-active at-focusable" data-admin-tab="general">General<?php if (!empty($tabErrorCounts['general'])): ?> <span class="at-tab-error-badge" aria-label="<?= (int) $tabErrorCounts['general'] ?> issue(s)"><?= (int) $tabErrorCounts['general'] ?></span><?php endif; ?></button>
+    <button type="button" class="at-focusable" data-admin-tab="variants">Variants &amp; stock<?php if (!empty($tabErrorCounts['variants'])): ?> <span class="at-tab-error-badge" aria-label="<?= (int) $tabErrorCounts['variants'] ?> issue(s)"><?= (int) $tabErrorCounts['variants'] ?></span><?php endif; ?></button>
     <?php if ($canPricing): ?>
-        <button type="button" class="at-focusable" data-admin-tab="pricing">Cost &amp; pricing</button>
+        <button type="button" class="at-focusable" data-admin-tab="pricing">Cost &amp; pricing<?php if (!empty($tabErrorCounts['pricing'])): ?> <span class="at-tab-error-badge" aria-label="<?= (int) $tabErrorCounts['pricing'] ?> issue(s)"><?= (int) $tabErrorCounts['pricing'] ?></span><?php endif; ?></button>
     <?php endif; ?>
-    <button type="button" class="at-focusable" data-admin-tab="attributes">Attributes</button>
+    <button type="button" class="at-focusable" data-admin-tab="attributes">Attributes<?php if (!empty($tabErrorCounts['attributes'])): ?> <span class="at-tab-error-badge" aria-label="<?= (int) $tabErrorCounts['attributes'] ?> issue(s)"><?= (int) $tabErrorCounts['attributes'] ?></span><?php endif; ?></button>
     <button type="button" class="at-focusable" data-admin-tab="images">Images</button>
-    <button type="button" class="at-focusable" data-admin-tab="seo">SEO</button>
+    <button type="button" class="at-focusable" data-admin-tab="seo">SEO<?php if (!empty($tabErrorCounts['seo'])): ?> <span class="at-tab-error-badge" aria-label="<?= (int) $tabErrorCounts['seo'] ?> issue(s)"><?= (int) $tabErrorCounts['seo'] ?></span><?php endif; ?></button>
 </div>
 
 <?php if ($canPricing && $product): ?>
@@ -546,7 +572,7 @@ foreach (array_keys($pricingLinkedMaterialIds) as $rateMid): ?>
 <?php endforeach; ?>
 <?php endif; ?>
 
-<form method="post" id="at-product-edit-form" class="mt-4" data-at-admin-slug data-at-admin-tabbed-form data-at-product-form data-slug-api="<?= Security::escape(url_base()) ?>/admin/ajax/slug-from-name.php">
+<form method="post" id="at-product-edit-form" class="mt-4" data-at-admin-slug data-at-admin-tabbed-form data-at-product-form data-slug-api="<?= Security::escape(url_base()) ?>/admin/ajax/slug-from-name.php"<?php if ($validationIssues !== []): ?> data-at-validation-issues="<?= Security::escape(json_encode($validationIssues, JSON_THROW_ON_ERROR)) ?>"<?php endif; ?>>
     <?= Csrf::field() ?>
     <input type="hidden" name="action" value="save">
     <?php if ($product): ?><input type="hidden" name="id" value="<?= (int) $product['id'] ?>"><?php endif; ?>
@@ -575,7 +601,7 @@ foreach (array_keys($pricingLinkedMaterialIds) as $rateMid): ?>
                 <div class="grid md:grid-cols-3 gap-3">
                     <div>
                         <label class="at-label" for="sku">SKU</label>
-                        <input id="sku" name="sku" class="at-input at-focusable" value="<?= Security::escape((string) ($defaults['sku'] ?? '')) ?>" placeholder="Leave blank to auto-assign on save" autocomplete="off">
+                        <input id="sku" name="sku" class="at-input at-focusable<?= ProductAdminForm::inputErrorClass($errors, 'sku') ?>" value="<?= Security::escape((string) ($defaults['sku'] ?? '')) ?>" placeholder="Leave blank to auto-assign on save" autocomplete="off"<?= !empty($errors['sku']) ? ' aria-invalid="true"' : '' ?>>
                         <?php if ($useDb && !$product && $nextSkuHint !== ''): ?>
                             <p class="text-sm at-muted mt-1">Next available: <code><?= Security::escape($nextSkuHint) ?></code>
                                 <button type="button" class="at-btn at-btn--ghost at-btn--xs at-focusable ml-1" data-at-fill-sku="<?= Security::escape($nextSkuHint) ?>">Use this SKU</button>
@@ -609,7 +635,7 @@ foreach (array_keys($pricingLinkedMaterialIds) as $rateMid): ?>
                 </div>
                 <div>
                     <label class="at-label" for="product_type">Product type</label>
-                    <select id="product_type" name="product_type" class="at-select at-focusable">
+                    <select id="product_type" name="product_type" class="at-select at-focusable<?= ProductAdminForm::inputErrorClass($errors, 'product_type') ?>"<?= !empty($errors['product_type']) ? ' aria-invalid="true"' : '' ?>>
                         <?php foreach ($productTypeOptions as $opt):
                             $val = (string) $opt['code'];
                             $lab = (string) $opt['name'];
@@ -747,11 +773,17 @@ foreach (array_keys($pricingLinkedMaterialIds) as $rateMid): ?>
         <div class="at-admin-seo-panel space-y-3 max-w-2xl">
             <div>
                 <label class="at-label" for="meta_title">Meta title</label>
-                <input id="meta_title" name="meta_title" class="at-input at-focusable" maxlength="70" value="<?= Security::escape((string) ($defaults['meta_title'] ?? '')) ?>">
+                <input id="meta_title" name="meta_title" class="at-input at-focusable<?= ProductAdminForm::inputErrorClass($errors, 'meta_title') ?>" maxlength="70" value="<?= Security::escape((string) ($defaults['meta_title'] ?? '')) ?>"<?= !empty($errors['meta_title']) ? ' aria-invalid="true"' : '' ?>>
+                <?php if (!empty($errors['meta_title'])): ?>
+                    <p class="text-sm text-red-600 mt-1"><?= Security::escape((string) $errors['meta_title']) ?></p>
+                <?php endif; ?>
             </div>
             <div>
                 <label class="at-label" for="meta_desc">Meta description</label>
-                <textarea id="meta_desc" name="meta_description" class="at-textarea at-focusable" maxlength="160" rows="2"><?= Security::escape((string) ($defaults['meta_description'] ?? '')) ?></textarea>
+                <textarea id="meta_desc" name="meta_description" class="at-textarea at-focusable<?= ProductAdminForm::inputErrorClass($errors, 'meta_description') ?>" maxlength="160" rows="2"<?= !empty($errors['meta_description']) ? ' aria-invalid="true"' : '' ?>><?= Security::escape((string) ($defaults['meta_description'] ?? '')) ?></textarea>
+                <?php if (!empty($errors['meta_description'])): ?>
+                    <p class="text-sm text-red-600 mt-1"><?= Security::escape((string) $errors['meta_description']) ?></p>
+                <?php endif; ?>
             </div>
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="robots_index" value="1"<?= !empty($defaults['robots_index']) ? ' checked' : '' ?>> Allow search indexing</label>
         </div>

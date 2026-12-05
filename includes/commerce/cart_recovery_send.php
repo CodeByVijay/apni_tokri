@@ -18,9 +18,8 @@ final class CartRecoverySendService
         $templateId = isset($input['template_id']) && (int) $input['template_id'] > 0
             ? (int) $input['template_id']
             : null;
-        $check = AbandonedCartEligibilityService::validateBeforeSend(
+        $check = AbandonedCartEligibilityService::validateForPreview(
             $customerId,
-            'email',
             $recoveryKind,
             $orderId,
             isset($input['coupon_id']) ? (int) $input['coupon_id'] : null

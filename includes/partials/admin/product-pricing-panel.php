@@ -253,7 +253,7 @@ $pricingDisplayNum = static function ($v): string {
                         <th scope="col" class="at-pricing-cell--actions at-pricing-col-remove"><span class="sr-only">Remove</span></th>
                     </tr></thead>
                     <tbody id="at-ingredient-rows">
-                    <?php foreach ($pricingIngredients as $ing):
+                    <?php foreach ($pricingIngredients as $ingIndex => $ing):
                         $ingMid = (int) ($ing['raw_material_id'] ?? 0);
                         $ingVariant = (int) ($ing['variant_id'] ?? 0);
                         $ingMaterial = $pricingMaterialOptions[$ingMid] ?? null;
@@ -261,7 +261,7 @@ $pricingDisplayNum = static function ($v): string {
                         $ingRate = $ingMaterial !== null
                             ? '₹' . number_format((float) $ingMaterial['purchase_rate'], 2) . '/' . (string) $ingMaterial['purchase_unit']
                             : '—'; ?>
-                        <tr data-at-ingredient-row data-at-ing-scope="<?= (int) $ingVariant ?>">
+                        <tr data-at-ingredient-row data-at-ing-scope="<?= (int) $ingVariant ?>" data-at-validation-ing="<?= (int) $ingIndex ?>">
                             <td data-label="Ingredient" class="at-pricing-col-ingredient">
                                 <select name="ing_material[]" class="at-select at-focusable" aria-label="Ingredient" data-at-ing-material data-at-searchable-material>
                                     <option value="">Choose material…</option>
@@ -429,7 +429,7 @@ $pricingDisplayNum = static function ($v): string {
                     $packOvr = trim((string) ($vc['packaging_charge'] ?? ''));
                     $prepOvr = trim((string) ($vc['prep_charge'] ?? ''));
                     $otherOvr = trim((string) ($vc['other_charge'] ?? '')); ?>
-                    <tr>
+                    <tr data-at-validation-vcost="<?= (int) $pvid ?>">
                         <td data-label="Pack" class="at-pricing-pack__variant"><?= Security::escape($pvname) ?></td>
                         <td data-label="Pack size" class="at-pricing-pack__size">
                             <div class="at-pricing-qty">

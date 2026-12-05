@@ -24,6 +24,23 @@
     var couponExisting = document.getElementById('acr-coupon-existing');
     var couponCreate = document.getElementById('acr-coupon-create');
     var busy = false;
+    var statusEl = document.getElementById('acr-inline-status');
+    var statusTimer = null;
+
+    function showInlineStatus(message, kind) {
+        if (!statusEl) return;
+        kind = kind || 'info';
+        statusEl.textContent = message;
+        statusEl.classList.remove('hidden', 'at-alert--error', 'at-alert--success', 'at-alert--warning');
+        statusEl.classList.add('at-alert');
+        if (kind === 'error') statusEl.classList.add('at-alert--error');
+        else if (kind === 'success') statusEl.classList.add('at-alert--success');
+        else statusEl.classList.add('at-alert--warning');
+        if (statusTimer) clearTimeout(statusTimer);
+        statusTimer = setTimeout(function () {
+            statusEl.classList.add('hidden');
+        }, kind === 'error' ? 12000 : 8000);
+    }
 
     function token() {
         return 't' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
@@ -160,9 +177,10 @@
         var payload = Object.assign({}, basePayload(), couponPayload());
         return post('preview', payload, btn).then(function (res) {
             if (!res.success) {
-                alert((res.error && res.error.message) || res.message || 'Preview failed');
+                showInlineStatus((res.error && res.error.message) || res.message || 'Preview failed', 'error');
                 return;
             }
+            if (statusEl) statusEl.classList.add('hidden');
             var d = res.data || res;
             if (emailSubject) emailSubject.textContent = d.email_subject || '';
             if (emailFrame) {
@@ -197,6 +215,11 @@
     function closeDrawer() {
         drawer.classList.add('hidden');
         drawer.setAttribute('aria-hidden', 'true');
+        var waConfirm = document.getElementById('acr-wa-confirm');
+        if (waConfirm) waConfirm.classList.add('hidden');
+        var waSend = document.getElementById('acr-send-whatsapp');
+        if (waSend && waSend.dataset.acrReminderId) delete waSend.dataset.acrReminderId;
+        if (statusEl) statusEl.classList.add('hidden');
     }
 
     document.querySelectorAll('.js-acr-open').forEach(function (btn) {
@@ -244,11 +267,33 @@
             });
             post('send', payload, emailBtn).then(function (res) {
                 if (!res.success) {
-                    alert((res.error && res.error.message) || res.message || 'Send failed');
+                    showInlineStatus((res.error && res.error.message) || res.message || 'Send failed', 'error');
                     return;
                 }
                 var d = res.data || res;
-                alert(d.duplicate ? 'Already recorded.' : 'Email queued.');
+                showInlineStatus(d.duplicate ? 'This reminder was already recorded.' : 'Email queued for delivery.', 'success');
+                loadMeta();
+            });
+        });
+    }
+
+    var waConfirmBtn = document.getElementById('acr-wa-confirm');
+    if (waConfirmBtn) {
+        waConfirmBtn.addEventListener('click', function () {
+            var waBtn = document.getElementById('acr-send-whatsapp');
+            var rid = waBtn && waBtn.dataset.acrReminderId ? parseInt(waBtn.dataset.acrReminderId, 10) : 0;
+            if (!rid) {
+                showInlineStatus('No pending WhatsApp reminder to confirm.', 'error');
+                return;
+            }
+            post('whatsapp_confirm', { customer_id: hidCust.value, reminder_id: rid }, waConfirmBtn).then(function (res) {
+                if (!res.success) {
+                    showInlineStatus((res.error && res.error.message) || res.message || 'Could not confirm.', 'error');
+                    return;
+                }
+                showInlineStatus('WhatsApp reminder marked as manually sent.', 'success');
+                waConfirmBtn.classList.add('hidden');
+                if (waBtn) delete waBtn.dataset.acrReminderId;
                 loadMeta();
             });
         });
@@ -264,17 +309,24 @@
             });
             post('send', payload, waBtn).then(function (res) {
                 if (!res.success) {
-                    alert((res.error && res.error.message) || res.message || 'Could not open WhatsApp');
+                    showInlineStatus((res.error && res.error.message) || res.message || 'Could not open WhatsApp', 'error');
                     return;
                 }
                 var d = res.data || res;
                 if (d.whatsapp_url) {
                     window.open(d.whatsapp_url, '_blank', 'noopener');
-                    if (d.reminder_id && window.confirm('Mark WhatsApp as manually sent?')) {
-                        post('whatsapp_confirm', { customer_id: hidCust.value, reminder_id: d.reminder_id }, null);
+                    if (d.reminder_id) {
+                        waBtn.dataset.acrReminderId = String(d.reminder_id);
+                        showInlineStatus('WhatsApp compose opened. Use “Mark WhatsApp sent” below when the message is delivered.', 'success');
+                        var waConfirm = document.getElementById('acr-wa-confirm');
+                        if (waConfirm) waConfirm.classList.remove('hidden');
+                    } else {
+                        showInlineStatus('WhatsApp compose opened.', 'success');
                     }
+                    loadMeta();
+                } else {
+                    loadMeta();
                 }
-                loadMeta();
             });
         });
     }

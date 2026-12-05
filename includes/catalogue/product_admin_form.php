@@ -241,4 +241,140 @@ final class ProductAdminForm
 
         return $out;
     }
+
+    /**
+     * Repopulate General / SEO panels after a failed save.
+     *
+     * @param array<string, mixed> $post
+     * @return array<string, mixed>
+     */
+    public static function generalDefaultsFromPost(array $post): array
+    {
+        return [
+            'name' => trim((string) ($post['name'] ?? '')),
+            'slug' => trim((string) ($post['slug'] ?? '')),
+            'sku' => trim((string) ($post['sku'] ?? '')),
+            'category_id' => trim((string) ($post['category_id'] ?? '')),
+            'short_description' => trim((string) ($post['short_description'] ?? '')),
+            'description' => trim((string) ($post['description'] ?? '')),
+            'product_type' => trim((string) ($post['product_type'] ?? ProductTypeRepository::defaultCode())),
+            'status' => trim((string) ($post['status'] ?? 'draft')),
+            'is_featured' => !empty($post['is_featured']) ? 1 : 0,
+            'is_bestseller' => !empty($post['is_bestseller']) ? 1 : 0,
+            'is_new_arrival' => !empty($post['is_new_arrival']) ? 1 : 0,
+            'meta_title' => trim((string) ($post['meta_title'] ?? '')),
+            'meta_description' => trim((string) ($post['meta_description'] ?? '')),
+            'robots_index' => !empty($post['robots_index']) ? 1 : 0,
+        ];
+    }
+
+    /** @param array<string, string> $errors */
+    public static function inputErrorClass(array $errors, string $key): string
+    {
+        return isset($errors[$key]) ? ' at-input--error' : '';
+    }
+
+    /**
+     * Map flat validation keys to tabbed, admin-friendly issues for the edit screen.
+     *
+     * @param array<string, string> $errors
+     * @return list<array{tab: string, tab_label: string, field: string, anchor: string, message: string}>
+     */
+    public static function validationIssues(array $errors): array
+    {
+        $issues = [];
+        foreach ($errors as $key => $message) {
+            $message = trim((string) $message);
+            if ($message === '') {
+                continue;
+            }
+            $meta = self::validationMetaForKey((string) $key);
+            $issues[] = [
+                'tab' => $meta['tab'],
+                'tab_label' => $meta['tab_label'],
+                'field' => (string) $key,
+                'anchor' => $meta['anchor'],
+                'message' => $message,
+            ];
+        }
+
+        return $issues;
+    }
+
+    /**
+     * @return array{tab: string, tab_label: string, anchor: string}
+     */
+    private static function validationMetaForKey(string $key): array
+    {
+        $map = [
+            'name' => ['general', 'General', '#name'],
+            'slug' => ['general', 'General', '#slug'],
+            'sku' => ['general', 'General', '#sku'],
+            'product_type' => ['general', 'General', '#product_type'],
+            'category_id' => ['general', 'General', '#category_id'],
+            'status' => ['general', 'General', '#status'],
+            'variants' => ['variants', 'Variants & stock', '#at-variant-rows'],
+            'attributes' => ['attributes', 'Attributes', '#at-attribute-rows'],
+            'meta_title' => ['seo', 'SEO', '#meta_title'],
+            'meta_description' => ['seo', 'SEO', '#meta_desc'],
+            'pricing' => ['pricing', 'Cost & pricing', '[data-admin-panel="pricing"]'],
+            'ingredients' => ['pricing', 'Cost & pricing', '#at-ingredient-rows'],
+            'simple_material' => ['pricing', 'Cost & pricing', '[data-at-pack-weight-shortcut]'],
+        ];
+        if (isset($map[$key])) {
+            [$tab, $label, $anchor] = $map[$key];
+
+            return ['tab' => $tab, 'tab_label' => $label, 'anchor' => $anchor];
+        }
+        if (str_starts_with($key, 'ing_')) {
+            $idx = substr($key, 4);
+            if (ctype_digit($idx)) {
+                return [
+                    'tab' => 'pricing',
+                    'tab_label' => 'Cost & pricing',
+                    'anchor' => '[data-at-validation-ing="' . $idx . '"]',
+                ];
+            }
+        }
+        if (str_starts_with($key, 'vcost_')) {
+            $vid = substr($key, 6);
+            if (ctype_digit($vid)) {
+                return [
+                    'tab' => 'pricing',
+                    'tab_label' => 'Cost & pricing',
+                    'anchor' => '[data-at-validation-vcost="' . $vid . '"]',
+                ];
+            }
+        }
+        if (str_starts_with($key, 'simple_qty_')) {
+            return ['tab' => 'pricing', 'tab_label' => 'Cost & pricing', 'anchor' => '[data-at-pack-weight-shortcut]'];
+        }
+        foreach (PricingCostSettings::CHARGES as $chargeKey => $_label) {
+            if ($key === $chargeKey . '_rate' || $key === $chargeKey . '_basis') {
+                return ['tab' => 'pricing', 'tab_label' => 'Cost & pricing', 'anchor' => '[name="' . $key . '"]'];
+            }
+        }
+        foreach (['wastage_pct', 'packaging_charge', 'margin_pct'] as $scalar) {
+            if ($key === $scalar) {
+                return ['tab' => 'pricing', 'tab_label' => 'Cost & pricing', 'anchor' => '[name="' . $key . '"]'];
+            }
+        }
+        if ($key === 'form') {
+            return ['tab' => 'general', 'tab_label' => 'General', '#name'];
+        }
+
+        return ['tab' => 'general', 'tab_label' => 'General', '#name'];
+    }
+}
+
+/** Validation failures surfaced during atomic product save (not unexpected errors). */
+final class ProductAdminSaveException extends RuntimeException
+{
+    /** @param array<string, string> $errors */
+    public function __construct(
+        public readonly array $errors,
+        string $message = 'Product save validation failed.'
+    ) {
+        parent::__construct($message);
+    }
 }

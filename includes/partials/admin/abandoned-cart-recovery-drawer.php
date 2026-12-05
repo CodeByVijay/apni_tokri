@@ -13,6 +13,7 @@ declare(strict_types=1);
             <button type="button" class="at-btn at-btn--secondary at-btn--sm at-focusable" id="acr-drawer-close">Close</button>
         </div>
         <div class="p-4 space-y-4">
+            <div id="acr-inline-status" class="hidden text-sm rounded-lg p-3" role="status" aria-live="polite"></div>
             <div class="grid sm:grid-cols-2 gap-3">
                 <div>
                     <label class="at-label" for="acr-locale">Message language</label>
@@ -90,6 +91,7 @@ declare(strict_types=1);
                 <button type="button" class="at-btn at-btn--primary at-focusable flex-1" id="acr-send-email">Send email</button>
                 <button type="button" class="at-btn at-btn--secondary at-focusable flex-1" id="acr-send-whatsapp">Open WhatsApp</button>
             </div>
+            <button type="button" class="hidden at-btn at-btn--ghost at-btn--sm at-focusable w-full" id="acr-wa-confirm">Mark WhatsApp sent</button>
         </div>
     </div>
 </div>

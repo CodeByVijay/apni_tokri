@@ -196,7 +196,7 @@ okUx(!preg_match('/\}\);\s*\n\s*sync\(\);\s*\n\s*\}\s*\n\}\)\(jQuery\)/', $js), 
 $otp = (string) file_get_contents(APNI_TOKRI_ROOT . '/verify-otp.php');
 okUx(str_contains($otp, "substr(\$mobile, 0, 5) . ' ' . substr(\$mobile, 5, 1)"), 'verify-otp: masked display shows first 6 digits');
 okUx(str_contains($otp, '••••'), 'verify-otp: last 4 digits masked with bullets');
-okUx(str_contains($otp, '(optional)') && str_contains($otp, 'Get order updates and invoices by email.'), 'verify-otp: email optional label + helper');
+okUx(str_contains($otp, '(optional)') && str_contains($otp, 'Get order updates, invoices and exclusive offers via Email &amp; WhatsApp.'), 'verify-otp: email optional label + helper');
 okUx(!preg_match('/name="email"[^>]*required/', $otp), 'verify-otp: email input no longer required');
 okUx(str_contains($otp, "emailVal === '' || emailRe.test(emailVal)"), 'verify-otp JS: empty email passes submit gate');
 okUx(str_contains($otp, 'You can update your profile from My account after signing in.'), 'verify-otp: returning helper text preserved');

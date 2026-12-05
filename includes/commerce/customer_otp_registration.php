@@ -352,6 +352,10 @@ final class CustomerOtpRegistration
                 $ins->execute([$mobile, $name, $email]);
                 $customerId = (int) $pdo->lastInsertId();
                 self::recordRegistrationConsent($pdo, $customerId, true);
+                $consentGiven = !empty($input['consent']) || (isset($input['consent']) && (string) $input['consent'] === '1');
+                if ($consentGiven) {
+                    CustomerMarketingPreferences::optInFromRegistration($customerId, $pdo);
+                }
                 $pdo->commit();
             } catch (Throwable $e) {
                 if ($pdo->inTransaction()) {

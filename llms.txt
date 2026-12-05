@@ -2,49 +2,26 @@
 
 > Freshness, Ready for Your Kitchen.
 
-This file describes the public Veggie Tokri website at https://veggietokri.com/ for people and tools that prefer a concise Markdown overview. Pack sizes, prices, inventory, delivery fees, and service areas are shown on the live site and checkout; only indexable public pages from the current catalogue are linked below. Publishing this file does not affect search or AI inclusion.
+This file describes the public Veggie Tokri website at https://apnitokri.manconnect.club/veggie_tokri/ for people and tools that prefer a concise Markdown overview. Pack sizes, prices, inventory, delivery fees, and service areas are shown on the live site and checkout; only indexable public pages from the current catalogue are linked below. Publishing this file does not affect search or AI inclusion.
 
 ## Main Website
 
-- [Homepage](https://veggietokri.com/): Storefront home with category navigation and published products.
-- [FAQs](https://veggietokri.com/faqs): Help articles about orders, delivery, and payments (content managed in admin).
+- [Homepage](https://apnitokri.manconnect.club/veggie_tokri/index.php): Storefront home with category navigation and published products.
+- [FAQs](https://apnitokri.manconnect.club/veggie_tokri/faqs): Help articles about orders, delivery, and payments (content managed in admin).
 
 ## Product Categories
 
-- [CCbae9](https://veggietokri.com/category/cc-bae9): Published category page.
-- [CHa9a8](https://veggietokri.com/category/ch-a9a8): Published category page.
-- [Cooking Veggie Combos](https://veggietokri.com/category/vaggie-combos): Published category page.
-- [Cut & Ready](https://veggietokri.com/category/cut): Published category page.
-- [Flash Test Cat ZT](https://veggietokri.com/category/flash-test-cat-zt): Published category page.
-- [Fresh Fruits](https://veggietokri.com/category/fruits): Published category page.
-- [Fresh Vegetables](https://veggietokri.com/category/vegetables): Published category page.
-- [Pickles & Papad](https://veggietokri.com/category/pickles): Published category page.
-- [Pre Mix Veg](https://veggietokri.com/category/pre-mix-veg): Published category page.
-- [Qty Cat 0b0b44](https://veggietokri.com/category/qty-cat-0b0b44): Published category page.
-- [Qty Cat b497d8](https://veggietokri.com/category/qty-cat-b497d8): Published category page.
-- [Qty Cat c03cb0](https://veggietokri.com/category/qty-cat-c03cb0): Published category page.
-- [Qty Cat ed3265](https://veggietokri.com/category/qty-cat-ed3265): Published category page.
-- [Ready to Cook Combos](https://veggietokri.com/category/ready-to-cook-combos): Published category page.
-- [TD9EF](https://veggietokri.com/category/t-D9EF): Published category page.
-- [Veg Pulao Pack](https://veggietokri.com/category/veg-pulao-pack): Published category page.
+- [Fresh & Chopped](https://apnitokri.manconnect.club/veggie_tokri/category/fresh-chopped): Published category page.
+- [Ready-to-Cook Combos](https://apnitokri.manconnect.club/veggie_tokri/category/ready-to-cook-combos): Published category page.
+- [UAT uat-ing-48ec65](https://apnitokri.manconnect.club/veggie_tokri/category/uat-uat-ing-48ec65): Published category page.
+- [UAT uat-ing-1535b2](https://apnitokri.manconnect.club/veggie_tokri/category/uat-uat-ing-1535b2): Published category page.
+- [UAT uat-ing-a96ca0](https://apnitokri.manconnect.club/veggie_tokri/category/uat-uat-ing-a96ca0): Published category page.
 
 ## Products
 
 Published products allowed for search indexing (active variant, visible category, indexable SEO).
 
-### Fresh Fruits
-
-- [Banana (Robusta)](https://veggietokri.com/product/banana-robusta)
-
-### Fresh Vegetables
-
-- [Fresh Red Tomatoes](https://veggietokri.com/product/fresh-red-tomatoes)
-- [Green Capsicum](https://veggietokri.com/product/green-capsicum)
-
-### Pickles & Papad
-
-- [Homestyle Mango Pickle](https://veggietokri.com/product/mango-pickle-homestyle)
-
+- [Cut Lauki (Bottle Gourd)](https://apnitokri.manconnect.club/veggie_tokri/product/cut-lauki)
 
 ## Shopping and Ordering
 
@@ -54,14 +31,10 @@ Published products allowed for search indexing (active variant, visible category
 
 ## Customer Support
 
-- [Contact](https://veggietokri.com/contact): Support phone, email, and WhatsApp when configured in business settings.
-- [Support tickets](https://veggietokri.com/support): Form to raise help requests; logged-in customers can link an order when applicable.
-
-## Information Pages
-
-- [Subscription Terms](https://veggietokri.com/page/subscription-terms)
+- [Contact](https://apnitokri.manconnect.club/veggie_tokri/contact): Support phone, email, and WhatsApp when configured in business settings.
+- [Support tickets](https://apnitokri.manconnect.club/veggie_tokri/support): Form to raise help requests; logged-in customers can link an order when applicable.
 
 ## Optional
 
-- [XML sitemap](https://veggietokri.com/sitemap.xml): Indexable storefront URLs regenerated from the database.
-- [llms.txt](https://veggietokri.com/llms.txt): This overview file.
+- [XML sitemap](https://apnitokri.manconnect.club/veggie_tokri/sitemap.xml): Indexable storefront URLs regenerated from the database.
+- [llms.txt](https://apnitokri.manconnect.club/veggie_tokri/llms.txt): This overview file.

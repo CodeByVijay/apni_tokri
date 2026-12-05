@@ -74,6 +74,20 @@ final class AbandonedCartEligibilityService
     }
 
     /**
+     * Snapshot + cart checks for admin preview (no per-channel marketing consent).
+     *
+     * @return array{ok: bool, message?: string, snapshot?: array<string, mixed>}
+     */
+    public static function validateForPreview(
+        int $customerId,
+        string $recoveryKind,
+        ?int $orderId,
+        ?int $couponId
+    ): array {
+        return self::validateSendCore($customerId, $recoveryKind, $orderId, $couponId, null);
+    }
+
+    /**
      * Revalidate immediately before send (cart, consent, coupon, order link).
      *
      * @return array{ok: bool, message?: string, snapshot?: array<string, mixed>}
@@ -85,17 +99,36 @@ final class AbandonedCartEligibilityService
         ?int $orderId,
         ?int $couponId
     ): array {
+        $norm = CustomerMarketingPreferences::normalizeChannel($channel);
+        $consentLabel = $norm === 'whatsapp' ? 'WhatsApp' : 'email';
+
+        return self::validateSendCore($customerId, $recoveryKind, $orderId, $couponId, $norm, $consentLabel);
+    }
+
+    /**
+     * @return array{ok: bool, message?: string, snapshot?: array<string, mixed>}
+     */
+    private static function validateSendCore(
+        int $customerId,
+        string $recoveryKind,
+        ?int $orderId,
+        ?int $couponId,
+        ?string $consentChannel,
+        ?string $consentLabel = null
+    ): array {
         if (!CartRecoverySchema::ready() || !CartRecoverySettings::enabled()) {
             return ['ok' => false, 'message' => 'Cart recovery is not enabled.'];
         }
-        if ($channel === 'email' && !CartRecoverySettings::channelEmailEnabled()) {
+        if ($consentChannel === 'email' && !CartRecoverySettings::channelEmailEnabled()) {
             return ['ok' => false, 'message' => 'Email recovery channel is disabled.'];
         }
-        if ($channel === 'whatsapp' && !CartRecoverySettings::channelWhatsappEnabled()) {
+        if ($consentChannel === 'whatsapp' && !CartRecoverySettings::channelWhatsappEnabled()) {
             return ['ok' => false, 'message' => 'WhatsApp recovery channel is disabled.'];
         }
-        if (!CustomerMarketingPreferences::channelAllowed($customerId, $channel)) {
-            return ['ok' => false, 'message' => 'Customer has not opted in to ' . $channel . ' recovery messages.'];
+        if ($consentChannel !== null && !CustomerMarketingPreferences::channelAllowed($customerId, $consentChannel)) {
+            $label = $consentLabel ?? $consentChannel;
+
+            return ['ok' => false, 'message' => 'Customer has not opted in to ' . $label . ' recovery messages.'];
         }
         $snapshot = AdminCustomerCartReadService::snapshotForCustomer($customerId);
         $ctx = AbandonedCartListReadService::enrichmentFromSnapshot($customerId, $snapshot);

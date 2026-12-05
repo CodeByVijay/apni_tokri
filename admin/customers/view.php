@@ -19,6 +19,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $customer !== null) {
         $makeActive = isset($_POST['make_active']) && (string) $_POST['make_active'] === '1';
         $result = AdminCustomerService::setActive($customerId, $makeActive, (int) $adminId);
         admin_flash_set((string) ($result['message'] ?? ($result['ok'] ? 'Saved.' : 'Failed.')), !empty($result['ok']) ? 'success' : 'error');
+    } elseif ($action === 'save_marketing_preferences') {
+        if (!Permission::can('marketing')) {
+            admin_flash_set('You do not have permission to update marketing preferences.', 'error');
+        } else {
+            $result = CustomerMarketingPreferences::saveFromAdmin($customerId, $_POST, (int) $adminId);
+            admin_flash_set((string) ($result['message'] ?? ($result['ok'] ? 'Saved.' : 'Failed.')), !empty($result['ok']) ? 'success' : 'error');
+        }
     }
     header('Location: ' . url_base() . '/admin/customers/view.php?id=' . $customerId, true, 302);
     exit;
@@ -267,6 +274,8 @@ $base = url_base();
                 </ul>
             <?php endif; ?>
         </div></div>
+
+        <?php require APNI_TOKRI_ROOT . '/includes/partials/admin/customer-marketing-preferences.php'; ?>
 
         <div class="at-card"><div class="at-card__body">
             <h3 class="font-bold mb-2">Subscriptions</h3>
