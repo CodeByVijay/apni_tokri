@@ -96,8 +96,8 @@ foreach ($rows as $row):
         <div><?= Security::escape((string) ($row['last_activity_at'] ?? '—')) ?></div>
     </td>
     <td data-label="Reminders">
-        <?= (int) ($row['reminder_count'] ?? 0) ?> sent<br>
-        <span class="text-xs at-muted"><?= Security::escape((string) ($row['last_reminder_at'] ?? '—')) ?></span>
+        <?= (int) ($row['reminder_count'] ?? 0) ?> successful<br>
+        <span class="text-xs at-muted" title="Last successful reminder"><?= Security::escape((string) ($row['last_successful_reminder_at'] ?? ($row['last_reminder_at'] ?? '—'))) ?></span>
     </td>
     <td data-label="Actions">
         <div class="flex flex-col gap-1">

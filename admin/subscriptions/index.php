@@ -29,7 +29,8 @@ admin_layout_start(['pageTitle' => 'Subscription plans', 'activeAdminNav' => 'su
 $pageHeading = 'Subscription plans';
 $pageDescription = 'Custom durations, delivery count, frequency and basket rules. Default 7/15/30 templates are editable.';
 $pageActionsHtml = '<a href="' . Security::escape($base) . '/plan-edit.php" class="at-btn at-btn--primary at-btn--sm at-focusable">Add plan</a>'
-    . ' <a href="' . Security::escape($base) . '/menu-planner.php" class="at-btn at-btn--secondary at-btn--sm at-focusable">Menu planner</a>';
+    . ' <a href="' . Security::escape($base) . '/menu-planner.php" class="at-btn at-btn--secondary at-btn--sm at-focusable">Menu planner</a>'
+    . ' <a href="' . Security::escape($base) . '/cancellation-requests.php" class="at-btn at-btn--secondary at-btn--sm at-focusable">Cancellations</a>';
 require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
 
 if ($useDb): ?>

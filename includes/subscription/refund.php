@@ -277,6 +277,27 @@ final class SubscriptionRefundService
         return ['ok' => true, 'processed' => false];
     }
 
+    public static function queueFullSubscriptionRefund(PDO $pdo, int $subId, int $paymentId, float $amount, string $idempotency): void
+    {
+        $amount = round(max(0.0, $amount), 2);
+        if ($amount <= 0 || $paymentId <= 0) {
+            return;
+        }
+        $ins = $pdo->prepare(
+            'INSERT IGNORE INTO payment_refunds
+             (subscription_payment_id, amount_inr, status, idempotency_key, reason, detail_json)
+             VALUES (?, ?, ?, ?, ?, ?)'
+        );
+        $ins->execute([
+            $paymentId,
+            $amount,
+            GatewayRefundService::liveGatewayRefundsEnabled() ? 'pending' : 'pending_manual',
+            $idempotency,
+            'subscription_cancellation',
+            json_encode(['subscription_id' => $subId], JSON_UNESCAPED_UNICODE),
+        ]);
+    }
+
     private static function queueGatewayRefund(PDO $pdo, int $subId, int $dayId, float $amount, string $idempotency): void
     {
         $pay = $pdo->prepare(

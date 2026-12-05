@@ -399,12 +399,24 @@ final class NotificationQueueService
             if ($reminderId > 0 && !self::revalidateCartRecoveryBeforeSend($reminderId, $job, $jobId, $leaseToken)) {
                 return ['ok' => true, 'skipped' => true];
             }
-            $rendered = [
+            $customerId = self::customerIdFromRecipientRef((string) ($job['recipient_ref'] ?? ''));
+            $unsub = CustomerMarketingPreferences::requireMarketingUnsubscribeUrl((int) $customerId, 'email');
+            if (empty($unsub['ok'])) {
+                $msg = (string) ($unsub['message'] ?? 'Unsubscribe link is required for marketing email.');
+                self::markFailed($jobId, $leaseToken, 'missing_unsubscribe', $msg, true);
+                if ($reminderId > 0) {
+                    CartRecoveryReminderPolicy::syncReminderAfterQueueFailure($reminderId, $msg, true);
+                }
+
+                return ['ok' => false, 'permanent' => true];
+            }
+            $unsubUrl = (string) ($unsub['url'] ?? '');
+            $rendered = CartRecoveryEmailCompliance::apply([
                 'subject' => (string) ($payload['recovery_subject'] ?? ''),
                 'html' => (string) ($payload['recovery_html'] ?? ''),
                 'text' => (string) ($payload['recovery_text'] ?? ''),
-                'list_unsubscribe' => (string) ($payload['list_unsubscribe'] ?? ''),
-            ];
+                'whatsapp' => '',
+            ], $unsubUrl);
         } else {
             $template = NotificationTemplateRepository::findByKey($templateKey);
             if ($template === null) {
@@ -455,6 +467,13 @@ final class NotificationQueueService
             self::publicErrorMessage((string) ($result['error'] ?? '')),
             $permanent
         );
+        if ($eventType === 'cart.recovery' && $permanent) {
+            CartRecoveryReminderPolicy::syncReminderAfterQueueFailure(
+                (int) ($payload['reminder_id'] ?? 0),
+                self::publicErrorMessage((string) ($result['error'] ?? '')),
+                true
+            );
+        }
 
         return ['ok' => false, 'permanent' => $permanent];
     }
@@ -671,8 +690,20 @@ final class NotificationQueueService
         if ($code === 'malformed_payload') {
             return 'Invalid payload.';
         }
+        if ($code === 'missing_unsubscribe') {
+            return 'Unsubscribe link could not be generated.';
+        }
 
         return 'Delivery failed.';
+    }
+
+    private static function customerIdFromRecipientRef(string $recipientRef): int
+    {
+        if (preg_match('/^customer:(\d+)$/', $recipientRef, $m)) {
+            return (int) $m[1];
+        }
+
+        return 0;
     }
 
     /** @return array<string, int> */
@@ -811,22 +842,20 @@ final class NotificationQueueService
             if (!CustomerMarketingPreferences::channelAllowed($customerId, 'email')) {
                 self::markCancelledWithLease($jobId, $leaseToken, 'consent_revoked', 'Marketing consent no longer allows email.');
                 Database::pdo()->prepare(
-                    "UPDATE cart_recovery_reminders SET status = 'cancelled' WHERE id = ? AND status = 'queued'"
+                    "UPDATE cart_recovery_reminders SET status = 'cancelled' WHERE id = ? AND status IN ('queued', 'smtp_accepted')"
                 )->execute([$reminderId]);
 
                 return false;
             }
-            $check = AbandonedCartEligibilityService::validateBeforeSend(
+            $check = AbandonedCartEligibilityService::validateAtQueueSend(
                 $customerId,
-                'email',
                 (string) ($rem['recovery_kind'] ?? 'merchandise_cart'),
-                isset($rem['order_id']) ? (int) $rem['order_id'] : null,
-                null
+                isset($rem['order_id']) ? (int) $rem['order_id'] : null
             );
             if (empty($check['ok'])) {
                 self::markCancelledWithLease($jobId, $leaseToken, 'stale_recovery', 'No longer eligible.');
                 Database::pdo()->prepare(
-                    "UPDATE cart_recovery_reminders SET status = 'cancelled' WHERE id = ? AND status = 'queued'"
+                    "UPDATE cart_recovery_reminders SET status = 'cancelled' WHERE id = ? AND status IN ('queued', 'smtp_accepted')"
                 )->execute([$reminderId]);
 
                 return false;

@@ -83,6 +83,36 @@ if (stripos($type, 'REFUND') !== false) {
         $cfOrderId = (string) ($orderData['cf_order_id'] ?? '');
         $paymentId = (string) ($paymentData['cf_payment_id'] ?? $paymentData['payment_id'] ?? '');
         $amount = (float) ($orderData['order_amount'] ?? 0);
+        if (str_starts_with($merchantOrderId, 'ALLOW-')) {
+            $allowResult = SubscriptionAllowancePaymentService::completeCashfreeFromGateway(
+                $cfOrderId !== '' ? $cfOrderId : $merchantOrderId,
+                $amount,
+                $paymentId,
+                '',
+                $eventId
+            );
+            $ok = $allowResult['ok'];
+            $err = $allowResult['message'] ?? null;
+            $retryable = !$ok;
+        } elseif (str_starts_with($merchantOrderId, 'SUBST-')) {
+            $substId = (int) substr($merchantOrderId, 6);
+            $substPay = SubscriptionSubstitutionPaymentService::paymentByGatewayOrderId(
+                $cfOrderId !== '' ? $cfOrderId : $merchantOrderId
+            );
+            $idem = $substPay ? (string) ($substPay['idempotency_key'] ?? '') : '';
+            $substResult = SubscriptionSubstitutionPaymentService::completePayment(
+                $substId,
+                $amount,
+                'cashfree',
+                $paymentId,
+                $cfOrderId,
+                $idem,
+                $eventId
+            );
+            $ok = $substResult['ok'];
+            $err = $substResult['message'] ?? null;
+            $retryable = !$ok;
+        } else {
         $subRow = $merchantOrderId !== '' ? SubscriptionPaymentService::findSubscriptionByNumber($merchantOrderId) : null;
         if ($subRow !== null && (string) ($subRow['status'] ?? '') === 'pending_payment') {
             $subResult = SubscriptionPaymentService::completeCashfreeSubscriptionFromWebhookPayload(
@@ -119,6 +149,7 @@ if (stripos($type, 'REFUND') !== false) {
                 $err = 'Order not found';
                 $retryable = false;
             }
+        }
         }
     } else {
         $ok = true;

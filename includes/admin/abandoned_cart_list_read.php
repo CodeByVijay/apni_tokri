@@ -102,13 +102,21 @@ final class AbandonedCartListReadService
      * @param array<string, mixed> $snapshot
      * @return array<string, mixed>
      */
-    public static function enrichmentFromSnapshot(int $customerId, array $snapshot): array
+    public static function enrichmentFromSnapshot(int $customerId, array $snapshot, ?string $sendChannel = null): array
     {
         $pdo = Database::pdo();
         $cartId = (int) ($snapshot['primary_cart_id'] ?? 0);
         $lastAt = $cartId > 0
             ? AbandonedCartEligibilityService::lastMeaningfulActivityAt($customerId, $cartId, $pdo)
             : null;
+        if ($sendChannel === 'email' || $sendChannel === 'whatsapp') {
+            $gate = CartRecoveryReminderPolicy::sendGate($customerId, $sendChannel);
+            $recent = empty($gate['ok']);
+            $reason = $recent ? (string) ($gate['message'] ?? '') : '';
+        } else {
+            $recent = CartRecoveryReminderPolicy::isRecentlyLimited($pdo, $customerId);
+            $reason = self::contactLimitReason($customerId);
+        }
 
         return [
             'customer_id' => $customerId,
@@ -119,7 +127,8 @@ final class AbandonedCartListReadService
             'inactivity_met' => AbandonedCartEligibilityService::inactivityThresholdMet($lastAt),
             'last_activity_at' => $lastAt,
             'pending_paid_cleanup' => !empty($snapshot['pending_paid_cleanup']),
-            'recently_contacted' => self::recentlyContacted($pdo, $customerId),
+            'recently_contacted' => $recent,
+            'contact_limit_reason' => $reason,
             'has_attribution' => false,
             'open_order_id' => 0,
             'open_order_payment_eligible' => false,
@@ -178,10 +187,13 @@ final class AbandonedCartListReadService
             'inactivity_met' => AbandonedCartEligibilityService::inactivityThresholdMet($lastAt),
             'last_activity_at' => $lastAt,
             'pending_paid_cleanup' => self::pendingPaidCleanup($pdo, $customerId),
-            'recently_contacted' => self::recentlyContacted($pdo, $customerId),
+            'recently_contacted' => CartRecoveryReminderPolicy::isRecentlyLimited($pdo, $customerId),
+            'contact_limit_reason' => self::contactLimitReason($customerId),
             'has_attribution' => self::hasRecentAttribution($pdo, $customerId),
-            'last_reminder_at' => self::lastReminderAt($pdo, $customerId),
-            'reminder_count' => self::reminderCount($pdo, $customerId),
+            'last_reminder_at' => CartRecoveryReminderPolicy::lastSuccessfulAt($customerId)
+                ?? CartRecoveryReminderPolicy::lastAttemptAt($customerId),
+            'last_successful_reminder_at' => CartRecoveryReminderPolicy::lastSuccessfulAt($customerId),
+            'reminder_count' => CartRecoveryReminderPolicy::successfulCount($customerId),
         ];
         $row['order_payment_label'] = self::orderPaymentLabel($pdo, $customerId, $row);
         $row['recovery_kind'] = !empty($row['open_order_payment_eligible']) ? 'checkout_payment' : 'merchandise_cart';
@@ -312,86 +324,19 @@ final class AbandonedCartListReadService
         return 'Unpaid order ' . (string) ($order['order_number'] ?? '');
     }
 
-    private static function recentlyContacted(PDO $pdo, int $customerId): bool
+    private static function contactLimitReason(int $customerId): string
     {
-        if (!CartRecoverySchema::ready()) {
-            return false;
+        CartRecoveryReminderPolicy::reconcileCustomer($customerId);
+        $emailGate = CartRecoveryReminderPolicy::sendGate($customerId, 'email');
+        if (empty($emailGate['ok']) && !empty($emailGate['message'])) {
+            return (string) $emailGate['message'];
         }
-        $combinedH = CartRecoverySettings::combinedFrequencyHours();
-        if ($combinedH > 0) {
-            self::$lastQueryCount++;
-            $stmt = $pdo->prepare(
-                "SELECT COUNT(*) FROM cart_recovery_reminders
-                 WHERE customer_id = ? AND status NOT IN ('cancelled', 'failed')
-                   AND created_at >= DATE_SUB(NOW(), INTERVAL ? HOUR)"
-            );
-            $stmt->execute([$customerId, $combinedH]);
-            if ((int) $stmt->fetchColumn() > 0) {
-                return true;
-            }
-        }
-        $needsEmail = CartRecoverySettings::channelEmailEnabled();
-        $needsWa = CartRecoverySettings::channelWhatsappEnabled();
-        if (!$needsEmail && !$needsWa) {
-            return true;
-        }
-        if ($needsEmail && !self::channelInCooldown($pdo, $customerId, 'email')) {
-            return false;
-        }
-        if ($needsWa && !self::channelInCooldown($pdo, $customerId, 'whatsapp_compose')) {
-            return false;
+        $waGate = CartRecoveryReminderPolicy::sendGate($customerId, 'whatsapp');
+        if (empty($waGate['ok']) && !empty($waGate['message'])) {
+            return (string) $waGate['message'];
         }
 
-        return $needsEmail || $needsWa;
-    }
-
-    private static function channelInCooldown(PDO $pdo, int $customerId, string $channel): bool
-    {
-        $hours = $channel === 'whatsapp_compose'
-            ? CartRecoverySettings::cooldownWhatsappHours()
-            : CartRecoverySettings::cooldownEmailHours();
-        if ($hours <= 0) {
-            return false;
-        }
-        self::$lastQueryCount++;
-        $stmt = $pdo->prepare(
-            "SELECT COUNT(*) FROM cart_recovery_reminders
-             WHERE customer_id = ? AND channel = ? AND status NOT IN ('cancelled', 'failed')
-               AND created_at >= DATE_SUB(NOW(), INTERVAL ? HOUR)"
-        );
-        $stmt->execute([$customerId, $channel, $hours]);
-
-        return (int) $stmt->fetchColumn() > 0;
-    }
-
-    private static function lastReminderAt(PDO $pdo, int $customerId): ?string
-    {
-        if (!CartRecoverySchema::ready()) {
-            return null;
-        }
-        self::$lastQueryCount++;
-        $stmt = $pdo->prepare(
-            'SELECT MAX(COALESCE(sent_at, created_at)) FROM cart_recovery_reminders WHERE customer_id = ?'
-        );
-        $stmt->execute([$customerId]);
-        $v = $stmt->fetchColumn();
-
-        return is_string($v) && $v !== '' ? $v : null;
-    }
-
-    private static function reminderCount(PDO $pdo, int $customerId): int
-    {
-        if (!CartRecoverySchema::ready()) {
-            return 0;
-        }
-        self::$lastQueryCount++;
-        $stmt = $pdo->prepare(
-            "SELECT COUNT(*) FROM cart_recovery_reminders
-             WHERE customer_id = ? AND status IN ('sent','smtp_accepted','compose_opened','manually_confirmed','queued')"
-        );
-        $stmt->execute([$customerId]);
-
-        return (int) $stmt->fetchColumn();
+        return 'Within reminder cooldown or frequency limit.';
     }
 
     private static function hasRecentAttribution(PDO $pdo, int $customerId): bool

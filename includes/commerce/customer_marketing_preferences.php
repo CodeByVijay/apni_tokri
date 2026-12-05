@@ -224,18 +224,68 @@ final class CustomerMarketingPreferences
 
     public static function unsubscribeUrl(int $customerId, string $channel): ?string
     {
-        if ($customerId <= 0 || !self::tableReady()) {
-            return null;
-        }
-        self::ensureRow($customerId);
-        $row = self::forCustomer($customerId);
-        if ($row === null || empty($row['unsubscribe_token'])) {
-            return null;
-        }
-        $path = '/marketing-unsubscribe.php?token=' . rawurlencode((string) $row['unsubscribe_token'])
-            . '&channel=' . rawurlencode($channel);
+        $res = self::requireMarketingUnsubscribeUrl($customerId, $channel);
 
-        return SeoUrl::absolute($path);
+        return !empty($res['ok']) ? (string) ($res['url'] ?? '') : null;
+    }
+
+    /**
+     * Ensures a per-customer token and absolute HTTPS unsubscribe URL for marketing sends.
+     *
+     * @return array{ok: bool, url?: string, code?: string, message?: string}
+     */
+    public static function requireMarketingUnsubscribeUrl(int $customerId, string $channel): array
+    {
+        if ($customerId <= 0) {
+            return ['ok' => false, 'code' => 'invalid_customer', 'message' => 'Invalid customer for marketing unsubscribe.'];
+        }
+        if (!in_array($channel, ['email', 'whatsapp'], true)) {
+            return ['ok' => false, 'code' => 'invalid_channel', 'message' => 'Invalid marketing channel.'];
+        }
+        if (!self::tableReady()) {
+            return [
+                'ok' => false,
+                'code' => 'marketing_prefs_unavailable',
+                'message' => 'Marketing preferences are not installed. Apply migration 1.55 before sending recovery emails.',
+            ];
+        }
+        $pdo = Database::pdo();
+        self::ensureRow($customerId, $pdo);
+        $row = self::forCustomer($customerId, $pdo);
+        if ($row === null) {
+            return [
+                'ok' => false,
+                'code' => 'missing_prefs_row',
+                'message' => 'Could not create marketing preferences for this customer. Cannot send without unsubscribe.',
+            ];
+        }
+        $token = trim((string) ($row['unsubscribe_token'] ?? ''));
+        if ($token === '') {
+            $token = self::generateToken();
+            $pdo->prepare(
+                'UPDATE customer_marketing_preferences SET unsubscribe_token = ?, unsubscribe_token_issued_at = NOW() WHERE customer_id = ?'
+            )->execute([$token, $customerId]);
+        }
+        $configured = BusinessSettings::configuredWebsiteUrl();
+        if ($configured === null || trim($configured) === '') {
+            return [
+                'ok' => false,
+                'code' => 'store_url_not_configured',
+                'message' => 'Canonical website URL is not configured. Set Admin → Settings → Website URL before sending marketing emails.',
+            ];
+        }
+        $path = '/marketing-unsubscribe.php?token=' . rawurlencode($token)
+            . '&channel=' . rawurlencode($channel);
+        $url = SeoUrl::absolute($path);
+        if (!filter_var($url, FILTER_VALIDATE_URL)) {
+            return [
+                'ok' => false,
+                'code' => 'invalid_unsubscribe_url',
+                'message' => 'Could not build a valid unsubscribe link. Check Website URL settings.',
+            ];
+        }
+
+        return ['ok' => true, 'url' => $url];
     }
 
     private static function generateToken(): string

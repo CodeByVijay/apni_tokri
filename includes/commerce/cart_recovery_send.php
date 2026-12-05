@@ -38,11 +38,22 @@ final class CartRecoverySendService
         if ($emailTpl === null && $waTpl === null) {
             return ['ok' => false, 'message' => 'No eligible template for this cart.'];
         }
-        $extras = self::extras($customerId, $snapshot, $recoveryKind, $orderId, $input);
+        $previewUnsub = CustomerMarketingPreferences::requireMarketingUnsubscribeUrl($customerId, 'email');
+        $extras = self::extras(
+            $customerId,
+            $snapshot,
+            $recoveryKind,
+            $orderId,
+            $input,
+            !empty($previewUnsub['ok']) ? (string) ($previewUnsub['url'] ?? '') : null
+        );
         $extras['coupon_code'] = $ctx['coupon_code'];
         $emailRendered = $emailTpl
             ? CartRecoveryRenderer::render('email', $emailTpl, $snapshot, $extras)
             : ['subject' => '', 'html' => '', 'text' => ''];
+        if ($emailTpl && !empty($previewUnsub['ok'])) {
+            $emailRendered = CartRecoveryEmailCompliance::apply($emailRendered, (string) $previewUnsub['url']);
+        }
         $waRendered = $waTpl
             ? CartRecoveryRenderer::render('whatsapp', $waTpl, $snapshot, $extras)
             : ['whatsapp' => ''];
@@ -202,10 +213,19 @@ final class CartRecoverySendService
         if ((int) $dupPre->fetchColumn() > 0) {
             return ['ok' => true, 'duplicate' => true, 'message' => 'This reminder was already recorded.'];
         }
-        if (!self::cooldownAllows($customerId, $channel)) {
-            return ['ok' => false, 'message' => 'Cooldown or combined frequency limit applies.'];
+        $gate = CartRecoveryReminderPolicy::sendGate($customerId, $channel);
+        if (empty($gate['ok'])) {
+            $out = ['ok' => false, 'message' => (string) ($gate['message'] ?? 'Not eligible to send.')];
+            if (!empty($gate['retry_reminder_id'])) {
+                $out['retry_reminder_id'] = (int) $gate['retry_reminder_id'];
+            }
+            if (!empty($gate['next_available_at'])) {
+                $out['next_available_at'] = (string) $gate['next_available_at'];
+            }
+
+            return $out;
         }
-        if (!self::episodeAllows($episodeKey)) {
+        if (!CartRecoveryReminderPolicy::episodeAllows($episodeKey)) {
             return ['ok' => false, 'message' => 'Maximum reminders for this recovery episode reached.'];
         }
         $resolvedEmail = null;
@@ -249,9 +269,20 @@ final class CartRecoverySendService
         if ($template === null) {
             return ['ok' => false, 'message' => 'No eligible template.'];
         }
-        $extras = self::extras($customerId, $snapshot, $recoveryKind, $orderId, $input);
+        $marketingUnsubscribeUrl = null;
+        if ($channel === 'email') {
+            $unsub = CustomerMarketingPreferences::requireMarketingUnsubscribeUrl($customerId, 'email');
+            if (empty($unsub['ok'])) {
+                return ['ok' => false, 'message' => (string) ($unsub['message'] ?? 'Cannot send without a working unsubscribe link.')];
+            }
+            $marketingUnsubscribeUrl = (string) ($unsub['url'] ?? '');
+        }
+        $extras = self::extras($customerId, $snapshot, $recoveryKind, $orderId, $input, $marketingUnsubscribeUrl);
         $extras['coupon_code'] = $ctx['coupon_code'];
         $rendered = CartRecoveryRenderer::render($channel === 'whatsapp' ? 'whatsapp' : 'email', $template, $snapshot, $extras);
+        if ($channel === 'email' && $marketingUnsubscribeUrl !== null) {
+            $rendered = CartRecoveryEmailCompliance::apply($rendered, $marketingUnsubscribeUrl);
+        }
         $pdo = Database::pdo();
         $pdo->beginTransaction();
         try {
@@ -297,7 +328,7 @@ final class CartRecoverySendService
                     'recovery_subject' => $rendered['subject'],
                     'recovery_html' => $rendered['html'],
                     'recovery_text' => $rendered['text'],
-                    'list_unsubscribe' => CustomerMarketingPreferences::unsubscribeUrl($customerId, 'email'),
+                    'list_unsubscribe' => $marketingUnsubscribeUrl,
                     'reminder_id' => $reminderId,
                 ];
                 $enq = NotificationQueueService::enqueue(
@@ -377,11 +408,17 @@ final class CartRecoverySendService
     }
 
     /** @param array<string, mixed> $snapshot */
-    private static function extras(int $customerId, array $snapshot, string $recoveryKind, ?int $orderId, array $input): array
-    {
+    private static function extras(
+        int $customerId,
+        array $snapshot,
+        string $recoveryKind,
+        ?int $orderId,
+        array $input,
+        ?string $marketingUnsubscribeUrl = null
+    ): array {
         $extras = [
             'customer_name' => (string) ($snapshot['customer_name'] ?? 'there'),
-            'unsubscribe_url' => CustomerMarketingPreferences::unsubscribeUrl($customerId, 'email') ?? '',
+            'unsubscribe_url' => $marketingUnsubscribeUrl ?? '',
         ];
         if ($recoveryKind === 'checkout_payment' && $orderId !== null && $orderId > 0) {
             Install::ensureConnection();
@@ -415,36 +452,48 @@ final class CartRecoverySendService
         ];
     }
 
-    private static function cooldownAllows(int $customerId, string $channel): bool
+    public static function retryFailedEmail(int $reminderId, int $adminUserId): array
     {
+        if ($reminderId <= 0 || !CartRecoverySchema::ready() || !NotificationQueueService::tableReady()) {
+            return ['ok' => false, 'message' => 'Recovery email retry is not available.'];
+        }
+        Install::ensureConnection();
         $pdo = Database::pdo();
-        $combinedH = CartRecoverySettings::combinedFrequencyHours();
-        if ($combinedH > 0) {
-            $stmt = $pdo->prepare(
-                "SELECT COUNT(*) FROM cart_recovery_reminders
-                 WHERE customer_id = ? AND status NOT IN ('cancelled','failed')
-                   AND created_at >= DATE_SUB(NOW(), INTERVAL ? HOUR)"
-            );
-            $stmt->execute([$customerId, $combinedH]);
-            if ((int) $stmt->fetchColumn() > 0) {
-                return false;
-            }
-        }
-        $hours = $channel === 'whatsapp'
-            ? CartRecoverySettings::cooldownWhatsappHours()
-            : CartRecoverySettings::cooldownEmailHours();
-        if ($hours <= 0) {
-            return true;
-        }
-        $ch = $channel === 'whatsapp' ? 'whatsapp_compose' : 'email';
         $stmt = $pdo->prepare(
-            "SELECT COUNT(*) FROM cart_recovery_reminders
-             WHERE customer_id = ? AND channel = ? AND status NOT IN ('cancelled','failed')
-               AND created_at >= DATE_SUB(NOW(), INTERVAL ? HOUR)"
+            "SELECT id, customer_id, status, notification_queue_id, channel FROM cart_recovery_reminders WHERE id = ? LIMIT 1"
         );
-        $stmt->execute([$customerId, $ch, $hours]);
+        $stmt->execute([$reminderId]);
+        $rem = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$rem || (string) ($rem['channel'] ?? '') !== 'email') {
+            return ['ok' => false, 'message' => 'Reminder not found.'];
+        }
+        $customerId = (int) ($rem['customer_id'] ?? 0);
+        $gate = CartRecoveryReminderPolicy::sendGate($customerId, 'email');
+        if (empty($gate['ok']) && (($gate['code'] ?? '') !== 'failed_retry')) {
+            return ['ok' => false, 'message' => (string) ($gate['message'] ?? 'Cannot retry yet.')];
+        }
+        $queueId = (int) ($rem['notification_queue_id'] ?? 0);
+        if ($queueId <= 0) {
+            return ['ok' => false, 'message' => 'No delivery job linked to this reminder.'];
+        }
+        $q = $pdo->prepare('SELECT status FROM notification_queue WHERE id = ? LIMIT 1');
+        $q->execute([$queueId]);
+        if ((string) ($q->fetchColumn() ?: '') !== NotificationQueueService::STATUS_FAILED) {
+            return ['ok' => false, 'message' => 'Only definitively failed emails can be retried here.'];
+        }
+        if (!NotificationQueueService::adminRetry($queueId)) {
+            return ['ok' => false, 'message' => 'Could not queue email for retry.'];
+        }
+        $pdo->prepare(
+            "UPDATE cart_recovery_reminders SET status = 'queued', error_message = NULL WHERE id = ? AND status = 'failed'"
+        )->execute([$reminderId]);
+        AuditLog::write('cart_recovery.retry', 'customer', (string) $customerId, [
+            'reminder_id' => $reminderId,
+            'queue_id' => $queueId,
+            'admin_user_id' => $adminUserId,
+        ]);
 
-        return (int) $stmt->fetchColumn() === 0;
+        return ['ok' => true, 'reminder_id' => $reminderId, 'queue_id' => $queueId];
     }
 
     private static function lookupCustomerEmail(int $customerId): ?string
@@ -474,18 +523,6 @@ final class CartRecoverySendService
         $raw = trim((string) ($stmt->fetchColumn() ?: ''));
 
         return $raw !== '' ? Validation::normalizeMobileIndia($raw) : null;
-    }
-
-    private static function episodeAllows(string $episodeKey): bool
-    {
-        $max = CartRecoverySettings::maxRemindersPerEpisode();
-        $stmt = Database::pdo()->prepare(
-            "SELECT COUNT(*) FROM cart_recovery_reminders
-             WHERE episode_key = ? AND status NOT IN ('cancelled','failed')"
-        );
-        $stmt->execute([$episodeKey]);
-
-        return (int) $stmt->fetchColumn() < $max;
     }
 
     private static function pairedWhatsappTemplateId(?int $manualTemplateId, string $locale): ?int

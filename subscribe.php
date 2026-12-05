@@ -14,12 +14,26 @@ if (!CustomerService::isLoggedIn()) {
 }
 
 $planId = isset($_GET['plan']) ? (int) $_GET['plan'] : 0;
+$isRenewFlow = isset($_GET['renew']) && (string) $_GET['renew'] === '1';
 $error = '';
 $base = url_base();
 $customerId = CustomerAuth::id();
 if ($customerId === null) {
     header('Location: ' . $base . '/login', true, 302);
     exit;
+}
+
+if ($isRenewFlow) {
+    $renewNonce = isset($_GET['nonce']) && is_string($_GET['nonce']) ? trim($_GET['nonce']) : '';
+    $renewSess = $_SESSION['subscription_renewal_nonce'] ?? null;
+    $renewOk = is_array($renewSess)
+        && hash_equals((string) ($renewSess['token'] ?? ''), $renewNonce)
+        && (int) ($renewSess['expires'] ?? 0) >= time()
+        && (int) ($renewSess['plan_id'] ?? 0) === $planId;
+    if (!$renewOk) {
+        $error = 'Your renewal link expired. Start again from your subscription page.';
+        $isRenewFlow = false;
+    }
 }
 
 $selectedAddressId = isset($_GET['address_id']) ? (int) $_GET['address_id'] : 0;

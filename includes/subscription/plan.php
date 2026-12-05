@@ -58,6 +58,9 @@ final class SubscriptionPlanRepository
      */
     public static function save(?int $id, array $data): array
     {
+        if ($id === null && (string) ($data['unused_allowance_policy'] ?? '') === 'carry_forward') {
+            return ['ok' => false, 'errors' => ['New plans must use “expires daily” for unused allowance (monetary rollover is not supported).']];
+        }
         $normalized = SubscriptionPlanValidator::normalizeInput($data);
         $valid = SubscriptionPlanValidator::validate($normalized);
         if (!$valid['ok']) {
@@ -347,6 +350,10 @@ final class SubscriptionPlanValidator
         if (!in_array($unused, ['expire', 'carry_forward'], true)) {
             $unused = 'expire';
         }
+        $planId = (int) ($input['id'] ?? 0);
+        if ($planId <= 0 && $unused === 'carry_forward') {
+            $unused = 'expire';
+        }
 
         return [
             'name' => trim((string) ($input['name'] ?? '')),
@@ -411,6 +418,10 @@ final class SubscriptionPlanValidator
         $basket = $plan['basket_rules_json'] ?? [];
         if (empty($basket['never_silent_charge'])) {
             $errors[] = 'Basket rules must enforce never_silent_charge.';
+        }
+        $planId = (int) ($plan['id'] ?? 0);
+        if ($planId <= 0 && ($basket['unused_allowance_policy'] ?? '') === 'carry_forward') {
+            $errors[] = 'New plans must use “expires daily” for unused allowance (monetary rollover is not supported).';
         }
 
         if ($errors !== []) {

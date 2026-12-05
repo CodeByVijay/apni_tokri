@@ -537,11 +537,11 @@ if (!isset($unusedHelpText[$currentUnused])) {
                 <div class="at-sub-plan-rec-actions flex flex-col gap-2">
                     <div>
                         <button type="button" class="at-btn at-btn--secondary at-btn--sm at-focusable w-full" data-sp-apply-recommended-price>Apply recommended plan price</button>
-                        <p class="at-field-help mt-1 mb-0">Adjust the plan price while keeping the daily allowance unchanged.</p>
+                        <p class="at-field-help mt-1 mb-0">Keep the daily allowance and adjust the plan price.</p>
                     </div>
                     <div>
                         <button type="button" class="at-btn at-btn--secondary at-btn--sm at-focusable w-full" data-sp-apply-recommended-allowance>Apply recommended daily allowance</button>
-                        <p class="at-field-help mt-1 mb-0">Adjust the daily allowance while keeping the plan price unchanged.</p>
+                        <p class="at-field-help mt-1 mb-0">Keep the plan price and adjust the daily allowance.</p>
                     </div>
                 </div>
             </div>

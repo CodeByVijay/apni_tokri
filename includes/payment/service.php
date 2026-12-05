@@ -2421,6 +2421,40 @@ final class PaymentService
         $notes = $entity['notes'] ?? [];
         $idempotency = is_array($notes) ? (string) ($notes['idempotency_key'] ?? '') : '';
 
+        $allowPay = SubscriptionAllowancePaymentService::paymentByGatewayOrderId($orderId);
+        if ($allowPay !== null) {
+            if ($idempotency === '') {
+                $idempotency = (string) ($allowPay['idempotency_key'] ?? '');
+            }
+            $dayId = (int) ($allowPay['subscription_delivery_day_id'] ?? 0);
+
+            return SubscriptionAllowancePaymentService::completePayment(
+                $dayId,
+                $amountPaise / 100,
+                'razorpay',
+                $paymentId,
+                $orderId,
+                $idempotency
+            );
+        }
+
+        $substPay = SubscriptionSubstitutionPaymentService::paymentByGatewayOrderId($orderId);
+        if ($substPay !== null) {
+            if ($idempotency === '') {
+                $idempotency = (string) ($substPay['idempotency_key'] ?? '');
+            }
+
+            return SubscriptionSubstitutionPaymentService::completePayment(
+                (int) ($substPay['substitution_id'] ?? 0),
+                (float) ($substPay['amount'] ?? 0),
+                'razorpay',
+                $paymentId,
+                $orderId,
+                $idempotency,
+                $eventId
+            );
+        }
+
         $subPay = SubscriptionPaymentService::paymentByGatewayOrderId($orderId);
         if ($subPay !== null) {
             $subNumber = (string) ($subPay['subscription_number'] ?? '');

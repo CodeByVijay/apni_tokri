@@ -62,7 +62,96 @@
     }
 
     function actionButtons() {
-        return $('#at-subdash [data-action], #at-sub-save, #at-sub-confirm, #at-sub-pause, #at-sub-resume, .at-subdash-modal [data-confirm]');
+        return $('#at-subdash [data-action], #at-sub-save, #at-sub-confirm, #at-sub-pause, #at-sub-resume, #at-sub-pay-additional, .at-sub-pay-day, #at-sub-cancel-request, #at-sub-renew, .at-subdash-modal [data-confirm]');
+    }
+
+    function runAllowanceCheckout(dayId, checkout) {
+        if (!checkout || !dayId) {
+            showAlert('error', 'Could not start payment.');
+            return;
+        }
+        if (checkout.mode === 'simulate') {
+            $.post(cfg.simulateUrl, {
+                _csrf_token: cfg.csrf,
+                allowance_day_id: dayId,
+                payment_token: checkout.token,
+                idempotency_key: checkout.idempotency_key,
+                outcome: 'success'
+            }).done(function () {
+                flashAndReload('success', 'Additional payment received.');
+            }).fail(function (xhr) {
+                showAlert('error', errorMessage(xhr));
+            });
+            return;
+        }
+        if (checkout.mode === 'razorpay') {
+            if (typeof Razorpay === 'undefined') {
+                showAlert('error', 'Razorpay is still loading. Try again.');
+                return;
+            }
+            var rz = new Razorpay({
+                key: checkout.key_id,
+                amount: checkout.amount_paise,
+                currency: 'INR',
+                name: 'Veggie Tokri',
+                order_id: checkout.gateway_order_id,
+                prefill: { name: cfg.customerName || '', contact: cfg.customerMobile || '' },
+                handler: function (response) {
+                    $.post(cfg.verifyUrl, {
+                        _csrf_token: cfg.csrf,
+                        gateway: 'razorpay',
+                        allowance_day_id: dayId,
+                        idempotency_key: checkout.idempotency_key,
+                        razorpay_payment_id: response.razorpay_payment_id,
+                        razorpay_order_id: response.razorpay_order_id,
+                        razorpay_signature: response.razorpay_signature
+                    }).done(function () {
+                        flashAndReload('success', 'Additional payment received.');
+                    }).fail(function (xhr) {
+                        showAlert('error', errorMessage(xhr));
+                    });
+                },
+                modal: {
+                    ondismiss: function () {
+                        showAlert('warning', 'Payment cancelled. You can retry when ready.');
+                    }
+                }
+            });
+            rz.on('payment.failed', function () {
+                showAlert('error', 'Payment failed. Please try again.');
+            });
+            rz.open();
+            return;
+        }
+        if (checkout.mode === 'cashfree') {
+            if (typeof Cashfree === 'undefined' || !checkout.payment_session_id) {
+                showAlert('error', 'Cashfree session unavailable. Try again.');
+                return;
+            }
+            var mode = cfg.cashfreeMode === 'production' ? 'production' : 'sandbox';
+            var cf = Cashfree({ mode: mode });
+            cf.checkout({ paymentSessionId: checkout.payment_session_id, redirectTarget: '_self' }).catch(function () {
+                showAlert('error', 'Could not open Cashfree. Try again.');
+            });
+        }
+    }
+
+    function startAllowancePayment(dayId) {
+        if (busy || !cfg.phase3 || !cfg.allowancePaymentUrl) {
+            return;
+        }
+        setBusy(null, true);
+        $.post(cfg.allowancePaymentUrl, {
+            _csrf_token: cfg.csrf,
+            day_id: dayId
+        }).done(function (response) {
+            setBusy(null, false);
+            var data = (response && response.data) || {};
+            runAllowanceCheckout(dayId, data.checkout || null);
+        }).fail(function (xhr) {
+            setBusy(null, false);
+            showAlert('error', errorMessage(xhr));
+        });
     }
 
     function setBusy(button, on) {
@@ -164,7 +253,43 @@
         var total = selectionTotal();
         var allowance = Number(cfg.allowance) || 0;
         var remain = Math.max(0, Math.round((allowance - total) * 100) / 100);
-        summary.textContent = 'Selected basket value ' + money(total) + ' · Daily allowance ' + money(allowance) + ' · Remaining ' + money(remain);
+        var additional = Math.max(0, Math.round((total - allowance) * 100) / 100);
+        var parts = 'Selected basket value ' + money(total) + ' · Daily allowance ' + money(allowance) + ' · Remaining ' + money(remain);
+        if (cfg.phase3 && additional > 0.01) {
+            parts += ' · Additional payable ' + money(additional);
+        }
+        summary.textContent = parts;
+        var payWrap = document.getElementById('at-sub-additional-pay');
+        var payBtn = document.getElementById('at-sub-pay-additional');
+        var payNote = document.getElementById('at-sub-additional-note');
+        var payStatus = document.getElementById('at-sub-additional-status');
+        if (payWrap && cfg.phase3) {
+            if (additional > 0.01 && selectedIds().length === 1) {
+                payWrap.hidden = false;
+                if (payNote) {
+                    payNote.textContent = 'Save your basket draft first, then pay the additional amount before confirming.';
+                }
+                if (payBtn) {
+                    payBtn.hidden = false;
+                    payBtn.setAttribute('data-day', String(selectedIds()[0]));
+                    payBtn.setAttribute('data-amount', String(additional));
+                    payBtn.textContent = 'Pay ' + money(additional) + ' additional';
+                }
+                if (payStatus) {
+                    payStatus.hidden = true;
+                }
+            } else if (additional > 0.01) {
+                payWrap.hidden = false;
+                if (payNote) {
+                    payNote.textContent = 'Additional payment is per delivery — customize a single date or use Pay on that delivery card after saving.';
+                }
+                if (payBtn) {
+                    payBtn.hidden = true;
+                }
+            } else {
+                payWrap.hidden = true;
+            }
+        }
     }
 
     function escapeHtml(value) {
@@ -595,6 +720,78 @@
         }).fail(function (xhr) {
             setBusy(button, false);
             closeModal(document.getElementById('at-resume-modal'));
+            showAlert('error', errorMessage(xhr));
+        });
+    });
+
+    $('#at-sub-pay-additional').on('click', function () {
+        startAllowancePayment(parseInt(this.getAttribute('data-day') || '0', 10));
+    });
+    $(document).on('click', '.at-sub-pay-day', function () {
+        startAllowancePayment(parseInt($(this).data('day'), 10));
+    });
+
+    $('#at-sub-cancel-request').on('click', function () {
+        if (!cfg.cancellationUrl) {
+            return;
+        }
+        $('#at-cancel-sub-estimate').text('Loading estimate…');
+        openModal('at-cancel-sub-modal');
+        $.post(cfg.cancellationUrl, {
+            _csrf_token: cfg.csrf,
+            action: 'estimate',
+            subscription_number: cfg.subscriptionNumber
+        }).done(function (response) {
+            var est = (response && response.data && response.data.estimate) || {};
+            var amt = Number(est.estimated_refund_inr) || 0;
+            var txt = amt > 0.01
+                ? 'Estimated refund if approved now: ' + money(amt) + ' (pro-rata unused deliveries, minus prior refunds).'
+                : 'No refund is estimated for your current usage.';
+            $('#at-cancel-sub-estimate').text(txt);
+        }).fail(function () {
+            $('#at-cancel-sub-estimate').text('Could not load estimate. You can still submit a request.');
+        });
+    });
+    $('[data-confirm="cancel-sub"]').on('click', function () {
+        if (busy || !cfg.cancellationUrl) {
+            return;
+        }
+        var button = this;
+        setBusy(button, true);
+        $.post(cfg.cancellationUrl, {
+            _csrf_token: cfg.csrf,
+            action: 'request',
+            subscription_number: cfg.subscriptionNumber,
+            reason: ($('#at-cancel-sub-reason').val() || '').toString()
+        }).done(function (response) {
+            var data = (response && response.data) || {};
+            flashAndReload('success', data.message || 'Cancellation requested.');
+        }).fail(function (xhr) {
+            setBusy(button, false);
+            closeModal(document.getElementById('at-cancel-sub-modal'));
+            showAlert('error', errorMessage(xhr));
+        });
+    });
+
+    $('#at-sub-renew').on('click', function () {
+        if (busy || !cfg.renewalUrl) {
+            return;
+        }
+        var button = this;
+        setBusy(button, true);
+        $.post(cfg.renewalUrl, {
+            _csrf_token: cfg.csrf,
+            subscription_number: cfg.subscriptionNumber
+        }).done(function (response) {
+            var url = response && response.data && response.data.redirect;
+            if (url) {
+                window.location.href = url;
+                return;
+            }
+            setBusy(button, false);
+            showAlert('error', 'Could not open renewal checkout.');
+        }).fail(function (xhr) {
+            setBusy(button, false);
             showAlert('error', errorMessage(xhr));
         });
     });

@@ -89,7 +89,8 @@ declare(strict_types=1);
             </div>
             <div>
                 <h3 class="font-semibold text-sm">Reminder history</h3>
-                <ul id="acr-history" class="text-xs list-disc pl-4 space-y-1 at-muted"></ul>
+                <p class="text-xs at-muted m-0 mb-1" id="acr-recovery-stats"></p>
+                <ul id="acr-history" class="text-xs list-none pl-0 space-y-2 at-muted"></ul>
             </div>
             <div class="flex flex-col sm:flex-row gap-2 pt-2 border-t">
                 <button type="button" class="at-btn at-btn--primary at-focusable flex-1" id="acr-send-email">Send email</button>

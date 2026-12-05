@@ -32,6 +32,33 @@ if ($customerId === null) {
     Ajax::error('Please log in.', 401);
 }
 
+$allowanceDayId = isset($_POST['allowance_day_id']) ? (int) $_POST['allowance_day_id'] : 0;
+if ($allowanceDayId > 0) {
+    if ($gateway !== 'razorpay') {
+        Ajax::error('Unsupported gateway.');
+    }
+    $paymentId = isset($_POST['razorpay_payment_id']) && is_string($_POST['razorpay_payment_id']) ? trim($_POST['razorpay_payment_id']) : '';
+    $gatewayOrderId = isset($_POST['razorpay_order_id']) && is_string($_POST['razorpay_order_id']) ? trim($_POST['razorpay_order_id']) : '';
+    $signature = isset($_POST['razorpay_signature']) && is_string($_POST['razorpay_signature']) ? trim($_POST['razorpay_signature']) : '';
+    if ($paymentId === '' || $gatewayOrderId === '' || $signature === '') {
+        Ajax::error('Incomplete payment response.');
+    }
+    if (!RazorpayGateway::verifyPaymentSignature($gatewayOrderId, $paymentId, $signature)) {
+        Ajax::error('Payment verification failed.', 403, 'invalid_signature');
+    }
+    $result = SubscriptionAllowancePaymentService::verifyRazorpayCapture(
+        $allowanceDayId,
+        $customerId,
+        $gatewayOrderId,
+        $paymentId,
+        $idempotency
+    );
+    if (!$result['ok']) {
+        Ajax::error($result['message'] ?? 'Could not confirm payment.');
+    }
+    Ajax::success(['ok' => true]);
+}
+
 if ($substitutionId > 0) {
     if ($gateway !== 'razorpay') {
         Ajax::error('Unsupported gateway.');

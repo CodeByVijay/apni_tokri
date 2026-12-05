@@ -65,7 +65,7 @@ final class CartRecoveryAttributionService
         $windowDays = CartRecoverySettings::attributionWindowDays();
         $remStmt = $pdo->prepare(
             "SELECT r.* FROM cart_recovery_reminders r
-             WHERE r.customer_id = ? AND r.status IN ('sent','smtp_accepted','manually_confirmed')
+             WHERE r.customer_id = ? AND r.status IN ('sent','manually_confirmed')
                AND r.channel IN ('email','whatsapp_compose')
                AND COALESCE(r.sent_at, r.manually_confirmed_at, r.created_at) <= ?
                AND COALESCE(r.sent_at, r.manually_confirmed_at, r.created_at) >= DATE_SUB(?, INTERVAL ? DAY)

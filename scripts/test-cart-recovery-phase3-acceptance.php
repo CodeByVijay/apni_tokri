@@ -29,6 +29,7 @@ CartRecoveryTemplateSeeder::ensureDefaults();
 $ok(!CartRecoverySettings::enabled(), 'recovery disabled by default');
 AppSettings::set('commerce.cart_recovery.enabled', '1');
 AppSettings::set('commerce.cart_recovery.inactivity_minutes', '1');
+AppSettings::set('business.website_url', 'https://example.invalid');
 $ok(CartRecoverySettings::enabled(), 'recovery can enable');
 
 $ok(!CartActivityService::countsTowardCustomerInactivity(CartActivityService::TYPE_PURCHASED_REMOVED), 'purchased_lines_removed excluded');

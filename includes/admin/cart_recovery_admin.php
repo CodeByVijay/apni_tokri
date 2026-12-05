@@ -67,9 +67,10 @@ final class CartRecoveryAdminService
         if ($customerId <= 0 || !CartRecoverySchema::ready()) {
             return [];
         }
+        CartRecoveryReminderPolicy::reconcileCustomer($customerId);
         $stmt = Database::pdo()->prepare(
             'SELECT r.id, r.channel, r.status, r.sent_at, r.created_at, r.compose_opened_at, r.manually_confirmed_at,
-                    t.theme_slug, t.locale
+                    r.notification_queue_id, r.error_message, t.theme_slug, t.locale
              FROM cart_recovery_reminders r
              LEFT JOIN cart_recovery_templates t ON t.id = r.template_id
              WHERE r.customer_id = ?
@@ -80,17 +81,46 @@ final class CartRecoveryAdminService
         $stmt->execute();
         $rows = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $queueRow = null;
+            $queueId = (int) ($r['notification_queue_id'] ?? 0);
+            if ($queueId > 0 && NotificationQueueService::tableReady()) {
+                $queueRow = NotificationQueueService::adminRow($queueId);
+            }
+            $successAt = (string) ($r['sent_at'] ?? $r['manually_confirmed_at'] ?? '');
+            $canRetry = (string) ($r['channel'] ?? '') === 'email'
+                && (string) ($r['status'] ?? '') === 'failed'
+                && is_array($queueRow)
+                && ($queueRow['status'] ?? '') === NotificationQueueService::STATUS_FAILED;
             $rows[] = [
                 'id' => (int) ($r['id'] ?? 0),
                 'channel' => (string) ($r['channel'] ?? ''),
                 'status' => (string) ($r['status'] ?? ''),
                 'theme' => (string) ($r['theme_slug'] ?? ''),
                 'locale' => (string) ($r['locale'] ?? ''),
-                'at' => (string) ($r['sent_at'] ?? $r['manually_confirmed_at'] ?? $r['compose_opened_at'] ?? $r['created_at'] ?? ''),
+                'at' => (string) ($r['created_at'] ?? ''),
+                'successful_at' => $successAt !== '' ? $successAt : null,
+                'status_label' => CartRecoveryReminderPolicy::adminStatusLabel($r, $queueRow),
+                'queue_status' => is_array($queueRow) ? (string) ($queueRow['status'] ?? '') : null,
+                'error_message' => (string) ($r['error_message'] ?? ''),
+                'can_retry' => $canRetry,
             ];
         }
 
         return $rows;
+    }
+
+    /** @return array<string, mixed> */
+    public static function customerRecoverySummary(int $customerId): array
+    {
+        CartRecoveryReminderPolicy::reconcileCustomer($customerId);
+
+        return [
+            'successful_count' => CartRecoveryReminderPolicy::successfulCount($customerId),
+            'last_successful_at' => CartRecoveryReminderPolicy::lastSuccessfulAt($customerId),
+            'last_attempt_at' => CartRecoveryReminderPolicy::lastAttemptAt($customerId),
+            'email_send_gate' => CartRecoveryReminderPolicy::sendGate($customerId, 'email'),
+            'whatsapp_send_gate' => CartRecoveryReminderPolicy::sendGate($customerId, 'whatsapp'),
+        ];
     }
 
     /**

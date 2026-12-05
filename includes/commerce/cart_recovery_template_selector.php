@@ -81,7 +81,7 @@ final class CartRecoveryTemplateSelector
             'SELECT t.theme_slug FROM cart_recovery_reminders r
              INNER JOIN cart_recovery_templates t ON t.id = r.template_id
              WHERE r.customer_id = ? AND r.channel = ?
-               AND r.status IN (\'sent\',\'smtp_accepted\',\'queued\',\'compose_opened\',\'manually_confirmed\')
+               AND r.status IN (\'sent\',\'manually_confirmed\')
                AND r.created_at >= DATE_SUB(NOW(), INTERVAL 90 DAY)
              ORDER BY r.id DESC LIMIT 20'
         );

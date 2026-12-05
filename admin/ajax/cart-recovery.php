@@ -22,6 +22,7 @@ if ($action === 'meta' && $customerId > 0) {
         'templates' => CartRecoveryAdminService::templateOptions($locale),
         'coupons' => CartRecoveryAdminService::eligibleCouponsForCustomer($customerId),
         'history' => CartRecoveryAdminService::reminderHistory($customerId),
+        'recovery_summary' => CartRecoveryAdminService::customerRecoverySummary($customerId),
         'contacts' => CartRecoverySendService::customerContacts($customerId),
         'can_create_coupon' => Permission::can('coupons.manage'),
         'default_locale' => CartRecoverySettings::defaultLocale(),
@@ -67,6 +68,15 @@ if ($action === 'send') {
     $res = CartRecoverySendService::send($customerId, $input, $adminId, $token);
     if (empty($res['ok'])) {
         Ajax::error((string) ($res['message'] ?? 'Send failed.'));
+    }
+    Ajax::success($res);
+}
+
+if ($action === 'email_retry') {
+    $rid = (int) ($_POST['reminder_id'] ?? 0);
+    $res = CartRecoverySendService::retryFailedEmail($rid, $adminId);
+    if (empty($res['ok'])) {
+        Ajax::error((string) ($res['message'] ?? 'Could not retry.'));
     }
     Ajax::success($res);
 }

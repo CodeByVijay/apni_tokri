@@ -166,8 +166,13 @@ try {
         $over = SubscriptionBasketService::saveCustomerDays($customerId, $subNumber, [
             (int) $days[2]['id'] => ['lines' => [['variant_id' => $pricey['id'], 'qty' => $pricey['qty']]]],
         ], false);
-        $ok(empty($over['ok']) && str_contains((string) ($over['message'] ?? ''), 'exceeds your available allowance'), 'allowance exceeded message');
-        $ok(basketStatus($pdo, (int) $days[2]['id']) === 'draft', 'failed allowance save leaves the previous draft');
+        if (SubscriptionPhase3Schema::basketFundingReady()) {
+            $ok(!empty($over['ok']), 'over allowance saves draft with additional pending (phase 3)');
+            $ok(basketStatus($pdo, (int) $days[2]['id']) === 'draft', 'over allowance draft persisted');
+        } else {
+            $ok(empty($over['ok']) && str_contains((string) ($over['message'] ?? ''), 'exceeds your available allowance'), 'allowance exceeded message');
+            $ok(basketStatus($pdo, (int) $days[2]['id']) === 'draft', 'failed allowance save leaves the previous draft');
+        }
     }
 
     $stock = SubscriptionBasketService::saveCustomerDays($customerId, $subNumber, [

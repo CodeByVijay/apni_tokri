@@ -67,7 +67,9 @@ final class AbandonedCartEligibilityService
             return self::result(false, self::KIND_ACTIVE_CART, array_merge($reasons, ['Customer activity is within the inactivity threshold.']), 'merchandise_cart');
         }
         if (!empty($context['recently_contacted'])) {
-            return self::result(false, self::KIND_CONTACTED, ['Within reminder cooldown or frequency limit.'], 'merchandise_cart');
+            $reason = (string) ($context['contact_limit_reason'] ?? 'Within reminder cooldown or frequency limit.');
+
+            return self::result(false, self::KIND_CONTACTED, [$reason], 'merchandise_cart');
         }
 
         return self::result($reasons === [], self::KIND_MERCHANDISE_ABANDONED, $reasons, 'merchandise_cart');
@@ -84,7 +86,7 @@ final class AbandonedCartEligibilityService
         ?int $orderId,
         ?int $couponId
     ): array {
-        return self::validateSendCore($customerId, $recoveryKind, $orderId, $couponId, null);
+        return self::validateSendCore($customerId, $recoveryKind, $orderId, $couponId, null, null, true);
     }
 
     /**
@@ -102,7 +104,20 @@ final class AbandonedCartEligibilityService
         $norm = CustomerMarketingPreferences::normalizeChannel($channel);
         $consentLabel = $norm === 'whatsapp' ? 'WhatsApp' : 'email';
 
-        return self::validateSendCore($customerId, $recoveryKind, $orderId, $couponId, $norm, $consentLabel);
+        return self::validateSendCore($customerId, $recoveryKind, $orderId, $couponId, $norm, $consentLabel, true);
+    }
+
+    /**
+     * Worker send-time checks only (cart, consent, settings) — not cooldown or pending duplicate limits.
+     *
+     * @return array{ok: bool, message?: string, snapshot?: array<string, mixed>}
+     */
+    public static function validateAtQueueSend(
+        int $customerId,
+        string $recoveryKind,
+        ?int $orderId
+    ): array {
+        return self::validateSendCore($customerId, $recoveryKind, $orderId, null, 'email', 'email', false);
     }
 
     /**
@@ -114,7 +129,8 @@ final class AbandonedCartEligibilityService
         ?int $orderId,
         ?int $couponId,
         ?string $consentChannel,
-        ?string $consentLabel = null
+        ?string $consentLabel = null,
+        bool $enforceContactLimits = true
     ): array {
         if (!CartRecoverySchema::ready() || !CartRecoverySettings::enabled()) {
             return ['ok' => false, 'message' => 'Cart recovery is not enabled.'];
@@ -128,14 +144,24 @@ final class AbandonedCartEligibilityService
         if ($consentChannel !== null && !CustomerMarketingPreferences::channelAllowed($customerId, $consentChannel)) {
             $label = $consentLabel ?? $consentChannel;
 
-            return ['ok' => false, 'message' => 'Customer has not opted in to ' . $label . ' recovery messages.'];
+            return ['ok' => false, 'message' => 'Customer has opted out of marketing messages.'];
         }
         $snapshot = AdminCustomerCartReadService::snapshotForCustomer($customerId);
-        $ctx = AbandonedCartListReadService::enrichmentFromSnapshot($customerId, $snapshot);
+        $channelForLimits = null;
+        if ($enforceContactLimits && $consentChannel === 'email') {
+            $channelForLimits = 'email';
+        } elseif ($enforceContactLimits && $consentChannel === 'whatsapp') {
+            $channelForLimits = 'whatsapp';
+        }
+        $ctx = AbandonedCartListReadService::enrichmentFromSnapshot($customerId, $snapshot, $channelForLimits);
         if ($recoveryKind === 'checkout_payment' && $orderId !== null && $orderId > 0) {
             $ctx['open_order_id'] = $orderId;
             $ctx['open_order_payment_eligible'] = self::orderPaymentEligible($orderId);
             $ctx['open_order_status'] = self::orderStatus($orderId);
+        }
+        if (!$enforceContactLimits) {
+            $ctx['recently_contacted'] = false;
+            $ctx['contact_limit_reason'] = '';
         }
         $class = self::classifyRow($ctx);
         if (empty($class['eligible']) && $class['kind'] !== self::KIND_MERCHANDISE_ABANDONED) {

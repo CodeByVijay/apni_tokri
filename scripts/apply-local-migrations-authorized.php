@@ -28,6 +28,7 @@ $chain = [
     '1.54.0_customer_cart_events.sql',
     '1.54.1_order_cart_cleanup_reservations.sql',
     '1.55.0_cart_recovery_phase3.sql',
+    '1.57.0_subscription_phase3.sql',
 ];
 
 $verBefore = Install::installedSchemaVersion();

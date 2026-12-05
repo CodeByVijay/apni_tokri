@@ -199,6 +199,8 @@ require_once APNI_TOKRI_ROOT . '/includes/commerce/cart_recovery_template_select
 require_once APNI_TOKRI_ROOT . '/includes/commerce/cart_recovery_renderer.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/cart_recovery_coupon.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/cart_recovery_whatsapp_compose.php';
+require_once APNI_TOKRI_ROOT . '/includes/commerce/cart_recovery_reminder_policy.php';
+require_once APNI_TOKRI_ROOT . '/includes/commerce/cart_recovery_email_compliance.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/cart_recovery_send.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/cart_recovery_attribution.php';
 require_once APNI_TOKRI_ROOT . '/includes/admin/abandoned_cart_list_read.php';
@@ -299,6 +301,13 @@ require_once APNI_TOKRI_ROOT . '/includes/subscription/substitution_payment.php'
 require_once APNI_TOKRI_ROOT . '/includes/subscription/activation.php';
 require_once APNI_TOKRI_ROOT . '/includes/subscription/admin_lists.php';
 require_once APNI_TOKRI_ROOT . '/includes/subscription/checkout.php';
+require_once APNI_TOKRI_ROOT . '/includes/subscription/phase3_schema.php';
+require_once APNI_TOKRI_ROOT . '/includes/subscription/allowance_policy.php';
+require_once APNI_TOKRI_ROOT . '/includes/subscription/termination_refund.php';
+require_once APNI_TOKRI_ROOT . '/includes/subscription/cancellation.php';
+require_once APNI_TOKRI_ROOT . '/includes/subscription/allowance_payment.php';
+require_once APNI_TOKRI_ROOT . '/includes/subscription/renewal.php';
+require_once APNI_TOKRI_ROOT . '/includes/subscription/subscription_invoice.php';
 require_once APNI_TOKRI_ROOT . '/includes/test_db_pointer.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/checkout_idempotency.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/checkout.php';

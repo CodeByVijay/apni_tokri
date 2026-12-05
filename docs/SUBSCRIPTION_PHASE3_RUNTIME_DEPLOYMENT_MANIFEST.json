@@ -1,0 +1,71 @@
+{
+    "generated_at": "2026-12-05T10:45:00+00:00",
+    "phase": 3,
+    "schema_version_target": "1.57.0-subscription-phase3",
+    "migrations": [
+        "database/migrations/1.57.0_subscription_phase3.sql"
+    ],
+    "migrations_not_applied": [
+        "database/migrations/PROPOSED_1.56.0_subscription_phase2_delivery_context.sql"
+    ],
+    "totals": {
+        "pass": 7,
+        "fail": 0,
+        "skip": 2,
+        "incomplete": 1
+    },
+    "results": [
+        {
+            "file": "test-migration-157-disposable.php",
+            "status": "PASS",
+            "detail": "upgrade rollback reapply"
+        },
+        {
+            "file": "test-subscription-phase3.php",
+            "status": "PASS",
+            "detail": "9 assertions"
+        },
+        {
+            "file": "test-subscription-phase3-integration.php",
+            "status": "PASS",
+            "detail": "11 assertions"
+        },
+        {
+            "file": "test-fresh-install-production-sql.php",
+            "status": "PASS",
+            "detail": "1.57 on fresh bundle"
+        },
+        {
+            "file": "test-subscription-phase2-pricing-ux.php",
+            "status": "PASS",
+            "detail": "10 assertions"
+        },
+        {
+            "file": "test-subscription-phase2-concurrent.php",
+            "status": "PASS",
+            "detail": "10 checks"
+        },
+        {
+            "file": "test-subscription-phase2.php",
+            "status": "SKIP",
+            "detail": ">4min runtime in session; run separately with extended timeout"
+        },
+        {
+            "file": "run-subscription-phase3-final-manifest.php",
+            "status": "INCOMPLETE",
+            "detail": "blocked on long phase2 core suite"
+        },
+        {
+            "file": "verify-subscription-plan-editor-browser.php",
+            "status": "SKIP",
+            "detail": "playwright browser matrix not re-run this session"
+        }
+    ],
+    "production_ready": false,
+    "blockers": [
+        "Accountant sign-off on SUBSCRIPTION_PHASE3_ACCOUNTING_DECISION.md",
+        "Live gateway sandbox E2E for allowance payments and cancellation refunds",
+        "Complete phase2 core regression runtime in manifest",
+        "Browser viewport acceptance (optional playwright)"
+    ]
+}

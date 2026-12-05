@@ -203,12 +203,38 @@ final class SubscriptionBasketService
             $lines = $normalized['lines'];
             $total = self::sumLines($lines);
             $allowance = self::dailyAllowance($snapshot);
-            if ($total > $allowance + 0.01) {
+            $phase3 = SubscriptionPhase3Schema::basketFundingReady();
+            $split = $phase3
+                ? SubscriptionAllowancePolicy::splitLinesByAllowance($allowance, $lines)
+                : ['covered' => $lines, 'additional' => [], 'additional_inr' => 0.0];
+            $additionalInr = (float) $split['additional_inr'];
+            if ($phase3 && $additionalInr > 0.01) {
+                $openPay = SubscriptionAllowancePaymentService::latestForDay($dayId);
+                if ($openPay !== null && in_array((string) ($openPay['status'] ?? ''), ['created', 'pending'], true)) {
+                    $lockedAdditional = round((float) ($openPay['amount_inr'] ?? 0), 2);
+                    if (abs($lockedAdditional - $additionalInr) > 0.05) {
+                        throw new RuntimeException(
+                            'Additional payment is in progress. Update your basket and start payment again, or complete the open payment first.'
+                        );
+                    }
+                }
+            }
+            if (!$phase3 && $total > $allowance + 0.01) {
                 $excess = round($total - $allowance, 2);
                 throw new RuntimeException(
                     'Your basket exceeds your available allowance by ' . catalogue_format_price($excess) . '. Please update your selection.'
                 );
             }
+            if ($confirm && $additionalInr > 0.01) {
+                $paid = self::additionalPaymentCapturedForDay($dayId);
+                if (!$paid) {
+                    throw new RuntimeException(
+                        'Pay the additional ' . catalogue_format_price($additionalInr) . ' before confirming this basket.'
+                    );
+                }
+            }
+            $linesToStore = $phase3 ? array_merge($split['covered'], $split['additional']) : $lines;
+            $coveredTotal = round(min($total, $allowance), 2);
 
             $basket = SubscriptionBasketRepository::basketByDayId($dayId);
             $pdo = Database::pdo();
@@ -217,18 +243,36 @@ final class SubscriptionBasketService
                     $pdo->prepare('DELETE FROM subscription_delivery_baskets WHERE id = ? AND status = \'cancelled\'')
                         ->execute([(int) $basket['id']]);
                 }
-                $pdo->prepare(
-                    'INSERT INTO subscription_delivery_baskets
-                     (subscription_delivery_day_id, source_type, status, allowance_inr, total_inr, confirmed_at)
-                     VALUES (?, ?, ?, ?, ?, ?)'
-                )->execute([
-                    $dayId,
-                    'custom',
-                    $confirm ? 'confirmed' : 'draft',
-                    $allowance,
-                    $total,
-                    $confirm ? date('Y-m-d H:i:s') : null,
-                ]);
+                if ($phase3 && self::basketPhase3ColumnsReady()) {
+                    $pdo->prepare(
+                        'INSERT INTO subscription_delivery_baskets
+                         (subscription_delivery_day_id, source_type, status, allowance_inr, total_inr,
+                          covered_total_inr, additional_pending_inr, confirmed_at)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+                    )->execute([
+                        $dayId,
+                        'custom',
+                        $confirm ? 'confirmed' : 'draft',
+                        $allowance,
+                        $total,
+                        $coveredTotal,
+                        $additionalInr,
+                        $confirm ? date('Y-m-d H:i:s') : null,
+                    ]);
+                } else {
+                    $pdo->prepare(
+                        'INSERT INTO subscription_delivery_baskets
+                         (subscription_delivery_day_id, source_type, status, allowance_inr, total_inr, confirmed_at)
+                         VALUES (?, ?, ?, ?, ?, ?)'
+                    )->execute([
+                        $dayId,
+                        'custom',
+                        $confirm ? 'confirmed' : 'draft',
+                        $allowance,
+                        $total,
+                        $confirm ? date('Y-m-d H:i:s') : null,
+                    ]);
+                }
                 $basketId = (int) $pdo->lastInsertId();
             } else {
                 if ((string) $basket['status'] === 'confirmed' && !$confirm) {
@@ -236,19 +280,35 @@ final class SubscriptionBasketService
                 }
                 $basketId = (int) $basket['id'];
                 $pdo->prepare('DELETE FROM subscription_delivery_basket_items WHERE basket_id = ?')->execute([$basketId]);
-                $pdo->prepare(
-                    'UPDATE subscription_delivery_baskets SET source_type = ?, status = ?, allowance_inr = ?, total_inr = ?,
-                     confirmed_at = ?, updated_at = NOW() WHERE id = ?'
-                )->execute([
-                    'custom',
-                    $confirm ? 'confirmed' : 'draft',
-                    $allowance,
-                    $total,
-                    $confirm ? date('Y-m-d H:i:s') : null,
-                    $basketId,
-                ]);
+                if ($phase3 && self::basketPhase3ColumnsReady()) {
+                    $pdo->prepare(
+                        'UPDATE subscription_delivery_baskets SET source_type = ?, status = ?, allowance_inr = ?, total_inr = ?,
+                         covered_total_inr = ?, additional_pending_inr = ?, confirmed_at = ?, updated_at = NOW() WHERE id = ?'
+                    )->execute([
+                        'custom',
+                        $confirm ? 'confirmed' : 'draft',
+                        $allowance,
+                        $total,
+                        $coveredTotal,
+                        $additionalInr,
+                        $confirm ? date('Y-m-d H:i:s') : null,
+                        $basketId,
+                    ]);
+                } else {
+                    $pdo->prepare(
+                        'UPDATE subscription_delivery_baskets SET source_type = ?, status = ?, allowance_inr = ?, total_inr = ?,
+                         confirmed_at = ?, updated_at = NOW() WHERE id = ?'
+                    )->execute([
+                        'custom',
+                        $confirm ? 'confirmed' : 'draft',
+                        $allowance,
+                        $total,
+                        $confirm ? date('Y-m-d H:i:s') : null,
+                        $basketId,
+                    ]);
+                }
             }
-            self::insertItems($pdo, $basketId, $lines);
+            self::insertItems($pdo, $basketId, $linesToStore);
             $pdo->prepare(
                 'UPDATE subscription_delivery_days SET basket_status = ?, updated_at = NOW() WHERE id = ?'
             )->execute([$confirm ? 'confirmed' : 'custom', $dayId]);
@@ -788,26 +848,82 @@ final class SubscriptionBasketService
     }
 
     /** @param list<array<string, mixed>> $lines */
+    private static function additionalPaymentCapturedForDay(int $dayId): bool
+    {
+        if (!SubscriptionPhase3Schema::allowancePaymentsReady()) {
+            return false;
+        }
+        $st = Database::pdo()->prepare(
+            "SELECT id FROM subscription_allowance_payments WHERE subscription_delivery_day_id = ? AND status = 'captured' LIMIT 1"
+        );
+        $st->execute([$dayId]);
+
+        return $st->fetch(PDO::FETCH_ASSOC) !== false;
+    }
+
+    private static function basketPhase3ColumnsReady(): bool
+    {
+        static $ready = null;
+        if ($ready !== null) {
+            return $ready;
+        }
+        if (!Install::isSchemaReady()) {
+            return $ready = false;
+        }
+        $db = Database::pdo()->query('SELECT DATABASE()')->fetchColumn();
+        $st = Database::pdo()->prepare(
+            'SELECT COUNT(*) FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?'
+        );
+        $st->execute([$db, 'subscription_delivery_baskets', 'covered_total_inr']);
+
+        return $ready = (int) $st->fetchColumn() > 0;
+    }
+
     private static function insertItems(PDO $pdo, int $basketId, array $lines): void
     {
-        $ins = $pdo->prepare(
-            'INSERT INTO subscription_delivery_basket_items
-             (basket_id, variant_id, product_name, variant_name, unit_label, qty, unit_price_inr, line_total_inr, sort_order)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-        );
+        $withFunding = SubscriptionPhase3Schema::basketFundingReady();
+        if ($withFunding) {
+            $ins = $pdo->prepare(
+                'INSERT INTO subscription_delivery_basket_items
+                 (basket_id, variant_id, product_name, variant_name, unit_label, qty, unit_price_inr, line_total_inr, funding_source, sort_order)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+        } else {
+            $ins = $pdo->prepare(
+                'INSERT INTO subscription_delivery_basket_items
+                 (basket_id, variant_id, product_name, variant_name, unit_label, qty, unit_price_inr, line_total_inr, sort_order)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+        }
         $sort = 0;
         foreach ($lines as $l) {
-            $ins->execute([
-                $basketId,
-                (int) $l['variant_id'],
-                (string) $l['product_name'],
-                (string) $l['variant_name'],
-                (string) $l['unit_label'],
-                (float) $l['qty'],
-                (float) $l['unit_price_inr'],
-                (float) $l['line_total_inr'],
-                $sort++,
-            ]);
+            if ($withFunding) {
+                $ins->execute([
+                    $basketId,
+                    (int) $l['variant_id'],
+                    (string) $l['product_name'],
+                    (string) $l['variant_name'],
+                    (string) $l['unit_label'],
+                    (float) $l['qty'],
+                    (float) $l['unit_price_inr'],
+                    (float) $l['line_total_inr'],
+                    (string) ($l['funding_source'] ?? 'subscription'),
+                    $sort++,
+                ]);
+            } else {
+                $ins->execute([
+                    $basketId,
+                    (int) $l['variant_id'],
+                    (string) $l['product_name'],
+                    (string) $l['variant_name'],
+                    (string) $l['unit_label'],
+                    (float) $l['qty'],
+                    (float) $l['unit_price_inr'],
+                    (float) $l['line_total_inr'],
+                    $sort++,
+                ]);
+            }
         }
     }
 

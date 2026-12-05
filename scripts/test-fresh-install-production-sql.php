@@ -32,7 +32,8 @@ $dbName = (string) $pdo->query('SELECT DATABASE()')->fetchColumn();
 $root = dirname(__DIR__);
 
 $ok($dbName !== '' && str_starts_with($dbName, 'apni_tokri_tmp_'), 'running on disposable database');
-$ok(Install::installedSchemaVersion() === '1.55.0-cart-recovery-phase3', 'schema_version 1.55.0');
+$ok(Install::installedSchemaVersion() === '1.57.0-subscription-phase3', 'schema_version 1.57.0');
+$ok(SubscriptionPhase3Schema::phase3Ready(), 'subscription phase3 schema on fresh install');
 $ok(CartRecoverySchema::ready(), 'cart recovery schema on fresh install');
 $ok(!CartRecoverySettings::enabled(), 'cart recovery disabled by default on fresh install');
 $ok(

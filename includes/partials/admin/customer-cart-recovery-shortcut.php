@@ -20,7 +20,8 @@ $merchValue = (float) ($snap['summary']['merchandise_subtotal'] ?? 0);
 $customerSavings = (float) ($snap['summary']['total_customer_savings'] ?? 0);
 $emailConsent = '—';
 $waConsent = '—';
-$lastReminder = '—';
+$lastSuccessfulReminder = '—';
+$lastAttempt = '—';
 $reminderCount = 0;
 $eligible = false;
 $eligReason = '';
@@ -50,10 +51,13 @@ if ($recoverySchemaOk) {
         default => 'var(--at-muted)',
     };
 
-    $history = CartRecoveryAdminService::reminderHistory($customerId, 5);
-    $reminderCount = count($history);
-    if ($reminderCount > 0) {
-        $lastReminder = customer_format_datetime((string) ($history[0]['at'] ?? ''));
+    $summary = CartRecoveryAdminService::customerRecoverySummary($customerId);
+    $reminderCount = (int) ($summary['successful_count'] ?? 0);
+    if (!empty($summary['last_successful_at'])) {
+        $lastSuccessfulReminder = customer_format_datetime((string) $summary['last_successful_at']);
+    }
+    if (!empty($summary['last_attempt_at'])) {
+        $lastAttempt = customer_format_datetime((string) $summary['last_attempt_at']);
     }
 
     if ($recoveryEnabled) {
@@ -96,8 +100,9 @@ $recoveryKind = 'merchandise_cart';
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs mb-3">
             <div><span class="at-muted">Cart value</span><br><strong><?= Security::escape(catalogue_format_price($merchValue)) ?></strong></div>
             <div><span class="at-muted">Savings</span><br><strong><?= $customerSavings > 0 ? Security::escape(catalogue_format_price($customerSavings)) : '—' ?></strong></div>
-            <div><span class="at-muted">Last reminder</span><br><strong><?= Security::escape($lastReminder) ?></strong></div>
-            <div><span class="at-muted">Reminders sent</span><br><strong><?= $reminderCount ?></strong></div>
+            <div><span class="at-muted">Last successful</span><br><strong><?= Security::escape($lastSuccessfulReminder) ?></strong></div>
+            <div><span class="at-muted">Successful sends</span><br><strong><?= $reminderCount ?></strong></div>
+            <div class="col-span-2 sm:col-span-4"><span class="at-muted">Latest attempt</span><br><strong><?= Security::escape($lastAttempt) ?></strong></div>
         </div>
         <div class="grid grid-cols-2 gap-2 text-xs mb-3">
             <div><span class="at-muted">Email consent</span><br><strong style="color:<?= $emailConsentColor ?>"><?= Security::escape($emailConsent) ?></strong></div>

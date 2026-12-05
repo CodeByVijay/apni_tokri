@@ -27,12 +27,15 @@ if (!CustomerService::isLoggedIn()) {
 $subscriptionNumber = isset($_POST['subscription_number']) && is_string($_POST['subscription_number'])
     ? trim($_POST['subscription_number']) : '';
 $substitutionId = isset($_POST['substitution_id']) ? (int) $_POST['substitution_id'] : 0;
+$allowanceDayId = isset($_POST['allowance_day_id']) ? (int) $_POST['allowance_day_id'] : 0;
 $orderNumber = isset($_POST['order_number']) && is_string($_POST['order_number']) ? trim($_POST['order_number']) : '';
 $token = isset($_POST['payment_token']) && is_string($_POST['payment_token']) ? trim($_POST['payment_token']) : '';
 $idempotency = isset($_POST['idempotency_key']) && is_string($_POST['idempotency_key']) ? trim($_POST['idempotency_key']) : '';
 $outcome = isset($_POST['outcome']) && is_string($_POST['outcome']) ? trim($_POST['outcome']) : '';
 
-$referenceNumber = $subscriptionNumber !== '' ? $subscriptionNumber : ($substitutionId > 0 ? 'SUBST-' . $substitutionId : $orderNumber);
+$referenceNumber = $subscriptionNumber !== '' ? $subscriptionNumber
+    : ($substitutionId > 0 ? 'SUBST-' . $substitutionId
+        : ($allowanceDayId > 0 ? 'ALLOW-' . $allowanceDayId : $orderNumber));
 if ($referenceNumber === '' || $token === '' || $idempotency === '') {
     Ajax::error('Invalid request.');
 }
@@ -44,6 +47,30 @@ if (!PaymentService::verifySimulateToken($referenceNumber, $token)) {
 $customerId = CustomerAuth::id();
 if ($customerId === null) {
     Ajax::error('Please log in.', 401);
+}
+
+if ($allowanceDayId > 0) {
+    $pay = SubscriptionAllowancePaymentService::paymentByIdempotency($idempotency);
+    if ($pay === null) {
+        Ajax::error('Payment not found.', 404);
+    }
+    if ($outcome === 'fail') {
+        Ajax::error('Payment failed.');
+    }
+    $amount = (float) ($pay['amount_inr'] ?? 0);
+    $simPaymentId = 'sim_allow_' . Security::randomToken(8);
+    $result = SubscriptionAllowancePaymentService::completePayment(
+        $allowanceDayId,
+        $amount,
+        'simulate',
+        $simPaymentId,
+        'sim_order_allow_' . $allowanceDayId,
+        $idempotency
+    );
+    if (!$result['ok']) {
+        Ajax::error($result['message'] ?? 'Could not confirm payment.');
+    }
+    Ajax::success(['redirect' => url_base() . '/subscription-details.php']);
 }
 
 if ($substitutionId > 0) {

@@ -17,6 +17,7 @@
     var emailFrame = document.getElementById('acr-email-frame');
     var waPreview = document.getElementById('acr-wa-preview');
     var historyList = document.getElementById('acr-history');
+    var recoveryStats = document.getElementById('acr-recovery-stats');
     var hidCust = document.getElementById('acr-drawer-customer-id');
     var hidCart = document.getElementById('acr-drawer-cart-id');
     var hidOrder = document.getElementById('acr-drawer-order-id');
@@ -183,18 +184,75 @@
         });
     }
 
+    function formatGate(gate) {
+        if (!gate || gate.ok) return '';
+        return gate.message || '';
+    }
+
+    function renderRecoveryStats(summary) {
+        if (!recoveryStats) return;
+        if (!summary) {
+            recoveryStats.textContent = '';
+            return;
+        }
+        var parts = [];
+        var okCount = summary.successful_count != null ? summary.successful_count : 0;
+        parts.push(okCount + ' successful');
+        if (summary.last_successful_at) {
+            parts.push('last success ' + summary.last_successful_at);
+        }
+        if (summary.last_attempt_at) {
+            parts.push('latest attempt ' + summary.last_attempt_at);
+        }
+        recoveryStats.textContent = parts.join(' · ');
+    }
+
     function fillHistory(rows) {
         if (!historyList) return;
         historyList.innerHTML = '';
         if (!rows || !rows.length) {
             var li = document.createElement('li');
-            li.textContent = 'No reminders sent yet.';
+            li.textContent = 'No reminders yet.';
             historyList.appendChild(li);
             return;
         }
         rows.forEach(function (r) {
             var li = document.createElement('li');
-            li.textContent = (r.channel || '') + ' · ' + (r.status || '') + (r.theme ? ' · ' + r.theme : '') + (r.at ? ' · ' + r.at : '');
+            li.className = 'border border-gray-100 rounded p-2 bg-[var(--at-surface-2)]';
+            var title = document.createElement('div');
+            title.textContent = (r.status_label || r.status || 'Reminder')
+                + (r.theme ? ' · ' + r.theme : '')
+                + (r.at ? ' · attempted ' + r.at : '');
+            li.appendChild(title);
+            if (r.successful_at) {
+                var okLine = document.createElement('div');
+                okLine.className = 'mt-1';
+                okLine.textContent = 'Delivered (transport accepted) ' + r.successful_at;
+                li.appendChild(okLine);
+            }
+            if (r.error_message) {
+                var err = document.createElement('div');
+                err.className = 'mt-1 text-[var(--at-danger,#dc2626)]';
+                err.textContent = r.error_message;
+                li.appendChild(err);
+            }
+            if (r.can_retry) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'at-btn at-btn--secondary at-btn--sm at-focusable mt-2';
+                btn.textContent = 'Retry email';
+                btn.addEventListener('click', function () {
+                    post('email_retry', { customer_id: hidCust.value, reminder_id: r.id }, btn).then(function (res) {
+                        if (!res.success) {
+                            showInlineStatus((res.error && res.error.message) || res.message || 'Retry failed', 'error');
+                            return;
+                        }
+                        showInlineStatus('Email queued for retry.', 'success');
+                        loadMeta();
+                    });
+                });
+                li.appendChild(btn);
+            }
             historyList.appendChild(li);
         });
     }
@@ -206,7 +264,14 @@
             fillTemplates(d);
             fillCoupons(d.coupons);
             fillHistory(d.history);
+            renderRecoveryStats(d.recovery_summary);
             if (d.contacts) applyContacts(d.contacts);
+            if (d.recovery_summary && d.recovery_summary.email_send_gate && !d.recovery_summary.email_send_gate.ok) {
+                var emailGateMsg = formatGate(d.recovery_summary.email_send_gate);
+                if (emailGateMsg && d.recovery_summary.email_send_gate.code === 'pending_email') {
+                    showInlineStatus(emailGateMsg, 'warning');
+                }
+            }
         });
     }
 
@@ -305,7 +370,9 @@
             });
             post('send', payload, emailBtn).then(function (res) {
                 if (!res.success) {
-                    showInlineStatus((res.error && res.error.message) || res.message || 'Send failed', 'error');
+                    var errMsg = (res.error && res.error.message) || res.message || 'Send failed';
+                    showInlineStatus(errMsg, 'error');
+                    loadMeta();
                     return;
                 }
                 var d = res.data || res;

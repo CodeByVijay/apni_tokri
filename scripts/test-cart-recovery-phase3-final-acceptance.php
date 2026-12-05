@@ -45,6 +45,7 @@ AppSettings::set('smtp.encryption', 'none');
 AppSettings::set('smtp.auth_enabled', '0');
 AppSettings::set('smtp.from_email', 'noreply@example.invalid');
 AppSettings::set('smtp.from_name', 'Test');
+AppSettings::set('business.website_url', 'https://example.invalid');
 
 $custId = (int) $pdo->query('SELECT id FROM customers WHERE is_active=1 ORDER BY id LIMIT 1')->fetchColumn();
 $pdo->prepare('UPDATE customers SET email = ? WHERE id = ?')->execute(['final-acr-' . $custId . '@example.invalid', $custId]);
@@ -112,10 +113,23 @@ $queueRow->execute([$idempKey]);
 $q = $queueRow->fetch(PDO::FETCH_ASSOC);
 $ok(is_array($q) && (int) ($q['id'] ?? 0) > 0, 'notification queue row for recovery email');
 $payload = json_decode((string) ($q['payload_json'] ?? '{}'), true);
-$ok(is_array($payload) && !empty($payload['list_unsubscribe']), 'List-Unsubscribe URL in queue payload');
+$ok(
+    is_array($payload) && !empty($payload['list_unsubscribe'])
+        && filter_var((string) $payload['list_unsubscribe'], FILTER_VALIDATE_URL),
+    'List-Unsubscribe URL in queue payload'
+);
+$ok(
+    is_string($payload['recovery_html'] ?? null)
+        && str_contains((string) $payload['recovery_html'], 'marketing-unsubscribe')
+        && str_contains((string) $payload['recovery_html'], 'Unsubscribe'),
+    'unsubscribe link present in queued HTML body'
+);
 
 AppSettings::set('commerce.cart_recovery.cooldown_email_hours', '0');
 AppSettings::set('commerce.cart_recovery.combined_frequency_hours', '0');
+$firstJobId = (int) $pdo->query('SELECT id FROM notification_queue WHERE idempotency_key=' . $pdo->quote($idempKey))->fetchColumn();
+$pdo->prepare("UPDATE notification_queue SET status='sent', sent_at=NOW(), processed_at=NOW() WHERE id=?")->execute([$firstJobId]);
+$pdo->prepare("UPDATE cart_recovery_reminders SET status='sent', sent_at=NOW() WHERE idempotency_key=?")->execute([$idempKey]);
 $tokenPending = 'consent-' . time();
 $pendingSend = CartRecoverySendService::send($custId, [
     'channel' => 'email',
@@ -143,6 +157,7 @@ AppSettings::set('commerce.cart_recovery.combined_frequency_hours', '0');
 AppSettings::set('commerce.cart_recovery.cooldown_email_hours', '0');
 AppSettings::set('commerce.cart_recovery.cooldown_whatsapp_hours', '0');
 AppSettings::set('commerce.cart_recovery.max_reminders_per_episode', '20');
+CartRecoveryReminderPolicy::reconcileCustomer($custId);
 $tokA = 'conc-a-' . time();
 $tokB = 'conc-b-' . time();
 $sA = CartRecoverySendService::send($custId, ['channel' => 'whatsapp', 'recovery_kind' => 'merchandise_cart', 'cart_id' => $cartId], 1, $tokA);

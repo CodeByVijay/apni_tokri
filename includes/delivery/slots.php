@@ -48,11 +48,13 @@ final class DeliverySlotService
         }
     }
 
+    /** Last customer-bookable day offset from today (inclusive); matches validateCustomerSlotDate(). */
+    private const CHECKOUT_MAX_DAY_OFFSET = 2;
+
     /**
-     * Checkout slot picker window: the next two delivery dates (tomorrow and
-     * day after tomorrow, store timezone). Every active configured slot is
-     * listed per date with its bookable state — slots recur per weekday_mask,
-     * the same engine admin reschedule and subscription fulfilment already use.
+     * Checkout slot picker: today (when same-day slots exist) through day after
+     * tomorrow, store timezone. Every active slot is listed per date with
+     * bookable state — slots recur per weekday_mask.
      *
      * @return array{dates: list<array{ymd: string, offset: int, title: string, sub: string, slots: list<array<string, mixed>>}>}
      */
@@ -60,13 +62,14 @@ final class DeliverySlotService
     {
         $dates = [];
         $now = DeliveryConfig::now();
-        for ($i = 1; $i <= 2; $i++) {
+        $startOffset = self::sameDayCheckoutEnabled() ? 0 : 1;
+        for ($i = $startOffset; $i <= self::CHECKOUT_MAX_DAY_OFFSET; $i++) {
             $d = $now->modify('+' . $i . ' days');
             $ymd = $d->format('Y-m-d');
             $dates[] = [
                 'ymd' => $ymd,
                 'offset' => $i,
-                'title' => $i === 1 ? 'Tomorrow' : 'Day After Tomorrow',
+                'title' => self::checkoutDateGroupTitle($i),
                 'sub' => InvoiceFormat::date($ymd, 'D, j F'),
                 'slots' => [],
             ];
@@ -127,6 +130,33 @@ final class DeliverySlotService
         unset($grp);
 
         return ['dates' => $dates];
+    }
+
+    /** Whether checkout should offer the current calendar day (any active same_day slot). */
+    public static function sameDayCheckoutEnabled(): bool
+    {
+        if (!DeliveryConfig::slotsEnabled() || !Install::isSchemaReady()) {
+            return false;
+        }
+        try {
+            Install::ensureConnection();
+            $count = (int) Database::pdo()->query(
+                "SELECT COUNT(*) FROM delivery_slots WHERE is_active = 1 AND delivery_day = 'same_day'"
+            )->fetchColumn();
+
+            return $count > 0;
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+
+    private static function checkoutDateGroupTitle(int $dayOffsetFromToday): string
+    {
+        return match ($dayOffsetFromToday) {
+            0 => 'Today',
+            1 => 'Tomorrow',
+            default => 'Day After Tomorrow',
+        };
     }
 
     public static function resolveBySlug(string $slug): ?array

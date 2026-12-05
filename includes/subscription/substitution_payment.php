@@ -227,6 +227,21 @@ final class SubscriptionSubstitutionPaymentService
     }
 
     /** @return array<string, mixed>|null */
+    /** @return array<string, mixed>|null */
+    public static function paymentByGatewayOrderId(string $gatewayOrderId): ?array
+    {
+        if ($gatewayOrderId === '') {
+            return null;
+        }
+        Install::ensureConnection();
+        $stmt = Database::pdo()->prepare(
+            'SELECT * FROM subscription_substitution_payments WHERE gateway_order_id = ? LIMIT 1'
+        );
+        $stmt->execute([$gatewayOrderId]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
     public static function paymentByIdempotency(string $key): ?array
     {
         Install::ensureConnection();

@@ -51,6 +51,18 @@ $isCompleted = $status === 'completed';
 $purchasedTotal = SubscriptionCreditScheduleService::purchasedCredits($sub);
 $deliveredCount = SubscriptionCreditScheduleService::deliveredCount($sub);
 $remainingCredits = (int) ($sub['deliveries_remaining'] ?? 0);
+$phase3Ready = SubscriptionPhase3Schema::phase3Ready();
+$cancelRequest = $phase3Ready
+    ? SubscriptionCancellationService::latestForSubscription((int) $sub['id'], $customerId)
+    : null;
+$subscriptionPaymentId = 0;
+if ($phase3Ready && Install::isSchemaReady()) {
+    $pst = Database::pdo()->prepare(
+        "SELECT id FROM subscription_payments WHERE customer_subscription_id = ? AND status = 'captured' ORDER BY id DESC LIMIT 1"
+    );
+    $pst->execute([(int) $sub['id']]);
+    $subscriptionPaymentId = (int) ($pst->fetchColumn() ?: 0);
+}
 $pauseRow = SubscriptionCreditScheduleService::currentPauseRow((int) $sub['id']);
 $showCalendar = $isActive || $isPaused || $isCompleted;
 $days = $showCalendar ? CustomerSubscriptionRepository::deliveryDays((int) $sub['id']) : [];
@@ -95,6 +107,15 @@ if ($showCalendar) {
             $orderNumber = (string) ($on->fetchColumn() ?: '');
         }
         $total = ($liveBasket && $basket) ? (float) $basket['total_inr'] : 0.0;
+        $allowanceSummary = null;
+        $allowancePayment = null;
+        if ($phase3Ready && $liveBasket && $basket !== null && $items !== []) {
+            $allowanceSummary = SubscriptionAllowancePolicy::allowanceSummary($snapshot, $items);
+            $allowancePayment = SubscriptionAllowancePaymentService::latestForDay((int) $dayFresh['id']);
+        } elseif ($phase3Ready && $liveBasket && $basket !== null) {
+            $allowanceSummary = SubscriptionAllowancePolicy::allowanceSummary($snapshot, []);
+            $allowancePayment = SubscriptionAllowancePaymentService::latestForDay((int) $dayFresh['id']);
+        }
         $state = SubscriptionCustomerPresentation::deliveryState($dayFresh, $locked, $basketRowStatus, $items !== []);
         $date = (string) $dayFresh['delivery_date'];
         $skipBlock = $isActive ? SubscriptionLifecycleService::customerSkipBlockReason($sub, $dayFresh, $skipPolicy, $skipsUsed) : 'This subscription is not active.';
@@ -121,6 +142,8 @@ if ($showCalendar) {
             'order_number' => $orderNumber,
             'substitutions' => $isActive ? SubscriptionSubstitutionService::pendingForDay((int) $dayFresh['id'], $customerId) : [],
             'total' => $total,
+            'allowance_summary' => $allowanceSummary,
+            'allowance_payment' => $allowancePayment,
             'items' => $items,
             'skipped_menu' => $skippedMenu,
             'can_skip' => $skipBlock === null,
@@ -266,6 +289,45 @@ require APNI_TOKRI_ROOT . '/includes/partials/account-shell-start.php';
         </div>
     <?php endif; ?>
 
+    <?php if ($phase3Ready && ($isActive || $isPaused || $isCompleted || $status === 'cancelled')): ?>
+        <section class="at-card" id="at-sub-phase3-account">
+            <div class="at-card__body">
+                <h2 class="at-h3">Subscription options</h2>
+                <?php if ($subscriptionPaymentId > 0): ?>
+                    <?php $invPreview = SubscriptionInvoiceService::purchaseInvoicePreview($subscriptionPaymentId); ?>
+                    <?php if (!empty($invPreview['ok'])): ?>
+                        <p class="text-sm mt-2">
+                            Purchase record: <?= Security::escape(catalogue_format_price((float) ($invPreview['document']['total_paid_inr'] ?? 0))) ?>
+                            paid · <?= Security::escape((string) ($invPreview['document']['captured_at'] ?? '')) ?>
+                            <span class="at-muted">(formal tax invoice pending accounting approval)</span>
+                        </p>
+                    <?php endif; ?>
+                <?php endif; ?>
+                <?php if ($cancelRequest !== null):
+                    $crStatus = (string) ($cancelRequest['status'] ?? '');
+                    ?>
+                    <div class="at-alert at-alert--info text-sm mt-3">
+                        <p class="font-semibold">Cancellation status: <?= Security::escape(ucfirst(str_replace('_', ' ', $crStatus))) ?></p>
+                        <?php if ($crStatus === 'requested'): ?>
+                            <p class="mt-1">We are reviewing your request<?php if ((float) ($cancelRequest['estimated_refund_inr'] ?? 0) > 0): ?> · estimated refund <?= Security::escape(catalogue_format_price((float) $cancelRequest['estimated_refund_inr'])) ?><?php endif; ?>.</p>
+                        <?php elseif ($crStatus === 'approved'): ?>
+                            <p class="mt-1">Approved refund <?= Security::escape(catalogue_format_price((float) ($cancelRequest['approved_refund_inr'] ?? 0))) ?> — follow refund status below.</p>
+                        <?php elseif ($crStatus === 'rejected'): ?>
+                            <p class="mt-1"><?= Security::escape((string) ($cancelRequest['admin_note'] ?? 'Your subscription remains active.')) ?></p>
+                        <?php endif; ?>
+                    </div>
+                <?php elseif ($isActive && !SubscriptionCancellationService::hasOpenRequest((int) $sub['id'])): ?>
+                    <p class="text-sm at-muted mt-2">Request cancellation. Refunds use your original payment and unused delivery credits.</p>
+                    <button type="button" class="at-btn at-btn--secondary at-focusable mt-3" id="at-sub-cancel-request">Request cancellation</button>
+                <?php endif; ?>
+                <?php if ($isActive || $isCompleted): ?>
+                    <p class="text-sm at-muted mt-3">Renewal starts a new subscription at current plan pricing (manual payment, not auto-renew).</p>
+                    <button type="button" class="at-btn at-btn--primary at-focusable mt-2" id="at-sub-renew">Renew this plan</button>
+                <?php endif; ?>
+            </div>
+        </section>
+    <?php endif; ?>
+
     <?php if ($notifications !== []): ?>
         <div class="at-alert at-alert--warning text-sm">
             <div class="min-w-0">
@@ -355,6 +417,11 @@ require APNI_TOKRI_ROOT . '/includes/partials/account-shell-start.php';
                 <div id="at-sub-results" class="at-subdash__results"></div>
                 <div id="at-sub-selected" class="at-subdash__selected"></div>
                 <p class="text-sm mt-3" id="at-sub-value"></p>
+                <div id="at-sub-additional-pay" class="at-subdash__actions" hidden>
+                    <p class="text-sm w-full" id="at-sub-additional-note"></p>
+                    <button type="button" class="at-btn at-btn--primary at-focusable" id="at-sub-pay-additional" hidden>Pay additional amount</button>
+                    <p class="text-sm at-muted w-full" id="at-sub-additional-status" hidden></p>
+                </div>
                 <div class="at-subdash__actions">
                     <button type="button" class="at-btn at-btn--secondary at-focusable" id="at-sub-save">Save basket draft</button>
                     <button type="button" class="at-btn at-btn--primary at-focusable" id="at-sub-confirm">Confirm basket</button>
@@ -364,8 +431,17 @@ require APNI_TOKRI_ROOT . '/includes/partials/account-shell-start.php';
     <?php endif; ?>
 
     <?php foreach ($dayPayloads as $dp):
-        $remain = max(0, round($allowance - (float) $dp['total'], 2));
-        $allowPct = $allowance > 0 ? (int) min(100, round(((float) $dp['total'] / $allowance) * 100)) : 0;
+        $summary = is_array($dp['allowance_summary'] ?? null) ? $dp['allowance_summary'] : null;
+        $remain = $summary !== null
+            ? (float) ($summary['remaining_allowance_inr'] ?? 0)
+            : max(0, round($allowance - (float) $dp['total'], 2));
+        $additionalPay = $summary !== null ? (float) ($summary['additional_payment_inr'] ?? 0) : 0.0;
+        $payRow = is_array($dp['allowance_payment'] ?? null) ? $dp['allowance_payment'] : null;
+        $payStatus = $payRow ? (string) ($payRow['status'] ?? '') : '';
+        $selectedVal = $summary !== null
+            ? (float) ($summary['selected_products_inr'] ?? (float) $dp['total'])
+            : (float) $dp['total'];
+        $allowPct = $allowance > 0 ? (int) min(100, round(($selectedVal / $allowance) * 100)) : 0;
         ?>
         <section class="at-card at-subdash__card" id="delivery-<?= (int) $dp['id'] ?>" data-day-card="<?= (int) $dp['id'] ?>">
             <div class="at-card__body">
@@ -379,9 +455,13 @@ require APNI_TOKRI_ROOT . '/includes/partials/account-shell-start.php';
                     <span class="at-status at-status--<?= Security::escape($dp['state']['tone']) ?>" data-state-label><?= Security::escape($dp['state']['label']) ?></span>
                 </div>
                 <dl class="at-subdash__facts">
-                    <div><dt>Basket total</dt><dd><?= Security::escape(catalogue_format_price((float) $dp['total'])) ?></dd></div>
+                    <div><dt>Selected value</dt><dd><?= Security::escape(catalogue_format_price($selectedVal)) ?></dd></div>
                     <div><dt>Daily allowance</dt><dd><?= Security::escape(catalogue_format_price($allowance)) ?></dd></div>
                     <div><dt>Remaining allowance</dt><dd><?= Security::escape(catalogue_format_price($remain)) ?></dd></div>
+                    <?php if ($phase3Ready && $additionalPay > 0.01): ?>
+                        <div><dt>Additional payable</dt><dd><?= Security::escape(catalogue_format_price($additionalPay)) ?></dd></div>
+                        <div><dt>Additional payment</dt><dd><?= Security::escape($payStatus === 'captured' ? 'Paid' : ($payStatus !== '' ? ucfirst($payStatus) : 'Required before confirm')) ?></dd></div>
+                    <?php endif; ?>
                     <div>
                         <dt>Allowance used</dt>
                         <dd><?= (int) $allowPct ?>%</dd>
@@ -457,6 +537,19 @@ require APNI_TOKRI_ROOT . '/includes/partials/account-shell-start.php';
                                     <span class="at-muted">(<?= Security::escape(SubscriptionCustomerPresentation::menuSkipReason((string) ($skip['reason'] ?? ''))) ?>)</span></li>
                             <?php endforeach; ?>
                         </ul>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($phase3Ready && $dp['eligible'] && $additionalPay > 0.01 && $payStatus !== 'captured'): ?>
+                    <div class="at-subdash__actions mt-3">
+                        <button type="button" class="at-btn at-btn--primary at-focusable at-sub-pay-day"
+                                data-day="<?= (int) $dp['id'] ?>"
+                                data-amount="<?= Security::escape((string) $additionalPay) ?>">
+                            Pay <?= Security::escape(catalogue_format_price($additionalPay)) ?> additional
+                        </button>
+                        <?php if ($payStatus === 'pending' || $payStatus === 'created'): ?>
+                            <p class="text-sm at-muted">Payment in progress — complete checkout or save your basket and pay again.</p>
+                        <?php endif; ?>
                     </div>
                 <?php endif; ?>
 
@@ -547,6 +640,21 @@ require APNI_TOKRI_ROOT . '/includes/partials/account-shell-start.php';
         </div>
     </div>
 </div>
+<div id="at-cancel-sub-modal" class="at-modal-backdrop" aria-hidden="true">
+    <div class="at-modal" role="dialog" aria-modal="true" aria-labelledby="at-cancel-sub-title">
+        <div class="at-modal__header"><h2 id="at-cancel-sub-title" class="at-modal__title">Cancel subscription?</h2></div>
+        <div class="at-modal__body">
+            <p class="text-sm">This requests cancellation. An admin approves before your subscription ends and any refund is issued.</p>
+            <p class="text-sm mt-2" id="at-cancel-sub-estimate"></p>
+            <label class="at-label mt-3" for="at-cancel-sub-reason">Reason (optional)</label>
+            <textarea class="at-input at-focusable" id="at-cancel-sub-reason" rows="3" maxlength="2000"></textarea>
+        </div>
+        <div class="at-modal__footer at-subdash-modal__footer">
+            <button type="button" class="at-btn at-btn--secondary" data-dismiss>Keep subscription</button>
+            <button type="button" class="at-btn at-btn--primary" data-confirm="cancel-sub">Submit request</button>
+        </div>
+    </div>
+</div>
 <div id="at-cancel-day-modal" class="at-modal-backdrop" aria-hidden="true">
     <div class="at-modal" role="dialog" aria-modal="true" aria-labelledby="at-cancel-day-title">
         <div class="at-modal__header"><h2 id="at-cancel-day-title" class="at-modal__title">Cancel this delivery?</h2></div>
@@ -558,15 +666,35 @@ require APNI_TOKRI_ROOT . '/includes/partials/account-shell-start.php';
     </div>
 </div>
 
+<?php
+$payGateway = PaymentGatewayConfig::useSimulatedCheckout() ? 'simulate' : PaymentGatewayConfig::activeGateway();
+$cashfreeSandbox = PaymentGatewayConfig::usesSandboxPayments();
+$profile = CustomerService::profile();
+?>
+<?php if ($phase3Ready && $payGateway === 'razorpay'): ?>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<?php elseif ($phase3Ready && $payGateway === 'cashfree'): ?>
+<script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+<?php endif; ?>
 <script <?= Security::cspNonceAttr() ?>>
 window.AT_SUB_DASH = <?= json_encode([
     'csrf' => Csrf::token(),
     'basketUrl' => $base . '/ajax/subscription/basket.php',
     'lifecycleUrl' => $base . '/ajax/subscription/lifecycle.php',
     'substitutionUrl' => $base . '/ajax/subscription/substitution.php',
+    'allowancePaymentUrl' => $base . '/ajax/subscription/allowance-payment.php',
+    'cancellationUrl' => $base . '/ajax/subscription/cancellation.php',
+    'renewalUrl' => $base . '/ajax/subscription/renewal.php',
+    'verifyUrl' => $base . '/ajax/payment/verify.php',
+    'simulateUrl' => $base . '/ajax/payment/simulate.php',
     'base' => $base,
     'subscriptionNumber' => $subNumber,
     'allowance' => $allowance,
+    'phase3' => $phase3Ready,
+    'gateway' => $payGateway,
+    'cashfreeMode' => $cashfreeSandbox ? 'sandbox' : 'production',
+    'customerName' => (string) ($profile['full_name'] ?? ''),
+    'customerMobile' => (string) ($profile['mobile'] ?? ''),
     'catalogue' => $catalogue,
     'days' => $clientDays,
 ], JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
