@@ -89,7 +89,7 @@ if ($mode === 'razorpay'): ?>
         <h1 class="at-h1 text-balance">Complete subscription payment</h1>
         <p class="at-muted text-sm sm:text-base leading-relaxed min-w-0">
             <span class="block font-semibold text-[var(--at-ink)] break-words"><?= Security::escape($planName) ?></span>
-            <span class="block mt-1">Subscription <span class="font-mono font-bold break-all"><?= Security::escape($subNumber) ?></span></span>
+            <span class="block mt-1">Pay to activate scheduled deliveries. We prepare each basket after payment is confirmed.</span>
         </p>
     </header>
 

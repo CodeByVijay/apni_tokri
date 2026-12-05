@@ -49,11 +49,14 @@ foreach ([
     'data-sp-preview-name',
     'data-sp-summary-per-delivery',
     'data-sp-pricing-url',
+    'data-sp-schedule-url',
+    'data-sp-schedule-chips',
+    'data-sp-summary-frequency',
     'data-sp-financial-panel',
     'data-sp-delivery-group',
     'data-sp-apply-recommended-price',
     'data-sp-summary-compare-pct',
-    'id="sp-schedule-list"',
+    'data-sp-schedule-frequency',
     'Publish plan on website',
     'at-sub-plan-layout__main',
     'at-sub-plan-layout__aside',
@@ -64,6 +67,7 @@ foreach ([
 }
 $js = file_get_contents(APNI_TOKRI_ROOT . '/assets/js/admin-subscription-plan-form.js') ?: '';
 $jsNoRec = preg_replace('/function bindRecommendationButtons[\\s\\S]*\\n  \\}/', '', $js) ?? $js;
+$jsNoRec = preg_replace('/function bindCompareClear[\\s\\S]*\\n  \\}/', '', $jsNoRec) ?? $jsNoRec;
 $ok(!str_contains($jsNoRec, '.value ='), 'preview script does not overwrite input values (except explicit apply buttons)');
 $editor = file_get_contents(APNI_TOKRI_ROOT . '/admin/subscriptions/plan-edit.php') ?: '';
 foreach ([

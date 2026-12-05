@@ -19,7 +19,7 @@ function admin_nav_items(): array
         ['slug' => 'media', 'module' => 'products', 'href' => $base . '/media/index.php', 'label' => 'Media library'],
         ['slug' => 'inventory', 'module' => 'inventory', 'href' => $base . '/inventory/index.php', 'label' => 'Inventory'],
         ['slug' => 'customers', 'module' => 'customers', 'href' => $base . '/customers/index.php', 'label' => 'Customers'],
-        ['slug' => 'subscriptions', 'module' => 'subscriptions', 'href' => $base . '/subscriptions/index.php', 'label' => 'Subscriptions'],
+        ['slug' => 'subscriptions', 'module' => 'subscriptions', 'href' => $base . '/subscriptions/operations.php', 'label' => 'Subscriptions'],
         ['slug' => 'deliveries', 'module' => 'deliveries', 'href' => $base . '/deliveries/index.php', 'label' => 'Deliveries'],
         ['slug' => 'coupons', 'module' => 'coupons', 'href' => $base . '/coupons/index.php', 'label' => 'Coupons'],
         ['slug' => 'offers', 'module' => 'offers', 'href' => $base . '/offers/index.php', 'label' => 'Offers'],

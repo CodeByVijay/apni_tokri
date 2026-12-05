@@ -174,6 +174,7 @@ final class SubscriptionCheckoutService
         }
         $basket = json_decode((string) ($planRow['basket_rules_json'] ?? '{}'), true) ?: [];
         $freq = (string) ($planRow['frequency_type'] ?? 'daily');
+        $freqConfig = json_decode((string) ($planRow['frequency_config'] ?? '{}'), true) ?: [];
         $policy = SubscriptionDeliveryPolicyService::policyFromPlanRow($planRow);
         $gross = (float) ($basket['daily_allowance_inr'] ?? 0);
         $per = ($policy['charge_method'] ?? '') === SubscriptionDeliveryPolicyService::CHARGE_FIXED
@@ -185,18 +186,23 @@ final class SubscriptionCheckoutService
 
         $price = (float) $planRow['price'];
         $displayCompare = SubscriptionPlanCompareAt::displayCompareAt($price, $planRow['compare_at_price'] ?? null);
+        $skip = json_decode((string) ($planRow['skip_pause_policy_json'] ?? '{}'), true) ?: [];
+        $count = (int) $planRow['delivery_count'];
 
         return [
             'id' => (int) $planRow['id'],
             'name' => (string) $planRow['name'],
             'description' => (string) ($planRow['description'] ?? ''),
             'calendar_duration_days' => (int) $planRow['calendar_duration_days'],
-            'delivery_count' => (int) $planRow['delivery_count'],
-            'frequency_label' => self::frequencyLabel($freq),
+            'delivery_count' => $count,
+            'frequency_label' => self::frequencyLabel($freq, $freqConfig),
             'daily_allowance_inr' => $net,
             'gross_daily_allowance_inr' => $gross,
+            'potential_product_allowance_inr' => round($net * max(0, $count), 2),
             'delivery_policy_mode' => (string) ($policy['mode'] ?? SubscriptionDeliveryPolicyService::MODE_INCLUDED),
             'unused_allowance_policy' => (string) ($basket['unused_allowance_policy'] ?? 'expire'),
+            'skip_allowed' => !empty($skip['skip_allowed']) || ((int) ($skip['max_skips'] ?? 0) > 0),
+            'pause_allowed' => !empty($skip['pause_allowed']),
             'price' => $price,
             'compare_at_price' => $displayCompare,
             'compare_savings_inr' => SubscriptionPlanCompareAt::savingsInr($price, $displayCompare),
@@ -204,19 +210,126 @@ final class SubscriptionCheckoutService
         ];
     }
 
-    private static function frequencyLabel(string $freq): string
+    /**
+     * Extended storefront data for the plan detail modal.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function storefrontPlanDetail(array $planRow): ?array
     {
-        if ($freq === 'alternate') {
-            return 'Alternate days';
+        $card = self::publicPlanCard($planRow);
+        if ($card === null) {
+            return null;
         }
-        if ($freq === 'weekdays') {
-            return 'Selected weekdays';
+
+        $freq = (string) ($planRow['frequency_type'] ?? 'daily');
+        $freqConfig = json_decode((string) ($planRow['frequency_config'] ?? '{}'), true) ?: [];
+        $skip = json_decode((string) ($planRow['skip_pause_policy_json'] ?? '{}'), true) ?: [];
+        $basket = json_decode((string) ($planRow['basket_rules_json'] ?? '{}'), true) ?: [];
+        $policy = SubscriptionDeliveryPolicyService::policyFromPlanRow($planRow);
+
+        $card['frequency_customer'] = self::customerFrequencyLabel($freq, $freqConfig);
+        $card['delivery_charge_per_delivery'] = SubscriptionDeliveryPolicyService::previewPerDeliveryCustomerCharge($policy);
+        $card['delivery_charge_is_zone_based'] = (($policy['charge_method'] ?? '') === SubscriptionDeliveryPolicyService::CHARGE_ZONE);
+
+        $card['max_skips'] = (int) ($skip['max_skips'] ?? 0);
+        $card['skip_cutoff_hours'] = (int) ($skip['skip_cutoff_hours'] ?? 18);
+        $card['carry_forward_skips'] = !empty($skip['carry_forward_skips']);
+
+        $card['max_line_items'] = (int) ($basket['max_line_items'] ?? 10);
+        $card['over_allowance_requires_approval'] = !empty($basket['over_allowance_requires_approval']);
+        $card['selection_cutoff_hours'] = (int) ($planRow['selection_cutoff_hours'] ?? 18);
+
+        $tz = new DateTimeZone(SubscriptionScheduleGenerator::TZ);
+        $start = (new DateTimeImmutable('now', $tz))->modify('+1 day')->format('Y-m-d');
+        $sched = SubscriptionScheduleGenerator::generateDeliveryDates($planRow, $start);
+        $card['sample_dates'] = [];
+        if ($sched['ok'] && !empty($sched['dates'])) {
+            foreach ($sched['dates'] as $ymd) {
+                $card['sample_dates'][] = [
+                    'ymd' => $ymd,
+                    'label' => SubscriptionScheduleGenerator::formatSampleDate($ymd),
+                ];
+            }
+        }
+
+        return $card;
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function activeStorefrontPlanDetails(): array
+    {
+        $rows = SubscriptionPlanRepository::activeForStorefront();
+        $out = [];
+        foreach ($rows as $row) {
+            $detail = self::storefrontPlanDetail($row);
+            if ($detail !== null) {
+                $out[] = $detail;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Customer-friendly frequency label that shows actual days.
+     *
+     * @param array<string, mixed> $config
+     */
+    private static function customerFrequencyLabel(string $freq, array $config): string
+    {
+        if ($freq === 'daily') {
+            return 'Every day';
+        }
+        if ($freq === 'alternate') {
+            return 'Every other day';
         }
         if ($freq === 'custom_interval') {
-            return 'Custom interval';
+            $n = max(1, (int) ($config['interval_days'] ?? 1));
+            if ($n === 1) {
+                return 'Every day';
+            }
+            if ($n === 2) {
+                return 'Every other day';
+            }
+
+            return 'Every ' . $n . ' days';
+        }
+        if ($freq === 'weekdays') {
+            $allowed = array_map('intval', (array) ($config['weekdays'] ?? []));
+            sort($allowed);
+            if (count($allowed) >= 7) {
+                return 'Every day';
+            }
+            if ($allowed === [1, 2, 3, 4, 5, 6]) {
+                return 'Monday to Saturday';
+            }
+            if ($allowed === [1, 2, 3, 4, 5]) {
+                return 'Monday to Friday';
+            }
+            $names = [1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'];
+            $picked = [];
+            foreach ($allowed as $dow) {
+                if (isset($names[$dow])) {
+                    $picked[] = $names[$dow];
+                }
+            }
+
+            return $picked !== [] ? implode(', ', $picked) : 'Selected days';
         }
 
         return 'Daily';
+    }
+
+    /** @param array<string, mixed> $config */
+    private static function frequencyLabel(string $freq, array $config = []): string
+    {
+        $label = SubscriptionScheduleGenerator::frequencyDisplayLabel($freq, $config);
+        if ($freq === 'weekdays') {
+            return 'Selected weekdays';
+        }
+
+        return $label;
     }
 }
 

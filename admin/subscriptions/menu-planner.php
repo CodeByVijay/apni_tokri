@@ -44,7 +44,8 @@ if ($useDb) {
 admin_layout_start(['pageTitle' => 'Menu planner', 'activeAdminNav' => 'subscriptions']);
 $pageHeading = 'Subscription Menu Planner';
 $pageDescription = 'Decide which vegetables go into each delivery day of a subscription plan.';
-$pageActionsHtml = '<a href="' . $esc($base) . '/menu-plan.php" class="at-btn at-btn--primary at-btn--sm at-focusable">Create menu plan</a>';
+$pageActionsHtml = '<a href="' . $esc($base) . '/menu-plan.php" class="at-btn at-btn--primary at-btn--sm at-focusable">Create menu plan</a>'
+    . ' <a href="' . $esc($base) . '/menu-impact.php" class="at-btn at-btn--secondary at-btn--sm at-focusable">Preview who is affected</a>';
 require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
 
 $plans = $useDb ? SubscriptionMenuPlanService::listPlans() : [];

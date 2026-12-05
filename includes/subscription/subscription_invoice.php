@@ -16,7 +16,7 @@ final class SubscriptionInvoiceService
             return ['ok' => false, 'message' => 'Database not ready.'];
         }
         $st = Database::pdo()->prepare(
-            'SELECT sp.*, cs.plan_snapshot_json, cs.subscription_number, c.email, c.full_name
+            'SELECT sp.*, cs.plan_snapshot_json, cs.subscription_number, c.email, c.name AS customer_name
              FROM subscription_payments sp
              INNER JOIN customer_subscriptions cs ON cs.id = sp.customer_subscription_id
              INNER JOIN customers c ON c.id = cs.customer_id
@@ -43,7 +43,7 @@ final class SubscriptionInvoiceService
                 'total_paid_inr' => round((float) ($row['amount'] ?? 0), 2),
                 'captured_at' => (string) ($row['captured_at'] ?? ''),
                 'gateway_payment_id' => (string) ($row['gateway_payment_id'] ?? ''),
-                'customer_name' => (string) ($row['full_name'] ?? ''),
+                'customer_name' => (string) ($row['customer_name'] ?? ''),
                 'customer_email' => (string) ($row['email'] ?? ''),
                 'tax_note' => $taxNote,
                 'immutable_snapshot' => true,

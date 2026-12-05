@@ -24,19 +24,19 @@ $subs = $subList['rows'];
 layout_public_start(['pageTitle' => 'My subscriptions — Veggie Tokri', 'activeNav' => 'account']);
 $accountActive = 'subscriptions';
 $accountTitle = 'My subscriptions';
-$accountSub = 'Prepaid plans, with every skip and remaining delivery visible.';
+$accountSub = 'We prepare your baskets. Manage deliveries only when you want to.';
 require APNI_TOKRI_ROOT . '/includes/partials/account-shell-start.php';
 ?>
 <div class="at-alert at-alert--info text-sm">
     <?= at_icon('info', 'w-5 h-5 flex-shrink-0') ?>
-    <span><strong>Before you buy:</strong> prepaid plans need 100% advance payment. A valid skip carries forward as an extra delivery day, not a cash refund (unless policy allows). Pausing extends your schedule when enabled.</span>
+    <span>Your subscription includes scheduled deliveries of vegetables we select. Daily customization is optional.</span>
 </div>
 
 <?php if ($subList['total'] === 0): ?>
     <div class="at-card">
         <div class="at-card__body">
-            <p class="at-muted">You do not have any subscriptions yet.</p>
-            <a href="<?= Security::escape($base) ?>/subscriptions" class="at-btn at-btn--primary at-focusable mt-4">Browse plans</a>
+            <p class="at-muted">You do not have a subscription yet. Explore a plan and we will prepare fresh baskets on your schedule.</p>
+            <a href="<?= Security::escape($base) ?>/subscriptions" class="at-btn at-btn--primary at-focusable mt-4">Explore plans</a>
         </div>
     </div>
 <?php else: ?>
@@ -72,7 +72,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/account-shell-start.php';
                 <?php endif; ?>
 
                 <?php if (in_array($status, ['active', 'paused', 'completed'], true)): ?>
-                    <a href="<?= Security::escape($base) ?>/subscription-details?sub=<?= rawurlencode($subNum) ?>" class="at-btn at-btn--primary at-focusable mt-5">View calendar</a>
+                    <a href="<?= Security::escape($base) ?>/subscription-details?sub=<?= rawurlencode($subNum) ?>" class="at-btn at-btn--primary at-focusable mt-5">Manage subscription</a>
                 <?php endif; ?>
             </div>
         </article>

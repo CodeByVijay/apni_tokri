@@ -467,12 +467,61 @@
   font-size: 0.8125rem;
 }
 
-.at-sub-plan-saved {
-  margin-top: 0.85rem;
-  padding: 0.75rem 0.8rem;
+.at-sub-plan-schedule-sample-label {
+  margin: 0.85rem 0 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--at-green, #245c3a);
+}
+
+.at-sub-plan-schedule-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem 0.75rem;
+  margin: 0;
+}
+
+@media (min-width: 640px) {
+  .at-sub-plan-schedule-meta {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.at-sub-plan-schedule-meta div {
+  margin: 0;
+  min-width: 0;
+}
+
+.at-sub-plan-schedule-meta dt {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--at-muted, #5f6d63);
+}
+
+.at-sub-plan-schedule-meta dd {
+  margin: 0.1rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.at-sub-plan-schedule-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+}
+
+.at-sub-plan-schedule-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.28rem 0.55rem;
+  border-radius: 999px;
   border: 1px solid var(--at-line, #e3e8e2);
-  border-radius: 0.7rem;
-  background: var(--at-green-50, #f3faf5);
+  background: #fff;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  color: var(--at-ink, #1b2b22);
 }
 
 .at-sub-plan-actions {

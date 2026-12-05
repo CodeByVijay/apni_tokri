@@ -112,94 +112,6 @@
     return !compareAtInvalid;
   }
 
-  function pad(n) { return n < 10 ? '0' + n : String(n); }
-
-  function parseYmd(ymd) {
-    var p = String(ymd).split('-');
-    return Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
-  }
-
-  function formatYmd(utc) {
-    var d = new Date(utc);
-    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
-  }
-
-  function addDays(ymd, n) {
-    return formatYmd(parseYmd(ymd) + n * 86400000);
-  }
-
-  function isoDow(ymd) {
-    var js = new Date(parseYmd(ymd)).getUTCDay();
-    return js === 0 ? 7 : js;
-  }
-
-  function tomorrowKolkata() {
-    var fmt = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Kolkata',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit'
-    });
-    var today = fmt.format(new Date());
-    return addDays(today, 1);
-  }
-
-  function prettyDate(ymd) {
-    try {
-      return new Intl.DateTimeFormat('en-IN', {
-        timeZone: 'Asia/Kolkata',
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short'
-      }).format(new Date(ymd + 'T00:00:00+05:30'));
-    } catch (e) {
-      return ymd;
-    }
-  }
-
-  function deliveryDates(startYmd, calendarDays, deliveryCount, freq, intervalDays, weekdays) {
-    if (calendarDays === null || deliveryCount === null || calendarDays < 1 || deliveryCount < 1) {
-      return { ok: false, dates: [], maxCandidates: 0, reason: 'Plan validity and total deliveries must each be at least 1.' };
-    }
-    var end = addDays(startYmd, calendarDays - 1);
-    var cursor = startYmd;
-    var candidates = [];
-    if (freq === 'daily') {
-      while (cursor <= end) {
-        candidates.push(cursor);
-        cursor = addDays(cursor, 1);
-      }
-    } else if (freq === 'alternate') {
-      while (cursor <= end) {
-        candidates.push(cursor);
-        cursor = addDays(cursor, 2);
-      }
-    } else if (freq === 'weekdays') {
-      var allowed = weekdays.length ? weekdays.slice() : [1, 2, 3, 4, 5, 6];
-      while (cursor <= end) {
-        if (allowed.indexOf(isoDow(cursor)) !== -1) { candidates.push(cursor); }
-        cursor = addDays(cursor, 1);
-      }
-    } else if (freq === 'custom_interval') {
-      var step = Math.max(1, intervalDays || 1);
-      while (cursor <= end) {
-        candidates.push(cursor);
-        cursor = addDays(cursor, step);
-      }
-    } else {
-      return { ok: false, dates: [], maxCandidates: 0, reason: 'Choose a delivery frequency.' };
-    }
-    if (candidates.length < deliveryCount) {
-      return {
-        ok: false,
-        dates: candidates,
-        maxCandidates: candidates.length,
-        reason: 'This frequency can fit about ' + candidates.length + ' deliveries in ' + calendarDays + ' days, but the plan asks for ' + deliveryCount + '.'
-      };
-    }
-    return { ok: true, dates: candidates.slice(0, deliveryCount), maxCandidates: candidates.length, reason: '' };
-  }
-
   function frequencyPhrase(freq, intervalDays, weekdays, deliveryCount) {
     var n = deliveryCount === null ? '—' : String(deliveryCount);
     if (freq === 'alternate') {
@@ -227,9 +139,9 @@
     if (intervalWrap) { intervalWrap.hidden = freq !== 'custom_interval'; }
   }
 
-  function collectWarnings(state, schedule) {
+  function collectWarnings(state, scheduleWarning) {
     var warnings = [];
-    if (schedule && schedule.reason) { warnings.push(schedule.reason); }
+    if (scheduleWarning) { warnings.push(scheduleWarning); }
     if (state.compareAt !== null && state.price !== null && state.compareAt > 0 && state.compareAt < state.price) {
       warnings.push('The original price is lower than the subscription price, so customers will not see a crossed-out price.');
     }
@@ -267,34 +179,88 @@
     });
   }
 
-  function fillSchedule(schedule) {
-    var ul = q('sp-schedule-list');
-    var note = q('sp-schedule-note');
-    if (!ul) { return; }
-    ul.replaceChildren();
-    var dates = schedule.dates || [];
-    var shown = dates.slice(0, 14);
-    shown.forEach(function (ymd, i) {
-      var li = document.createElement('li');
-      var label = document.createElement('span');
-      label.textContent = 'Day ' + (i + 1) + ' — Delivery';
-      var when = document.createElement('span');
-      when.className = 'at-muted';
-      when.textContent = prettyDate(ymd);
-      li.appendChild(label);
-      li.appendChild(when);
-      ul.appendChild(li);
-    });
-    if (note) {
-      var extra = '';
-      if (dates.length > shown.length) {
-        extra = ' Showing the first ' + shown.length + ' of ' + dates.length + ' sample deliveries.';
-      }
-      if (!schedule.ok && dates.length) {
-        extra += ' These are the dates that fit. The rest do not fit in the plan validity.';
-      }
-      note.textContent = 'Sample starts tomorrow, India time, using the same date rules as the server.' + extra;
+  var lastSchedulePreview = null;
+  var scheduleFetchTimer = null;
+  var scheduleFetchSeq = 0;
+
+  function renderSchedulePreview(preview) {
+    lastSchedulePreview = preview;
+    if (!preview) { return; }
+    setText('[data-sp-schedule-frequency]', preview.frequency_label || '—');
+    setText('[data-sp-schedule-deliveries]', preview.delivery_count != null ? String(preview.delivery_count) : '—');
+    setText('[data-sp-schedule-first]', preview.sample_start_label || '—');
+    setText('[data-sp-schedule-last]', preview.sample_end_label || '—');
+    var durationText = '—';
+    if (preview.schedule_duration_days != null && preview.schedule_duration_days !== '') {
+      durationText = String(preview.schedule_duration_days) + ' calendar days';
     }
+    setText('[data-sp-schedule-duration]', durationText);
+    setText('[data-sp-summary-frequency]', preview.frequency_label || '—');
+    setText('[data-sp-summary-validity]', preview.calendar_duration_days != null
+      ? String(preview.calendar_duration_days) + ' days' : '—');
+    setText('[data-sp-summary-schedule-duration]', preview.schedule_duration_days != null
+      ? String(preview.schedule_duration_days) + ' days' : '—');
+
+    var chipsRoot = document.querySelector('[data-sp-schedule-chips]');
+    if (chipsRoot) {
+      chipsRoot.replaceChildren();
+      var dates = preview.dates || [];
+      dates.forEach(function (entry, i) {
+        var chip = document.createElement('span');
+        chip.className = 'at-sub-plan-schedule-chip';
+        chip.textContent = (entry.label || entry.ymd || '');
+        chip.title = 'Sample delivery ' + (i + 1);
+        chipsRoot.appendChild(chip);
+      });
+      if (!dates.length) {
+        var empty = document.createElement('span');
+        empty.className = 'at-muted text-sm';
+        empty.textContent = 'Enter plan validity, deliveries, and frequency to preview dates.';
+        chipsRoot.appendChild(empty);
+      }
+    }
+
+    var note = document.querySelector('[data-sp-schedule-note]');
+    if (note) {
+      var startLabel = preview.sample_start_label || 'tomorrow';
+      note.textContent = 'Sample dates only — first delivery from ' + startLabel
+        + ', India time, using the same rules as subscription activation.';
+    }
+    showWarnings(collectWarnings(readWarningState(), preview.warning || ''));
+  }
+
+  function readWarningState() {
+    return {
+      compareAt: readRaw('sp-compare') === '' ? null : readNumber('sp-compare'),
+      price: readNumber('sp-price'),
+      allowance: readNumber('sp-allowance'),
+      deliveryCount: readNumber('sp-delivery-count')
+    };
+  }
+
+  function scheduleSchedulePreviewFetch() {
+    var form = q('at-sub-plan-form');
+    if (!form || !form.getAttribute('data-sp-schedule-url')) { return; }
+    if (scheduleFetchTimer) { clearTimeout(scheduleFetchTimer); }
+    scheduleFetchTimer = setTimeout(fetchSchedulePreview, 260);
+  }
+
+  function fetchSchedulePreview() {
+    var form = q('at-sub-plan-form');
+    if (!form) { return; }
+    var url = form.getAttribute('data-sp-schedule-url');
+    if (!url) { return; }
+    var seq = ++scheduleFetchSeq;
+    var body = new FormData(form);
+    body.set('_csrf_token', csrfToken());
+    fetch(url, { method: 'POST', body: body, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (res) { return res.json(); })
+      .then(function (json) {
+        if (seq !== scheduleFetchSeq) { return; }
+        if (!json || !json.success || !json.data || !json.data.preview) { return; }
+        renderSchedulePreview(json.data.preview);
+      })
+      .catch(function () { /* keep last good preview */ });
   }
 
   function showWarnings(warnings) {
@@ -338,14 +304,9 @@
       compareAt: compareAt,
       allowance: allowance
     };
-    var schedule = deliveryDates(
-      tomorrowKolkata(),
-      calendarDays,
-      deliveryCount,
-      freq,
-      intervalDays === null ? 1 : intervalDays,
-      weekdays
-    );
+    var freqBullet = lastSchedulePreview && lastSchedulePreview.frequency_label
+      ? String(deliveryCount === null ? '—' : deliveryCount) + ' deliveries · ' + lastSchedulePreview.frequency_label
+      : frequencyPhrase(freq, intervalDays === null ? 1 : intervalDays, weekdays, deliveryCount);
 
     var elName = document.querySelector('[data-sp-preview-name]');
     if (elName) {
@@ -393,7 +354,7 @@
     var linesText = 'Up to ' + (maxLines === null ? '—' : String(maxLines)) + ' product selections per day';
     fillBullets([
       validityText,
-      frequencyPhrase(freq, intervalDays === null ? 1 : intervalDays, weekdays, deliveryCount),
+      freqBullet,
       allowanceText,
       linesText
     ]);
@@ -419,10 +380,14 @@
       if (pctEl) { pctEl.textContent = 'Not shown'; }
     }
 
-    fillSchedule(schedule);
-    showWarnings(collectWarnings(state, schedule.ok ? { reason: '' } : schedule));
+    if (!lastSchedulePreview) {
+      showWarnings(collectWarnings(state, ''));
+    } else {
+      showWarnings(collectWarnings(state, lastSchedulePreview.warning || ''));
+    }
     updateOptionHelps();
     validateCompareAt();
+    scheduleSchedulePreviewFetch();
   }
 
   function updateOptionHelps() {
@@ -767,6 +732,7 @@
     bindRecommendationButtons();
     updatePreview();
     scheduleSmartPricingFetch();
+    fetchSchedulePreview();
   }
 
   if (document.readyState === 'loading') {

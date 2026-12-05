@@ -153,8 +153,24 @@ final class SubscriptionAutoConfirmService
                 $basketId = (int) $basket['id'];
                 $total = (float) $basket['total_inr'];
                 $allowance = SubscriptionBasketService::dailyAllowance($snapshot);
+                $phase3 = SubscriptionPhase3Schema::basketFundingReady();
                 if ($total > $allowance + 0.01) {
-                    return ['ok' => false, 'message' => 'Over allowance; cannot auto-confirm.'];
+                    if ($phase3 && !SubscriptionBasketService::additionalPaymentCapturedForDayPublic($dayId)) {
+                        $revert = SubscriptionBasketService::revertToPrepaidEligibleBasket(
+                            (int) $sub['id'],
+                            $dayId,
+                            $basketId,
+                            $snapshot,
+                            (int) $day['customer_id']
+                        );
+                        if (empty($revert['ok'])) {
+                            return ['ok' => false, 'message' => $revert['message'] ?? 'Over allowance; cannot auto-confirm.'];
+                        }
+                        $total = (float) ($revert['total_inr'] ?? $total);
+                        $basket = SubscriptionBasketRepository::basketByDayId($dayId) ?? $basket;
+                    } else {
+                        return ['ok' => false, 'message' => 'Over allowance; cannot auto-confirm.'];
+                    }
                 }
 
                 $confirmItems = SubscriptionBasketRepository::basketItems($basketId);

@@ -125,6 +125,34 @@ final class SubscriptionCancellationService
     }
 
     /**
+     * @return list<array<string, mixed>>
+     */
+    public static function adminListByStatus(string $status, int $limit = 100): array
+    {
+        if (!SubscriptionPhase3Schema::cancellationRequestsReady()) {
+            return [];
+        }
+        if (!in_array($status, [self::STATUS_REQUESTED, self::STATUS_APPROVED, self::STATUS_REJECTED, self::STATUS_COMPLETED], true)) {
+            $status = self::STATUS_REQUESTED;
+        }
+        $st = Database::pdo()->prepare(
+            'SELECT r.*, cs.subscription_number, cs.status AS sub_status, cs.price_paid, cs.deliveries_remaining,
+                    c.email AS customer_email
+             FROM subscription_cancellation_requests r
+             INNER JOIN customer_subscriptions cs ON cs.id = r.customer_subscription_id
+             INNER JOIN customers c ON c.id = r.customer_id
+             WHERE r.status = ?
+             ORDER BY r.requested_at DESC
+             LIMIT ?'
+        );
+        $st->bindValue(1, $status);
+        $st->bindValue(2, max(1, min(200, $limit)), PDO::PARAM_INT);
+        $st->execute();
+
+        return $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /**
      * @return array{ok: bool, message?: string}
      */
     public static function adminApprove(int $requestId, int $adminUserId, string $note = ''): array
@@ -202,7 +230,7 @@ final class SubscriptionCancellationService
     private static function blockingFulfilment(int $subscriptionId): bool
     {
         $st = Database::pdo()->prepare(
-            "SELECT id FROM subscription_fulfilment_events fe
+            "SELECT fe.id FROM subscription_fulfilment_events fe
              INNER JOIN subscription_delivery_days d ON d.id = fe.subscription_delivery_day_id
              WHERE d.customer_subscription_id = ? AND fe.status IN ('pending','processing')
              LIMIT 1"
@@ -226,16 +254,20 @@ final class SubscriptionCancellationService
     {
         if (!GatewayRefundService::liveGatewayRefundsEnabled()) {
             $pdo->prepare(
-                'INSERT INTO payment_refunds
-                 (subscription_payment_id, amount_inr, status, idempotency_key, reason, detail_json)
+                'INSERT IGNORE INTO payment_refunds
+                 (subscription_payment_id, gateway, amount_inr, gateway_status, idempotency_key, response_json)
                  VALUES (?, ?, ?, ?, ?, ?)'
             )->execute([
                 $paymentId,
+                'manual',
                 $amount,
                 'pending_manual',
                 $idem,
-                'subscription_cancellation',
-                json_encode(['subscription_id' => $subId, 'mode' => 'manual_reconcile'], JSON_UNESCAPED_UNICODE),
+                json_encode([
+                    'subscription_id' => $subId,
+                    'reason' => 'subscription_cancellation',
+                    'mode' => 'manual_reconcile',
+                ], JSON_UNESCAPED_UNICODE),
             ]);
 
             return;

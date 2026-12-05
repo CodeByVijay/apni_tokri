@@ -36,8 +36,13 @@ try {
         (int) ($refunds['processed'] ?? 0)
     );
     $allErrors = array_merge($holds['errors'] ?? [], $deducted['errors'] ?? [], $refunds['errors'] ?? []);
+    SubscriptionRecoveryLog::record(
+        'cron_recover_reservations',
+        'batch',
+        $allErrors === [] ? 'completed' : 'failed',
+        ['errors' => count($allErrors)]
+    );
     if ($allErrors !== []) {
-        SubscriptionRecoveryLog::record('cron_recover_reservations', 'batch', 'failed', ['errors' => $allErrors]);
         foreach ($allErrors as $err) {
             fwrite(STDERR, $err . "\n");
         }

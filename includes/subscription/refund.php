@@ -283,18 +283,20 @@ final class SubscriptionRefundService
         if ($amount <= 0 || $paymentId <= 0) {
             return;
         }
+        $gateway = GatewayRefundService::liveGatewayRefundsEnabled() ? 'razorpay' : 'manual';
+        $gwStatus = GatewayRefundService::liveGatewayRefundsEnabled() ? 'created' : 'pending_manual';
         $ins = $pdo->prepare(
             'INSERT IGNORE INTO payment_refunds
-             (subscription_payment_id, amount_inr, status, idempotency_key, reason, detail_json)
+             (subscription_payment_id, gateway, amount_inr, gateway_status, idempotency_key, response_json)
              VALUES (?, ?, ?, ?, ?, ?)'
         );
         $ins->execute([
             $paymentId,
+            $gateway,
             $amount,
-            GatewayRefundService::liveGatewayRefundsEnabled() ? 'pending' : 'pending_manual',
+            $gwStatus,
             $idempotency,
-            'subscription_cancellation',
-            json_encode(['subscription_id' => $subId], JSON_UNESCAPED_UNICODE),
+            json_encode(['subscription_id' => $subId, 'reason' => 'subscription_cancellation'], JSON_UNESCAPED_UNICODE),
         ]);
     }
 

@@ -196,14 +196,32 @@ final class SubscriptionBasketService
             if (SubscriptionCutoff::isLocked($day)) {
                 throw new RuntimeException('The selection deadline for this delivery has passed.');
             }
+            $basket = SubscriptionBasketRepository::basketByDayId($dayId);
+            $allowance = self::dailyAllowance($snapshot);
+            $phase3 = SubscriptionPhase3Schema::basketFundingReady();
+            if ($phase3 && $basket !== null) {
+                $priorItems = SubscriptionBasketRepository::basketItems((int) $basket['id']);
+                $priorTotal = (float) ($basket['total_inr'] ?? 0);
+                $priorStatus = (string) ($basket['status'] ?? '');
+                if ($priorItems !== [] && $priorTotal <= $allowance + 0.01
+                    && in_array($priorStatus, ['suggested', 'draft', 'confirmed'], true)) {
+                    SubscriptionPrepaidBasketFallback::captureIfEligible(
+                        $subId,
+                        (string) $day['delivery_date'],
+                        $dayId,
+                        $priorItems,
+                        $priorTotal,
+                        $allowance
+                    );
+                }
+            }
+
             $normalized = self::normalizeCustomerLines($linesIn, $snapshot, $customerId);
             if (!$normalized['ok']) {
                 throw new RuntimeException((string) ($normalized['message'] ?? 'Please update your basket.'));
             }
             $lines = $normalized['lines'];
             $total = self::sumLines($lines);
-            $allowance = self::dailyAllowance($snapshot);
-            $phase3 = SubscriptionPhase3Schema::basketFundingReady();
             $split = $phase3
                 ? SubscriptionAllowancePolicy::splitLinesByAllowance($allowance, $lines)
                 : ['covered' => $lines, 'additional' => [], 'additional_inr' => 0.0];
@@ -228,13 +246,34 @@ final class SubscriptionBasketService
             if ($confirm && $additionalInr > 0.01) {
                 $paid = self::additionalPaymentCapturedForDay($dayId);
                 if (!$paid) {
-                    throw new RuntimeException(
-                        'Pay the additional ' . catalogue_format_price($additionalInr) . ' before confirming this basket.'
+                    $fallback = SubscriptionPrepaidBasketFallback::loadForDay($subId, $dayId);
+                    if ($fallback === null) {
+                        throw new RuntimeException(
+                            'Pay the additional ' . catalogue_format_price($additionalInr)
+                            . ' to confirm your full basket. Your prepaid selection can still confirm at the deadline.'
+                        );
+                    }
+                    $fallbackNorm = self::normalizeCustomerLines(
+                        SubscriptionPrepaidBasketFallback::auditItemsToCustomerLines($fallback['items']),
+                        $snapshot,
+                        $customerId
                     );
+                    if (!$fallbackNorm['ok']) {
+                        throw new RuntimeException('Your prepaid basket could not be confirmed. Please contact support.');
+                    }
+                    $lines = $fallbackNorm['lines'];
+                    $total = self::sumLines($lines);
+                    $split = SubscriptionAllowancePolicy::splitLinesByAllowance($allowance, $lines);
+                    $additionalInr = (float) $split['additional_inr'];
+                    if ($additionalInr > 0.01) {
+                        throw new RuntimeException('Your prepaid basket could not be confirmed. Please contact support.');
+                    }
                 }
             }
             $linesToStore = $phase3 ? array_merge($split['covered'], $split['additional']) : $lines;
-            $coveredTotal = round(min($total, $allowance), 2);
+            $coveredTotal = $phase3
+                ? round(array_sum(array_map(static fn (array $l): float => (float) ($l['line_total_inr'] ?? 0), $split['covered'])), 2)
+                : round(min($total, $allowance), 2);
 
             $basket = SubscriptionBasketRepository::basketByDayId($dayId);
             $pdo = Database::pdo();
@@ -638,6 +677,63 @@ final class SubscriptionBasketService
         return ['lines' => $out, 'skipped' => $skipped];
     }
 
+    /**
+     * Pack quantities for preparation. One basket row per delivery, so a replacement basket
+     * is not added on top of the original menu. Skipped and cancelled days are excluded.
+     * Weight is summed only when product_variants.weight_kg is stored.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function preparationRequirements(string $fromDate, string $toDate): array
+    {
+        Install::ensureConnection();
+        $stmt = Database::pdo()->prepare(
+            "SELECT i.variant_id, i.product_name, i.variant_name, i.unit_label,
+                    v.weight_kg, v.stock_qty,
+                    SUM(CASE WHEN b.status = 'confirmed' AND (d.fulfilment_status IS NULL OR d.fulfilment_status <> 'generated') THEN i.qty ELSE 0 END) AS confirmed_qty,
+                    SUM(CASE WHEN b.status IN ('suggested', 'draft') THEN i.qty ELSE 0 END) AS forecast_qty,
+                    SUM(CASE WHEN b.status = 'confirmed' AND (d.fulfilment_status IS NULL OR d.fulfilment_status <> 'generated') AND v.weight_kg IS NOT NULL THEN i.qty * v.weight_kg ELSE 0 END) AS confirmed_kg,
+                    SUM(CASE WHEN b.status IN ('suggested', 'draft') AND v.weight_kg IS NOT NULL THEN i.qty * v.weight_kg ELSE 0 END) AS forecast_kg,
+                    SUM(CASE WHEN v.weight_kg IS NULL THEN i.qty ELSE 0 END) AS qty_without_weight
+             FROM subscription_delivery_basket_items i
+             INNER JOIN subscription_delivery_baskets b ON b.id = i.basket_id
+             INNER JOIN subscription_delivery_days d ON d.id = b.subscription_delivery_day_id
+             INNER JOIN customer_subscriptions cs ON cs.id = d.customer_subscription_id
+             LEFT JOIN product_variants v ON v.id = i.variant_id
+             WHERE d.delivery_date BETWEEN ? AND ?
+               AND d.status NOT IN ('skipped', 'cancelled', 'skipped_carry_forward', 'cancelled_exception')
+               AND cs.status NOT IN ('cancelled', 'pending_payment', 'payment_failed')
+               AND b.status IN ('confirmed', 'suggested', 'draft')
+             GROUP BY i.variant_id, i.product_name, i.variant_name, i.unit_label, v.weight_kg, v.stock_qty
+             ORDER BY i.product_name, i.variant_name"
+        );
+        $stmt->execute([$fromDate, $toDate]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $held = [];
+        $holdStmt = Database::pdo()->prepare(
+            "SELECT r.variant_id, SUM(r.qty) AS held_qty
+             FROM subscription_stock_reservations r
+             INNER JOIN subscription_delivery_days d ON d.id = r.subscription_delivery_day_id
+             WHERE r.status = 'held' AND d.delivery_date BETWEEN ? AND ?
+             GROUP BY r.variant_id"
+        );
+        $holdStmt->execute([$fromDate, $toDate]);
+        foreach ($holdStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $hold) {
+            $held[(int) $hold['variant_id']] = (float) $hold['held_qty'];
+        }
+        foreach ($rows as &$row) {
+            $vid = (int) ($row['variant_id'] ?? 0);
+            $row['held_qty'] = $held[$vid] ?? 0;
+            $stock = $row['stock_qty'] === null ? null : (float) $row['stock_qty'];
+            $row['stock_recorded'] = $stock !== null;
+            $confirmed = (float) $row['confirmed_qty'];
+            $row['additional_packs'] = $stock === null ? null : max(0, $confirmed - $stock);
+        }
+        unset($row);
+
+        return $rows;
+    }
+
     /** @return list<array<string, mixed>> */
     public static function plannedQuantityReport(string $fromDate, string $toDate): array
     {
@@ -848,6 +944,11 @@ final class SubscriptionBasketService
     }
 
     /** @param list<array<string, mixed>> $lines */
+    public static function additionalPaymentCapturedForDayPublic(int $dayId): bool
+    {
+        return self::additionalPaymentCapturedForDay($dayId);
+    }
+
     private static function additionalPaymentCapturedForDay(int $dayId): bool
     {
         if (!SubscriptionPhase3Schema::allowancePaymentsReady()) {
@@ -859,6 +960,74 @@ final class SubscriptionBasketService
         $st->execute([$dayId]);
 
         return $st->fetch(PDO::FETCH_ASSOC) !== false;
+    }
+
+    /**
+     * At cutoff: confirm subscription-covered selection when optional additional payment was not captured.
+     *
+     * @return array{ok: bool, total_inr?: float, message?: string}
+     */
+    public static function revertToPrepaidEligibleBasket(
+        int $subscriptionId,
+        int $dayId,
+        int $basketId,
+        array $snapshot,
+        int $customerId
+    ): array {
+        if (!SubscriptionPhase3Schema::basketFundingReady()) {
+            return ['ok' => false, 'message' => 'Phase 3 basket funding not ready.'];
+        }
+        $allowance = self::dailyAllowance($snapshot);
+        $pdo = Database::pdo();
+        $fallback = SubscriptionPrepaidBasketFallback::loadForDay($subscriptionId, $dayId);
+        if ($fallback !== null) {
+            $normalized = self::normalizeCustomerLines(
+                SubscriptionPrepaidBasketFallback::auditItemsToCustomerLines($fallback['items']),
+                $snapshot,
+                $customerId
+            );
+            if (!$normalized['ok']) {
+                return ['ok' => false, 'message' => 'Prepaid fallback invalid.'];
+            }
+            $lines = $normalized['lines'];
+        } else {
+            $items = SubscriptionBasketRepository::basketItems($basketId);
+            $split = SubscriptionAllowancePolicy::splitLinesByAllowance($allowance, $items);
+            if ($split['covered'] === []) {
+                return ['ok' => false, 'message' => 'No prepaid lines to confirm.'];
+            }
+            $lines = $split['covered'];
+        }
+        $total = self::sumLines($lines);
+        if ($total > $allowance + 0.01) {
+            return ['ok' => false, 'message' => 'Prepaid basket exceeds allowance.'];
+        }
+        $split = SubscriptionAllowancePolicy::splitLinesByAllowance($allowance, $lines);
+        $linesToStore = array_merge($split['covered'], $split['additional']);
+        $coveredTotal = round(array_sum(array_map(
+            static fn (array $l): float => (float) ($l['line_total_inr'] ?? 0),
+            $split['covered']
+        )), 2);
+        $pdo->prepare('DELETE FROM subscription_delivery_basket_items WHERE basket_id = ?')->execute([$basketId]);
+        self::insertItems($pdo, $basketId, $linesToStore);
+        if (self::basketPhase3ColumnsReady()) {
+            $pdo->prepare(
+                'UPDATE subscription_delivery_baskets SET total_inr = ?, covered_total_inr = ?, additional_pending_inr = 0, updated_at = NOW() WHERE id = ?'
+            )->execute([$total, $coveredTotal, $basketId]);
+        } else {
+            $pdo->prepare('UPDATE subscription_delivery_baskets SET total_inr = ?, updated_at = NOW() WHERE id = ?')
+                ->execute([$total, $basketId]);
+        }
+        SubscriptionAudit::log(
+            $subscriptionId,
+            null,
+            'system',
+            null,
+            'prepaid_basket_restored_at_cutoff',
+            ['day_id' => $dayId, 'basket_id' => $basketId, 'total_inr' => $total]
+        );
+
+        return ['ok' => true, 'total_inr' => $total];
     }
 
     private static function basketPhase3ColumnsReady(): bool

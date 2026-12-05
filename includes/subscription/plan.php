@@ -22,8 +22,10 @@ final class SubscriptionPlanRepository
     {
         Install::ensureConnection();
         $stmt = Database::pdo()->query(
-            'SELECT id, name, description, calendar_duration_days, delivery_count, frequency_type,
-                    price, compare_at_price, basket_rules_json, sort_order, is_active
+            'SELECT id, name, description, calendar_duration_days, delivery_count, duration_model,
+                    frequency_type, frequency_config, price, compare_at_price,
+                    basket_rules_json, payment_rules_json, skip_pause_policy_json,
+                    slot_policy_json, selection_cutoff_hours, sort_order, is_active
              FROM subscription_plans WHERE is_active = 1 ORDER BY sort_order, id'
         );
 

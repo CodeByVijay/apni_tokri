@@ -3,15 +3,12 @@
 declare(strict_types=1);
 
 /**
- * Subscription plan create/edit fields. Expects $f (form state), $esc, optional $previewDates, $id.
+ * Subscription plan create/edit fields. Expects $f (form state), $esc, optional $id.
  *
  * @var array<string, mixed> $f
  * @var callable $esc
- * @var list<string> $previewDates
  * @var int|null $id
  */
-
-$previewDates = $previewDates ?? [];
 $smartSummary = $smartSummary ?? [];
 $id = $id ?? null;
 $isCreate = empty($id);
@@ -55,6 +52,7 @@ if (!isset($unusedHelpText[$currentUnused])) {
 ?>
 <form method="post" class="at-offer-form at-sub-plan-form" id="at-sub-plan-form" novalidate
       data-sp-pricing-url="<?= $esc(url_base() . '/admin/ajax/subscription-plan-pricing.php') ?>"
+      data-sp-schedule-url="<?= $esc(url_base() . '/admin/ajax/subscription-plan-schedule-preview.php') ?>"
       data-sp-plan-id="<?= (int) ($id ?? 0) ?>">
     <?= Csrf::field() ?>
     <?php if ($id): ?><input type="hidden" name="id" value="<?= (int) $id ?>"><?php endif; ?>
@@ -150,7 +148,7 @@ if (!isset($unusedHelpText[$currentUnused])) {
                             </ul>
                         </details>
                     </div>
-                    <div id="sp-interval-wrap" class="at-offer-form__full">
+                    <div id="sp-interval-wrap" class="at-offer-form__full" <?= $currentFreq !== 'custom_interval' ? 'hidden' : '' ?>>
                         <div class="at-sub-plan-labelrow">
                             <label class="at-label" for="sp-interval">Custom interval (days)</label>
                             <span class="at-sub-plan-eg">e.g. 2</span>
@@ -160,7 +158,7 @@ if (!isset($unusedHelpText[$currentUnused])) {
                                value="<?= $esc((string) ($f['interval_days'] ?? '')) ?>">
                         <p class="at-field-help" id="sp-interval-help">Number of days from one delivery to the next when Custom interval is selected. For example, 2 means every alternate day. This number stays as you typed it when you change frequency. Daily delivery does not use it. Every alternate day always uses a 2-day gap.</p>
                     </div>
-                    <div id="sp-weekdays-wrap" class="at-offer-form__full">
+                    <div id="sp-weekdays-wrap" class="at-offer-form__full" <?= $currentFreq !== 'weekdays' ? 'hidden' : '' ?>>
                         <span class="at-label" id="sp-weekdays-label">Delivery weekdays</span>
                         <p class="at-field-help" id="sp-weekdays-help">Tick the days that can have a delivery. Used only for Selected weekdays. If you save that frequency with nothing ticked, Monday to Saturday is used.</p>
                         <div class="at-sub-plan-weekdays" role="group" aria-labelledby="sp-weekdays-label" aria-describedby="sp-weekdays-help">
@@ -174,13 +172,6 @@ if (!isset($unusedHelpText[$currentUnused])) {
                         </div>
                     </div>
                 </div>
-                <?php if ($previewDates !== []): ?>
-                    <div class="at-sub-plan-saved">
-                        <p class="text-sm font-semibold">Saved plan check (server)</p>
-                        <p class="at-field-help mt-1">Computed the same way as a new subscription, with a sample start of tomorrow. <?= count($previewDates) ?> dates —
-                            <?= $esc(implode(', ', array_slice($previewDates, 0, 8))) ?><?= count($previewDates) > 8 ? '…' : '' ?></p>
-                    </div>
-                <?php endif; ?>
             </div>
         </section>
 
@@ -553,7 +544,14 @@ if (!isset($unusedHelpText[$currentUnused])) {
                 <p class="at-field-help at-sub-plan-lead">Live totals from this form — estimates only, not guaranteed profit.</p>
                 <ul class="at-sub-plan-facts" aria-live="polite">
                     <li><span class="at-muted">Subscription price</span><strong data-sp-summary-price>—</strong></li>
+                    <li><span class="at-muted">Delivery frequency</span><strong data-sp-summary-frequency>—</strong></li>
+                    <li><span class="at-muted">Plan validity</span><strong data-sp-summary-validity>—</strong></li>
                     <li><span class="at-muted">Total deliveries</span><strong data-sp-summary-deliveries>—</strong></li>
+                    <li>
+                        <span class="at-muted">Sample schedule duration</span>
+                        <strong data-sp-summary-schedule-duration>—</strong>
+                        <span class="at-field-help">Calendar days from first to last sample delivery.</span>
+                    </li>
                     <li><span class="at-muted">Daily allowance (net)</span><strong data-sp-summary-allowance-daily>—</strong></li>
                     <li><span class="at-muted">Customer payable today</span><strong data-sp-summary-customer-payable>—</strong></li>
                     <li>
@@ -583,10 +581,33 @@ if (!isset($unusedHelpText[$currentUnused])) {
         <section class="at-card at-sub-plan-schedule-preview" aria-labelledby="sp-schedule-preview-title">
             <div class="at-card__body">
                 <h2 id="sp-schedule-preview-title" class="at-card__title"><?= at_icon('calendar') ?> Delivery schedule preview</h2>
-                <p class="at-field-help at-sub-plan-lead">Sample dates using the same rules as the server, starting tomorrow, India time.</p>
+                <p class="at-field-help at-sub-plan-lead">Sample delivery dates from the server (India time). Updates as you edit — no save required.</p>
+                <h3 class="at-sub-plan-schedule-sample-label">Sample schedule</h3>
+                <dl class="at-sub-plan-schedule-meta">
+                    <div>
+                        <dt>Delivery frequency</dt>
+                        <dd data-sp-schedule-frequency>—</dd>
+                    </div>
+                    <div>
+                        <dt>Total deliveries</dt>
+                        <dd data-sp-schedule-deliveries>—</dd>
+                    </div>
+                    <div>
+                        <dt>Sample first delivery</dt>
+                        <dd data-sp-schedule-first>—</dd>
+                    </div>
+                    <div>
+                        <dt>Sample last delivery</dt>
+                        <dd data-sp-schedule-last>—</dd>
+                    </div>
+                    <div>
+                        <dt>Schedule duration</dt>
+                        <dd data-sp-schedule-duration>—</dd>
+                    </div>
+                </dl>
                 <div id="sp-config-warnings" class="at-alert at-alert--warning mt-2 p-3" role="status" hidden></div>
-                <ul id="sp-schedule-list" class="at-sub-plan-schedule" data-sp-schedule></ul>
-                <p id="sp-schedule-note" class="at-field-help mt-2"></p>
+                <div class="at-sub-plan-schedule-chips" data-sp-schedule-chips aria-label="Sample delivery dates"></div>
+                <p id="sp-schedule-note" class="at-field-help mt-2" data-sp-schedule-note></p>
             </div>
         </section>
 

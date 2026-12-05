@@ -35,8 +35,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+$filter = isset($_GET['status']) ? (string) $_GET['status'] : SubscriptionCancellationService::STATUS_REQUESTED;
 $queue = SubscriptionPhase3Schema::cancellationRequestsReady()
-    ? SubscriptionCancellationService::adminQueue(100)
+    ? SubscriptionCancellationService::adminListByStatus($filter, 100)
     : [];
 
 admin_layout_start([
@@ -49,7 +50,17 @@ admin_layout_start([
     <?php if (!SubscriptionPhase3Schema::cancellationRequestsReady()): ?>
         <p class="at-alert at-alert--warning">Phase 3 schema not applied. Run proposed migration on test databases only.</p>
     <?php endif; ?>
-    <?php if ($message !== ''): ?><p class="at-alert at-alert--success"><?= Security::escape($message) ?></p><?php endif; ?>
+    <div class="flex gap-2 mb-4">
+    <?php foreach ([
+        SubscriptionCancellationService::STATUS_REQUESTED => 'Pending',
+        SubscriptionCancellationService::STATUS_APPROVED => 'Approved',
+        SubscriptionCancellationService::STATUS_REJECTED => 'Rejected',
+        SubscriptionCancellationService::STATUS_COMPLETED => 'Completed',
+    ] as $key => $label): ?>
+        <a class="at-btn at-btn--secondary at-btn--sm" href="?status=<?= Security::escape($key) ?>"><?= Security::escape($label) ?></a>
+    <?php endforeach; ?>
+</div>
+<?php if ($message !== ''): ?><p class="at-alert at-alert--success"><?= Security::escape($message) ?></p><?php endif; ?>
     <?php if ($error !== ''): ?><p class="at-alert at-alert--danger"><?= Security::escape($error) ?></p><?php endif; ?>
     <?php if ($queue === []): ?>
         <p class="at-muted">No pending requests.</p>
@@ -62,6 +73,7 @@ admin_layout_start([
                 <th>Estimated refund</th>
                 <th>Reason</th>
                 <th>Requested</th>
+                <th>Status</th>
                 <th>Actions</th>
             </tr>
             </thead>
@@ -73,14 +85,17 @@ admin_layout_start([
                     <td><?= Security::escape(catalogue_format_price((float) ($row['estimated_refund_inr'] ?? 0))) ?></td>
                     <td><?= Security::escape((string) ($row['reason_text'] ?? '')) ?></td>
                     <td><?= Security::escape((string) $row['requested_at']) ?></td>
+                    <td><?= Security::escape((string) ($row['status'] ?? '')) ?></td>
                     <td>
+                        <?php if ((string) ($row['status'] ?? '') === SubscriptionCancellationService::STATUS_REQUESTED): ?>
                         <form method="post" class="inline-flex gap-2">
                             <?= Csrf::field() ?>
                             <input type="hidden" name="request_id" value="<?= (int) $row['id'] ?>">
                             <input type="text" name="admin_note" class="at-input at-input--sm" placeholder="Note">
-                            <button type="submit" name="action" value="approve" class="at-btn at-btn--primary at-btn--sm">Approve</button>
-                            <button type="submit" name="action" value="reject" class="at-btn at-btn--secondary at-btn--sm">Reject</button>
+                            <button type="submit" name="action" value="approve" class="at-btn at-btn--primary at-btn--sm" onclick="return confirm('Approve this cancellation with the existing refund calculation?');">Approve</button>
+                            <button type="submit" name="action" value="reject" class="at-btn at-btn--secondary at-btn--sm" onclick="return confirm('Reject this cancellation request?');">Reject</button>
                         </form>
+                        <?php else: ?>—<?php endif; ?>
                     </td>
                 </tr>
             <?php endforeach; ?>

@@ -13,7 +13,6 @@ if ($id !== null && $id <= 0) {
 }
 $plan = ($useDb && $id) ? SubscriptionPlanRepository::find($id) : null;
 $errors = [];
-$previewDates = [];
 $posted = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -204,26 +203,6 @@ $smartSummary = [];
 if ($useDb) {
     $normalized = SubscriptionPlanValidator::normalizeInput(array_merge($f, ['id' => (int) ($id ?? 0)]));
     $smartSummary = SubscriptionSmartPricingService::summarizePlan($normalized);
-}
-
-if ($useDb && $posted === null && $plan !== null) {
-    $mergedForPreview = array_merge($plan, [
-        'daily_allowance_inr' => $f['daily_allowance_inr'],
-        'max_line_items' => $f['max_line_items'],
-        'unused_allowance_policy' => $f['unused_allowance_policy'],
-        'over_allowance_requires_approval' => $f['over_allowance_requires_approval'],
-        'max_skips' => $f['max_skips'],
-        'skip_cutoff_hours' => $f['skip_cutoff_hours'],
-        'pause_allowed' => $f['pause_allowed'],
-        'carry_forward_skips' => $f['carry_forward_skips'],
-        'preserve_remaining_on_pause' => $f['preserve_remaining_on_pause'],
-        'use_delivery_slots' => $f['use_delivery_slots'],
-        'interval_days' => $f['interval_days'],
-        'weekdays' => $f['weekdays'],
-        'frequency_type' => $f['frequency_type'],
-    ]);
-    $valid = SubscriptionPlanValidator::validate(SubscriptionPlanValidator::normalizeInput($mergedForPreview));
-    $previewDates = $valid['preview_dates'] ?? [];
 }
 
 $esc = static fn ($v): string => Security::escape((string) $v);

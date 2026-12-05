@@ -12,6 +12,6 @@ $subTermsUrl = CmsPageService::publicPageUrl('subscription-terms');
     <?php if ($subTermsUrl !== null): ?>
         Read the <a class="underline text-[var(--at-green)] font-semibold" href="<?= Security::escape($subTermsUrl) ?>">subscription terms</a> <?= Security::escape($cmsSubTermsSuffix) ?>
     <?php else: ?>
-        Subscription terms are not published yet. <?= Security::escape($cmsSubTermsSuffix) ?> Contact the store if you need details.
+        Subscription terms are not published yet. Contact the store if you need details.
     <?php endif; ?>
 </p>

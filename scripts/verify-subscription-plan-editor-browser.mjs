@@ -98,6 +98,28 @@ for (const w of widths) {
   ok(methodHidden, `${w}px: included hides charge method`);
 
   if (w === 1024) {
+    await page.selectOption('#sp-frequency', 'custom_interval');
+    await page.fill('#sp-interval', '3');
+    await page.fill('#sp-calendar', '30');
+    await page.fill('#sp-delivery-count', '7');
+    await page.waitForFunction(() => {
+      const chips = document.querySelectorAll('.at-sub-plan-schedule-chip');
+      return chips.length === 7 && chips[0].textContent.includes('Dec');
+    }, { timeout: 15000 });
+    const chipTexts = await page.locator('.at-sub-plan-schedule-chip').allTextContents();
+    ok(chipTexts.length === 7, `${w}px: custom 3-day interval shows 7 sample chips`);
+    ok(chipTexts[0] !== chipTexts[1], `${w}px: chips are not consecutive daily dates`);
+    const freqMeta = await page.locator('[data-sp-schedule-frequency]').innerText();
+    ok(/every 3 days/i.test(freqMeta), `${w}px: schedule meta shows every 3 days`);
+    const summaryFreq = await page.locator('[data-sp-summary-frequency]').innerText();
+    ok(/every 3 days/i.test(summaryFreq), `${w}px: plan summary frequency updates live`);
+
+    await page.fill('#sp-calendar', '7');
+    await page.waitForFunction(() => {
+      const warn = document.getElementById('sp-config-warnings');
+      return warn && !warn.hidden && warn.textContent.includes('19');
+    }, { timeout: 15000 });
+    ok(true, `${w}px: validity conflict warning for 7 deliveries / 3-day gap`);
     await page.fill('#sp-compare', '1200');
     await page.fill('#sp-price', '1099');
     await page.waitForTimeout(100);

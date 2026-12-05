@@ -51,6 +51,7 @@ $rows = $list['rows'];
                     <th>Customer</th>
                     <th><?= AdminServerList::sortHeaderLink('subscription_number', 'Subscription', $sort, $dir, $base, $queryBase) ?></th>
                     <th class="is-num"><?= AdminServerList::sortHeaderLink('total_inr', 'Basket total', $sort, $dir, $base, $queryBase) ?></th>
+                    <th>Collection</th>
                     <th>Fulfilment</th>
                     <th>Order</th>
                     <th>Delivery status</th>
@@ -63,6 +64,7 @@ $rows = $list['rows'];
                         <td><?= Security::escape((string) ($r['customer_name'] ?: $r['mobile'])) ?></td>
                         <td><?= Security::escape((string) $r['subscription_number']) ?></td>
                         <td class="is-num">₹<?= number_format((float) ($r['total_inr'] ?? 0), 2) ?></td>
+                        <td><?= (string) ($r['payment_status'] ?? '') === 'paid' ? 'Prepaid — do not collect the subscription again' : '—' ?></td>
                         <td><?= admin_status_badge((string) ($r['fulfilment_status'] ?? 'none')) ?></td>
                         <td>
                             <?php if (!empty($r['order_number'])): ?>

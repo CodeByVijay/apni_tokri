@@ -395,10 +395,12 @@ require APNI_TOKRI_ROOT . '/includes/partials/account-shell-start.php';
     $eligible = array_values(array_filter($dayPayloads, static fn (array $dp): bool => !empty($dp['eligible'])));
     if ($isActive && $eligible !== []):
     ?>
-        <section class="at-card" id="at-sub-customize">
-            <div class="at-card__body">
-                <h2 class="at-h3">Choose your vegetables</h2>
-                <p class="text-sm at-muted mt-1">Select one or more open deliveries, build the basket once, then save a draft or confirm.</p>
+        <p class="text-sm at-muted mb-3">Your basket is prepared by our team. No daily selection is required.</p>
+        <details class="at-card" id="at-sub-customize">
+            <summary class="at-card__body cursor-pointer font-semibold">Customize basket</summary>
+            <div class="at-card__body pt-0">
+                <h2 class="at-h3">Optional customization</h2>
+                <p class="text-sm at-muted mt-1">Change vegetables only when you want to. If you do nothing, we confirm the prepared basket at the deadline.</p>
                 <p class="text-sm font-semibold mt-3" id="at-sub-count">0 deliveries selected</p>
                 <div class="flex flex-wrap gap-2 mt-2">
                     <button type="button" class="at-btn at-btn--ghost at-btn--sm at-focusable" id="at-sub-all">Select all eligible dates</button>
@@ -427,7 +429,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/account-shell-start.php';
                     <button type="button" class="at-btn at-btn--primary at-focusable" id="at-sub-confirm">Confirm basket</button>
                 </div>
             </div>
-        </section>
+        </details>
     <?php endif; ?>
 
     <?php foreach ($dayPayloads as $dp):
@@ -693,7 +695,7 @@ window.AT_SUB_DASH = <?= json_encode([
     'phase3' => $phase3Ready,
     'gateway' => $payGateway,
     'cashfreeMode' => $cashfreeSandbox ? 'sandbox' : 'production',
-    'customerName' => (string) ($profile['full_name'] ?? ''),
+    'customerName' => (string) ($profile['name'] ?? $profile['full_name'] ?? ''),
     'customerMobile' => (string) ($profile['mobile'] ?? ''),
     'catalogue' => $catalogue,
     'days' => $clientDays,

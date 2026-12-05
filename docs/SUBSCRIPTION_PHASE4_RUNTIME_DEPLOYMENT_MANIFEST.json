@@ -1,0 +1,22 @@
+{
+  "generated_at": "2026-12-05T11:20:00+00:00",
+  "phase": 4,
+  "schema_changes": [],
+  "files": [
+    "index.php",
+    "subscriptions.php",
+    "subscribe.php",
+    "subscription-payment.php",
+    "my-subscriptions.php",
+    "subscription-details.php",
+    "includes/subscription/checkout.php",
+    "includes/partials/subscription-storefront-plan-card.php",
+    "assets/css/apni-tokri.css"
+  ],
+  "tests": {
+    "customer_dashboard": "PASS",
+    "viewport_matrix": "SKIP",
+    "screenshots": "SKIP"
+  },
+  "production_ready": false
+}

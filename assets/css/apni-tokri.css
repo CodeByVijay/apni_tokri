@@ -3489,11 +3489,26 @@ body.at-dl-scroll-lock {
   display: grid;
   gap: 1rem;
 }
+.at-plans--single {
+  grid-template-columns: minmax(0, 28rem);
+  justify-content: start;
+}
 @media (min-width: 768px) {
-  .at-plans {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .at-plans:not(.at-plans--single) {
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
     align-items: stretch;
   }
+}
+.at-plan__compare {
+  margin-top: 0.35rem;
+  color: var(--at-muted, #5c6b62);
+  font-size: 0.95rem;
+}
+.at-plan__save {
+  margin-top: 0.15rem;
+  color: var(--at-green);
+  font-weight: 700;
+  font-size: 0.95rem;
 }
 .at-plan {
   position: relative;

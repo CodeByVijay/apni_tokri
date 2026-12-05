@@ -41,6 +41,16 @@ try {
         count($result['errors'] ?? [])
     );
     echo $line;
+    SubscriptionRecoveryLog::record(
+        'cron_generate_deliveries',
+        'batch',
+        empty($result['errors']) ? 'completed' : 'failed',
+        [
+            'processed' => (int) ($result['processed'] ?? 0),
+            'skipped' => (int) ($result['skipped'] ?? 0),
+            'errors' => count($result['errors'] ?? []),
+        ]
+    );
     if (!empty($result['errors'])) {
         foreach ($result['errors'] as $err) {
             fwrite(STDERR, $err . "\n");

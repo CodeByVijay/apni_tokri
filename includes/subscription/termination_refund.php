@@ -67,8 +67,8 @@ final class SubscriptionTerminationRefundCalculator
             return 0.0;
         }
         $st = Database::pdo()->prepare(
-            'SELECT COALESCE(SUM(amount_inr), 0) FROM payment_refunds
-             WHERE subscription_payment_id = ? AND status IN (\'completed\', \'pending\', \'processing\')'
+            "SELECT COALESCE(SUM(amount_inr), 0) FROM payment_refunds
+             WHERE subscription_payment_id = ? AND gateway_status NOT IN ('failed', 'FAILED', 'cancelled')"
         );
         $st->execute([$subscriptionPaymentId]);
 

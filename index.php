@@ -174,43 +174,72 @@ foreach ($rails as $rail) {
 <?php endif; ?>
 
 <!-- Subscriptions -->
-<section class="at-section at-section--white" id="subscriptions">
+<?php $homePlans = SubscriptionCheckoutService::activeStorefrontPlanDetails(); ?>
+<?php if ($homePlans !== []): ?>
+<link rel="stylesheet" href="<?= Security::escape(asset_url('assets/css/subscription-storefront.css')) ?>">
+<section class="at-section at-sub-home" id="subscriptions">
     <div class="at-container">
-        <div class="at-section-head">
-            <div>
-                <p class="at-eyebrow">Prepaid plans</p>
-                <h2 class="at-h2 mt-1">Never run out of the basics</h2>
-                <p>Pay once for a fixed number of deliveries. Skip rules and carry-forward are explained before you pay.</p>
-            </div>
-        </div>
-        <?php $homePlans = SubscriptionCheckoutService::activeStorefrontPlanCards(); ?>
-        <?php if ($homePlans === []): ?>
-            <div class="at-alert at-alert--info">Subscription plans will be available soon.</div>
-        <?php else: ?>
-        <div class="at-plans at-home-plans">
-            <?php foreach ($homePlans as $i => $plan):
-                $featured = $i === 1 && count($homePlans) > 1;
-                ?>
-                <article class="at-plan <?= $featured ? 'at-plan--featured' : '' ?>">
-                    <?php if ($featured): ?><span class="at-badge at-badge--green at-plan__ribbon">Popular</span><?php endif; ?>
-                    <h3 class="at-h3"><?= Security::escape($plan['name']) ?></h3>
-                    <p class="at-plan__price mt-3"><?= Security::escape(catalogue_format_price((float) $plan['price'])) ?></p>
-                    <p class="text-sm at-muted mt-1"><?= (int) $plan['delivery_count'] ?> deliveries · <?= (int) $plan['calendar_duration_days'] ?>-day window · <?= Security::escape($plan['frequency_label'] ?? 'Daily') ?></p>
-                    <ul class="flex-1 mt-3 text-sm">
-                        <li><?= at_icon('check') ?><span>Basket allowance ≈ <?= Security::escape(catalogue_format_price((float) ($plan['daily_allowance_inr'] ?? 0))) ?>/day</span></li>
-                        <li><?= at_icon('check') ?><span>Skip rules explained before you pay</span></li>
-                    </ul>
-                    <a href="<?= Security::escape($base) ?>/subscribe?plan=<?= (int) $plan['id'] ?>" class="at-btn <?= $featured ? 'at-btn--primary' : 'at-btn--secondary' ?> at-btn--block mt-4">Subscribe</a>
-                </article>
-            <?php endforeach; ?>
-        </div>
-        <?php endif; ?>
         <?php
-        $cmsSubTermsSuffix = 'before subscribing.';
-        require APNI_TOKRI_ROOT . '/includes/partials/cms-subscription-terms-link.php';
+        $subIntroTitleTag = 'h2';
+        $subIntroPlanCount = count($homePlans);
+        require APNI_TOKRI_ROOT . '/includes/partials/subscription-storefront-intro.php';
         ?>
+        <?php if (count($homePlans) === 1): ?>
+            <div class="at-sub-solo">
+                <?php $plan = $homePlans[0];
+                require APNI_TOKRI_ROOT . '/includes/partials/subscription-storefront-plan-card.php'; ?>
+            </div>
+        <?php else: ?>
+            <?php
+            $homePlanCount = count($homePlans);
+            $homeGridClass = 'at-sub-grid at-sub-grid--swipe';
+            if ($homePlanCount === 2) {
+                $homeGridClass .= ' at-sub-grid--count-2';
+            } elseif ($homePlanCount === 3) {
+                $homeGridClass .= ' at-sub-grid--count-3';
+            } else {
+                $homeGridClass .= ' at-sub-grid--count-many';
+            }
+            ?>
+            <div class="<?= Security::escape($homeGridClass) ?>">
+                <?php foreach ($homePlans as $plan):
+                    require APNI_TOKRI_ROOT . '/includes/partials/subscription-storefront-plan-card.php';
+                endforeach; ?>
+            </div>
+        <?php endif; ?>
     </div>
 </section>
+<?php foreach ($homePlans as $plan):
+    require APNI_TOKRI_ROOT . '/includes/partials/subscription-storefront-plan-detail.php';
+endforeach; ?>
+<script>
+(function(){
+  document.querySelectorAll('[data-at-plan-modal]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var id = btn.getAttribute('data-at-plan-modal');
+      var $b = $(id);
+      if ($b.length) {
+        $b.addClass('is-open').attr('aria-hidden','false');
+        $('body').addClass('at-modal-open');
+        $b.find('[data-at-modal-close]').first().focus();
+      }
+    });
+  });
+  $(document).on('click','[data-at-modal-close]', function(){
+    var $b = $(this).closest('.at-modal-backdrop');
+    $b.removeClass('is-open').attr('aria-hidden','true');
+    if (!$('.at-modal-backdrop.is-open').length) $('body').removeClass('at-modal-open');
+  });
+  $(document).on('click','.at-modal-backdrop', function(e){
+    if (e.target === this) {
+      var $b = $(this);
+      $b.removeClass('is-open').attr('aria-hidden','true');
+      if (!$('.at-modal-backdrop.is-open').length) $('body').removeClass('at-modal-open');
+    }
+  });
+})();
+</script>
+<?php endif; ?>
 
 <?php HomepageTrustRenderer::renderSections($base, $catalogue, 'after_subscriptions'); ?>
 

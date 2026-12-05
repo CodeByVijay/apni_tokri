@@ -7,62 +7,91 @@ require_once APNI_TOKRI_ROOT . '/includes/catalogue/helpers.php';
 
 Security::sendSecurityHeaders(Security::isHttps());
 
-if (!CustomerService::isLoggedIn()) {
-    $_SESSION['checkout_return'] = url_base() . '/subscriptions';
-    header('Location: ' . url_base() . '/login', true, 302);
-    exit;
-}
-
 $base = url_base();
-$plans = SubscriptionCheckoutService::activeStorefrontPlanCards();
+$plans = SubscriptionCheckoutService::activeStorefrontPlanDetails();
 
 layout_public_start([
     'pageTitle' => 'Subscription plans — Veggie Tokri',
     'activeNav' => 'home',
 ]);
 ?>
-<div class="at-container py-8 md:py-12">
-    <div class="at-section-head">
-        <div>
-            <p class="at-eyebrow">Prepaid plans</p>
-            <h1 class="at-h1 mt-1">Choose a subscription</h1>
-            <p class="at-muted mt-2 max-w-2xl">Prices and delivery rules are loaded from our server. Pay 100% upfront; your plan is activated only after verified payment.</p>
-        </div>
-    </div>
-
+<link rel="stylesheet" href="<?= Security::escape(asset_url('assets/css/subscription-storefront.css')) ?>">
+<div class="at-container at-sub-home py-8 md:py-12">
     <?php if ($plans === []): ?>
-        <div class="at-alert at-alert--info mt-6">Subscription plans will be available soon.</div>
-    <?php else: ?>
-        <div class="at-plans mt-8">
-            <?php foreach ($plans as $i => $plan): ?>
-                <article class="at-plan <?= $i === 1 ? 'at-plan--featured' : '' ?>">
-                    <h2 class="at-h3"><?= Security::escape($plan['name']) ?></h2>
-                    <?php if ($plan['description'] !== ''): ?>
-                        <p class="text-sm at-muted mt-2"><?= Security::escape($plan['description']) ?></p>
-                    <?php endif; ?>
-                    <p class="at-plan__price mt-4"><?= Security::escape(catalogue_format_price((float) $plan['price'])) ?></p>
-                    <?php if (!empty($plan['compare_at_price'])): ?>
-                        <p class="text-sm line-through at-muted"><?= Security::escape(catalogue_format_price((float) $plan['compare_at_price'])) ?></p>
-                        <?php if (!empty($plan['compare_savings_inr'])): ?>
-                            <p class="text-sm text-[var(--at-green,#245c3a)] font-semibold">Save <?= Security::escape(catalogue_format_price((float) $plan['compare_savings_inr'])) ?><?= !empty($plan['compare_savings_pct']) ? ' (' . Security::escape((string) $plan['compare_savings_pct']) . '%)' : '' ?></p>
-                        <?php endif; ?>
-                    <?php endif; ?>
-                    <ul class="flex-1 mt-4 text-sm">
-                        <li><?= at_icon('check') ?><span><?= (int) $plan['calendar_duration_days'] ?>-day calendar window</span></li>
-                        <li><?= at_icon('check') ?><span><?= (int) $plan['delivery_count'] ?> scheduled deliveries · <?= Security::escape($plan['frequency_label']) ?></span></li>
-                        <li><?= at_icon('check') ?><span>Daily basket allowance ≈ <?= Security::escape(catalogue_format_price((float) $plan['daily_allowance_inr'])) ?></span></li>
-                        <li><?= at_icon('check') ?><span>Unused allowance: <?= Security::escape($plan['unused_allowance_policy'] === 'carry_forward' ? 'carries forward' : 'expires daily') ?></span></li>
-                    </ul>
-                    <a href="<?= Security::escape($base) ?>/subscribe?plan=<?= (int) $plan['id'] ?>" class="at-btn at-btn--primary at-btn--block mt-5">View &amp; subscribe</a>
-                </article>
-            <?php endforeach; ?>
+        <div class="at-sub-empty">
+            <h2 class="at-sub-empty__title">No plans are published right now</h2>
+            <p class="at-sub-empty__text">Please check back soon. You can still shop fresh vegetables from the store.</p>
+            <a href="<?= Security::escape($base) ?>/" class="at-btn at-btn--primary at-focusable">Continue shopping</a>
         </div>
+    <?php else: ?>
+        <?php
+        $subIntroTitleTag = 'h1';
+        $subIntroPlanCount = count($plans);
+        require APNI_TOKRI_ROOT . '/includes/partials/subscription-storefront-intro.php';
+        ?>
+        <?php if (count($plans) === 1): ?>
+            <div class="at-sub-solo">
+                <?php $plan = $plans[0];
+                require APNI_TOKRI_ROOT . '/includes/partials/subscription-storefront-plan-card.php'; ?>
+            </div>
+        <?php else: ?>
+            <?php
+            $listCount = count($plans);
+            $listGridClass = 'at-sub-list-grid';
+            if ($listCount === 2) {
+                $listGridClass .= ' at-sub-list-grid--count-2';
+            } elseif ($listCount === 3) {
+                $listGridClass .= ' at-sub-list-grid--count-3';
+            } else {
+                $listGridClass .= ' at-sub-list-grid--count-many';
+            }
+            ?>
+            <div class="<?= Security::escape($listGridClass) ?>">
+                <?php foreach ($plans as $plan):
+                    require APNI_TOKRI_ROOT . '/includes/partials/subscription-storefront-plan-card.php';
+                endforeach; ?>
+            </div>
+        <?php endif; ?>
     <?php endif; ?>
 
-    <?php
-    $cmsSubTermsSuffix = 'before paying.';
-    $cmsSubTermsClass = 'mt-6 text-sm at-muted';
-    require APNI_TOKRI_ROOT . '/includes/partials/cms-subscription-terms-link.php';
-    ?>
+    <section class="mt-10 max-w-2xl">
+        <h2 class="at-h3">Questions</h2>
+        <div class="grid gap-4 mt-4 text-sm">
+            <p><strong>Do I choose vegetables every day?</strong><br>No. We prepare your basket. Open Customize only when you want a different selection.</p>
+            <p><strong>What is the vegetable budget?</strong><br>It is the value of vegetables included in each delivery. Unused budget does not become cash and does not roll to the next day unless your plan says otherwise.</p>
+            <p><strong>When do deliveries start?</strong><br>Your first date is set from the schedule rules after payment. We do not promise a same-day start.</p>
+        </div>
+    </section>
+
 </div>
+<?php foreach ($plans as $plan):
+    require APNI_TOKRI_ROOT . '/includes/partials/subscription-storefront-plan-detail.php';
+endforeach; ?>
+<script>
+(function(){
+  document.querySelectorAll('[data-at-plan-modal]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var id = btn.getAttribute('data-at-plan-modal');
+      var $b = $(id);
+      if ($b.length) {
+        $b.addClass('is-open').attr('aria-hidden','false');
+        $('body').addClass('at-modal-open');
+        $b.find('[data-at-modal-close]').first().focus();
+      }
+    });
+  });
+  $(document).on('click','[data-at-modal-close]', function(){
+    var $b = $(this).closest('.at-modal-backdrop');
+    $b.removeClass('is-open').attr('aria-hidden','true');
+    if (!$('.at-modal-backdrop.is-open').length) $('body').removeClass('at-modal-open');
+  });
+  $(document).on('click','.at-modal-backdrop', function(e){
+    if (e.target === this) {
+      var $b = $(this);
+      $b.removeClass('is-open').attr('aria-hidden','true');
+      if (!$('.at-modal-backdrop.is-open').length) $('body').removeClass('at-modal-open');
+    }
+  });
+})();
+</script>
 <?php layout_public_end(); ?>
