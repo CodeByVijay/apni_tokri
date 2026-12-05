@@ -59,7 +59,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 unset($_SESSION['otp_pending_mobile'], $_SESSION['otp_debug_plain'], $_SESSION['otp_demo_code']);
                 $error = $e->getMessage();
             } elseif ($e->errorCode() === OtpSmsService::ERR_RESEND_COOLDOWN) {
-                $resendWaitNotice = OtpSendPolicy::WAIT_MESSAGE;
+                $waitState = OtpSendPolicy::restrictionState(
+                    $mobile,
+                    OtpRateLimit::normalizeClientIp($_SERVER['REMOTE_ADDR'] ?? null) ?: null
+                );
+                $resendWaitNotice = $waitState['message'] !== '' ? $waitState['message'] : OtpSendPolicy::WAIT_MESSAGE;
             } else {
                 $error = $e->getMessage();
             }
@@ -130,8 +134,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if (Install::isSchemaReady() && !$accountInactive) {
-    $resendUntil = OtpSendPolicy::retryAvailableAtUnix($mobile);
-    $resendRemaining = max(0, $resendUntil - time());
+    $resendPolicy = OtpSendPolicy::restrictionState(
+        $mobile,
+        OtpRateLimit::normalizeClientIp($_SERVER['REMOTE_ADDR'] ?? null) ?: null
+    );
+    $resendUntil = (int) $resendPolicy['retry_at'];
+    $resendRemaining = (int) $resendPolicy['remaining_seconds'];
 }
 
 $isReturning = ($otpUi['mode'] ?? '') === CustomerOtpRegistration::MODE_RETURNING;

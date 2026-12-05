@@ -7,10 +7,15 @@ require_once __DIR__ . '/includes/bootstrap.php';
 Security::sendSecurityHeaders(Security::isHttps());
 
 $error = '';
+$otpSendWaitMessage = '';
+$otpSendUntil = 0;
+$postMobile = '';
+$clientIp = OtpRateLimit::normalizeClientIp($_SERVER['REMOTE_ADDR'] ?? null);
 $authNotice = CustomerAuth::consumeAuthNotice();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     Csrf::requireValid();
     $mobile = isset($_POST['mobile']) && is_string($_POST['mobile']) ? $_POST['mobile'] : '';
+    $postMobile = preg_replace('/\D+/', '', $mobile) ?? '';
     $normalized = Validation::normalizeMobileIndia($mobile);
     if ($normalized === null) {
         $error = OtpSmsService::publicErrorMessage(OtpSmsService::ERR_INVALID_MOBILE);
@@ -22,7 +27,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: ' . url_base() . '/verify-otp', true, 302);
             exit;
         } catch (OtpRequestException $e) {
-            $error = $e->getMessage();
+            if ($e->errorCode() === OtpSmsService::ERR_RESEND_COOLDOWN) {
+                $state = OtpSendPolicy::restrictionState($normalized, $clientIp !== '' ? $clientIp : null);
+                $otpSendWaitMessage = (string) ($state['message'] !== '' ? $state['message'] : OtpSendPolicy::WAIT_MESSAGE);
+                $otpSendUntil = (int) $state['retry_at'];
+            } else {
+                $error = $e->getMessage();
+            }
         } catch (Throwable $e) {
             error_log('login OTP request failed: ' . get_class($e));
             $error = OtpSmsService::publicErrorMessage(OtpSmsService::ERR_SERVER_ERROR);
@@ -62,18 +73,27 @@ layout_public_start([
             <?php if ($error !== ''): ?>
                 <div class="at-alert at-alert--error mt-4" role="alert"><?= at_icon('info', 'w-5 h-5 flex-shrink-0') ?><span><?= Security::escape($error) ?></span></div>
             <?php endif; ?>
-            <form method="post" class="at-card mt-6" novalidate>
-                <div class="at-card__body grid gap-4">
+            <?php if ($otpSendWaitMessage !== ''): ?>
+                <div class="at-alert mt-4" role="status"><?= Security::escape($otpSendWaitMessage) ?></div>
+            <?php endif; ?>
+            <form method="post" class="at-card mt-6" novalidate id="login-otp-form">
+                <div
+                    class="at-card__body grid gap-4"
+                    id="login-otp-send-wrap"
+                    data-send-until="<?= (int) $otpSendUntil ?>"
+                >
                     <?= Csrf::field() ?>
                     <div>
                         <label class="at-label" for="mobile">Mobile number</label>
                         <div class="at-auth-mobile">
                             <span class="at-auth-mobile__prefix" aria-hidden="true">+91</span>
-                            <input id="mobile" name="mobile" type="tel" class="at-input at-focusable flex-1 min-w-0" placeholder="98XXXXXXXX" inputmode="numeric" maxlength="10" autocomplete="tel-national" pattern="[6-9][0-9]{9}" required aria-invalid="false" aria-describedby="mobile-hint">
+                            <input id="mobile" name="mobile" type="tel" class="at-input at-focusable flex-1 min-w-0" placeholder="98XXXXXXXX" inputmode="numeric" maxlength="10" autocomplete="tel-national" pattern="[6-9][0-9]{9}" required aria-invalid="false" aria-describedby="mobile-hint" value="<?= Security::escape($postMobile) ?>">
                         </div>
                         <p id="mobile-hint" class="at-field-error hidden" role="alert"></p>
                     </div>
-                    <button type="submit" class="at-btn at-btn--primary at-btn--lg at-btn--block at-focusable">Send OTP</button>
+                    <button type="submit" class="at-btn at-btn--primary at-btn--lg at-btn--block at-focusable" id="login-send-otp"<?= $otpSendUntil > time() ? ' disabled aria-disabled="true"' : '' ?>><?= $otpSendUntil > time()
+                        ? 'Send OTP in ' . Security::escape(OtpResendCooldown::formatMmSs(max(0, $otpSendUntil - time())))
+                        : 'Send OTP' ?></button>
                     <p class="text-xs at-muted flex gap-2"><?= at_icon('lock', 'w-4 h-4 flex-shrink-0') ?><?php
                         if (Install::isSchemaReady() || AppEnvironment::isProduction()) {
                             echo 'Secure login. Your mobile number stays private.';
@@ -86,4 +106,19 @@ layout_public_start([
         </div>
     </div>
 </div>
+<?php if ($otpSendUntil > time()): ?>
+<script src="<?= Security::escape(asset_url('assets/js/otp-wait-timer.js')) ?>"></script>
+<script <?= Security::cspNonceAttr() ?>>
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.AtOtpWaitTimer) {
+    window.AtOtpWaitTimer.init(document.getElementById('login-otp-send-wrap'), {
+      button: '#login-send-otp',
+      untilAttr: 'data-send-until',
+      labelPrefix: 'Send OTP in ',
+      readyLabel: 'Send OTP',
+    });
+  }
+});
+</script>
+<?php endif; ?>
 <?php layout_public_end(); ?>

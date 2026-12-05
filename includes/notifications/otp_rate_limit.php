@@ -10,6 +10,29 @@ declare(strict_types=1);
  */
 final class OtpRateLimit
 {
+    public static function normalizeClientIp(?string $ip): string
+    {
+        $ip = trim((string) $ip);
+        if ($ip === '::1' || $ip === '0:0:0:0:0:0:0:1') {
+            return '127.0.0.1';
+        }
+
+        return $ip;
+    }
+
+    /**
+     * @return array{0: string, 1: list<string>}
+     */
+    public static function ipWhereBind(string $ip): array
+    {
+        $normalized = self::normalizeClientIp($ip);
+        if ($normalized === '127.0.0.1') {
+            return ['ip_address IN (?, ?)', ['127.0.0.1', '::1']];
+        }
+
+        return ['ip_address = ?', [$normalized]];
+    }
+
     public static function mobileMax(): int
     {
         return OtpSecuritySettings::mobileLimit();
@@ -45,11 +68,12 @@ final class OtpRateLimit
         if ($mobileBlock !== null) {
             $blocks[] = $mobileBlock;
         }
-        $ip = $ip ?? ($_SERVER['REMOTE_ADDR'] ?? '');
+        $ip = self::normalizeClientIp($ip ?? ($_SERVER['REMOTE_ADDR'] ?? ''));
         if ($ip !== '') {
+            [$ipWhere, $ipParams] = self::ipWhereBind($ip);
             $ipBlock = self::windowBlock(
-                'ip_address = ?',
-                [$ip],
+                $ipWhere,
+                $ipParams,
                 self::ipMax(),
                 OtpSecuritySettings::IP_WINDOW_SECONDS,
                 'ip'

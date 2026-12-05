@@ -413,7 +413,8 @@ final class CustomerAuth
 
         self::assertExistingCustomerActiveForOtp($mobile);
 
-        OtpSendPolicy::assertCanSend($mobile);
+        $clientIp = OtpRateLimit::normalizeClientIp($_SERVER['REMOTE_ADDR'] ?? null);
+        OtpSendPolicy::assertCanSend($mobile, $clientIp !== '' ? $clientIp : null);
 
         $pdo = Database::pdo();
         $lockKey = 'at_otp_issue_' . $mobile;
@@ -431,8 +432,8 @@ final class CustomerAuth
             OtpSendGuard::acquireGlobalLock($pdo);
             $globalLockHeld = true;
 
-            $ip = $_SERVER['REMOTE_ADDR'] ?? null;
-            OtpSendGuard::assertAllLimitsUnderLock($mobile, $ip);
+            $ip = OtpRateLimit::normalizeClientIp($_SERVER['REMOTE_ADDR'] ?? null);
+            OtpSendGuard::assertAllLimitsUnderLock($mobile, $ip !== '' ? $ip : null);
 
             $pdo->prepare(
                 'UPDATE customer_otp_attempts SET expires_at = NOW()
@@ -444,7 +445,7 @@ final class CustomerAuth
             $stmt = $pdo->prepare(
                 'INSERT INTO customer_otp_attempts (mobile, otp_hash, expires_at, ip_address) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ? SECOND), ?)'
             );
-            $stmt->execute([$mobile, $hash, $ttlSeconds, $ip]);
+            $stmt->execute([$mobile, $hash, $ttlSeconds, $ip !== '' ? $ip : null]);
             $attemptId = (int) $pdo->lastInsertId();
 
             // Reservation row is visible to all senders now — release the global

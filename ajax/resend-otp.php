@@ -23,7 +23,8 @@ if (!Install::isSchemaReady()) {
 
 try {
     CustomerAuth::issueOtp($mobile);
-    $retryUntil = OtpSendPolicy::retryAvailableAtUnix($mobile);
+    $clientIp = OtpRateLimit::normalizeClientIp($_SERVER['REMOTE_ADDR'] ?? null);
+    $retryUntil = OtpSendPolicy::retryAvailableAtUnix($mobile, $clientIp !== '' ? $clientIp : null);
     Ajax::success([
         'retry_until' => $retryUntil,
         'remaining_seconds' => max(0, $retryUntil - time()),
@@ -36,7 +37,8 @@ try {
     }
     if ($e->errorCode() === OtpSmsService::ERR_RESEND_COOLDOWN
         || $e->errorCode() === OtpSmsService::ERR_RATE_LIMITED) {
-        $retryUntil = OtpSendPolicy::retryAvailableAtUnix($mobile);
+        $clientIp = OtpRateLimit::normalizeClientIp($_SERVER['REMOTE_ADDR'] ?? null);
+        $retryUntil = OtpSendPolicy::retryAvailableAtUnix($mobile, $clientIp !== '' ? $clientIp : null);
         http_response_code(429);
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
@@ -44,7 +46,10 @@ try {
             'success' => false,
             'error' => [
                 'code' => 'resend_cooldown',
-                'message' => OtpSendPolicy::WAIT_MESSAGE,
+                'message' => OtpSendPolicy::restrictionState(
+                    $mobile,
+                    $clientIp !== '' ? $clientIp : null
+                )['message'],
             ],
             'data' => [
                 'retry_until' => $retryUntil,

@@ -101,7 +101,7 @@ $js = (string) file_get_contents(dirname(__DIR__) . '/assets/js/otp-resend.js');
 $ok(str_contains($js, 'retry_until'), 'otp-resend.js uses retry_until from server');
 $ok(str_contains($js, 'inFlight'), 'otp-resend.js blocks duplicate AJAX resend');
 $verify = (string) file_get_contents(dirname(__DIR__) . '/verify-otp.php');
-$ok(str_contains($verify, 'OtpSendPolicy::retryAvailableAtUnix'), 'verify-otp uses unified retry deadline');
+$ok(str_contains($verify, 'OtpSendPolicy::restrictionState'), 'verify-otp uses unified retry deadline');
 
 $pdo->prepare('DELETE FROM customer_otp_attempts WHERE mobile = ?')->execute([$mobile]);
 $pdo->prepare('DELETE FROM customers WHERE mobile = ?')->execute([$mobile]);
