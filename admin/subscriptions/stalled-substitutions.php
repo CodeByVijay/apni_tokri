@@ -14,7 +14,7 @@ $base = url_base() . '/admin/subscriptions/stalled-substitutions.php';
 
 admin_layout_start(['pageTitle' => 'Stalled substitutions', 'activeAdminNav' => 'subscriptions']);
 $pageHeading = 'Stalled subscription substitutions';
-$pageDescription = 'The current substitution service waits for a customer decision before it changes the basket. An admin-only replacement without that decision is not available, so this queue is unchanged.';
+$pageDescription = 'Deliveries blocked on substitutions. Use Resolve to apply a within-budget replacement immediately or send a paid proposal for customer approval.';
 require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
 
 $list = ['rows' => [], 'total' => 0, 'page' => 1, 'total_pages' => 1];

@@ -16,6 +16,6 @@ $heading = $subIntroPlanCount === 1
 ?>
 <div class="at-sub-header">
     <p class="at-sub-header__eyebrow">Subscriptions</p>
-    <<?= $subIntroTitleTag ?> class="at-sub-header__title"><?= Security::escape($heading) ?></<?= $subIntroTitleTag ?>>
+    <<?= $subIntroTitleTag ?> class="at-sub-header__title at-h2"><?= Security::escape($heading) ?></<?= $subIntroTitleTag ?>>
     <p class="at-sub-header__lead">Subscribe once. We deliver fresh vegetables to your door — no daily ordering required.</p>
 </div>

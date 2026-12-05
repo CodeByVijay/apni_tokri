@@ -1,0 +1,95 @@
+{
+  "generated_at": "2026-12-05T12:30:00+05:30",
+  "phases_included": [1, 2, 3, 4, 5, 6],
+  "schema_version_target": "1.57.0-subscription-phase3",
+  "production_ready": false,
+  "staging_ready": true,
+  "migrations_required_order": [
+    "database/migrations/1.25.0_subscription_menu_plans.sql",
+    "database/migrations/1.27.0_subscription_basket_generation_notes.sql",
+    "database/migrations/1.28.0_subscription_credit_lifecycle.sql",
+    "database/migrations/1.6.0_subscription_plan_builder.sql",
+    "database/migrations/1.6.1_subscription_checkout.sql",
+    "database/migrations/1.6.2_subscription_menu_baskets.sql",
+    "database/migrations/1.6.3_subscription_lifecycle.sql",
+    "database/migrations/1.6.4_subscription_fulfilment.sql",
+    "database/migrations/1.6.5_subscription_hardening.sql",
+    "database/migrations/1.8.0_d5_subscription_fulfilment.sql",
+    "database/migrations/1.57.0_subscription_phase3.sql"
+  ],
+  "migrations_do_not_apply_without_owner_approval": [
+    "database/migrations/PROPOSED_1.56.0_subscription_phase2_delivery_context.sql",
+    "database/migrations/PROPOSED_1.57.0_subscription_phase3.sql"
+  ],
+  "runtime_php_minimum": "8.2",
+  "runtime_php_recommended": "8.3",
+  "cron": {
+    "timezone": "Asia/Kolkata",
+    "jobs": [
+      {
+        "file": "cron/subscription_auto_confirm_baskets.php",
+        "frequency": "every 10 minutes",
+        "example_crontab": "0,10,20,30,40,50 * * * * /usr/bin/php /var/www/html/veggie_tokri/cron/subscription_auto_confirm_baskets.php"
+      },
+      {
+        "file": "cron/subscription_generate_deliveries.php",
+        "frequency": "every 15 minutes",
+        "example_crontab": "5,20,35,50 * * * * /usr/bin/php /var/www/html/veggie_tokri/cron/subscription_generate_deliveries.php"
+      },
+      {
+        "file": "cron/subscription_recover_reservations.php",
+        "frequency": "hourly",
+        "example_crontab": "15 * * * * /usr/bin/php /var/www/html/veggie_tokri/cron/subscription_recover_reservations.php"
+      }
+    ],
+    "log_directory_recommended": "/var/log/veggie_tokri",
+    "health_ui": "/admin/subscriptions/cron-health.php"
+  },
+  "configuration": [
+    "Payment gateways (Razorpay/Cashfree) as already configured for storefront",
+    "CMS page slug subscription-terms published before launch",
+    "Subscription plans published via admin — do not auto-change prices/allowances on deploy"
+  ],
+  "post_deploy_smoke_tests": [
+    "Homepage subscriptions section (0/1/N published plans)",
+    "GET /subscriptions (guest)",
+    "Open plan details modal — delivery policy text matches plan JSON",
+    "Admin → Subscription operations dashboard loads",
+    "Admin → Background jobs shows last run timestamps after cron",
+    "scripts/run-in-disposable-db.php scripts/test-subscription-phase2.php",
+    "scripts/run-in-disposable-db.php scripts/test-subscription-phase6-admin-substitution.php"
+  ],
+  "exclude_from_production_zip": [
+    "scripts/hold-subscription-layout-fixtures.php",
+    "scripts/run-in-disposable-db.php",
+    "storage/acceptance-tools/",
+    "node_modules/",
+    ".runtime/",
+    "scripts/tmp-*"
+  ],
+  "phase6_key_files": [
+    "index.php",
+    "subscriptions.php",
+    "includes/subscription/plan.php",
+    "includes/subscription/smart_pricing.php",
+    "includes/subscription/substitution.php",
+    "includes/partials/subscription-storefront-solo-offer.php",
+    "assets/css/subscription-storefront.css",
+    "admin/subscriptions/substitution-edit.php",
+    "scripts/test-subscription-phase6-admin-substitution.php"
+  ],
+  "automated_test_evidence": {
+    "test-subscription-phase2.php": "PASS (18)",
+    "test-subscription-phase6-admin-substitution.php": "PASS (6)",
+    "test-subscription-phase2-h6.php": "PASS (6)",
+    "test-subscription-phase3-concurrent.php": "PASS",
+    "test-subscription-phase3.php": "PASS (9)",
+    "test-subscription-phase2.php_prior_blocker": "INFINITE_RECURSION_FIXED in smart_pricing summarizePlan"
+  },
+  "owner_verification_required": [
+    "Accountant sign-off on SUBSCRIPTION_PHASE3_ACCOUNTING_DECISION.md",
+    "Live gateway sandbox payment and refund runs",
+    "Unpublish UAT test categories (ids 3–5) if still visible on production nav",
+    "Approve or reject PROPOSED_1.56.0 delivery context migration"
+  ]
+}

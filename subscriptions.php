@@ -16,7 +16,7 @@ layout_public_start([
 ]);
 ?>
 <link rel="stylesheet" href="<?= Security::escape(asset_url('assets/css/subscription-storefront.css')) ?>">
-<div class="at-container at-sub-home py-8 md:py-12">
+<div class="at-container at-sub-home at-section--cream py-8 md:py-12">
     <?php if ($plans === []): ?>
         <div class="at-sub-empty">
             <h2 class="at-sub-empty__title">No plans are published right now</h2>

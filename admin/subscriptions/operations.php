@@ -31,6 +31,7 @@ $cards = [
     ['Nearing completion', (string) $dash['upcoming_renewals'], $base . '/admin/subscriptions/renewals.php'],
     ['Captured subscription cash', $dash['captured_cash_inr'] === null ? '—' : catalogue_format_price((float) $dash['captured_cash_inr']), $base . '/admin/subscriptions/finance.php'],
     ['Estimated plan margins', 'Review', $base . '/admin/subscriptions/profitability.php'],
+    ['Background jobs', 'Cron health', $base . '/admin/subscriptions/cron-health.php'],
 ];
 ?>
 <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">

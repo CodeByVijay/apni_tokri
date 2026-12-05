@@ -54,7 +54,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/subscription-ops-nav.php';
         </div></div>
     <?php endforeach; ?>
 </div>
-<p class="text-sm at-muted mb-3">Stock shortages that already created a substitution stay in Substitution pending. Replacements still wait for the customer decision recorded by the current substitution service. Do not mark those deliveries delivered from this board.</p>
+<p class="text-sm at-muted mb-3">Stock shortages stay in Substitution pending until staff applies a within-budget replacement or the customer approves a paid proposal. Prepaid orders show “do not collect again” in the payment column.</p>
 <div class="at-admin-card">
     <?php if ($board['rows'] === []): ?>
         <p class="at-muted px-5 py-4">No eligible subscription deliveries on this date.</p>

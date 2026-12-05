@@ -11,7 +11,7 @@ final class SubscriptionSmartPricingService
      * @param array<string, mixed> $planNormalized from SubscriptionPlanValidator::normalizeInput
      * @return array<string, mixed>
      */
-    public static function summarizePlan(array $planNormalized): array
+    public static function summarizePlan(array $planNormalized, bool $allowAllowanceRecheck = true): array
     {
         $payment = is_array($planNormalized['payment_rules_json'] ?? null) ? $planNormalized['payment_rules_json'] : [];
         $smart = is_array($payment['smart_pricing'] ?? null) ? $payment['smart_pricing'] : [];
@@ -104,7 +104,7 @@ final class SubscriptionSmartPricingService
             $costSignals
         );
         $allowanceRecheck = null;
-        if ($recommendedMaxNetDaily !== null && $manualProductCostRatio !== null && $manualProductCostRatio > 0) {
+        if ($allowAllowanceRecheck && $recommendedMaxNetDaily !== null && $manualProductCostRatio !== null && $manualProductCostRatio > 0) {
             $grossForRec = $grossDaily;
             if (($policy['mode'] ?? '') === SubscriptionDeliveryPolicyService::MODE_DEDUCT
                 && ($policy['charge_method'] ?? '') === SubscriptionDeliveryPolicyService::CHARGE_FIXED) {
@@ -120,7 +120,7 @@ final class SubscriptionSmartPricingService
                     ['daily_allowance_inr' => $grossForRec]
                 ),
             ]);
-            $recheck = self::summarizePlan($recheckNorm);
+            $recheck = self::summarizePlan($recheckNorm, false);
             $allowanceRecheck = [
                 'gross_daily_allowance_inr' => $grossForRec,
                 'estimated_margin_pct' => $recheck['totals']['estimated_margin_pct'] ?? null,
@@ -206,12 +206,8 @@ final class SubscriptionSmartPricingService
         if ($manualRatio !== null && $manualRatio > 0) {
             $manualPer = round($netDaily * ($manualRatio / 100), 2);
             $extraWarnings = ['Using your product cost ratio for estimates.'];
-            if ($menuDay1 !== null && $menuDay1 > $manualPer + 0.01) {
+            if ($planId > 0 && $menuDay1 !== null && $menuDay1 > $manualPer + 0.01) {
                 $extraWarnings[] = 'Day-1 menu cost is higher than the ratio estimate — review before relying on margin.';
-            }
-            $conservative = self::conservativeAllowanceCostPerDelivery($netDaily);
-            if ($conservative !== null && $conservative > $manualPer + 0.01) {
-                $extraWarnings[] = 'Conservative full-allowance Smart Pricing cost exceeds your ratio — customization may reduce margin.';
             }
 
             return [
@@ -350,10 +346,17 @@ final class SubscriptionSmartPricingService
         }
     }
 
+    /** @var array<string, ?float> */
+    private static array $conservativeAllowanceCostCache = [];
+
     private static function conservativeAllowanceCostPerDelivery(float $netDaily): ?float
     {
         if ($netDaily <= 0 || !Install::isSchemaReady()) {
             return null;
+        }
+        $cacheKey = number_format($netDaily, 2, '.', '');
+        if (array_key_exists($cacheKey, self::$conservativeAllowanceCostCache)) {
+            return self::$conservativeAllowanceCostCache[$cacheKey];
         }
         Install::ensureConnection();
         $pdo = Database::pdo();
@@ -362,9 +365,11 @@ final class SubscriptionSmartPricingService
              FROM product_variants v
              INNER JOIN products p ON p.id = v.product_id
              WHERE v.is_active = 1 AND p.status = 'published' AND v.stock_qty > 0
-             ORDER BY v.id ASC LIMIT 120"
+             ORDER BY v.id ASC LIMIT 32"
         )->fetchAll(PDO::FETCH_ASSOC) ?: [];
         if ($rows === []) {
+            self::$conservativeAllowanceCostCache[$cacheKey] = null;
+
             return null;
         }
         $bestRatio = null;
@@ -386,10 +391,14 @@ final class SubscriptionSmartPricingService
             }
         }
         if ($bestRatio === null) {
+            self::$conservativeAllowanceCostCache[$cacheKey] = null;
+
             return null;
         }
+        $cost = round($netDaily * $bestRatio, 2);
+        self::$conservativeAllowanceCostCache[$cacheKey] = $cost;
 
-        return round($netDaily * $bestRatio, 2);
+        return $cost;
     }
 
     private static function floatOrNull(mixed $v): ?float

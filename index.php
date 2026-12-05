@@ -177,7 +177,7 @@ foreach ($rails as $rail) {
 <?php $homePlans = SubscriptionCheckoutService::activeStorefrontPlanDetails(); ?>
 <?php if ($homePlans !== []): ?>
 <link rel="stylesheet" href="<?= Security::escape(asset_url('assets/css/subscription-storefront.css')) ?>">
-<section class="at-section at-sub-home" id="subscriptions">
+<section class="at-section at-sub-home at-section--cream" id="subscriptions">
     <div class="at-container">
         <?php
         $subIntroTitleTag = 'h2';
@@ -185,10 +185,8 @@ foreach ($rails as $rail) {
         require APNI_TOKRI_ROOT . '/includes/partials/subscription-storefront-intro.php';
         ?>
         <?php if (count($homePlans) === 1): ?>
-            <div class="at-sub-solo">
-                <?php $plan = $homePlans[0];
-                require APNI_TOKRI_ROOT . '/includes/partials/subscription-storefront-plan-card.php'; ?>
-            </div>
+            <?php $plan = $homePlans[0];
+            require APNI_TOKRI_ROOT . '/includes/partials/subscription-storefront-solo-offer.php'; ?>
         <?php else: ?>
             <?php
             $homePlanCount = count($homePlans);
