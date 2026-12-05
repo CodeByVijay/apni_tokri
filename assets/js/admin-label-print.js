@@ -578,27 +578,11 @@
         }
     }
 
-    function renderPreviewLeafSvg() {
-        return '<svg class="at-label-v2__leaf" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">'
-            + '<path fill="currentColor" d="M5 1C3 4 2 7 2 8s1.5-1 3-1 3 0 3 1-1-4-3-7z"/></svg>';
-    }
-
-    function renderPreviewIconCalendar() {
-        return '<svg class="at-label-v2__icon" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">'
-            + '<rect x="1" y="2" width="10" height="9" fill="none" stroke="currentColor" stroke-width="1"/>'
-            + '<path d="M4 1v2M8 1v2" stroke="currentColor"/></svg>';
-    }
-
-    function renderPreviewIconClock() {
-        return '<svg class="at-label-v2__icon" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">'
-            + '<circle cx="6" cy="6" r="5" fill="none" stroke="currentColor" stroke-width="1"/>'
-            + '<path d="M6 3.5V6h2.5" stroke="currentColor"/></svg>';
-    }
-
     function previewHeaderNote(opts, label, model) {
         var parts = [];
         if (opts.showCustomerName) {
             var nm = String(label.customer_name || '').trim();
+            if (nm.toLowerCase() === 'guest') nm = '';
             parts.push(nm !== ''
                 ? 'Customer header: ' + nm
                 : 'Customer name not available — default header shown.');
@@ -608,10 +592,28 @@
         } else {
             parts.push('Order No. hidden.');
         }
-        if (model && model.cpclCompatibility) {
-            parts.push('Thermal: CPCL INVERSE-LINE bands + LINE icons (verify on printer).');
+        if (model && model.cpclCompatibility && model.cpclCompatibility.note) {
+            parts.push(model.cpclCompatibility.note);
         }
         return parts.join(' ');
+    }
+
+    function writeCpclDump(text) {
+        var dump = root.querySelector('[data-at-label-cpcl-dump]');
+        if (dump) dump.textContent = text || '';
+    }
+
+    function currentPlanError() {
+        if (!global.AtLabelCpcl || !global.AtLabelCpcl.buildLabelPlan || !labelBases.length) {
+            return '';
+        }
+        var opts = getLabelPlanOptions();
+        var i;
+        for (i = 0; i < labelBases.length; i++) {
+            var plan = global.AtLabelCpcl.buildLabelPlan(materializeLabel(labelBases[i]), opts);
+            if (plan && plan.error) return plan.error;
+        }
+        return '';
     }
 
     function renderPreview(label) {
@@ -642,60 +644,20 @@
                 }
             }
         }
-        if (model && model.error) {
-            els.preview.innerHTML = '<p class="text-sm at-label-preview__error">' + escapeHtml(model.error) + '</p>';
-            updateActionButtons();
-            return;
+        if (global.AtLabelCpcl && global.AtLabelCpcl.renderPreviewHtml) {
+            els.preview.innerHTML = global.AtLabelCpcl.renderPreviewHtml(label, opts);
         }
-        var copy = model.header && model.header.copy ? model.header.copy : {};
-        var leaf = renderPreviewLeafSvg();
-        var productLines = (model.product && model.product.lines) ? model.product.lines : [];
-        var productHtml = productLines.map(function (ln) {
-            return '<span class="at-label-v2__product-line">' + escapeHtml(ln) + '</span>';
-        }).join('');
-        var metrics = model.metrics || {};
-        var packed = model.packed || {};
-        var useBy = model.useBy || {};
-        var order = model.order;
-        var orderHtml = '';
-        if (order) {
-            orderHtml = '<div class="at-label-v2__order">'
-                + '<span class="at-label-v2__order-label">' + escapeHtml(order.label) + '</span>'
-                + '<span class="at-label-v2__order-value">' + escapeHtml(order.value) + '</span>'
-                + '</div>';
+        if (global.AtLabelCpcl && global.AtLabelCpcl.buildCpcl) {
+            if (model && model.error) {
+                writeCpclDump(model.error);
+            } else {
+                try {
+                    writeCpclDump(global.AtLabelCpcl.buildCpcl(label, opts));
+                } catch (cpclErr) {
+                    writeCpclDump(cpclErr && cpclErr.message ? cpclErr.message : 'CPCL error');
+                }
+            }
         }
-        els.preview.innerHTML =
-            '<article class="at-label-preview__card at-label-v2">'
-            + '<header class="at-label-v2__header">'
-            + '<div class="at-label-v2__header-leaves">' + leaf + '</div>'
-            + '<p class="at-label-v2__header-tag">' + escapeHtml(copy.line1 || '') + '</p>'
-            + '<p class="at-label-v2__header-main' + (copy.line2Emphasis ? ' is-emphasis' : '') + '">'
-            + escapeHtml(copy.line2 || '') + '</p>'
-            + '<div class="at-label-v2__header-leaves is-right">' + leaf + '</div>'
-            + '</header>'
-            + '<div class="at-label-v2__product">' + productHtml + '</div>'
-            + '<div class="at-label-v2__metrics">'
-            + '<div class="at-label-v2__metric-box">'
-            + '<span class="at-label-v2__metric-label">' + escapeHtml(metrics.netLabel || 'NET WEIGHT') + '</span>'
-            + '<span class="at-label-v2__metric-value">' + escapeHtml(metrics.netValue || '') + '</span>'
-            + '</div>'
-            + '<div class="at-label-v2__metric-box">'
-            + '<span class="at-label-v2__metric-label">' + escapeHtml(metrics.mrpLabel || 'MRP (Incl. taxes)') + '</span>'
-            + '<span class="at-label-v2__metric-value">' + escapeHtml(metrics.mrpValue || '') + '</span>'
-            + '</div>'
-            + '</div>'
-            + '<div class="at-label-v2__packed">'
-            + renderPreviewIconCalendar()
-            + '<span class="at-label-v2__date-label">' + escapeHtml(packed.label || 'Packed On') + '</span>'
-            + '<span class="at-label-v2__date-value">' + escapeHtml(packed.value || '') + '</span>'
-            + '</div>'
-            + '<div class="at-label-v2__useby">'
-            + renderPreviewIconClock()
-            + '<span class="at-label-v2__date-label">' + escapeHtml(useBy.label || 'USE BY') + '</span>'
-            + '<span class="at-label-v2__date-value">' + escapeHtml(useBy.value || '') + '</span>'
-            + '</div>'
-            + orderHtml
-            + '</article>';
         updateActionButtons();
     }
 
@@ -742,12 +704,8 @@
         var ble = api && api.getState();
         var canBle = ble && ble.hasCharacteristic && labelBases.length > 0 && totalPrintLabelCount() > 0;
         var phase = ble ? ble.connectionState : 'disconnected';
-        var planOpts = getLabelPlanOptions();
-        var planBlocked = false;
-        if (planOpts.showOrderNumber && labelBases.length && global.AtLabelCpcl) {
-            var chk = global.AtLabelCpcl.resolvePublicOrderNumber(materializeLabel(labelBases[0]));
-            planBlocked = !chk.ok;
-        }
+        var layoutError = currentPlanError();
+        var planBlocked = layoutError !== '';
         var datesOk = validateSessionDates().ok;
         var printing = queue.isRunning();
         if (dialog) {
@@ -761,7 +719,7 @@
             els.start.textContent = printing ? 'Printing…' : 'Print label';
         }
         if (els.pdf) {
-            els.pdf.disabled = printing || printBusy;
+            els.pdf.disabled = printing || printBusy || planBlocked;
         }
         var showDisconnect = ble && phase !== 'disconnected' && phase !== 'discovering' && (ble.deviceId || ble.gattConnected);
         if (els.disconnect) els.disconnect.hidden = !showDisconnect;
@@ -1019,11 +977,15 @@
         if (!window.AtLabelCpcl || !api) return;
         var dpi = getDpi();
         if (api.saveDpi) api.saveDpi(dpi);
-        var bytes = window.AtLabelCpcl.encodeCpcl(window.AtLabelCpcl.buildTestCpcl(dpi, getLabelPlanOptions()));
+        var diagnostic = window.AtLabelCpcl.buildDiagnosticCpcl
+            ? window.AtLabelCpcl.buildDiagnosticCpcl(dpi)
+            : window.AtLabelCpcl.buildTestCpcl(dpi);
+        writeCpclDump(diagnostic);
+        var bytes = window.AtLabelCpcl.encodeCpcl(diagnostic);
         api.writeCpcl(bytes)
             .then(function () {
                 setConnBadge('Print submitted (test)');
-                window.alert('Test CPCL submitted. Confirm a small test label on the printer.');
+                window.alert('Diagnostic CPCL submitted. Confirm the ruler, box, and font samples on the Seznik printer. The command text is in Advanced diagnostics.');
             })
             .catch(function (err) {
                 window.alert(err && err.message ? err.message : 'Test print failed');

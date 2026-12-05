@@ -101,6 +101,7 @@ if ($orderId <= 0) {
                         <button type="button" class="at-btn at-btn--secondary at-btn--sm" data-at-label-test hidden>Test print</button>
                         <button type="button" class="at-btn at-btn--secondary at-btn--sm" data-at-label-cancel-queue hidden>Cancel pending</button>
                     </div>
+                    <pre class="at-label-ble-log at-label-cpcl-dump text-xs mt-2" data-at-label-cpcl-dump>Label CPCL appears here after the preview loads. Test print replaces it with the diagnostic command.</pre>
                     <details class="at-label-print__advanced mt-2">
                         <summary class="text-sm">Connection trace</summary>
                         <div class="at-label-print__actions mt-1">

@@ -62,7 +62,7 @@ Integrated on **Admin → Orders → Order detail** in the **Order items & prici
 ## Label layout (modal options)
 
 - **Print Order Number** — optional footer row; uses public `order_number` (e.g. `VT-261128-FCC519`), never `order_id`. Unchecked by default; not persisted.
-- **Print Customer Name** — optional inverted header with customer name from `customers.name` on the order. If enabled but the name is empty (guest / missing), the default header is used (`FRESHLY PACKED` / `Especially For You`). Unchecked by default; not persisted.
+- **Print Customer Name** — optional header line with the customer name from `customers.name`. If enabled but the name is empty (guest / missing), the default header is used (`FRESHLY PACKED` / `Especially For You`). Unchecked by default; not persisted.
 - Packed On / Use By remain editable in the modal (server shelf-life defaults still apply on first open).
 
 Preview, CPCL, and `admin/orders/label-sheet.php` share `AtLabelCpcl.buildLabelPlan()`.
@@ -70,9 +70,13 @@ Preview, CPCL, and `admin/orders/label-sheet.php` share `AtLabelCpcl.buildLabelP
 ## Known limitations
 
 - CPCL uses ASCII-safe text (Unicode product names may transliterate or drop glyphs). MRP prints as `Rs. xx.xx` on thermal.
-- **INVERSE-LINE** CPCL bands implement black headers / Use By bars (standard CPCL). Confirm appearance on your Seznik firmware; set `CPCL_USE_INVERSE_BANDS = false` in `admin-label-print-cpcl.js` for outlined fallback if needed.
-- Leaf, calendar, and clock decorations use **LINE** art in CPCL; the admin preview uses SVG. No Unicode emojis on thermal.
-- **Net weight** prefers `product_variants.weight_kg`. Product name is centered, multi-line, bold (no separate Product label row). No brand/FSSAI/QR on this sticker.
+- Production labels use only the Seznik-verified command set: `!`, `PAGE-WIDTH`, `LEFT`, `LINE`, `T 1 0`, `FORM`, `PRINT`. Font 1 advance is **12 dots** and ink height is **14 dots** (nominal 11 × 1.22, plus 4 dots of clearance). Font 0 is not used for product labels — its bitmap size is not calibrated and was overlapping the redesigned rows.
+- The 2-inch printhead is **384 dots** at 203 dpi. The 50 mm page is ~400 dots wide, so the outer border is inset to x = 376 (`384 - 8`). A border drawn at the full page width is clipped and the right edge disappears.
+- **INVERSE-LINE is off.** The previous command `INVERSE-LINE x0 y0 x1 y1 thick` (y0 ≠ y1) is a diagonal and printed as thick black slashes. The horizontal form, kept in `horizontalInverseCommand()` but not emitted, is `INVERSE-LINE x0 y0 x1 y0 height`. Leaf, calendar, and clock icons are also off. Preview and PDF follow this printer-safe black-on-white layout. Turn the flags on only after a physical proof.
+- `MRP (Incl. taxes)` is 17 characters. Half of the printable width holds 14 characters at 12 dots, so the heading prints on two lines: `MRP` and `(Incl. taxes)`.
+- Font 1 is the only verified size, so the product name cannot be a larger bitmap than the dates. It is centered on its own full-width row. A larger product font needs a measured Seznik font id before it can be enabled.
+- **Test print** sends `buildDiagnosticCpcl()` (font-1 ruler, four borders, center cross, short `T 0` / `T 2` probes). It is not a product label. Do not treat a successful BLE write as a physical proof.
+- **Net weight** prefers `product_variants.weight_kg`. Product name is centered and wrapped (no ellipsis). No brand/FSSAI/QR on this sticker.
 - No automatic retry after uncertain failure — use explicit **Retry** on failed queue jobs only.
 - Browsers without **`getDevices()`** require **Connect printer** each session; saved id/name still shows in the UI.
 - Modal **Use By** auto-offset (+2 days when Packed On changes) may differ from server product-type shelf days — unchanged from prior behaviour (out of scope for layout work).

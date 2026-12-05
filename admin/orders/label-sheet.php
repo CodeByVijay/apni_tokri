@@ -47,19 +47,6 @@ if ($labels === []) {
     exit;
 }
 
-function vt_label_compact_date(string $ymd, string $display = ''): string
-{
-    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $ymd)) {
-        try {
-            $dt = new DateTimeImmutable($ymd);
-            return $dt->format('d/m/Y');
-        } catch (Throwable $e) {
-        }
-    }
-
-    return $display !== '' ? $display : $ymd;
-}
-
 /**
  * @param array<string, mixed> $lb
  */
@@ -96,51 +83,6 @@ function vt_label_apply_session_dates(array $lb, string $packedYmd, string $useB
     return $lb;
 }
 
-/**
- * @return array{line1: string, line2: string, emphasis: bool}
- */
-function vt_label_header_copy(array $lb, bool $showCustomerName): array
-{
-    $name = trim((string) ($lb['customer_name'] ?? ''));
-    if (strcasecmp($name, 'Guest') === 0) {
-        $name = '';
-    }
-    if ($showCustomerName && $name !== '') {
-        return [
-            'line1' => 'FRESHLY PACKED FOR',
-            'line2' => $name,
-            'emphasis' => true,
-        ];
-    }
-
-    return [
-        'line1' => 'FRESHLY PACKED',
-        'line2' => 'Especially For You',
-        'emphasis' => true,
-    ];
-}
-
-function vt_label_mrp_formatted(array $lb): string
-{
-    $raw = trim((string) ($lb['mrp_display'] ?? ''));
-    $ascii = preg_replace('/[^\x20-\x7E]/', '', str_replace(['₹', '–', '—'], ['Rs', '-', '-'], $raw)) ?? $raw;
-    $stripped = preg_replace('/^Rs\.?\s*/i', '', $ascii) ?? $ascii;
-    $stripped = preg_replace('/\/-\s*$/', '', $stripped) ?? $stripped;
-    $stripped = str_replace(',', '', $stripped);
-    if (is_numeric($stripped)) {
-        return 'Rs. ' . number_format((float) $stripped, 2, '.', '');
-    }
-
-    return $ascii !== '' ? $ascii : 'Rs. 0.00';
-}
-
-function vt_label_net_cell(array $lb): string
-{
-    $netCell = trim((string) ($lb['net_weight'] ?? ''));
-
-    return $netCell !== '' ? $netCell : (!empty($lb['net_weight_missing']) ? 'Not set' : '');
-}
-
 $orderNumberError = '';
 if ($showOrderNumber) {
     $sample = vt_label_public_order_number($labels[0]);
@@ -157,57 +99,49 @@ if ($showOrderNumber) {
     <style <?= Security::cspNonceAttr() ?>>
         @page { size: 50mm 30mm; margin: 0; }
         * { box-sizing: border-box; }
-        body { margin: 0; font-family: system-ui, sans-serif; background: #e8efe9; }
+        html, body { margin: 0; padding: 0; }
+        body { font-family: ui-monospace, "Courier New", monospace; background: #e8efe9; }
         .sheet { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px; }
         .toolbar { text-align: center; max-width: 28rem; }
-        .toolbar label { display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 0.5rem; }
+        .toolbar label { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0.35rem 0.5rem 0; font-family: system-ui, sans-serif; }
         .toolbar .error { color: #b42318; font-size: 0.85rem; margin-top: 0.35rem; }
-        .label {
-            width: 50mm; height: 30mm; padding: 0;
-            background: #fff; border: 0.2mm solid #1a2e1f;
-            font-size: 4pt; line-height: 1.1; color: #1a2e1f;
+        .at-label-sheet-label {
+            width: 50mm; height: 30mm;
+            container-type: size;
             page-break-after: always; break-after: page;
-            overflow: hidden; display: flex; flex-direction: column;
+            overflow: hidden; background: #fff;
         }
-        .label__header {
-            background: #1a2e1f; color: #fff; text-align: center;
-            padding: 0.55mm 3.5mm 0.5mm; position: relative;
+        .at-label-sheet-label:last-child { page-break-after: auto; break-after: auto; }
+        .at-label-sheet-label .at-label-v2 {
+            width: 50mm; height: 30mm; margin: 0;
+            border: 0.25mm solid #000; color: #000; background: #fff;
+            font-weight: 700; line-height: 1.29; overflow: hidden;
         }
-        .label__leaf { position: absolute; top: 0.85mm; width: 2mm; height: 2mm;
-            border-radius: 0 50% 50% 50%; background: #fff; opacity: 0.9; transform: rotate(-35deg); }
-        .label__leaf--l { left: 0.9mm; }
-        .label__leaf--r { right: 0.9mm; transform: rotate(135deg); }
-        .label__header-tag { margin: 0; font-size: 3.2pt; font-weight: 600; letter-spacing: 0.04em; }
-        .label__header-main { margin: 0.15mm 0 0; font-size: 5pt; font-weight: 700; }
-        .label__product {
-            flex: 1 1 auto; display: flex; flex-direction: column;
-            align-items: center; justify-content: center; text-align: center;
-            padding: 0.35mm 1mm; border-bottom: 0.12mm solid #1a2e1f;
-            font-weight: 700; font-size: 4.2pt; overflow-wrap: anywhere;
+        .at-label-v2__header, .at-label-v2__product, .at-label-v2__metrics,
+        .at-label-v2__packed, .at-label-v2__useby, .at-label-v2__order {
+            box-sizing: border-box; overflow: hidden; min-height: 0;
         }
-        .label__metrics { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 0.12mm solid #1a2e1f; }
-        .label__metric { padding: 0.35mm 0.5mm 0.45mm; text-align: center; }
-        .label__metric + .label__metric { border-left: 0.12mm solid #1a2e1f; }
-        .label__metric-lbl { display: block; font-size: 2.85pt; font-weight: 600; text-transform: uppercase; }
-        .label__metric-val { display: block; margin-top: 0.2mm; font-size: 5.4pt; font-weight: 800; }
-        .label__packed, .label__useby {
-            display: grid; grid-template-columns: 1fr auto; align-items: center;
-            padding: 0.3mm 0.7mm; gap: 0.4mm;
+        .at-label-v2__header, .at-label-v2__product, .at-label-v2__metric-box {
+            display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
         }
-        .label__packed { border-bottom: 0.12mm solid #1a2e1f; }
-        .label__useby { background: #1a2e1f; color: #fff; font-weight: 700; }
-        .label__date-lbl { font-size: 3.4pt; }
-        .label__useby .label__date-lbl { text-transform: uppercase; }
-        .label__date-val { font-size: 3.5pt; font-weight: 600; text-align: right; }
-        .label__order {
-            display: flex; justify-content: space-between; padding: 0.25mm 0.7mm 0.35mm;
-            border-top: 0.12mm solid #1a2e1f; font-size: 3.2pt; font-weight: 600;
+        .at-label-v2__header, .at-label-v2__product, .at-label-v2__metrics, .at-label-v2__packed, .at-label-v2__useby {
+            border-bottom: 0.12mm solid #000;
         }
+        .at-label-v2__useby:last-child, .at-label-v2__order { border-bottom: 0; }
+        .at-label-v2.is-inverse .at-label-v2__header,
+        .at-label-v2.is-inverse .at-label-v2__useby { background: #000; color: #fff; }
+        .at-label-v2__header-tag, .at-label-v2__header-main { margin: 0; }
+        .at-label-v2__line { display: block; white-space: nowrap; font-size: inherit; line-height: 1.29; }
+        .at-label-v2__metrics { display: grid; grid-template-columns: 1fr 1fr; }
+        .at-label-v2__metric-box + .at-label-v2__metric-box { border-left: 0.12mm solid #000; }
+        .at-label-v2__packed, .at-label-v2__useby, .at-label-v2__order {
+            display: flex; align-items: center; justify-content: space-between; padding: 0 0.8mm; gap: 1mm;
+        }
+        .at-label-preview__error { color: #b42318; font-family: system-ui, sans-serif; font-size: 8pt; margin: 2mm; }
         @media print {
             body { background: #fff; }
-            .sheet { padding: 0; gap: 0; }
+            .sheet { padding: 0; gap: 0; display: block; }
             .no-print { display: none !important; }
-            .label { border: 0.2mm solid #1a2e1f; }
         }
     </style>
 </head>
@@ -235,47 +169,41 @@ if ($showOrderNumber) {
         <p class="error"><?= Security::escape($orderNumberError) ?></p>
     <?php endif; ?>
 </div>
-<div class="sheet">
-<?php foreach ($labels as $lb): ?>
-    <?php $lb = vt_label_apply_session_dates($lb, $packedOverride, $useByOverride); ?>
-    <?php $hdr = vt_label_header_copy($lb, $showCustomerName); ?>
-    <article class="label">
-        <header class="label__header">
-            <span class="label__leaf label__leaf--l" aria-hidden="true"></span>
-            <span class="label__leaf label__leaf--r" aria-hidden="true"></span>
-            <p class="label__header-tag"><?= Security::escape($hdr['line1']) ?></p>
-            <p class="label__header-main"><?= Security::escape($hdr['line2']) ?></p>
-        </header>
-        <div class="label__product"><?= Security::escape((string) ($lb['product_name'] ?? '')) ?></div>
-        <div class="label__metrics">
-            <div class="label__metric">
-                <span class="label__metric-lbl">NET WEIGHT</span>
-                <span class="label__metric-val"><?= Security::escape(vt_label_net_cell($lb)) ?></span>
-            </div>
-            <div class="label__metric">
-                <span class="label__metric-lbl">MRP (Incl. taxes)</span>
-                <span class="label__metric-val"><?= Security::escape(vt_label_mrp_formatted($lb)) ?></span>
-            </div>
-        </div>
-        <div class="label__packed">
-            <span class="label__date-lbl">Packed On</span>
-            <span class="label__date-val"><?= Security::escape(vt_label_compact_date((string) ($lb['packed_date'] ?? ''), (string) ($lb['packed_date_display'] ?? ''))) ?></span>
-        </div>
-        <div class="label__useby">
-            <span class="label__date-lbl">USE BY</span>
-            <span class="label__date-val"><?= Security::escape(vt_label_compact_date((string) ($lb['best_before'] ?? ''), (string) ($lb['best_before_display'] ?? ''))) ?></span>
-        </div>
-        <?php if ($showOrderNumber && $orderNumberError === ''): ?>
-        <?php $ordNo = vt_label_public_order_number($lb); ?>
-        <?php if ($ordNo !== null): ?>
-        <div class="label__order">
-            <span>Order No.</span>
-            <span><?= Security::escape($ordNo) ?></span>
-        </div>
-        <?php endif; ?>
-        <?php endif; ?>
-    </article>
-<?php endforeach; ?>
-</div>
+<div class="sheet" id="at-label-sheet"></div>
+<?php
+$sheetLabels = [];
+foreach ($labels as $lb) {
+    $sheetLabels[] = vt_label_apply_session_dates($lb, $packedOverride, $useByOverride);
+}
+$sheetJson = json_encode(
+    $sheetLabels,
+    JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE
+);
+if ($sheetJson === false) {
+    $sheetJson = '[]';
+}
+?>
+<script src="<?= Security::escape(asset_url('assets/js/admin-label-print-cpcl.js')) ?>" <?= Security::cspNonceAttr() ?>></script>
+<script <?= Security::cspNonceAttr() ?>>
+(function () {
+    var labels = <?= $sheetJson ?>;
+    var opts = {
+        dpi: 203,
+        showOrderNumber: <?= $showOrderNumber && $orderNumberError === '' ? 'true' : 'false' ?>,
+        showCustomerName: <?= $showCustomerName ? 'true' : 'false' ?>
+    };
+    var host = document.getElementById('at-label-sheet');
+    if (!host || !window.AtLabelCpcl || !window.AtLabelCpcl.renderPreviewHtml) {
+        if (host) host.textContent = 'Label layout script failed to load.';
+        return;
+    }
+    labels.forEach(function (lb) {
+        var page = document.createElement('div');
+        page.className = 'at-label-sheet-label';
+        page.innerHTML = window.AtLabelCpcl.renderPreviewHtml(lb, opts);
+        host.appendChild(page);
+    });
+})();
+</script>
 </body>
 </html>
