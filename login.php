@@ -74,7 +74,7 @@ layout_public_start([
                 <div class="at-alert at-alert--error mt-4" role="alert"><?= at_icon('info', 'w-5 h-5 flex-shrink-0') ?><span><?= Security::escape($error) ?></span></div>
             <?php endif; ?>
             <?php if ($otpSendWaitMessage !== ''): ?>
-                <div class="at-alert mt-4" role="status"><?= Security::escape($otpSendWaitMessage) ?></div>
+                <div class="at-alert at-alert--error mt-4" role="alert"><?= at_icon('info', 'w-5 h-5 flex-shrink-0') ?><span><?= Security::escape($otpSendWaitMessage) ?></span></div>
             <?php endif; ?>
             <form method="post" class="at-card mt-6" novalidate id="login-otp-form">
                 <div

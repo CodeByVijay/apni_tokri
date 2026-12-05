@@ -199,7 +199,7 @@ layout_public_start([
                 <div class="at-alert mt-4" role="status"><?= Security::escape($resendNotice) ?></div>
             <?php endif; ?>
             <?php if ($resendWaitNotice !== ''): ?>
-                <div class="at-alert mt-4" role="status"><?= Security::escape($resendWaitNotice) ?></div>
+                <div class="at-alert at-alert--error mt-4" role="alert"><?= at_icon('info', 'w-5 h-5 flex-shrink-0') ?><span><?= Security::escape($resendWaitNotice) ?></span></div>
             <?php endif; ?>
             <?php if ($error !== ''): ?>
                 <div class="at-alert at-alert--error mt-4" role="alert"><?= at_icon('info', 'w-5 h-5 flex-shrink-0') ?><span><?= Security::escape($error) ?></span></div>

@@ -5,9 +5,9 @@ declare(strict_types=1);
 /**
  * Server-side OTP resend cooldown.
  *
- * The database is authoritative: the latest surviving customer_otp_attempts row
- * for the mobile marks the last successful SMS send, so the cooldown survives
- * session rotation. Failed sends delete their row and never start a cooldown.
+ * The database is authoritative for resend spacing: only an open (unverified,
+ * unexpired) OTP attempt starts cooldown, so a completed challenge does not
+ * block a fresh login. Failed sends delete their row and never start cooldown.
  * The session value is retained only as a UI hint (pre-DB installs, demo mode).
  */
 final class OtpResendCooldown
@@ -61,9 +61,31 @@ final class OtpResendCooldown
         return max(0, $st['available_at'] - time());
     }
 
+    /** Whether the mobile has an unverified OTP that is still valid. */
+    public static function hasPendingChallenge(string $mobile): bool
+    {
+        $mobile = Validation::normalizeMobileIndia($mobile) ?? '';
+        if ($mobile === '' || !Install::isSchemaReady()) {
+            return false;
+        }
+        try {
+            Install::ensureConnection();
+            $stmt = Database::pdo()->prepare(
+                'SELECT 1 FROM customer_otp_attempts
+                 WHERE mobile = ? AND otp_hash <> ?
+                   AND verified_at IS NULL AND expires_at > NOW()
+                 LIMIT 1'
+            );
+            $stmt->execute([$mobile, PlayReviewAccess::THROTTLE_OTP_HASH]);
+
+            return $stmt->fetchColumn() !== false;
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+
     /**
-     * Remaining cooldown derived from the last successful send recorded in
-     * customer_otp_attempts (sentinel rows excluded). Authoritative source.
+     * Resend cooldown for an open OTP challenge only (sentinel rows excluded).
      */
     public static function dbRemainingSeconds(string $mobile): int
     {
@@ -76,7 +98,8 @@ final class OtpResendCooldown
             $stmt = Database::pdo()->prepare(
                 'SELECT GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), DATE_ADD(MAX(created_at), INTERVAL ? SECOND)))
                  FROM customer_otp_attempts
-                 WHERE mobile = ? AND otp_hash <> ?'
+                 WHERE mobile = ? AND otp_hash <> ?
+                   AND verified_at IS NULL AND expires_at > NOW()'
             );
             $stmt->execute([self::cooldownSeconds(), $mobile, PlayReviewAccess::THROTTLE_OTP_HASH]);
             $remaining = $stmt->fetchColumn();

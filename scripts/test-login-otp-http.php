@@ -71,6 +71,7 @@ $ok(
         || str_contains($coolPost['body'], OtpSendPolicy::WAIT_NETWORK_MESSAGE),
     'cooldown: wait notice on login'
 );
+$ok(str_contains($coolPost['body'], 'at-alert--error'), 'cooldown: error alert styling on login');
 $ok(str_contains($coolPost['body'], 'value="' . $mobileRet . '"'), 'cooldown: preserves mobile input');
 $ok(str_contains($coolPost['body'], 'data-send-until='), 'cooldown: login countdown attribute');
 
