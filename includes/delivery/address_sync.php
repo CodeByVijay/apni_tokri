@@ -141,11 +141,23 @@ final class DeliveryAddressSync
             $cartError = 'Could not refresh the delivery quote. Please try again.';
         }
 
+        $savedRef = $snapshot !== null && ($snapshot['kind'] ?? '') === 'saved'
+            ? ($snapshot['source_address_ref'] ?? $snapshot['source_address_id'] ?? null)
+            : null;
+        $checkoutAddress = null;
+        $savedId = is_numeric($savedRef) ? (int) $savedRef : 0;
+        $customerId = CustomerAuth::id();
+        if ($savedId > 0 && $customerId !== null && $customerId > 0) {
+            $row = CustomerService::address($savedId, (int) $customerId);
+            if ($row !== null) {
+                $checkoutAddress = self::checkoutAddressCard($row);
+            }
+        }
+
         return [
             'selected_kind' => (string) ($snapshot['kind'] ?? 'guest'),
-            'selected_saved_id' => $snapshot !== null && ($snapshot['kind'] ?? '') === 'saved'
-                ? ($snapshot['source_address_ref'] ?? $snapshot['source_address_id'] ?? null)
-                : null,
+            'selected_saved_id' => $savedRef,
+            'checkout_address' => $checkoutAddress,
             'cart' => $cartPayload,
             'cart_error' => $cartError,
             'header' => [
@@ -155,13 +167,75 @@ final class DeliveryAddressSync
             'address_line' => $snapshot !== null ? DeliverySessionAddress::readableLine($snapshot) : '',
             'serviceable' => $serviceable,
             'service_checked' => $serviceable !== null,
-            'service_zone' => $snapshot['service_zone'] ?? null,
-            'service_message' => $snapshot['service_message'] ?? null,
-            'service_heading' => $snapshot['service_heading'] ?? null,
+            'service_zone' => is_array($snapshot) ? ($snapshot['service_zone'] ?? null) : null,
+            'service_message' => is_array($snapshot) ? ($snapshot['service_message'] ?? null) : null,
+            'service_heading' => is_array($snapshot) ? ($snapshot['service_heading'] ?? null) : null,
             'has_coordinates' => $snapshot !== null
                 && $snapshot['latitude'] !== null && $snapshot['longitude'] !== null,
             'selection_epoch' => DeliverySessionAddress::selectionEpoch(),
+            'sync' => self::selectionIdTrace(),
         ];
+    }
+
+    /**
+     * Checkout card for an address the logged-in customer just selected.
+     * HTML is escaped for injection into the existing checkout address list.
+     *
+     * @param array<string, mixed> $row
+     * @return array{id: string, label: string, is_default: bool, summary_html: string}
+     */
+    public static function checkoutAddressCard(array $row): array
+    {
+        if (!function_exists('at_address_summary_html')) {
+            require_once APNI_TOKRI_ROOT . '/includes/partials/address-summary.php';
+        }
+
+        return [
+            'id' => (string) ($row['id'] ?? ''),
+            'label' => (string) ($row['label'] ?? ''),
+            'is_default' => (int) ($row['is_default'] ?? 0) === 1,
+            'summary_html' => at_address_summary_html($row),
+        ];
+    }
+
+    /**
+     * Numeric selection ids only — no phone numbers or address text.
+     *
+     * @return array{customer_id: int, session_address_id: int, last_selected_address_id: int, default_address_id: int, selection_epoch: int}
+     */
+    public static function selectionIdTrace(): array
+    {
+        $customerId = CustomerAuth::id();
+        $trace = [
+            'customer_id' => $customerId !== null ? (int) $customerId : 0,
+            'session_address_id' => (int) (DeliverySessionAddress::selectedAddressId() ?? 0),
+            'last_selected_address_id' => 0,
+            'default_address_id' => 0,
+            'selection_epoch' => DeliverySessionAddress::selectionEpoch(),
+        ];
+        if ($customerId === null || $customerId <= 0 || !AppEnvironment::usePersistedStorefront()) {
+            return $trace;
+        }
+        try {
+            Install::ensureConnection();
+            $pdo = Database::pdo();
+            if (CustomerDeliverySelection::schemaReady()) {
+                $stmt = $pdo->prepare('SELECT last_selected_address_id FROM customers WHERE id = ? LIMIT 1');
+                $stmt->execute([(int) $customerId]);
+                $trace['last_selected_address_id'] = (int) ($stmt->fetchColumn() ?: 0);
+            }
+            $stmt = $pdo->prepare(
+                'SELECT id FROM customer_addresses
+                 WHERE customer_id = ? AND archived_at IS NULL AND is_default = 1
+                 ORDER BY id LIMIT 1'
+            );
+            $stmt->execute([(int) $customerId]);
+            $trace['default_address_id'] = (int) ($stmt->fetchColumn() ?: 0);
+        } catch (Throwable $e) {
+            error_log('DeliveryAddressSync::selectionIdTrace: ' . $e->getMessage());
+        }
+
+        return $trace;
     }
 
     private static function sessionReferencesAddress(int $addressId): bool

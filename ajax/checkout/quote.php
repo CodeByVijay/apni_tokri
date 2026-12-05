@@ -30,6 +30,15 @@ if ($address === null) {
     Ajax::error('Select a valid delivery address.');
 }
 
+$sessionSavedId = (int) (DeliverySessionAddress::selectedAddressId() ?? 0);
+if ($sessionSavedId > 0 && $sessionSavedId !== $addressId) {
+    // Another selection won. Do not price the stale posted address.
+    Ajax::success([
+        'stale_address' => true,
+        'selection' => DeliveryAddressSync::storefrontSelectionPayload(),
+    ]);
+}
+
 $slot = isset($_POST['delivery_slot']) && is_string($_POST['delivery_slot']) ? trim($_POST['delivery_slot']) : '';
 $deliveryDate = isset($_POST['delivery_date']) && is_string($_POST['delivery_date']) ? trim($_POST['delivery_date']) : '';
 if (!DeliveryConfig::slotsEnabled()) {
@@ -103,6 +112,8 @@ $smartAction = CheckoutAction::resolve([
 $payload['checkout'] = [
     'can_pay' => $canPay,
     'address_id' => $addressId,
+    'selection_epoch' => DeliverySessionAddress::selectionEpoch(),
+    'sync' => DeliveryAddressSync::selectionIdTrace(),
     'delivery_slot' => $slot,
     'delivery_date' => $deliveryDate,
     'quote_message' => $quoteMsg,

@@ -115,7 +115,7 @@ if ($showOrderNumber) {
         .at-label-sheet-label .at-label-v2 {
             width: 50mm; height: 30mm; margin: 0;
             border: 0.25mm solid #000; color: #000; background: #fff;
-            font-weight: 700; line-height: 1.29; overflow: hidden;
+            font-weight: 700; line-height: 1; overflow: hidden;
         }
         .at-label-v2__header, .at-label-v2__product, .at-label-v2__metrics,
         .at-label-v2__packed, .at-label-v2__useby, .at-label-v2__order {
@@ -130,8 +130,11 @@ if ($showOrderNumber) {
         .at-label-v2__useby:last-child, .at-label-v2__order { border-bottom: 0; }
         .at-label-v2.is-inverse .at-label-v2__header,
         .at-label-v2.is-inverse .at-label-v2__useby { background: #000; color: #fff; }
-        .at-label-v2__header-tag, .at-label-v2__header-main { margin: 0; }
-        .at-label-v2__line { display: block; white-space: nowrap; font-size: inherit; line-height: 1.29; }
+        .at-label-v2__header-tag, .at-label-v2__header-main,
+        .at-label-v2__metric-label, .at-label-v2__metric-value {
+            margin: 0; display: flex; flex-direction: column; align-items: center; line-height: 1;
+        }
+        .at-label-v2__line { display: block; white-space: nowrap; font-size: inherit; line-height: 1; flex: 0 0 auto; }
         .at-label-v2__metrics { display: grid; grid-template-columns: 1fr 1fr; }
         .at-label-v2__metric-box + .at-label-v2__metric-box { border-left: 0.12mm solid #000; }
         .at-label-v2__packed, .at-label-v2__useby, .at-label-v2__order {

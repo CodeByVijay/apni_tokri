@@ -1410,6 +1410,30 @@
     var form = document.getElementById('checkout-form');
     if (form) {
       form.addEventListener('submit', function (e) {
+        if (form.getAttribute('data-at-address-reconciled') !== '1' &&
+            typeof window.AT_reconcileDeliverySelection === 'function') {
+          e.preventDefault();
+          if (form.getAttribute('data-at-reconciling') === '1') return;
+          form.setAttribute('data-at-reconciling', '1');
+          window.AT_reconcileDeliverySelection(function (changed) {
+            form.removeAttribute('data-at-reconciling');
+            if (changed) {
+              var uiToast = (window.VeggieTokri && window.VeggieTokri.toast) ? window.VeggieTokri : window.ApniTokri;
+              if (uiToast && uiToast.toast) {
+                uiToast.toast('Your delivery address was updated. Please review it before paying.', 'success');
+              }
+              var uxChanged = checkoutUx();
+              if (uxChanged) uxChanged.paying = false;
+              syncCheckoutAction();
+              return;
+            }
+            form.setAttribute('data-at-address-reconciled', '1');
+            if (typeof form.requestSubmit === 'function') form.requestSubmit();
+            else form.submit();
+          });
+          return;
+        }
+        form.removeAttribute('data-at-address-reconciled');
         var ux = checkoutUx();
         var action = pickCheckoutAction();
         if (!ux || !action || action.id !== 'pay' || ux.paying) {
@@ -1622,6 +1646,45 @@
       function applyQuoteResponse(res, seq) {
         if (seq !== quoteSeq) return;
         var ux = checkoutUx();
+        if (res && res.success && res.data && res.data.stale_address && res.data.selection) {
+          quoteBusy = false;
+          if (ux) ux.quoteBusy = false;
+          setDeliveryBannerLoading(false);
+          if ($summary.length) {
+            $summary.attr('aria-busy', 'false');
+            $summary.removeClass('opacity-60');
+          }
+          if (applyQuoteResponse.staleRetries >= 1) {
+            if ($alert.length) {
+              $alert.removeClass('hidden').text('Your delivery address was updated. Review it before paying.');
+            }
+            syncCheckoutAction();
+            return;
+          }
+          applyQuoteResponse.staleRetries = (applyQuoteResponse.staleRetries || 0) + 1;
+          if (typeof window.AT_applyDeliverySelection === 'function') {
+            window.AT_applyDeliverySelection(res.data.selection);
+          }
+          return;
+        }
+        applyQuoteResponse.staleRetries = 0;
+        var checkoutEarly = res && res.data && res.data.checkout ? res.data.checkout : null;
+        if (checkoutEarly && checkoutEarly.address_id != null && String(checkoutEarly.address_id) !== '' &&
+            String(checkoutEarly.address_id) !== selectedAddressId()) {
+          quoteBusy = false;
+          if (ux) ux.quoteBusy = false;
+          setDeliveryBannerLoading(false);
+          syncCheckoutAction();
+          return;
+        }
+        if (checkoutEarly && checkoutEarly.selection_epoch != null && window.AT_deliverySelectionEpoch != null &&
+            Number(checkoutEarly.selection_epoch) < Number(window.AT_deliverySelectionEpoch)) {
+          quoteBusy = false;
+          if (ux) ux.quoteBusy = false;
+          setDeliveryBannerLoading(false);
+          syncCheckoutAction();
+          return;
+        }
         if (ux && ux.paying) {
           quoteBusy = false;
           ux.quoteBusy = false;
@@ -1777,12 +1840,26 @@
       $(document).on('change', 'input[name="address_id"][form="checkout-form"]', function () {
         var addressId = String($(this).val() || '');
         var seq = ++addressPersistSeq;
+        setQuoteLoading(true);
         function runQuote() {
           if (seq !== addressPersistSeq) return;
           fetchQuote();
         }
         if (typeof window.AT_persistSavedAddress === 'function' && addressId !== '') {
-          window.AT_persistSavedAddress(addressId, runQuote);
+          window.AT_persistSavedAddress(addressId, function (res) {
+            if (seq !== addressPersistSeq) return;
+            if (!res || !res.success) {
+              if (typeof window.AT_reconcileDeliverySelection === 'function') {
+                window.AT_reconcileDeliverySelection(function () {
+                  setQuoteLoading(false);
+                });
+              } else {
+                setQuoteLoading(false);
+              }
+              return;
+            }
+            runQuote();
+          });
         } else {
           runQuote();
         }

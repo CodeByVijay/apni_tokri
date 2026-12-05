@@ -469,14 +469,21 @@ final class CheckoutService
             return ['ok' => false, 'message' => 'Your cart is empty.'];
         }
 
+        $addressId = (int) ($input['address_id'] ?? 0);
+        $clientEpoch = isset($input['delivery_selection_epoch']) && is_numeric($input['delivery_selection_epoch'])
+            ? (int) $input['delivery_selection_epoch'] : -1;
+        $serverEpoch = DeliverySessionAddress::selectionEpoch();
+        $sessionAddressId = (int) (DeliverySessionAddress::selectedAddressId() ?? 0);
+        if ($clientEpoch >= 0 && $sessionAddressId > 0 && $addressId !== $sessionAddressId && $clientEpoch < $serverEpoch) {
+            return ['ok' => false, 'message' => 'Your delivery address was updated. Review the selected address and try again.'];
+        }
+
         $nonce = (string) ($input['checkout_nonce'] ?? '');
         $expected = (string) ($_SESSION['checkout_nonce'] ?? '');
         if ($nonce === '' || $expected === '' || !Security::hashEquals($expected, $nonce)) {
             return ['ok' => false, 'message' => 'This checkout session expired. Refresh the page and try again.'];
         }
         unset($_SESSION['checkout_nonce']);
-
-        $addressId = (int) ($input['address_id'] ?? 0);
         $slot = (string) ($input['delivery_slot'] ?? '');
         $deliveryDate = isset($input['delivery_date']) && is_string($input['delivery_date'])
             ? trim($input['delivery_date']) : '';
@@ -532,6 +539,7 @@ final class CheckoutService
         DeliverySessionAddress::store(
             DeliverySessionAddress::refreshServiceability(DeliverySessionAddress::snapshotFromSavedRow($address))
         );
+        CustomerDeliverySelection::recordExplicitSavedSelection($customerId, $addressId);
 
         $slotDateParam = DeliveryConfig::slotsEnabled() && $deliveryDateYmd !== '' ? $deliveryDateYmd : null;
         $totals = CartService::totals($addressId, $slot !== '' ? $slot : null, $slotDateParam);

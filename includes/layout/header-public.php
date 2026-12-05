@@ -162,6 +162,8 @@ $navIsCategoryPage = $activeNav === 'categories';
 $atDlGpsEnabled = AddressAutocompleteSettings::gpsEnabled();
 $atDlConfig = [
     'saveUrl' => $base . '/ajax/delivery/select-address.php',
+    'selectionStateUrl' => $base . '/ajax/delivery/selection-state.php',
+    'selectionEpoch' => DeliverySessionAddress::selectionEpoch(),
     'autoOpen' => DeliveryLocationUx::shouldOfferAutoOpen(),
     'gpsEnabled' => $atDlGpsEnabled,
     'autocompleteUrl' => $base . '/ajax/address/autocomplete-search.php',

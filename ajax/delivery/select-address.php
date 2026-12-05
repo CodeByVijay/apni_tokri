@@ -12,8 +12,9 @@ Csrf::requireValid();
 
 // Two selection modes:
 //  - saved_address_id: pick an existing saved address (logged-in customers only, ownership-checked)
-//  - structured form fields: guest/manual/map selection validated server-side
+//  - structured form fields: guest selection, or a logged-in save that becomes a customer address
 $savedRaw = isset($_POST['saved_address_id']) && is_string($_POST['saved_address_id']) ? trim($_POST['saved_address_id']) : '';
+$explicitSavedId = 0;
 
 if ($savedRaw !== '') {
     if (!CustomerService::isLoggedIn()) {
@@ -48,16 +49,31 @@ if ($savedRaw !== '') {
         ]);
     }
 } else {
-    $result = DeliverySessionAddress::validate($_POST);
-    if (!empty($result['errors'])) {
-        $first = (string) reset($result['errors']);
-        Ajax::error($first !== '' ? $first : 'Please review the highlighted fields.', 422, 'validation', $result['errors']);
+    $authId = CustomerService::isLoggedIn() ? CustomerAuth::id() : null;
+    if ($authId !== null && $authId > 0 && AppEnvironment::usePersistedStorefront()) {
+        // Already authenticated: a complete popup address must be saved and selected.
+        // A guest snapshot would update the header while checkout kept the previous radio.
+        $persisted = DeliverySessionAddress::persistLoggedInFormSelection((int) $authId, $_POST);
+        if (empty($persisted['ok']) || empty($persisted['snapshot']) || empty($persisted['id'])) {
+            $errors = is_array($persisted['errors'] ?? null) ? $persisted['errors'] : [];
+            $first = $errors !== [] ? (string) reset($errors) : 'Please review the highlighted fields.';
+            Ajax::error($first !== '' ? $first : 'Please review the highlighted fields.', 422, 'validation', $errors);
+        }
+        $snapshot = $persisted['snapshot'];
+        $explicitSavedId = (int) $persisted['id'];
+    } else {
+        $result = DeliverySessionAddress::validate($_POST);
+        if (!empty($result['errors'])) {
+            $first = (string) reset($result['errors']);
+            Ajax::error($first !== '' ? $first : 'Please review the highlighted fields.', 422, 'validation', $result['errors']);
+        }
+        $snapshot = $result['clean'];
     }
-    $snapshot = $result['clean'];
 }
 
 $snapshot = DeliverySessionAddress::refreshServiceability($snapshot);
-if ($savedRaw !== '' && empty($snapshot['serviceable'])) {
+$selectingSaved = $savedRaw !== '' || $explicitSavedId > 0;
+if ($selectingSaved && empty($snapshot['serviceable'])) {
     $copy = DeliveryCustomerMessages::sessionUnserviceableCopy(true);
     $snapshot['service_heading'] = $copy['service_heading'];
     $snapshot['service_message'] = $copy['service_message'];
@@ -67,10 +83,11 @@ if (($snapshot['kind'] ?? '') === 'guest') {
     GuestLocationRemember::persistFromSnapshot($snapshot);
 } else {
     GuestLocationRemember::clearCookie();
-    if (CustomerService::isLoggedIn() && $savedRaw !== '' && ctype_digit($savedRaw)) {
+    $recordId = $explicitSavedId > 0 ? $explicitSavedId : (ctype_digit($savedRaw) ? (int) $savedRaw : 0);
+    if (CustomerService::isLoggedIn() && $recordId > 0) {
         $cid = CustomerAuth::id();
         if ($cid !== null && $cid > 0) {
-            CustomerDeliverySelection::recordExplicitSavedSelection($cid, (int) $savedRaw);
+            CustomerDeliverySelection::recordExplicitSavedSelection($cid, $recordId);
         }
     }
 }

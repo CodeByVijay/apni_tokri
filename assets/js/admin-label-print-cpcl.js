@@ -6,8 +6,10 @@
  * - Command set that printed cleanly: !  PAGE-WIDTH  LEFT  LINE  T 1 0  FORM  PRINT
  * - Font 1 (`T 1 0`) is a fixed bitmap. Measured advance is 12 dots/char
  *   (19 chars from x=156 were cut at the 384-dot printhead).
- * - Glyph ink height uses nominal 11 × 1.22 → 14 dots, then 4 dots of clearance
- *   (line advance 18). Font 0 / 4 / 7 are not used on production labels.
+ * - Ink height is 22 dots. The earlier 14-dot estimate put the next line
+ *   18 dots down, and the 5 Dec Seznik print showed those lines colliding
+ *   (header, NET WEIGHT, and the three MRP lines). Single-line date rows
+ *   were already clear. Font 0 / 2 / 4 / 7 stay off product labels.
  * - Proportional width guesses under-measured real glyphs and pushed text
  *   past the printhead. Width is chars × 12.
  * - INVERSE-LINE x0 y0 x1 y1 thick with y0 ≠ y1 draws a diagonal. That command
@@ -23,9 +25,10 @@
     var PRINTHEAD_DOTS_203 = 384;
     var VERIFIED_FONT = 1;
     var GLYPH_ADVANCE = 12;
-    var NOMINAL_FONT_H = 11;
-    var GLYPH_HEIGHT_MULT = 1.22;
-    var MIN_VERT_CLEARANCE = 4;
+    /** Seznik font 1 ink height in dots. Width is 12; the 5 Dec print overlapped at an 18-dot step. */
+    var FONT1_INK = 22;
+    var DESIRED_LINE_GAP = 4;
+    var NOMINAL_FONT_H = FONT1_INK;
     var TEXT_INSET = 4;
     var CELL_INSET = 3;
     var SPLIT_GAP = 10;
@@ -56,12 +59,12 @@
         return Math.round(PRINTHEAD_DOTS_203 * (dpi || 203) / 203);
     }
 
-    function glyphExtentDots(fontH) {
-        return Math.ceil((fontH == null ? NOMINAL_FONT_H : fontH) * GLYPH_HEIGHT_MULT);
+    function glyphExtentDots() {
+        return FONT1_INK;
     }
 
-    function lineAdvanceDots(fontH) {
-        return glyphExtentDots(fontH) + MIN_VERT_CLEARANCE;
+    function lineAdvanceDots() {
+        return FONT1_INK + DESIRED_LINE_GAP;
     }
 
     function asciiSafe(text) {
@@ -310,9 +313,50 @@
         return { ok: false, lines: [] };
     }
 
-    function textBlockHeight(lineCount) {
+    function textBlockHeight(lineCount, gap) {
         if (lineCount <= 0) return 0;
-        return glyphExtentDots(NOMINAL_FONT_H) + (lineCount - 1) * lineAdvanceDots(NOMINAL_FONT_H);
+        var step = FONT1_INK + (gap == null ? DESIRED_LINE_GAP : gap);
+        return FONT1_INK + (lineCount - 1) * step;
+    }
+
+    function bandMinHeight(lineCount, gap, pad) {
+        return textBlockHeight(lineCount, gap) + pad * 2;
+    }
+
+    /**
+     * Largest line gap and section pad that still fit this label.
+     * Gap stays at least 1 so font 1 lines do not share pixels. Pad may
+     * drop to 0 only when a three-line product would not fit otherwise.
+     */
+    function chooseSpacing(lineCounts, innerH) {
+        var gaps = [DESIRED_LINE_GAP, 3, 2];
+        var pads = [2, 1];
+        var gi;
+        var pi;
+        var i;
+        for (gi = 0; gi < gaps.length; gi++) {
+            for (pi = 0; pi < pads.length; pi++) {
+                var sum = 0;
+                for (i = 0; i < lineCounts.length; i++) {
+                    sum += bandMinHeight(lineCounts[i], gaps[gi], pads[pi]);
+                }
+                if (sum <= innerH) {
+                    return { gap: gaps[gi], pad: pads[pi] };
+                }
+            }
+        }
+        var tightGaps = [2, 1];
+        var tg;
+        for (tg = 0; tg < tightGaps.length; tg++) {
+            var tight = 0;
+            for (i = 0; i < lineCounts.length; i++) {
+                tight += bandMinHeight(lineCounts[i], tightGaps[tg], 0);
+            }
+            if (tight <= innerH) {
+                return { gap: tightGaps[tg], pad: 0 };
+            }
+        }
+        return null;
     }
 
     function frameFor(dpi) {
@@ -352,8 +396,7 @@
     }
 
     function distributeBands(specs, y0, y1) {
-        var gaps = Math.max(0, specs.length - 1);
-        var inner = (y1 - y0) - gaps * LINE_W;
+        var inner = y1 - y0;
         var minSum = 0;
         var weightSum = 0;
         specs.forEach(function (spec) {
@@ -397,20 +440,28 @@
             var bandY1 = y + heights[idx];
             out[spec.key] = { y0: y, y1: bandY1, h: heights[idx] };
             y = bandY1;
-            if (idx < specs.length - 1) y += LINE_W;
         });
         return out;
     }
 
-    function centerTextY(bandY0, bandY1, lineCount) {
-        var block = textBlockHeight(lineCount);
+    function centerTextY(bandY0, bandY1, lineCount, gap, edge) {
+        var block = textBlockHeight(lineCount, gap);
         var slack = (bandY1 - bandY0) - block;
-        return bandY0 + Math.max(1, Math.floor(slack / 2));
+        var y = slack <= 0 ? bandY0 : bandY0 + Math.floor(slack / 2);
+        if (edge === 'top') {
+            var top = bandY0 + BORDER_W;
+            if (y < top && top + block <= bandY1) y = top;
+        } else if (edge === 'bottom') {
+            var bottom = bandY1 - BORDER_W - block;
+            if (y + block > bandY1 - BORDER_W && bottom >= bandY0) y = bottom;
+        }
+        return y;
     }
 
-    function placeCentered(lines, x0, x1, yTop) {
+    function placeCentered(lines, x0, x1, yTop, gap) {
         var glyphs = [];
         var y = yTop;
+        var step = FONT1_INK + gap;
         var i;
         for (i = 0; i < lines.length; i++) {
             var text = asciiSafe(lines[i]);
@@ -423,10 +474,10 @@
                 x: x,
                 y: y,
                 w: w,
-                h: glyphExtentDots(NOMINAL_FONT_H),
+                h: FONT1_INK,
                 font: VERIFIED_FONT,
             });
-            y += lineAdvanceDots(NOMINAL_FONT_H);
+            y += step;
         }
         return glyphs;
     }
@@ -548,17 +599,32 @@
             netLabelFit.lines.length + netValueFit.lines.length,
             mrpLabelFit.lines.length + mrpValueFit.lines.length
         );
-        var padHeader = 4;
-        var padBody = 3;
+        var lineCounts = [
+            headerLines.length,
+            productFit.lines.length,
+            metricLines,
+            1,
+            1,
+        ];
+        if (orderValue) lineCounts.push(1);
+        var spacing = chooseSpacing(lineCounts, frame.y1 - frame.y0);
+        if (!spacing) {
+            return fail(
+                'Label content exceeds 50×30 mm at a readable size — shorten the text or turn off an optional row.',
+                dpi, frame.width, frame.height
+            );
+        }
+        var lineGap = spacing.gap;
+        var sectionPad = spacing.pad;
         var specs = [
-            { key: 'header', min: textBlockHeight(headerLines.length) + padHeader * 2, weight: 1.15 },
-            { key: 'product', min: textBlockHeight(productFit.lines.length) + padHeader * 2, weight: 1.45 },
-            { key: 'metrics', min: textBlockHeight(metricLines) + padBody * 2, weight: 1.35 },
-            { key: 'packed', min: textBlockHeight(1) + padBody * 2, weight: 1 },
-            { key: 'useBy', min: textBlockHeight(1) + padBody * 2, weight: 1 },
+            { key: 'header', min: bandMinHeight(headerLines.length, lineGap, sectionPad), weight: 1.15 },
+            { key: 'product', min: bandMinHeight(productFit.lines.length, lineGap, sectionPad), weight: 1.45 },
+            { key: 'metrics', min: bandMinHeight(metricLines, lineGap, sectionPad), weight: 1.35 },
+            { key: 'packed', min: bandMinHeight(1, lineGap, sectionPad), weight: 1 },
+            { key: 'useBy', min: bandMinHeight(1, lineGap, sectionPad), weight: 1 },
         ];
         if (orderValue) {
-            specs.push({ key: 'order', min: textBlockHeight(1) + padBody * 2, weight: 1 });
+            specs.push({ key: 'order', min: bandMinHeight(1, lineGap, sectionPad), weight: 1 });
         }
         var bands = distributeBands(specs, frame.y0, frame.y1);
         if (!bands) {
@@ -568,13 +634,13 @@
             );
         }
 
-        var glyphH = glyphExtentDots(NOMINAL_FONT_H);
+        var glyphH = FONT1_INK;
         var texts = [];
         var rules = [];
 
-        function addCentered(lines, band, x0, x1, section) {
-            var y = centerTextY(band.y0, band.y1, lines.length);
-            var placed = placeCentered(lines, x0, x1, y);
+        function addCentered(lines, band, x0, x1, section, edge) {
+            var y = centerTextY(band.y0, band.y1, lines.length, lineGap, edge);
+            var placed = placeCentered(lines, x0, x1, y, lineGap);
             if (!placed) return false;
             placed.forEach(function (g) {
                 g.section = section;
@@ -585,7 +651,7 @@
 
         var textX0 = frame.x0 + TEXT_INSET;
         var textX1 = frame.x1 - TEXT_INSET;
-        if (!addCentered(headerLines, bands.header, textX0, textX1, 'header')) {
+        if (!addCentered(headerLines, bands.header, textX0, textX1, 'header', 'top')) {
             return fail('Header text does not fit its section.', dpi, frame.width, frame.height);
         }
         if (!addCentered(productFit.lines, bands.product, textX0, textX1, 'product')) {
@@ -600,12 +666,12 @@
         var netLines = netLabelFit.lines.concat(netValueFit.lines);
         var mrpLines = mrpLabelFit.lines.concat(mrpValueFit.lines);
         var metricTall = Math.max(netLines.length, mrpLines.length);
-        var metricYTall = centerTextY(bands.metrics.y0, bands.metrics.y1, metricTall);
-        var metricAdvance = lineAdvanceDots(NOMINAL_FONT_H);
+        var metricYTall = centerTextY(bands.metrics.y0, bands.metrics.y1, metricTall, lineGap);
+        var metricAdvance = FONT1_INK + lineGap;
         var metricYLeft = metricYTall + (metricTall - netLines.length) * metricAdvance;
         var metricYRight = metricYTall + (metricTall - mrpLines.length) * metricAdvance;
-        var netGlyphs = placeCentered(netLines, leftX0, leftX1, metricYLeft);
-        var mrpGlyphs = placeCentered(mrpLines, rightX0, rightX1, metricYRight);
+        var netGlyphs = placeCentered(netLines, leftX0, leftX1, metricYLeft, lineGap);
+        var mrpGlyphs = placeCentered(mrpLines, rightX0, rightX1, metricYRight, lineGap);
         if (!netGlyphs || !mrpGlyphs) {
             return fail('Weight or MRP text overlaps the center divider.', dpi, frame.width, frame.height);
         }
@@ -627,7 +693,7 @@
             rules.push({ x1: frame.x0, y1: bands.useBy.y1, x2: frame.x1, y2: bands.useBy.y1, w: LINE_W });
         }
 
-        var packedY = centerTextY(bands.packed.y0, bands.packed.y1, 1);
+        var packedY = centerTextY(bands.packed.y0, bands.packed.y1, 1, lineGap, null);
         var packedGlyphs = placeSplit('Packed On', packedValue, textX0, textX1, packedY);
         if (!packedGlyphs) {
             return fail('Packed On date does not fit the label width.', dpi, frame.width, frame.height);
@@ -637,7 +703,7 @@
             texts.push(g);
         });
 
-        var useY = centerTextY(bands.useBy.y0, bands.useBy.y1, 1);
+        var useY = centerTextY(bands.useBy.y0, bands.useBy.y1, 1, lineGap, bands.order ? null : 'bottom');
         var useGlyphs = placeSplit('USE BY', useByValue, textX0, textX1, useY);
         if (!useGlyphs) {
             return fail('Use By date does not fit the label width.', dpi, frame.width, frame.height);
@@ -649,7 +715,7 @@
 
         var orderBand = null;
         if (bands.order) {
-            var orderY = centerTextY(bands.order.y0, bands.order.y1, 1);
+            var orderY = centerTextY(bands.order.y0, bands.order.y1, 1, lineGap, 'bottom');
             var orderGlyphs = placeSplit('Order No.', orderValue, textX0, textX1, orderY);
             if (!orderGlyphs) {
                 return fail('Order number does not fit the label width without truncation.', dpi, frame.width, frame.height);
@@ -740,17 +806,24 @@
             glyphs: texts,
             rules: rules,
             glyphH: glyphH,
+            lineGap: lineGap,
+            sectionPad: sectionPad,
+            lineStep: FONT1_INK + lineGap,
             cpclCompatibility: {
                 inverseBands: CPCL_USE_INVERSE_BANDS,
                 icons: CPCL_USE_ICONS,
                 font: VERIFIED_FONT,
                 glyphAdvance: GLYPH_ADVANCE,
                 glyphHeight: glyphH,
+                lineGap: lineGap,
+                lineStep: FONT1_INK + lineGap,
                 mrpAscii: true,
                 printerSafe: !CPCL_USE_INVERSE_BANDS && !CPCL_USE_ICONS,
                 note: CPCL_USE_INVERSE_BANDS
                     ? 'Inverse bands enabled — confirm on the Seznik printer.'
-                    : 'Printer-safe layout: font 1, black text, white background, LINE borders. Inverse and icons are off until hardware verification.',
+                    : 'Printer-safe layout: font 1 only (no verified smaller face). Ink is '
+                        + glyphH + ' dots, line gap ' + lineGap + ', step ' + (FONT1_INK + lineGap)
+                        + '. Inverse and icons stay off.',
             },
         };
     }
@@ -879,6 +952,8 @@
             y0: plan.y0,
             y1: plan.y1,
             glyphH: plan.glyphH,
+            lineGap: plan.lineGap,
+            lineStep: plan.lineStep,
             warnings: warnings,
             cpclCompatibility: plan.cpclCompatibility,
             productNameSource: plan.productNameSource,
@@ -915,29 +990,31 @@
         var klass = 'at-label-preview__card at-label-v2';
         klass += compat.printerSafe ? ' is-printer-safe' : ' is-inverse';
         var fontCqh = (model.glyphH / model.height) * 100;
-        var style = 'font-size:' + fontCqh.toFixed(3) + 'cqh';
-        var headerPct = bandPercent(model.header, model, true).toFixed(3);
-        var productPct = bandPercent(model.product, model, true).toFixed(3);
-        var metricsPct = bandPercent(model.metrics, model, true).toFixed(3);
-        var packedPct = bandPercent(model.packed, model, true).toFixed(3);
-        var usePct = bandPercent(model.useBy, model, !!model.order).toFixed(3);
+        var gapCqh = ((model.lineGap || 0) / model.height) * 100;
+        var style = 'font-size:' + fontCqh.toFixed(3) + 'cqh;line-height:1';
+        var gapStyle = 'gap:' + gapCqh.toFixed(3) + 'cqh';
+        var headerPct = bandPercent(model.header, model, false).toFixed(3);
+        var productPct = bandPercent(model.product, model, false).toFixed(3);
+        var metricsPct = bandPercent(model.metrics, model, false).toFixed(3);
+        var packedPct = bandPercent(model.packed, model, false).toFixed(3);
+        var usePct = bandPercent(model.useBy, model, false).toFixed(3);
         var html = '<article class="' + klass + '" style="' + style + '">'
-            + '<header class="at-label-v2__header" style="height:' + headerPct + '%">'
-            + '<p class="at-label-v2__header-tag">' + linesHtml([model.header.lines[0]], 'is-tag') + '</p>'
-            + '<p class="at-label-v2__header-main is-emphasis">'
+            + '<header class="at-label-v2__header" style="height:' + headerPct + '%;' + gapStyle + '">'
+            + '<p class="at-label-v2__header-tag" style="' + gapStyle + '">' + linesHtml([model.header.lines[0]], 'is-tag') + '</p>'
+            + '<p class="at-label-v2__header-main is-emphasis" style="' + gapStyle + '">'
             + linesHtml(model.header.lines.slice(1), 'is-name')
             + '</p></header>'
-            + '<div class="at-label-v2__product" style="height:' + productPct + '%">'
+            + '<div class="at-label-v2__product" style="height:' + productPct + '%;' + gapStyle + '">'
             + linesHtml(model.product.lines, 'is-product')
             + '</div>'
             + '<div class="at-label-v2__metrics" style="height:' + metricsPct + '%">'
-            + '<div class="at-label-v2__metric-box">'
-            + '<span class="at-label-v2__metric-label">' + linesHtml(model.metrics.netLabelLines, 'is-meta') + '</span>'
-            + '<span class="at-label-v2__metric-value">' + linesHtml(model.metrics.netValueLines, 'is-value') + '</span>'
+            + '<div class="at-label-v2__metric-box" style="' + gapStyle + '">'
+            + '<span class="at-label-v2__metric-label" style="' + gapStyle + '">' + linesHtml(model.metrics.netLabelLines, 'is-meta') + '</span>'
+            + '<span class="at-label-v2__metric-value" style="' + gapStyle + '">' + linesHtml(model.metrics.netValueLines, 'is-value') + '</span>'
             + '</div>'
-            + '<div class="at-label-v2__metric-box">'
-            + '<span class="at-label-v2__metric-label">' + linesHtml(model.metrics.mrpLabelLines, 'is-meta') + '</span>'
-            + '<span class="at-label-v2__metric-value">' + linesHtml(model.metrics.mrpValueLines, 'is-value') + '</span>'
+            + '<div class="at-label-v2__metric-box" style="' + gapStyle + '">'
+            + '<span class="at-label-v2__metric-label" style="' + gapStyle + '">' + linesHtml(model.metrics.mrpLabelLines, 'is-meta') + '</span>'
+            + '<span class="at-label-v2__metric-value" style="' + gapStyle + '">' + linesHtml(model.metrics.mrpValueLines, 'is-value') + '</span>'
             + '</div></div>'
             + '<div class="at-label-v2__packed" style="height:' + packedPct + '%">'
             + '<span class="at-label-v2__date-label">' + escapeHtml(model.packed.label) + '</span>'
@@ -1005,9 +1082,12 @@
             if (bands[bi].y1 <= bands[bi].y0) {
                 violations.push('Empty section');
             }
-            if (bi > 0 && bands[bi].y0 < bands[bi - 1].y1) {
-                violations.push('Sections overlap');
+            if (bi > 0 && bands[bi].y0 !== bands[bi - 1].y1) {
+                violations.push('Sections are not contiguous');
             }
+        }
+        if (plan.lineGap < 1) {
+            violations.push('Line gap ' + plan.lineGap + ' lets font 1 lines share pixels');
         }
         (plan.glyphs || []).forEach(function (g) {
             if (g.font !== VERIFIED_FONT) {
@@ -1022,10 +1102,47 @@
         });
         var i;
         var j;
+        function bandForGlyph(g) {
+            var s = g.section || '';
+            if (s === 'header') return plan.header;
+            if (s === 'product') return plan.product;
+            if (s.indexOf('net') === 0 || s.indexOf('mrp') === 0) return plan.metrics;
+            if (s.indexOf('packed') === 0) return plan.packed;
+            if (s.indexOf('useBy') === 0) return plan.useBy;
+            if (s.indexOf('order') === 0) return plan.order;
+            return null;
+        }
+        function stackKey(g) {
+            var s = g.section || '';
+            if (s === 'netLabel' || s === 'netValue') return 'net';
+            if (s === 'mrpLabel' || s === 'mrpValue') return 'mrp';
+            return s;
+        }
+        (plan.glyphs || []).forEach(function (g) {
+            var band = bandForGlyph(g);
+            if (!band) return;
+            if (g.y < band.y0 || g.y + g.h > band.y1) {
+                violations.push('Glyph leaves its section: "' + g.text + '"');
+            }
+        });
         for (i = 0; i < plan.glyphs.length; i++) {
             for (j = i + 1; j < plan.glyphs.length; j++) {
-                if (rectsOverlap(plan.glyphs[i], plan.glyphs[j])) {
-                    violations.push('Overlap "' + plan.glyphs[i].text + '" / "' + plan.glyphs[j].text + '"');
+                var a = plan.glyphs[i];
+                var b = plan.glyphs[j];
+                if (rectsOverlap(a, b)) {
+                    violations.push('Overlap "' + a.text + '" / "' + b.text + '"');
+                    continue;
+                }
+                var xHits = a.x < b.x + b.w && b.x < a.x + a.w;
+                if (!xHits) continue;
+                var clearance = b.y >= a.y ? b.y - (a.y + a.h) : a.y - (b.y + b.h);
+                var sameStack = stackKey(a) === stackKey(b);
+                var need = sameStack ? plan.lineGap : (plan.sectionPad > 0 ? 1 : 0);
+                if (clearance >= 0 && clearance < need) {
+                    violations.push(
+                        'Clearance ' + clearance + ' between "' + a.text + '" and "' + b.text
+                        + '" is under ' + need + ' dots'
+                    );
                 }
             }
         }

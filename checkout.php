@@ -14,6 +14,8 @@ if (DemoCart::items() === []) {
 
 $error = '';
 $selectedAddressId = '';
+$checkoutAddressExplicit = false;
+$checkoutPostAction = '';
 // Issue fresh nonce on page load only. Rotating before POST handling invalidates the hidden
 // checkout_nonce submitted with place_order (same request).
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || empty($_SESSION['checkout_nonce'])) {
@@ -25,6 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || empty($_SESSION['checkout_nonce']))
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     Csrf::requireValid();
     $action = isset($_POST['action']) && is_string($_POST['action']) ? $_POST['action'] : '';
+    $checkoutPostAction = $action;
 
     $persistedCheckout = AppEnvironment::usePersistedStorefront();
     $dbAddressMode = $persistedCheckout && CustomerAuth::check() && CustomerAuth::id() !== null;
@@ -72,6 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $result = CheckoutService::placeOrder([
             'checkout_nonce' => $_POST['checkout_nonce'] ?? '',
             'address_id' => $_POST['address_id'] ?? '',
+            'delivery_selection_epoch' => $_POST['delivery_selection_epoch'] ?? '',
             'delivery_slot' => $_POST['delivery_slot'] ?? '',
             'delivery_date' => $_POST['delivery_date'] ?? '',
             'payment_sim' => $_POST['payment_sim'] ?? 'success',
@@ -123,6 +127,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if ($dbAddressMode && $addrFormOpenMode === '' && $_SERVER['REQUEST_METHOD'] === 'GET') {
     if (isset($_GET['address']) && is_string($_GET['address']) && ctype_digit($_GET['address'])) {
         $selectedAddressId = $_GET['address'];
+        $checkoutAddressExplicit = true;
     }
     if (isset($_GET['edit_address']) && is_string($_GET['edit_address']) && ctype_digit($_GET['edit_address'])) {
         $editRow = CustomerAccountService::findAddress((int) CustomerAuth::id(), (int) $_GET['edit_address']);
@@ -157,8 +162,19 @@ foreach ($slotWindow['dates'] as $winDate) {
 $defaultSlotSlug = DeliveryConfig::slotsEnabled() ? $defaultSlotSlug : 'auto';
 $defaultSlotDate = DeliveryConfig::slotsEnabled() ? $defaultSlotDate : null;
 // Addresses are ordered default-first; a just-added address (or one re-posted with the form) wins.
-if ($selectedAddressId === '' && isset($_POST['address_id']) && is_string($_POST['address_id'])) {
+// place_order keeps the session selection — a stale posted radio must not re-check the old address.
+if ($selectedAddressId === '' && $checkoutPostAction !== 'place_order' && isset($_POST['address_id']) && is_string($_POST['address_id'])) {
     $selectedAddressId = $_POST['address_id'];
+}
+if ($dbAddressMode) {
+    $preSnap = DeliverySessionAddress::current();
+    if (is_array($preSnap) && ($preSnap['kind'] ?? '') === 'guest' && DeliverySessionAddress::guestSnapshotMigratable($preSnap)) {
+        CustomerDeliverySelection::maybeMigrateCompleteGuestSnapshot((int) CustomerAuth::id());
+        $addressRows = CustomerAccountService::listAddresses((int) CustomerAuth::id());
+        $addresses = array_map(static function (array $r): array {
+            return ['id' => (string) $r['id']] + $r;
+        }, $addressRows);
+    }
 }
 $validIds = array_map(static function (array $a): string {
     return (string) $a['id'];
@@ -187,9 +203,17 @@ if ($dbAddressMode
     && $_SERVER['REQUEST_METHOD'] === 'GET'
     && $addrFormOpenMode === '') {
     $sessionRef = DeliverySessionAddress::selectedAddressRef();
-    if ($sessionRef === null || (string) $sessionRef !== $selectedAddressId) {
+    $sessionSnap = DeliverySessionAddress::current();
+    $keepCompleteGuest = is_array($sessionSnap)
+        && ($sessionSnap['kind'] ?? '') === 'guest'
+        && DeliverySessionAddress::guestSnapshotMigratable($sessionSnap);
+    if (($checkoutAddressExplicit || !$keepCompleteGuest)
+        && ($sessionRef === null || (string) $sessionRef !== $selectedAddressId)) {
         $snapshot = DeliverySessionAddress::snapshotFromSavedRow($selectedAddressRow);
         DeliverySessionAddress::store(DeliverySessionAddress::refreshServiceability($snapshot));
+        if ($checkoutAddressExplicit) {
+            CustomerDeliverySelection::recordExplicitSavedSelection((int) CustomerAuth::id(), (int) $selectedAddressId);
+        }
     }
 }
 $checkoutAddressPickCount = count($addressRows);
@@ -675,6 +699,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
                 <?= Csrf::field() ?>
                 <input type="hidden" name="action" value="place_order">
                 <input type="hidden" name="checkout_nonce" value="<?= Security::escape($checkoutNonce) ?>">
+                <input type="hidden" name="delivery_selection_epoch" id="checkout-selection-epoch" value="<?= (int) DeliverySessionAddress::selectionEpoch() ?>">
                 <?php if (DeliveryConfig::slotsEnabled() && $canShowDeliverySlots && ($checkoutSlots ?? []) !== []): ?>
                     <input type="hidden" name="delivery_date" form="checkout-form" id="checkout-delivery-date" value="<?= Security::escape($initialSlotDate ?? '') ?>">
                 <?php endif; ?>

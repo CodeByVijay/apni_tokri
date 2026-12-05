@@ -212,6 +212,7 @@ const sample = AtLabelCpcl.buildLabelPlan(Object.assign({}, baseLabel, {
 }), optsOn);
 if (sample && !sample.error) {
     console.log('--- section heights (dots) ---');
+    console.log('ink ' + sample.glyphH + ' gap ' + sample.lineGap + ' step ' + sample.lineStep + ' pad ' + sample.sectionPad);
     ['header', 'product', 'metrics', 'packed', 'useBy', 'order'].forEach(function (key) {
         const band = sample[key];
         if (!band) return;
@@ -219,8 +220,33 @@ if (sample && !sample.error) {
     });
 }
 
+const photo = AtLabelCpcl.buildLabelPlan({
+    product_name: 'Chole Preparation Kit',
+    net_weight: '300g',
+    mrp_display: 'Rs. 49.00',
+    packed_date: '2026-12-05',
+    best_before: '2026-12-07',
+    customer_name: '',
+    order_number: 'VT-261128-FCC519',
+}, optsOff);
+if (!photo || photo.error) {
+    fail('photo label ' + (photo && photo.error));
+} else if (photo.lineGap !== 4 || photo.glyphH !== 22 || photo.lineStep !== 26) {
+    fail('photo label metrics ink=' + photo.glyphH + ' gap=' + photo.lineGap + ' step=' + photo.lineStep);
+} else {
+    const headerGlyphs = photo.glyphs.filter(function (g) { return g.section === 'header'; });
+    if (headerGlyphs.length !== 2 || headerGlyphs[1].y - headerGlyphs[0].y !== 26) {
+        fail('photo header pitch');
+    } else {
+        console.log('OK photo label ink 22 gap 4 step 26');
+    }
+}
+const photoCpcl = photo && !photo.error ? AtLabelCpcl.buildCpclLines(photo).join('\n') : '';
+
 console.log('--- diagnostic CPCL ---');
 console.log(diag.replace(/\r/g, ''));
+console.log('--- photo label CPCL ---');
+console.log(photoCpcl);
 console.log('--- sample product CPCL ---');
 console.log(cpcl.replace(/\r/g, ''));
 

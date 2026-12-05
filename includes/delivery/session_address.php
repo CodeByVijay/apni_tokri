@@ -356,6 +356,65 @@ final class DeliverySessionAddress
         return $v['errors'] === [];
     }
 
+    /**
+     * Logged-in delivery-popup save: persist a complete address on the customer and
+     * return the saved snapshot. Does not change the existing default (unless the
+     * customer has no addresses yet) and does not store a guest snapshot on failure.
+     *
+     * @param array<string, mixed> $input popup form fields
+     * @return array{ok: bool, errors: array<string, string>, id?: int, created?: bool, snapshot?: array<string, mixed>}
+     */
+    public static function persistLoggedInFormSelection(int $customerId, array $input): array
+    {
+        if ($customerId <= 0 || !AppEnvironment::usePersistedStorefront()) {
+            return ['ok' => false, 'errors' => ['form' => 'Please log in to save this address.']];
+        }
+        $v = self::validate($input);
+        if ($v['errors'] !== []) {
+            return ['ok' => false, 'errors' => $v['errors']];
+        }
+        $accountInput = self::snapshotToAccountInput($v['clean'], $customerId);
+        if ($accountInput === null) {
+            return ['ok' => false, 'errors' => ['receiver_phone' => 'Add a valid mobile number for this address.']];
+        }
+
+        try {
+            $equivalentId = self::findEquivalentAddressId($customerId, $v['clean']);
+            $created = false;
+            if ($equivalentId !== null) {
+                $row = CustomerService::address($equivalentId, $customerId);
+            } else {
+                $res = CustomerAccountService::addAddress($customerId, $accountInput, false);
+                if (empty($res['ok']) || empty($res['id'])) {
+                    $errors = is_array($res['errors'] ?? null) ? $res['errors'] : [];
+                    if ($errors === []) {
+                        $errors = ['form' => 'Could not save the address.'];
+                    }
+
+                    return ['ok' => false, 'errors' => $errors];
+                }
+                $created = true;
+                $row = CustomerService::address((int) $res['id'], $customerId);
+            }
+            if ($row === null) {
+                return ['ok' => false, 'errors' => ['form' => 'Could not save the address.']];
+            }
+            $snapshot = self::refreshServiceability(self::snapshotFromSavedRow($row));
+
+            return [
+                'ok' => true,
+                'errors' => [],
+                'id' => (int) $row['id'],
+                'created' => $created,
+                'snapshot' => $snapshot,
+            ];
+        } catch (Throwable $e) {
+            error_log('DeliverySessionAddress::persistLoggedInFormSelection: ' . $e->getMessage());
+
+            return ['ok' => false, 'errors' => ['form' => 'Could not save the address. Please try again.']];
+        }
+    }
+
     public static function migrateToCustomerAccount(int $customerId, bool $selectAfter = true): void
     {
         $snap = self::current();
@@ -513,6 +572,10 @@ final class DeliverySessionAddress
         }
 
         $label = (string) ($c['label'] ?? 'Home');
+        // The location popup uses Work; saved addresses use Office.
+        if ($label === 'Work') {
+            $label = 'Office';
+        }
         $labelType = in_array($label, ['Home', 'Office', 'Other'], true) ? $label : 'Other';
         $labelCustom = $labelType === 'Other' && $label !== 'Other' ? $label : '';
 

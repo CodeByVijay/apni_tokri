@@ -1020,14 +1020,109 @@
     notifyCartQuote(null, message);
   }
 
+  function savedIdOf(data) {
+    if (!data || data.selected_saved_id === null || data.selected_saved_id === undefined) return '';
+    return String(data.selected_saved_id).replace(/[^\d]/g, '');
+  }
+
+  function checkoutAddressRadio(selId) {
+    var id = String(selId || '').replace(/[^\d]/g, '');
+    if (!id) return $();
+    return $('input[name="address_id"][form="checkout-form"]').filter(function () {
+      return String(this.value) === id;
+    });
+  }
+
+  function publishSelectionEpoch(epoch) {
+    window.AT_deliverySelectionEpoch = epoch;
+    var hidden = document.getElementById('checkout-selection-epoch');
+    if (hidden) hidden.value = String(epoch);
+  }
+
+  /* A popup save can create an address that was not in the original checkout HTML. */
+  function ensureCheckoutAddressOption(data) {
+    var selId = savedIdOf(data);
+    if (!selId) return $();
+    var $radio = checkoutAddressRadio(selId);
+    if ($radio.length) return $radio;
+    var card = data.checkout_address || null;
+    if (!document.getElementById('checkout-address') && !document.getElementById('checkout-form')) {
+      return $();
+    }
+    var group = document.querySelector('#checkout-address-panel [role="radiogroup"]')
+      || document.querySelector('#checkout-address [role="radiogroup"]');
+    if (!group) {
+      var host = document.getElementById('checkout-address') || document.getElementById('checkout-form');
+      if (!host) return $();
+      group = document.createElement('div');
+      group.className = 'grid gap-3';
+      group.setAttribute('role', 'radiogroup');
+      group.setAttribute('aria-label', 'Saved delivery addresses');
+      host.appendChild(group);
+    }
+    var label = document.createElement('label');
+    label.className = 'at-addr-card';
+    var input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'address_id';
+    input.value = selId;
+    input.className = 'mt-1';
+    input.setAttribute('form', 'checkout-form');
+    var body = document.createElement('span');
+    body.className = 'at-addr-card__body';
+    if (card && card.summary_html) {
+      body.innerHTML = card.summary_html;
+    } else {
+      body.textContent = (data.address_line || (data.header && data.header.title) || 'Delivery address');
+    }
+    label.appendChild(input);
+    label.appendChild(body);
+    group.insertBefore(label, group.firstChild);
+    var more = document.querySelector('[data-checkout-pick="address"] [data-checkout-pick-toggle]');
+    if (more) {
+      var count = group.querySelectorAll('input[name="address_id"]').length;
+      var labelNode = more.childNodes[0];
+      if (labelNode && labelNode.nodeType === 3) {
+        labelNode.textContent = 'View all addresses (' + count + ') ';
+      }
+    }
+    return $(input);
+  }
+
+  function ensureSavedListItem(data) {
+    var selId = savedIdOf(data);
+    if (!selId) return;
+    if (!$savedList.length) {
+      var $block = $('<div class="at-dl__saved">' +
+        '<div class="at-dl__saved-head"><p class="at-dl__saved-title">Your saved addresses</p></div>' +
+        '<ul class="at-dl__saved-list" data-at-dl-scroll-saved></ul></div>');
+      $modal.find('[data-at-dl-step="choose"]').append($block);
+      $savedList = $block.find('.at-dl__saved-list');
+    }
+    var exists = false;
+    $savedList.find('[data-at-dl-saved]').each(function () {
+      if (String($(this).attr('data-at-dl-saved')) === selId) exists = true;
+    });
+    if (exists) return;
+    var card = data.checkout_address || {};
+    var title = card.label || (data.header && data.header.subtitle) || 'Address';
+    var line = data.address_line || '';
+    var $btn = $('<button type="button" class="at-dl__saved-item at-focusable">').attr('data-at-dl-saved', selId);
+    var $main = $('<span class="at-dl__saved-main">');
+    var $top = $('<span class="at-dl__saved-top">');
+    $top.append($('<strong>').text(title));
+    $main.append($top);
+    $main.append($('<span class="at-dl__saved-line">').text(line));
+    $btn.append($main);
+    $savedList.prepend($('<li>').append($btn));
+  }
+
   /* On the checkout page, preselect the radio matching the session selection and
      re-run the server quote so pay button + summary stay consistent. */
   function syncCheckoutSelection(data) {
-    var selId = data && data.selected_saved_id !== null && data.selected_saved_id !== undefined
-      ? String(data.selected_saved_id) : '';
-    var $radio = selId !== ''
-      ? $('input[name="address_id"][form="checkout-form"][value="' + selId.replace(/"/g, '') + '"]')
-      : $();
+    var selId = savedIdOf(data);
+    var $radio = ensureCheckoutAddressOption(data);
+    if (!$radio.length && selId !== '') $radio = checkoutAddressRadio(selId);
     if ($radio.length) {
       var wasChecked = $radio.prop('checked');
       $radio.prop('checked', true);
@@ -1054,17 +1149,58 @@
       }
       if (isFinite(epoch)) {
         deliverySelectionEpoch = epoch;
+        publishSelectionEpoch(epoch);
       }
     }
     if (data.header) updateHeader(data.header.title, data.header.subtitle);
+    ensureSavedListItem(data);
     updateSavedSelection(data);
     // Popup "Saved/Current" card must track the same session as the header strip.
     updateCurrentBanner(data);
-    notifyCartQuote(data.cart, data.cart_error);
+    if (!options.skipCart) {
+      notifyCartQuote(data.cart, data.cart_error);
+    }
     if (!options.skipCheckoutSync) {
       syncCheckoutSelection(data);
     }
   }
+
+  window.AT_applyDeliverySelection = function (data, options) {
+    applyDeliverySelectionResponse(data, options || {});
+  };
+
+  function reconcileFromServer(done) {
+    if (!CFG.selectionStateUrl) {
+      if (done) done(false);
+      return;
+    }
+    $.ajax({
+      url: CFG.selectionStateUrl,
+      method: 'POST',
+      dataType: 'json',
+      data: { _csrf_token: csrf() }
+    }).done(function (res) {
+      if (!res || !res.success || !res.data) {
+        if (done) done(false);
+        return;
+      }
+      var sel = savedIdOf(res.data);
+      var radio = document.querySelector('input[name="address_id"][form="checkout-form"]:checked');
+      var current = radio ? String(radio.value || '') : '';
+      var changed = sel !== '' && current !== '' && sel !== current;
+      var epoch = Number(res.data.selection_epoch);
+      var sameEpoch = isFinite(epoch) && epoch === deliverySelectionEpoch;
+      applyDeliverySelectionResponse(res.data, {
+        skipCheckoutSync: !changed,
+        skipCart: sameEpoch && !changed
+      });
+      if (done) done(changed);
+    }).fail(function () {
+      if (done) done(false);
+    });
+  }
+
+  window.AT_reconcileDeliverySelection = reconcileFromServer;
 
   var checkoutPersistSeq = 0;
 
@@ -1155,7 +1291,9 @@
   }
 
   var saveSeq = 0;
-  var deliverySelectionEpoch = 0;
+  var deliverySelectionEpoch = Number(CFG.selectionEpoch);
+  if (!isFinite(deliverySelectionEpoch) || deliverySelectionEpoch < 0) deliverySelectionEpoch = 0;
+  publishSelectionEpoch(deliverySelectionEpoch);
 
   function postSave(payload, $busyBtn) {
     payload._csrf_token = csrf();
@@ -1407,5 +1545,23 @@
 
   $(function () {
     scheduleAutoOpenDeliveryModal();
+  });
+
+  var reconcileTimer = null;
+  function scheduleReconcile() {
+    if (!CFG.selectionStateUrl) return;
+    if (!document.getElementById('checkout-form') && !document.querySelector('[data-cart-delivery], [data-cart-delivery-banner-text]')) {
+      return;
+    }
+    window.clearTimeout(reconcileTimer);
+    reconcileTimer = window.setTimeout(function () {
+      reconcileFromServer();
+    }, 350);
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') scheduleReconcile();
+  });
+  window.addEventListener('pageshow', function (ev) {
+    if (ev.persisted) reconcileFromServer();
   });
 })(window.jQuery, window, document);
