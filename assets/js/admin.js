@@ -1815,6 +1815,7 @@
       $root.find('[data-at-product-images-gallery] [data-image-id]').each(function () {
         ids.push($(this).attr('data-image-id'));
       });
+      $('#at-image-order-from-gallery').val(ids.join(','));
       $.ajax({
         url: uploadUrl,
         method: 'POST',
@@ -2959,10 +2960,217 @@
       var formId = $btn.attr('form');
       var $form = formId ? $('#' + formId) : $btn.closest('form');
       if (!$form.length) return;
+      var label = $btn.data('at-saving-label') || 'Saving…';
       $form.one('submit', function () {
-        $btn.prop('disabled', true).attr('aria-disabled', 'true');
+        $btn.prop('disabled', true).attr('aria-disabled', 'true').addClass('is-loading');
+        if ($btn.is('button') && label) {
+          $btn.data('at-label-restore', $btn.text());
+          $btn.text(label);
+        }
       });
     });
+  }
+
+  /** Per-tab save: dirty state, image order sync, tab-switch guard. */
+  function initProductTabSave() {
+    var $root = $('[data-at-product-edit]');
+    var $form = $('#at-product-edit-form');
+    if (!$root.length || !$form.length) {
+      return;
+    }
+
+    var snapshots = {};
+    var pendingTab = null;
+    var $modal = $('[data-at-product-unsaved-modal]');
+
+    function tabPanel(tabId) {
+      return $root.find('[data-at-tab-panel="' + tabId + '"]').first();
+    }
+
+    function activeTab() {
+      var $btn = $root.find('[data-admin-tab].is-active').first();
+      return ($btn.attr('data-admin-tab') || 'general').toString();
+    }
+
+    function fieldsForTab(tabId) {
+      var $panel = tabPanel(tabId);
+      if (!$panel.length) {
+        return $();
+      }
+      if (tabId === 'images') {
+        return $panel.find('[data-at-product-images-gallery]');
+      }
+      var $inputs = $panel.find(':input[name]').not('[type="hidden"][name="action"]');
+      if (tabId === 'pricing') {
+        $inputs = $inputs.add($panel.find(':input[name]').filter(function () {
+          return $(this).closest('[data-at-tab-panel="pricing"]').length > 0;
+        }));
+      }
+      return $inputs;
+    }
+
+    function serializeTab(tabId) {
+      if (tabId === 'images') {
+        var ids = [];
+        tabPanel('images').find('[data-at-product-images-gallery] [data-image-id]').each(function () {
+          ids.push($(this).attr('data-image-id') || '');
+        });
+        return ids.join(',');
+      }
+      var parts = [];
+      fieldsForTab(tabId).each(function () {
+        var $el = $(this);
+        var name = $el.attr('name');
+        if (!name) {
+          return;
+        }
+        var type = ($el.attr('type') || '').toLowerCase();
+        if (type === 'checkbox' || type === 'radio') {
+          parts.push(name + '=' + ($el.is(':checked') ? ($el.val() || 'on') : ''));
+        } else {
+          parts.push(name + '=' + ($el.val() || ''));
+        }
+      });
+      return parts.join('\n');
+    }
+
+    function captureSnapshots() {
+      $root.find('[data-at-tab-panel]').each(function () {
+        var tab = $(this).attr('data-at-tab-panel');
+        if (tab) {
+          snapshots[tab] = serializeTab(tab);
+        }
+      });
+    }
+
+    function isDirty(tabId) {
+      if (tabId === undefined || tabId === null) {
+        tabId = activeTab();
+      }
+      if (snapshots[tabId] === undefined) {
+        return false;
+      }
+      return snapshots[tabId] !== serializeTab(tabId);
+    }
+
+    function setUnsavedUi(tabId, dirty) {
+      $root.find('[data-at-tab-unsaved="' + tabId + '"]').toggleClass('hidden', !dirty);
+    }
+
+    function refreshDirty(tabId) {
+      if (!tabId) {
+        $root.find('[data-at-tab-panel]').each(function () {
+          refreshDirty($(this).attr('data-at-tab-panel'));
+        });
+        return;
+      }
+      setUnsavedUi(tabId, isDirty(tabId));
+    }
+
+    function syncImageOrderHidden() {
+      var ids = [];
+      $root.find('[data-at-product-images-gallery] [data-image-id]').each(function () {
+        ids.push($(this).attr('data-image-id'));
+      });
+      $('#at-image-order-from-gallery').val(ids.join(','));
+    }
+
+    function openTab(tabId) {
+      var $btn = $root.find('[data-admin-tab="' + tabId + '"]').first();
+      if ($btn.length) {
+        $btn.trigger('click');
+      }
+    }
+
+    function restoreTab(tabId) {
+      snapshots[tabId] = serializeTab(tabId);
+      refreshDirty(tabId);
+    }
+
+    captureSnapshots();
+    refreshDirty();
+
+    $root.on('input change', '[data-at-tab-panel] :input', function () {
+      var tab = $(this).closest('[data-at-tab-panel]').attr('data-at-tab-panel');
+      if (tab) {
+        refreshDirty(tab);
+      }
+    });
+    $root.on('click', '[data-at-set-primary], [data-at-delete-image-form]', function () {
+      window.setTimeout(function () {
+        captureSnapshots();
+        refreshDirty('images');
+      }, 400);
+    });
+
+    $form.on('click', '[data-at-tab-save]', function () {
+      var tab = $(this).attr('data-at-tab-save');
+      if (tab === 'images') {
+        syncImageOrderHidden();
+      }
+      if (tab === 'pricing') {
+        $('[data-at-pricing-save-mode]').val('save_pricing_calc');
+      } else {
+        $('[data-at-pricing-save-mode]').val('');
+      }
+    });
+    $form.on('click', '[data-at-save-pricing-calc]', function () {
+      $('[data-at-pricing-save-mode]').val('save_pricing_calc');
+    });
+
+    function closeUnsavedModal() {
+      $modal.removeClass('is-open').attr('aria-hidden', 'true');
+      $('body').removeClass('at-modal-open');
+      pendingTab = null;
+    }
+
+    window.atProductEditRequestTab = function (target) {
+      var current = activeTab();
+      if (!target || target === current || !isDirty(current)) {
+        return true;
+      }
+      pendingTab = target;
+      $modal.addClass('is-open').attr('aria-hidden', 'false');
+      $('body').addClass('at-modal-open');
+      return false;
+    };
+
+    $modal.on('click', '[data-at-product-unsaved-close], [data-at-product-unsaved-stay]', closeUnsavedModal);
+    $modal.on('click', function (ev) {
+      if (ev.target === $modal[0]) {
+        closeUnsavedModal();
+      }
+    });
+    $modal.on('click', '[data-at-product-unsaved-discard]', function () {
+      var current = activeTab();
+      if (pendingTab) {
+        closeUnsavedModal();
+        window.location.reload();
+      } else {
+        restoreTab(current);
+        closeUnsavedModal();
+      }
+    });
+    $modal.on('click', '[data-at-product-unsaved-save]', function () {
+      var current = activeTab();
+      var $saveBtn = $root.find('[data-at-tab-save="' + current + '"]').first();
+      closeUnsavedModal();
+      if ($saveBtn.length && !$saveBtn.prop('disabled')) {
+        if (pendingTab) {
+          $saveBtn.one('click', function () {
+            window.setTimeout(function () {
+              openTab(pendingTab);
+            }, 0);
+          });
+        }
+        $saveBtn.trigger('click');
+      }
+    });
+
+    var failTab = $form.attr('data-at-fail-tab');
+    if (failTab) {
+      openTab(failTab);
+    }
   }
 
   $(function () {
@@ -2974,6 +3182,11 @@
       e.preventDefault();
       var target = $(this).data('admin-tab');
       var $root = $(this).closest('[data-at-product-edit]');
+      if ($root.length && typeof window.atProductEditRequestTab === 'function') {
+        if (!window.atProductEditRequestTab(target)) {
+          return;
+        }
+      }
       var $scope = $root.length ? $root : $(this).closest('.at-admin-tabs').parent();
       $(this).closest('.at-admin-tabs').find('[data-admin-tab]').removeClass('is-active');
       $(this).addClass('is-active');
@@ -3005,6 +3218,7 @@
     initAdminSkuFill();
     initAdminTabbedFormValidation();
     initProductEditValidation();
+    initProductTabSave();
     initAdminProductDynamicRows();
     initUnifiedProductIngredients();
     initAdminProductPricingPanel();

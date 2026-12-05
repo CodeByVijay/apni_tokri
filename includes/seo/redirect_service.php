@@ -362,15 +362,51 @@ final class SeoRedirectService
         if ($from === $to) {
             return ['ok' => false, 'message' => 'Self-redirect is not allowed.'];
         }
-        if (self::wouldCreateLoop($from, $to)) {
+        if (self::wouldSlugChangeCreateLoop($from, $to)) {
             return ['ok' => false, 'message' => 'Redirect would create a loop.'];
         }
 
         return ['ok' => true, 'from' => $from, 'to' => $to];
     }
 
+    /**
+     * Slug reuse: the destination path is live again, so stale redirects FROM that path are removed
+     * before chain collapse. Loop check must match that behaviour.
+     */
+    public static function wouldSlugChangeCreateLoop(string $from, string $to): bool
+    {
+        if ($from === $to) {
+            return true;
+        }
+        $walker = $to;
+        $visited = [];
+        for ($i = 0; $i < SeoRedirectPath::MAX_RESOLVE_DEPTH; $i++) {
+            if ($walker === $from) {
+                return true;
+            }
+            if (isset($visited[$walker])) {
+                return false;
+            }
+            $visited[$walker] = true;
+            if ($walker === $to) {
+                return false;
+            }
+            $row = SeoRedirectRepository::findByFromPath($walker);
+            if ($row === null) {
+                return false;
+            }
+            $walker = SeoRedirectPath::normalize((string) ($row['to_path'] ?? ''));
+            if ($walker === '') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public static function applySlugChangeRedirect(string $from, string $to): void
     {
+        SeoRedirectRepository::deleteByFromPath($to);
         SeoRedirectRepository::updateToPath($from, $to);
         SeoRedirectRepository::upsertPermanent($from, $to);
     }

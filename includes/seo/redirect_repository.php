@@ -96,6 +96,18 @@ final class SeoRedirectRepository
         return $stmt->rowCount() > 0;
     }
 
+    public static function deleteByFromPath(string $fromPath): bool
+    {
+        if ($fromPath === '') {
+            return false;
+        }
+        Install::ensureConnection();
+        $stmt = Database::pdo()->prepare('DELETE FROM seo_redirects WHERE from_path = ? LIMIT 1');
+        $stmt->execute([$fromPath]);
+
+        return $stmt->rowCount() > 0;
+    }
+
     /** @return list<string> */
     public static function listAllFromPaths(): array
     {

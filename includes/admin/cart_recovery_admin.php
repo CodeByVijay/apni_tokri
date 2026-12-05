@@ -115,9 +115,13 @@ final class CartRecoveryAdminService
             'cart_id' => (int) ($post['cart_id'] ?? 0),
             'template_id' => $templateId,
             'locale' => $locale,
-            'email' => (string) ($post['email'] ?? ''),
-            'mobile' => (string) ($post['mobile'] ?? ''),
         ];
+        if (isset($post['email']) && is_string($post['email']) && trim($post['email']) !== '') {
+            $input['email'] = trim($post['email']);
+        }
+        if (isset($post['mobile']) && is_string($post['mobile']) && trim($post['mobile']) !== '') {
+            $input['mobile'] = trim($post['mobile']);
+        }
         $couponMode = (string) ($post['coupon_mode'] ?? 'none');
         if ($couponMode === 'existing') {
             $input['coupon_id'] = (int) ($post['coupon_id'] ?? 0);

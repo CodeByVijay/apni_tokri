@@ -18,6 +18,7 @@ declare(strict_types=1);
  */
 
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
+require_once dirname(__DIR__) . '/includes/catalogue/product_admin_save.php';
 require_once __DIR__ . '/includes/stage14_phase1_fixture.php';
 
 if (PHP_SAPI !== 'cli') {
@@ -304,8 +305,9 @@ if (count($f['pairs']) <= 10) {
 $ok(!array_filter($f['pairs'], static fn (array $p): bool => str_contains($p[0], 'active')), 'live admin form posts no variant availability field (as in production UI)');
 $csrf = $csrfIn($f['html']);
 
-// 1. General tab edit — non-pricing save path
-$pairs = $dropPrefix($f['pairs'], ['pricing_present', 'vcost', 'ing_', 'simple_', 'cost_', 'pr_']);
+// 1. General tab edit — scoped save_general (no costing / variants writes)
+$pairs = $dropPrefix($f['pairs'], ['pricing_present', 'vcost', 'ing_', 'simple_', 'cost_', 'pr_', 'variant_']);
+$pairs = $setPair($pairs, 'action', ProductAdminSave::ACTION_GENERAL);
 $pairs = $setPair($pairs, 'short_description', 'Probe short description ' . $tag);
 $r = $req($editUrl, $encode($pairs));
 $ok(in_array($r['code'], [302, 303], true), 'General save redirects (HTTP ' . $r['code'] . ')');
@@ -315,7 +317,8 @@ $assertStorefront('after General save');
 
 // 2. Attributes tab edit
 $pairs = $f['pairs'];
-$pairs = $dropPrefix($pairs, ['pricing_present', 'vcost', 'ing_', 'simple_', 'cost_', 'pr_']);
+$pairs = $dropPrefix($pairs, ['pricing_present', 'vcost', 'ing_', 'simple_', 'cost_', 'pr_', 'variant_']);
+$pairs = $setPair($pairs, 'action', ProductAdminSave::ACTION_ATTRIBUTES);
 $pairs[] = ['attr_label[]', 'Origin'];
 $pairs[] = ['attr_value[]', 'Local farm'];
 $r = $req($editUrl, $encode($pairs));
@@ -326,7 +329,8 @@ $assertStorefront('after Attributes save');
 
 // 3. SEO tab edit
 $f = $fetchPairs();
-$pairs = $dropPrefix($f['pairs'], ['pricing_present', 'vcost', 'ing_', 'simple_', 'cost_', 'pr_']);
+$pairs = $dropPrefix($f['pairs'], ['pricing_present', 'vcost', 'ing_', 'simple_', 'cost_', 'pr_', 'variant_']);
+$pairs = $setPair($pairs, 'action', ProductAdminSave::ACTION_SEO);
 $pairs = $setPair($pairs, 'meta_title', 'Probe SEO title ' . $tag);
 $r = $req($editUrl, $encode($pairs));
 $ok(in_array($r['code'], [302, 303], true), 'SEO save redirects (HTTP ' . $r['code'] . ')');
@@ -334,9 +338,10 @@ $stateOk('SEO tab save');
 $ok((string) $pdo->query('SELECT meta_title FROM products WHERE id = ' . $pid)->fetchColumn() === 'Probe SEO title ' . $tag, 'SEO save was really applied (meta title persisted)');
 $assertStorefront('after SEO save');
 
-// 4. Images tab (no image change) — plain Save product
+// 4. Images tab (no image change) — scoped save_images
 $f = $fetchPairs();
-$pairs = $dropPrefix($f['pairs'], ['pricing_present', 'vcost', 'ing_', 'simple_', 'cost_', 'pr_']);
+$pairs = $dropPrefix($f['pairs'], ['pricing_present', 'vcost', 'ing_', 'simple_', 'cost_', 'pr_', 'variant_']);
+$pairs = $setPair($pairs, 'action', ProductAdminSave::ACTION_IMAGES);
 $r = $req($editUrl, $encode($pairs));
 $ok(in_array($r['code'], [302, 303], true), 'Images-tab (no-op) save redirects (HTTP ' . $r['code'] . ')');
 $stateOk('Images tab / no-op save');
@@ -372,13 +377,14 @@ foreach ($before as $i => $b) {
 $ok($samePrices, 'Save & calculate leaves live regular/sale prices untouched');
 $assertStorefront('after Save & calculate');
 
-// 6. Plain Save product including the pricing panel (atomic path)
+// 6. General save while pricing panel fields are present (must not run atomic costing)
 $f = $fetchPairs();
 $csrf = $csrfIn($f['html']);
-$r = $req($editUrl, $encode($f['pairs']));
-$ok(in_array($r['code'], [302, 303], true), 'Save product with Cost & pricing redirects (HTTP ' . $r['code'] . ')');
-$stateOk('Save product with pricing panel');
-$assertStorefront('after Save product (pricing panel)');
+$pairs = $setPair($f['pairs'], 'action', ProductAdminSave::ACTION_GENERAL);
+$r = $req($editUrl, $encode($pairs));
+$ok(in_array($r['code'], [302, 303], true), 'save_general with pricing fields in form redirects (HTTP ' . $r['code'] . ')');
+$stateOk('save_general with pricing panel present');
+$assertStorefront('after save_general with pricing panel');
 
 $baselinePrices = $snapshot();
 // 7. Review actions: calculate, accept all, Accept & Save All Prices
@@ -400,11 +406,12 @@ foreach (['review_calculate', 'review_accept_all', 'review_accept_publish_all'] 
     $assertStorefront('after ' . $act);
 }
 
-// 8. Save product again after prices were published (stale form must not alter availability)
+// 8. save_general again after prices were published (must not touch variants / availability)
 $f = $fetchPairs();
-$r = $req($editUrl, $encode($f['pairs']));
-$ok(in_array($r['code'], [302, 303], true), 'Save product after publication redirects (HTTP ' . $r['code'] . ')');
-$stateOk('Save product after publication');
+$pairs = $setPair($f['pairs'], 'action', ProductAdminSave::ACTION_GENERAL);
+$r = $req($editUrl, $encode($pairs));
+$ok(in_array($r['code'], [302, 303], true), 'save_general after publication redirects (HTTP ' . $r['code'] . ')');
+$stateOk('save_general after publication');
 $assertStorefront('after post-publication save');
 
 @unlink($cookie);

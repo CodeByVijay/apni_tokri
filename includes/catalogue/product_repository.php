@@ -712,9 +712,16 @@ final class ProductRepository
         $featured = !empty($input['is_featured']) ? 1 : 0;
         $best = !empty($input['is_bestseller']) ? 1 : 0;
         $newArr = !empty($input['is_new_arrival']) ? 1 : 0;
-        $metaTitle = trim((string) ($input['meta_title'] ?? ''));
-        $metaDesc = trim((string) ($input['meta_description'] ?? ''));
-        $robots = !empty($input['robots_index']) ? 1 : 0;
+        $catalogOnly = ($input['save_scope'] ?? '') === 'catalog';
+        if ($catalogOnly && $existing !== null) {
+            $metaTitle = trim((string) ($existing['meta_title'] ?? ''));
+            $metaDesc = trim((string) ($existing['meta_description'] ?? ''));
+            $robots = !empty($existing['robots_index']) ? 1 : 0;
+        } else {
+            $metaTitle = trim((string) ($input['meta_title'] ?? ''));
+            $metaDesc = trim((string) ($input['meta_description'] ?? ''));
+            $robots = !empty($input['robots_index']) ? 1 : 0;
+        }
 
         Install::ensureConnection();
 

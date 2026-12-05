@@ -290,10 +290,10 @@ final class ProductAdminForm
             }
             $meta = self::validationMetaForKey((string) $key);
             $issues[] = [
-                'tab' => $meta['tab'],
-                'tab_label' => $meta['tab_label'],
+                'tab' => (string) ($meta['tab'] ?? 'general'),
+                'tab_label' => (string) ($meta['tab_label'] ?? 'General'),
                 'field' => (string) $key,
-                'anchor' => $meta['anchor'],
+                'anchor' => (string) ($meta['anchor'] ?? '#name'),
                 'message' => $message,
             ];
         }
@@ -320,6 +320,7 @@ final class ProductAdminForm
             'pricing' => ['pricing', 'Cost & pricing', '[data-admin-panel="pricing"]'],
             'ingredients' => ['pricing', 'Cost & pricing', '#at-ingredient-rows'],
             'simple_material' => ['pricing', 'Cost & pricing', '[data-at-pack-weight-shortcut]'],
+            'images' => ['images', 'Images', '#images'],
         ];
         if (isset($map[$key])) {
             [$tab, $label, $anchor] = $map[$key];
@@ -363,7 +364,7 @@ final class ProductAdminForm
             return ['tab' => 'general', 'tab_label' => 'General', '#name'];
         }
 
-        return ['tab' => 'general', 'tab_label' => 'General', '#name'];
+        return ['tab' => 'general', 'tab_label' => 'General', 'anchor' => '#name'];
     }
 }
 

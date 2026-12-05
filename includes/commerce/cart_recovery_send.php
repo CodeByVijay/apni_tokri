@@ -57,7 +57,66 @@ final class CartRecoverySendService
             'whatsapp_message' => $waRendered['whatsapp'],
             'margin' => $couponMeta['margin'] ?? null,
             'coupon_code_preview' => $ctx['coupon_code'],
+            'contacts' => self::customerContacts($customerId),
         ];
+    }
+
+    /**
+     * Profile contact fields used for recovery (customers.id → email, mobile).
+     *
+     * @return array{
+     *   email: string|null,
+     *   email_ready: bool,
+     *   mobile: string|null,
+     *   mobile_ready: bool,
+     *   mobile_masked: string|null
+     * }
+     */
+    public static function customerContacts(int $customerId): array
+    {
+        $email = self::lookupCustomerEmail($customerId);
+        $mobile = self::lookupCustomerMobile($customerId);
+
+        return [
+            'email' => $email,
+            'email_ready' => $email !== null,
+            'mobile' => $mobile,
+            'mobile_ready' => $mobile !== null,
+            'mobile_masked' => $mobile !== null ? self::maskMobileIndia($mobile) : null,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     */
+    public static function resolveEmailForSend(int $customerId, array $input): ?string
+    {
+        if (isset($input['email']) && is_string($input['email']) && trim($input['email']) !== '') {
+            return Validation::normalizeEmail(trim($input['email']));
+        }
+
+        return self::lookupCustomerEmail($customerId);
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     */
+    public static function resolveMobileForSend(int $customerId, array $input): ?string
+    {
+        if (isset($input['mobile']) && is_string($input['mobile']) && trim($input['mobile']) !== '') {
+            return Validation::normalizeMobileIndia(trim($input['mobile']));
+        }
+
+        return self::lookupCustomerMobile($customerId);
+    }
+
+    public static function maskMobileIndia(string $digits10): string
+    {
+        if (strlen($digits10) !== 10) {
+            return '+91 ••••••••••';
+        }
+
+        return '+91 ' . substr($digits10, 0, 2) . '••••' . substr($digits10, 8, 2);
     }
 
     /**
@@ -149,6 +208,19 @@ final class CartRecoverySendService
         if (!self::episodeAllows($episodeKey)) {
             return ['ok' => false, 'message' => 'Maximum reminders for this recovery episode reached.'];
         }
+        $resolvedEmail = null;
+        $resolvedMobile = null;
+        if ($channel === 'email') {
+            $resolvedEmail = self::resolveEmailForSend($customerId, $input);
+            if ($resolvedEmail === null) {
+                return ['ok' => false, 'message' => 'Valid customer email required.'];
+            }
+        } elseif ($channel === 'whatsapp') {
+            $resolvedMobile = self::resolveMobileForSend($customerId, $input);
+            if ($resolvedMobile === null) {
+                return ['ok' => false, 'message' => 'Invalid or missing mobile number for WhatsApp.'];
+            }
+        }
         $couponRes = CartRecoveryCouponService::resolveCouponForEpisode(
             $customerId,
             $episodeKey,
@@ -217,8 +289,8 @@ final class CartRecoverySendService
             $reminderId = (int) $pdo->lastInsertId();
             $queueId = null;
             if ($channel === 'email') {
-                $email = trim((string) ($input['email'] ?? self::customerEmail($customerId) ?? ''));
-                if (!Validation::email($email)) {
+                $email = $resolvedEmail ?? self::resolveEmailForSend($customerId, $input);
+                if ($email === null) {
                     throw new RuntimeException('Valid customer email required.');
                 }
                 $payload = [
@@ -253,10 +325,10 @@ final class CartRecoverySendService
 
         $waUrl = null;
         if ($channel === 'whatsapp') {
-            $waUrl = CartRecoveryWhatsappCompose::urlForMobile(
-                (string) ($input['mobile'] ?? self::customerMobile($customerId) ?? ''),
-                $rendered['whatsapp']
-            );
+            $mobileDigits = $resolvedMobile ?? self::resolveMobileForSend($customerId, $input);
+            $waUrl = $mobileDigits !== null
+                ? CartRecoveryWhatsappCompose::urlForMobile($mobileDigits, $rendered['whatsapp'])
+                : null;
             if ($waUrl === null) {
                 return ['ok' => false, 'message' => 'Invalid or missing mobile number for WhatsApp.'];
             }
@@ -375,24 +447,33 @@ final class CartRecoverySendService
         return (int) $stmt->fetchColumn() === 0;
     }
 
-    private static function customerEmail(int $customerId): ?string
+    private static function lookupCustomerEmail(int $customerId): ?string
     {
+        if ($customerId <= 0) {
+            return null;
+        }
         Install::ensureConnection();
         $stmt = Database::pdo()->prepare('SELECT email FROM customers WHERE id = ? LIMIT 1');
         $stmt->execute([$customerId]);
-        $e = trim((string) ($stmt->fetchColumn() ?: ''));
+        $raw = trim((string) ($stmt->fetchColumn() ?: ''));
+        if ($raw === '') {
+            return null;
+        }
 
-        return Validation::email($e) ? $e : null;
+        return Validation::normalizeEmail($raw);
     }
 
-    private static function customerMobile(int $customerId): ?string
+    private static function lookupCustomerMobile(int $customerId): ?string
     {
+        if ($customerId <= 0) {
+            return null;
+        }
         Install::ensureConnection();
         $stmt = Database::pdo()->prepare('SELECT mobile FROM customers WHERE id = ? LIMIT 1');
         $stmt->execute([$customerId]);
-        $m = trim((string) ($stmt->fetchColumn() ?: ''));
+        $raw = trim((string) ($stmt->fetchColumn() ?: ''));
 
-        return $m !== '' ? $m : null;
+        return $raw !== '' ? Validation::normalizeMobileIndia($raw) : null;
     }
 
     private static function episodeAllows(string $episodeKey): bool

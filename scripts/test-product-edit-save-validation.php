@@ -8,6 +8,7 @@ declare(strict_types=1);
  */
 
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
+require_once dirname(__DIR__) . '/includes/catalogue/product_admin_save.php';
 require_once __DIR__ . '/includes/disposable_db_runner.php';
 require_once __DIR__ . '/lib/test_script_safety.php';
 
@@ -101,31 +102,32 @@ $namePost = array_merge($post, [
 
 pesOk(!ProductPricingAdmin::postedCostingDiffersFromStored($pid, $namePost), 'Unchanged costing POST matches stored snapshot');
 
-$adminId = 1;
-Database::transaction(static function () use ($pid, $namePost, $adminId, $vid): void {
-    $general = [
-        'name' => $namePost['name'],
-        'slug' => $namePost['slug'],
-        'slug_manual' => true,
-        'sku' => $namePost['sku'],
-        'category_id' => $namePost['category_id'],
-        'short_description' => '',
-        'description' => '',
-        'product_type' => 'cut',
-        'status' => 'published',
-        'is_featured' => null,
-        'is_bestseller' => null,
-        'is_new_arrival' => null,
-        'meta_title' => '',
-        'meta_description' => '',
-        'robots_index' => null,
-    ];
-    ProductRepository::saveGeneral($pid, $general);
-    ProductRepository::saveVariants($pid, ProductAdminForm::variantRowsForRepository(ProductAdminForm::variantRowsFromPost($namePost)), true);
-    ProductRepository::saveAttributes($pid, ProductIngredientSync::applyAttributesOnSave($pid, [], $namePost));
-});
+$phantomUnitPost = array_merge($namePost, [
+    'ing_qty' => ['', '100'],
+    'ing_unit' => ['g', 'g'],
+]);
+pesOk(
+    !ProductPricingAdmin::postedCostingDiffersFromStored($pid, $phantomUnitPost),
+    'Phantom default unit with blank qty does not count as costing change'
+);
+
+$phantomIssues = ProductAdminForm::validationIssues(['ing_0' => 'Ingredient 1: enter both quantity and unit, or leave both blank until costing is ready.']);
+pesOk(
+    ($phantomIssues[0]['anchor'] ?? '') !== '' && ($phantomIssues[0]['tab'] ?? '') === 'pricing',
+    'Ingredient validation issues include anchor and pricing tab'
+);
+
+$generalPost = array_merge($namePost, [
+    'action' => ProductAdminSave::ACTION_GENERAL,
+    'id' => (string) $pid,
+    'slug_manual' => '1',
+]);
+$saveGen = ProductAdminSave::handlePost($generalPost);
+pesOk(!empty($saveGen['ok']), 'save_general with stale variant/costing POST in form');
 $afterName = (string) $pdo->query('SELECT name FROM products WHERE id = ' . $pid)->fetchColumn();
-pesOk($afterName !== $beforeName && str_contains($afterName, 'Renamed'), 'Name-only save without re-persisting costing');
+pesOk($afterName !== $beforeName && str_contains($afterName, 'Renamed'), 'Name-only tab save without re-persisting costing or variants');
+$priceAfterGeneral = (float) $pdo->query('SELECT price FROM product_variants WHERE id = ' . $vid)->fetchColumn();
+pesOk(abs($priceAfterGeneral - 89.0) < 0.02, 'save_general did not write variant prices from stale POST');
 
 $resBad = ProductCosting::saveIngredients($pid, [
     ['raw_material_id' => $onionId, 'qty' => '5', 'qty_unit' => '', 'wastage_pct' => '', 'variant_id' => 0],
@@ -144,7 +146,7 @@ $issues = ProductAdminForm::validationIssues($resBad['errors'] ?? []);
 pesOk($issues !== [] && ($issues[0]['tab'] ?? '') === 'pricing', 'Validation issues map to pricing tab');
 
 $slugDup = ProductRepository::saveGeneral($pid, [
-    'name' => 'Other ' . $tok,
+    'name' => 'Paneer Mix Renamed ' . $tok,
     'slug' => 'paneer-mix-uat-' . $tok,
     'slug_manual' => true,
     'sku' => 'VT-RC-PBV-' . $tok,
@@ -153,6 +155,43 @@ $slugDup = ProductRepository::saveGeneral($pid, [
     'product_type' => 'cut',
 ]);
 pesOk(!empty($slugDup['ok']), 'Same slug on same product still allowed');
+
+$other = ProductRepository::saveGeneral(null, [
+    'name' => 'SKU clash ' . $tok,
+    'slug' => 'sku-clash-' . $tok,
+    'sku' => 'VT-DUP-' . $tok,
+    'category_id' => $catId,
+    'status' => 'published',
+    'product_type' => 'cut',
+]);
+$skuDup = ProductRepository::saveGeneral($pid, [
+    'name' => 'Paneer Mix Renamed ' . $tok,
+    'slug' => 'paneer-mix-uat-' . $tok,
+    'slug_manual' => true,
+    'sku' => 'VT-DUP-' . $tok,
+    'category_id' => $catId,
+    'status' => 'published',
+    'product_type' => 'cut',
+]);
+pesOk(empty($skuDup['ok']) && isset($skuDup['errors']['sku']), 'Duplicate SKU rejected');
+
+$priceBefore = (float) $pdo->query('SELECT price FROM product_variants WHERE id = ' . $vid)->fetchColumn();
+$badCost = ProductAdminSave::handlePost([
+    'action' => 'save_pricing_calc',
+    'id' => (string) $pid,
+    'pricing_present' => '1',
+    'ing_material' => [(string) $onionId],
+    'ing_qty' => ['1'],
+    'ing_unit' => [''],
+    'ing_wastage' => [''],
+    'ing_scope' => [''],
+    'vcost' => [(string) $vid => ['qty' => '250', 'qty_unit' => 'g', 'recipe_multiplier' => '1']],
+]);
+pesOk(empty($badCost['ok']), 'Invalid costing tab save rejected');
+$priceAfter = (float) $pdo->query('SELECT price FROM product_variants WHERE id = ' . $vid)->fetchColumn();
+$nameAfterBadCost = (string) $pdo->query('SELECT name FROM products WHERE id=' . $pid)->fetchColumn();
+pesOk(abs($priceAfter - $priceBefore) < 0.02, 'Failed costing save leaves variant price unchanged');
+pesOk(str_contains($nameAfterBadCost, 'Renamed'), 'Failed costing save leaves product name unchanged (' . $nameAfterBadCost . ')');
 
 echo PHP_EOL . 'Summary: ' . $pass . ' passed, ' . $fail . ' failed' . PHP_EOL;
 exit($fail > 0 ? 1 : 0);

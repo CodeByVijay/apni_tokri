@@ -26,6 +26,9 @@
     var busy = false;
     var statusEl = document.getElementById('acr-inline-status');
     var statusTimer = null;
+    var recipientEmail = document.getElementById('acr-recipient-email');
+    var recipientMobile = document.getElementById('acr-recipient-mobile');
+    var lastContacts = null;
 
     function showInlineStatus(message, kind) {
         if (!statusEl) return;
@@ -44,6 +47,42 @@
 
     function token() {
         return 't' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+    }
+
+    function applyContacts(c) {
+        lastContacts = c || null;
+        var emailBtn = document.getElementById('acr-send-email');
+        var waBtn = document.getElementById('acr-send-whatsapp');
+        if (recipientEmail) {
+            recipientEmail.textContent = c && c.email_ready && c.email
+                ? c.email
+                : 'No valid email on file';
+        }
+        if (recipientMobile) {
+            recipientMobile.textContent = c && c.mobile_ready && c.mobile_masked
+                ? c.mobile_masked
+                : 'No valid mobile on file';
+        }
+        if (emailBtn) {
+            emailBtn.disabled = !(c && c.email_ready);
+            emailBtn.title = c && c.email_ready ? '' : 'Add a valid email on the customer profile.';
+        }
+        if (waBtn) {
+            waBtn.disabled = !(c && c.mobile_ready);
+            waBtn.title = c && c.mobile_ready ? '' : 'Add a valid mobile on the customer profile.';
+        }
+    }
+
+    function restoreSendButtonState(btn) {
+        if (!btn || !btn.dataset.acrBusy) {
+            return;
+        }
+        delete btn.dataset.acrBusy;
+        if (lastContacts) {
+            applyContacts(lastContacts);
+        } else {
+            btn.disabled = false;
+        }
     }
 
     function post(action, data, btn) {
@@ -65,10 +104,7 @@
             .then(function (r) { return r.json(); })
             .finally(function () {
                 if (action === 'send') busy = false;
-                if (btn && btn.dataset.acrBusy) {
-                    btn.disabled = false;
-                    delete btn.dataset.acrBusy;
-                }
+                if (btn) restoreSendButtonState(btn);
             });
     }
 
@@ -170,6 +206,7 @@
             fillTemplates(d);
             fillCoupons(d.coupons);
             fillHistory(d.history);
+            if (d.contacts) applyContacts(d.contacts);
         });
     }
 
@@ -191,6 +228,7 @@
             }
             if (waPreview) waPreview.textContent = d.whatsapp_message || '';
             renderMargin(d.margin);
+            if (d.contacts) applyContacts(d.contacts);
         });
     }
 

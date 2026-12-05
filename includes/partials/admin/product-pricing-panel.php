@@ -290,8 +290,12 @@ $pricingDisplayNum = static function ($v): string {
                                     <input name="ing_qty[]" type="number" step="0.001" min="0" inputmode="decimal" class="at-input at-focusable" aria-label="Quantity" data-at-ing-qty
                                            value="<?= Security::escape((string) ($ing['qty'] ?? '')) ?>" placeholder="e.g. 200">
                                     <select name="ing_unit[]" class="at-select at-focusable" aria-label="Unit" data-at-ing-unit>
+                                        <?php
+                                        $ingUnitStored = trim((string) ($ing['qty_unit'] ?? ''));
+                                        ?>
+                                        <option value=""<?= $ingUnitStored === '' ? ' selected' : '' ?>>—</option>
                                         <?php foreach (PricingUnits::UNITS as $u): ?>
-                                            <option value="<?= Security::escape($u) ?>"<?= (string) ($ing['qty_unit'] ?? '') === $u ? ' selected' : '' ?>><?= Security::escape($u) ?></option>
+                                            <option value="<?= Security::escape($u) ?>"<?= $ingUnitStored === $u ? ' selected' : '' ?>><?= Security::escape($u) ?></option>
                                         <?php endforeach; ?>
                                     </select>
                                 </div>

@@ -14,6 +14,10 @@ declare(strict_types=1);
         </div>
         <div class="p-4 space-y-4">
             <div id="acr-inline-status" class="hidden text-sm rounded-lg p-3" role="status" aria-live="polite"></div>
+            <div class="text-xs space-y-1 rounded-lg bg-[var(--at-surface-2)] p-3" id="acr-recipients">
+                <p class="m-0"><span class="at-muted">Email to:</span> <strong id="acr-recipient-email">—</strong></p>
+                <p class="m-0"><span class="at-muted">WhatsApp:</span> <strong id="acr-recipient-mobile">—</strong></p>
+            </div>
             <div class="grid sm:grid-cols-2 gap-3">
                 <div>
                     <label class="at-label" for="acr-locale">Message language</label>

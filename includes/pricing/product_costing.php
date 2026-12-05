@@ -72,6 +72,9 @@ final class ProductCosting
             $qty = trim((string) ($qtys[$i] ?? ''));
             $unit = trim((string) ($units[$i] ?? ''));
             $wastage = trim((string) ($wastages[$i] ?? ''));
+            if ($qty === '' && $wastage === '') {
+                $unit = '';
+            }
             $scope = trim((string) ($scopes[$i] ?? ''));
             // Skip untouched template rows (empty first row before cloning).
             if ($materialId === '' && $qty === '' && $unit === '' && $wastage === '') {

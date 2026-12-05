@@ -341,4 +341,67 @@ final class ProductIngredientSync
 
         return $out;
     }
+
+    /**
+     * Update base-recipe lineup from Attributes tab without touching quantities on existing rows.
+     *
+     * @param array<string, mixed> $post
+     * @return array{ok: bool, errors?: array<string, string>}
+     */
+    public static function syncLineupFromPost(int $productId, array $post): array
+    {
+        if ($productId <= 0) {
+            return ['ok' => false, 'errors' => ['attributes' => 'Invalid product.']];
+        }
+        $desired = self::postIntList($post[self::LINEUP_POST] ?? []);
+        $existingRows = ProductCosting::ingredientsForAdmin($productId);
+        $byKey = [];
+        foreach ($existingRows as $row) {
+            $mid = (int) ($row['raw_material_id'] ?? 0);
+            $vid = (int) ($row['variant_id'] ?? $row['variant_scope'] ?? 0);
+            if ($mid <= 0) {
+                continue;
+            }
+            $byKey[$mid . '|' . $vid] = $row;
+        }
+        $clean = [];
+        foreach ($desired as $mid) {
+            $key = $mid . '|0';
+            $prev = $byKey[$key] ?? null;
+            $clean[] = [
+                'raw_material_id' => $mid,
+                'variant_id' => 0,
+                'qty' => $prev !== null && ($prev['qty'] ?? null) !== null && $prev['qty'] !== ''
+                    ? (string) $prev['qty']
+                    : '',
+                'qty_unit' => $prev !== null && ($prev['qty_unit'] ?? null) !== null && $prev['qty_unit'] !== ''
+                    ? (string) $prev['qty_unit']
+                    : '',
+                'wastage_pct' => $prev !== null && ($prev['wastage_pct'] ?? null) !== null && $prev['wastage_pct'] !== ''
+                    ? (string) $prev['wastage_pct']
+                    : '',
+            ];
+        }
+        foreach ($byKey as $key => $row) {
+            if (str_ends_with($key, '|0')) {
+                continue;
+            }
+            $mid = (int) ($row['raw_material_id'] ?? 0);
+            if ($mid <= 0 || in_array($mid, $desired, true)) {
+                $clean[] = [
+                    'raw_material_id' => $mid,
+                    'variant_id' => (int) ($row['variant_id'] ?? $row['variant_scope'] ?? 0),
+                    'qty' => $row['qty'] !== null && $row['qty'] !== '' ? (string) $row['qty'] : '',
+                    'qty_unit' => $row['qty_unit'] !== null && $row['qty_unit'] !== '' ? (string) $row['qty_unit'] : '',
+                    'wastage_pct' => $row['wastage_pct'] !== null && $row['wastage_pct'] !== '' ? (string) $row['wastage_pct'] : '',
+                ];
+            }
+        }
+        $variantIds = [];
+        foreach (ProductRepository::variants($productId) as $sv) {
+            $variantIds[] = (int) ($sv['id'] ?? 0);
+        }
+
+        return ProductCosting::saveIngredients($productId, $clean, $variantIds);
+    }
 }

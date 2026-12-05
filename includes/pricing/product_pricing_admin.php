@@ -323,12 +323,18 @@ final class ProductPricingAdmin
     {
         $norm = [];
         foreach ($rows as $row) {
+            $qtyNorm = self::normDecimal($row['qty'] ?? '');
+            $wastageNorm = self::normDecimal($row['wastage_pct'] ?? '');
+            $unitNorm = PricingUnits::normalize((string) ($row['qty_unit'] ?? ''));
+            if ($qtyNorm === '' && $wastageNorm === '') {
+                $unitNorm = '';
+            }
             $norm[] = [
                 (int) ($row['raw_material_id'] ?? 0),
                 (int) ($row['variant_id'] ?? 0),
-                self::normDecimal($row['qty'] ?? ''),
-                PricingUnits::normalize((string) ($row['qty_unit'] ?? '')),
-                self::normDecimal($row['wastage_pct'] ?? ''),
+                $qtyNorm,
+                $unitNorm,
+                $wastageNorm,
             ];
         }
         usort($norm, static function (array $a, array $b): int {

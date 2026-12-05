@@ -22,6 +22,7 @@ if ($action === 'meta' && $customerId > 0) {
         'templates' => CartRecoveryAdminService::templateOptions($locale),
         'coupons' => CartRecoveryAdminService::eligibleCouponsForCustomer($customerId),
         'history' => CartRecoveryAdminService::reminderHistory($customerId),
+        'contacts' => CartRecoverySendService::customerContacts($customerId),
         'can_create_coupon' => Permission::can('coupons.manage'),
         'default_locale' => CartRecoverySettings::defaultLocale(),
     ]);

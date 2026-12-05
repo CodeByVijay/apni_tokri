@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__) . '/_init.php';
 require_once APNI_TOKRI_ROOT . '/includes/catalogue/helpers.php';
 require_once APNI_TOKRI_ROOT . '/includes/catalogue/product_admin_form.php';
+require_once APNI_TOKRI_ROOT . '/includes/catalogue/product_admin_save.php';
 
 AdminDemoPerms::denyIfCannot('products');
 
@@ -205,208 +206,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    if ($action === 'save_pricing_calc' && $postId) {
-        $pricingTabUrl = url_base() . '/admin/products/edit.php?id=' . $postId . '#pricing';
-        if (!Permission::canModule('pricing')) {
-            admin_flash_set('You do not have permission to change pricing settings.', 'error');
-            header('Location: ' . $pricingTabUrl, true, 302);
+    $tabSaveActions = [
+        ProductAdminSave::ACTION_GENERAL,
+        ProductAdminSave::ACTION_VARIANTS,
+        ProductAdminSave::ACTION_ATTRIBUTES,
+        ProductAdminSave::ACTION_SEO,
+        ProductAdminSave::ACTION_COSTING,
+        ProductAdminSave::ACTION_IMAGES,
+        'save_pricing_calc',
+        'save',
+    ];
+    if (in_array($action, $tabSaveActions, true)) {
+        $saveResult = ProductAdminSave::handlePost($_POST);
+        if (!empty($saveResult['ok']) && !empty($saveResult['redirect'])) {
+            admin_flash_set((string) ($saveResult['flash'] ?? 'Saved.'));
+            header('Location: ' . (string) $saveResult['redirect'], true, 302);
             exit;
         }
-        $_POST['pricing_present'] = '1';
-        $adminId = (int) (AdminAuth::id() ?? 0);
-        $prep = ProductPricingAdmin::applySimpleModeToPost($postId, $_POST);
-        $pricingErrors = $prep['errors'];
-        if ($pricingErrors === []) {
-            $save = ProductPricingAdmin::savePricingConfig($postId, $_POST, $adminId);
-            if (!empty($save['ok'])) {
-                $calc = PricingReview::calculateProduct($postId, $adminId);
-                $sum = $calc['calc']['summary'] ?? ['variants' => 0, 'errors' => 0];
-                $stored = $calc['stored'] ?? ['inserted' => 0, 'superseded' => 0, 'errors' => 0];
-                $persisted = (int) ($stored['inserted'] ?? 0) + (int) ($stored['superseded'] ?? 0) + (int) ($stored['kept'] ?? 0);
-                $msg = 'Costing saved (selling prices unchanged).';
-                if ($persisted > 0) {
-                    $msg .= ' ' . $persisted . ' suggested price row(s) ready for review — accept then Save prices to publish.';
-                } elseif ((int) ($sum['variants'] ?? 0) > 0) {
-                    $msg .= ' ' . (int) $sum['variants'] . ' price(s) calculated.';
-                }
-                if ((int) ($sum['errors'] ?? 0) > 0) {
-                    $msg .= ' ' . (int) $sum['errors'] . ' pack size(s) still need attention.';
-                }
-                admin_flash_set($msg);
-                header('Location: ' . $pricingTabUrl, true, 302);
-                exit;
+        $errors = array_merge($errors, $saveResult['errors'] ?? []);
+        if ($errors === [] && empty($saveResult['ok'])) {
+            $errors['form'] = 'Save failed.';
+        }
+        $failId = (int) ($saveResult['product_id'] ?? $postId ?? 0);
+        if ($failId > 0) {
+            $id = $failId;
+            $product = ProductRepository::find($failId);
+            $variants = ProductRepository::variants($failId);
+            $attributes = ProductRepository::attributes($failId);
+        }
+        $failTab = (string) ($saveResult['tab'] ?? ProductAdminSave::tabForAction($action));
+        if (in_array($action, ['save_pricing_calc', ProductAdminSave::ACTION_COSTING], true)) {
+            if (isset($_POST['vcost'])) {
+                $pricingVariantCosts = ProductCosting::variantCostsFromPost($_POST);
             }
-            $pricingErrors = $save['errors'] ?? ['pricing' => 'Costing could not be saved.'];
-        }
-        $errors = array_merge($errors, $pricingErrors);
-        $id = $postId;
-        $product = ProductRepository::find($postId);
-        $variants = ProductRepository::variants($postId);
-        if (isset($_POST['vcost'])) {
-            $pricingVariantCosts = ProductCosting::variantCostsFromPost($_POST);
-        }
-        if (isset($_POST['ing_material'])) {
-            $pricingIngredients = ProductCosting::ingredientsFromPost($_POST);
-        }
-    }
-
-    if ($action === 'save') {
-        $catId = $_POST['category_id'] ?? '';
-        $generalInput = [
-            'name' => $_POST['name'] ?? '',
-            'slug' => $_POST['slug'] ?? '',
-            'slug_manual' => !empty($_POST['slug_manual']),
-            'sku' => $_POST['sku'] ?? '',
-            'category_id' => $catId,
-            'short_description' => $_POST['short_description'] ?? '',
-            'description' => $_POST['description'] ?? '',
-            'product_type' => $_POST['product_type'] ?? ProductTypeRepository::defaultCode(),
-            'status' => $_POST['status'] ?? 'draft',
-            'is_featured' => $_POST['is_featured'] ?? null,
-            'is_bestseller' => $_POST['is_bestseller'] ?? null,
-            'is_new_arrival' => $_POST['is_new_arrival'] ?? null,
-            'meta_title' => $_POST['meta_title'] ?? '',
-            'meta_description' => $_POST['meta_description'] ?? '',
-            'robots_index' => $_POST['robots_index'] ?? null,
-        ];
-        $variantRows = ProductAdminForm::variantRowsFromPost($_POST);
-        $errors = array_merge(
-            $errors,
-            ProductAdminForm::validateVariantRows($variantRows),
-            ProductAdminForm::validateAttributesFromPost($_POST)
-        );
-        $wantPricing = !empty($_POST['pricing_present']);
-        $preserveVariantSelling = $wantPricing && $postId > 0 && Permission::canModule('pricing');
-        $costingChanged = $wantPricing && $postId && Permission::canModule('pricing')
-            && ProductPricingAdmin::postedCostingDiffersFromStored($postId, $_POST);
-        $pricingErrors = [];
-        if ($costingChanged) {
-            $pricingErrors = ProductPricingAdmin::applySimpleModeToPost($postId, $_POST)['errors'];
-        } elseif ($wantPricing && $postId && !Permission::canModule('pricing')) {
-            $pricingErrors['pricing'] = 'You do not have permission to change pricing settings.';
-        }
-        $errors = array_merge($errors, $pricingErrors);
-        $atomicUpdate = $wantPricing && $postId && Permission::canModule('pricing') && $errors === [];
-        $result = ['ok' => false];
-        if ($errors === []) {
-            $savePost = $_POST;
-            try {
-                if ($atomicUpdate) {
-                    $adminId = (int) (AdminAuth::id() ?? 0);
-                    $persistCosting = $costingChanged;
-                    Database::transaction(static function () use (
-                        $postId,
-                        $generalInput,
-                        $variantRows,
-                        $adminId,
-                        $preserveVariantSelling,
-                        $savePost,
-                        $persistCosting
-                    ): void {
-                        $r = ProductRepository::saveGeneral($postId, $generalInput);
-                        if (empty($r['ok'])) {
-                            throw new ProductAdminSaveException(
-                                $r['errors'] ?? ['form' => (string) ($r['message'] ?? 'Could not save product details.')]
-                            );
-                        }
-                        $savedId = (int) $r['id'];
-                        $vRes = ProductRepository::saveVariants(
-                            $savedId,
-                            ProductAdminForm::variantRowsForRepository($variantRows),
-                            $preserveVariantSelling
-                        );
-                        if (empty($vRes['ok'])) {
-                            throw new ProductAdminSaveException(
-                                ['variants' => (string) ($vRes['message'] ?? 'Variant save failed.')]
-                            );
-                        }
-                        if ($persistCosting) {
-                            $save = ProductPricingAdmin::savePricingConfig($savedId, $savePost, $adminId);
-                            if (empty($save['ok'])) {
-                                throw new ProductAdminSaveException(
-                                    $save['errors'] ?? ['pricing' => 'Cost and pricing could not be saved.']
-                                );
-                            }
-                        }
-                        ProductRepository::saveAttributes(
-                            $savedId,
-                            ProductIngredientSync::applyAttributesOnSave(
-                                $savedId,
-                                ProductAdminForm::attributesFromPost($savePost),
-                                $savePost
-                            )
-                        );
-                    });
-                    $result = ['ok' => true, 'id' => $postId];
-                } else {
-                    $result = ProductRepository::saveGeneral($postId, $generalInput);
-                }
-            } catch (ProductAdminSaveException $e) {
-                $errors = array_merge($errors, $e->errors);
-                $result = ['ok' => false];
-            } catch (Throwable $e) {
-                $errorRef = strtoupper(substr(bin2hex(random_bytes(8)), 0, 8));
-                error_log('admin/products/edit.php save [' . $errorRef . ']: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
-                $errors['form'] = 'Something went wrong while saving. Nothing was changed. Try again or contact support and quote reference '
-                    . $errorRef . '.';
-                $result = ['ok' => false];
+            if (isset($_POST['ing_material'])) {
+                $pricingIngredients = ProductCosting::ingredientsFromPost($_POST);
             }
         }
-        if (!empty($result['ok']) && $atomicUpdate) {
-            CatalogueGateway::reset();
-            $flash = $costingChanged
-                ? 'Product details and costing saved (selling prices unchanged unless you used Save prices).'
-                : 'Product details saved (costing unchanged — selling prices unchanged).';
-            admin_flash_set($flash);
-            header('Location: ' . url_base() . '/admin/products/edit.php?id=' . (int) $postId, true, 302);
-            exit;
-        }
-        if (!empty($result['ok'])) {
-            $savedId = (int) $result['id'];
-            if ($errors === []) {
-                $vRes = ProductRepository::saveVariants(
-                    $savedId,
-                    ProductAdminForm::variantRowsForRepository($variantRows),
-                    $preserveVariantSelling
-                );
-                if (!$vRes['ok']) {
-                    $errors['variants'] = $vRes['message'] ?? 'Variant save failed.';
-                } elseif ($costingChanged && Permission::canModule('pricing')) {
-                    $save = ProductPricingAdmin::savePricingConfig($savedId, $_POST, (int) (AdminAuth::id() ?? 0));
-                    if (empty($save['ok'])) {
-                        $errors = array_merge($errors, $save['errors'] ?? ['pricing' => 'Pricing settings could not be saved.']);
-                    }
-                } elseif ($wantPricing && !Permission::canModule('pricing')) {
-                    $errors['pricing'] = 'You do not have permission to change pricing settings.';
-                }
-                if ($errors === []) {
-                    ProductRepository::saveAttributes(
-                        $savedId,
-                        ProductIngredientSync::applyAttributesOnSave(
-                            $savedId,
-                            ProductAdminForm::attributesFromPost($_POST),
-                            $_POST
-                        )
-                    );
-                    CatalogueGateway::reset();
-                    admin_flash_set('Product details saved successfully (variant selling prices unchanged unless you edited Price or Sale on Variants & stock).');
-                    header('Location: ' . url_base() . '/admin/products/edit.php?id=' . $savedId, true, 302);
-                    exit;
-                }
-            }
-            $id = $savedId;
-            $product = ProductRepository::find($savedId);
-            $variants = ProductAdminForm::variantsForDisplay($_POST);
-            $attributes = ProductAdminForm::attributesForDisplay($_POST);
-        } elseif ($errors !== [] && $postId) {
-            $id = $postId;
-            $product = ProductRepository::find($postId);
-            $variants = ProductAdminForm::variantsForDisplay($_POST);
-            $attributes = ProductAdminForm::attributesForDisplay($_POST);
-        }
-        if ($errors === [] && empty($result['ok']) && !$atomicUpdate) {
-            $errors = $result['errors'] ?? ['form' => $result['message'] ?? 'Save failed.'];
-        }
+        $_POST['_at_fail_tab'] = $failTab;
     }
 }
 
@@ -429,17 +266,30 @@ $defaults = [
 if ($product) {
     $defaults = array_merge($defaults, $product);
 }
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($errors !== []) && in_array((string) ($_POST['action'] ?? ''), ['save', 'save_pricing_calc'], true)) {
-    if ($variants === [] || isset($_POST['variant_name'])) {
+$tabSavePostActions = [
+    ProductAdminSave::ACTION_GENERAL,
+    ProductAdminSave::ACTION_VARIANTS,
+    ProductAdminSave::ACTION_ATTRIBUTES,
+    ProductAdminSave::ACTION_SEO,
+    ProductAdminSave::ACTION_COSTING,
+    ProductAdminSave::ACTION_IMAGES,
+    'save_pricing_calc',
+    'save',
+];
+$postedSaveAction = (string) ($_POST['action'] ?? '');
+$isTabSavePost = $_SERVER['REQUEST_METHOD'] === 'POST' && in_array($postedSaveAction, $tabSavePostActions, true);
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $errors !== [] && $isTabSavePost) {
+    $defaults = array_merge($defaults, ProductAdminForm::generalDefaultsFromPost($_POST));
+    if (isset($_POST['variant_name'])) {
         $variants = ProductAdminForm::variantsForDisplay($_POST);
     }
-    if ($attributes === [] || isset($_POST['attr_label'])) {
+    if (isset($_POST['attr_label']) || isset($_POST['attr_value'])) {
         $attributes = ProductAdminForm::attributesForDisplay($_POST);
     }
 }
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && $errors !== [] && (string) ($_POST['action'] ?? '') === 'save') {
-    $defaults = array_merge($defaults, ProductAdminForm::generalDefaultsFromPost($_POST));
-}
+$failTabOnLoad = ($_SERVER['REQUEST_METHOD'] === 'POST' && $errors !== [])
+    ? (string) ($_POST['_at_fail_tab'] ?? ProductAdminSave::tabForAction($postedSaveAction))
+    : '';
 $validationIssues = $errors !== [] ? ProductAdminForm::validationIssues($errors) : [];
 $productTypeOptions = ProductTypeRepository::optionsForProductForm((string) ($defaults['product_type'] ?? ''));
 $nextSkuHint = ($useDb && !$product) ? ProductSkuService::peekNext() : '';
@@ -472,7 +322,7 @@ if ($canPricing) {
     $pricingVariantCosts = ProductCosting::variantCostsForAdmin($pricingProductId);
     $pricingReviewRows = $pricingProductId > 0 ? PricingReview::forProduct($pricingProductId) : [];
     $pricingCanPublish = Permission::can('pricing.publish');
-    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $errors !== [] && in_array((string) ($_POST['action'] ?? ''), ['save', 'save_pricing_calc'], true)) {
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $errors !== [] && $isTabSavePost) {
         if (isset($_POST['ing_material'])) {
             $pricingIngredients = ProductCosting::ingredientsFromPost($_POST);
         }
@@ -572,12 +422,12 @@ foreach (array_keys($pricingLinkedMaterialIds) as $rateMid): ?>
 <?php endforeach; ?>
 <?php endif; ?>
 
-<form method="post" id="at-product-edit-form" class="mt-4" data-at-admin-slug data-at-admin-tabbed-form data-at-product-form data-slug-api="<?= Security::escape(url_base()) ?>/admin/ajax/slug-from-name.php"<?php if ($validationIssues !== []): ?> data-at-validation-issues="<?= Security::escape(json_encode($validationIssues, JSON_THROW_ON_ERROR)) ?>"<?php endif; ?>>
+<form method="post" id="at-product-edit-form" class="mt-4" novalidate data-at-admin-slug data-at-admin-tabbed-form data-at-product-form data-slug-api="<?= Security::escape(url_base()) ?>/admin/ajax/slug-from-name.php"<?php if ($validationIssues !== []): ?> data-at-validation-issues="<?= Security::escape(json_encode($validationIssues, JSON_THROW_ON_ERROR)) ?>"<?php endif; ?><?php if ($failTabOnLoad !== ''): ?> data-at-fail-tab="<?= Security::escape($failTabOnLoad) ?>"<?php endif; ?>>
     <?= Csrf::field() ?>
-    <input type="hidden" name="action" value="save">
     <?php if ($product): ?><input type="hidden" name="id" value="<?= (int) $product['id'] ?>"><?php endif; ?>
+    <input type="hidden" name="image_order_from_gallery" id="at-image-order-from-gallery" value="">
 
-    <div data-admin-panel="general">
+    <div data-admin-panel="general" data-at-tab-panel="general">
         <div class="at-admin-card at-admin-form-grid at-admin-form-grid--2 max-w-5xl">
             <div class="at-admin-card__body space-y-3 lg:col-span-2">
                 <?php
@@ -665,9 +515,15 @@ foreach (array_keys($pricingLinkedMaterialIds) as $rateMid): ?>
                 </div>
             </div>
         </div>
+        <?php
+        $tabSaveAction = ProductAdminSave::ACTION_GENERAL;
+        $tabSaveLabel = $product ? 'Save general details' : 'Create product';
+        $tabSaveId = 'general';
+        require APNI_TOKRI_ROOT . '/includes/partials/admin/product-edit-tab-save.php';
+        ?>
     </div>
 
-    <div data-admin-panel="variants" class="hidden">
+    <div data-admin-panel="variants" class="hidden" data-at-tab-panel="variants">
         <div class="at-admin-card">
             <div class="at-admin-card__body space-y-3">
                 <p class="text-sm at-muted">Stock changes from orders use locked decrements. Manual edits here set absolute stock levels.</p>
@@ -700,10 +556,17 @@ foreach (array_keys($pricingLinkedMaterialIds) as $rateMid): ?>
                 <button type="button" class="at-btn at-btn--secondary at-btn--sm at-focusable" data-at-add-variant>+ Add variant</button>
             </div>
         </div>
+        <?php
+        $tabSaveAction = ProductAdminSave::ACTION_VARIANTS;
+        $tabSaveLabel = 'Save variants & stock';
+        $tabSaveId = 'variants';
+        $tabSaveDisabled = !$product;
+        require APNI_TOKRI_ROOT . '/includes/partials/admin/product-edit-tab-save.php';
+        ?>
     </div>
 
     <?php if ($canPricing): ?>
-    <div data-admin-panel="pricing" class="hidden">
+    <div data-admin-panel="pricing" class="hidden" data-at-tab-panel="pricing">
         <?php
         $pricingCategoryId = (int) ($defaults['category_id'] ?? ($product['category_id'] ?? 0));
         $pricingAttributes = $attributes;
@@ -712,7 +575,7 @@ foreach (array_keys($pricingLinkedMaterialIds) as $rateMid): ?>
     </div>
     <?php endif; ?>
 
-    <div data-admin-panel="attributes" class="hidden">
+    <div data-admin-panel="attributes" class="hidden" data-at-tab-panel="attributes">
         <div class="at-admin-card">
             <div class="at-admin-card__body space-y-3">
                 <?php
@@ -741,7 +604,7 @@ foreach (array_keys($pricingLinkedMaterialIds) as $rateMid): ?>
                 <?php if (!empty($errors['attributes'])): ?>
                     <p class="text-sm text-red-600"><?= Security::escape((string) $errors['attributes']) ?></p>
                 <?php endif; ?>
-                <p class="text-sm at-muted">Drag rows or use the arrow buttons. Order is saved when you save the product.</p>
+                <p class="text-sm at-muted">Drag rows or use the arrow buttons. Order is saved when you save this tab.</p>
                 <div class="at-admin-table-wrap" data-at-product-attribute-reorder>
                     <table class="at-admin-table at-admin-table--product-attributes-reorder">
                         <thead><tr>
@@ -767,9 +630,16 @@ foreach (array_keys($pricingLinkedMaterialIds) as $rateMid): ?>
                 <button type="button" class="at-btn at-btn--secondary at-btn--sm at-focusable" data-at-add-attribute>+ Add attribute</button>
             </div>
         </div>
+        <?php
+        $tabSaveAction = ProductAdminSave::ACTION_ATTRIBUTES;
+        $tabSaveLabel = 'Save attributes';
+        $tabSaveId = 'attributes';
+        $tabSaveDisabled = !$product;
+        require APNI_TOKRI_ROOT . '/includes/partials/admin/product-edit-tab-save.php';
+        ?>
     </div>
 
-    <div data-admin-panel="seo" class="hidden">
+    <div data-admin-panel="seo" class="hidden" data-at-tab-panel="seo">
         <div class="at-admin-seo-panel space-y-3 max-w-2xl">
             <div>
                 <label class="at-label" for="meta_title">Meta title</label>
@@ -787,10 +657,17 @@ foreach (array_keys($pricingLinkedMaterialIds) as $rateMid): ?>
             </div>
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="robots_index" value="1"<?= !empty($defaults['robots_index']) ? ' checked' : '' ?>> Allow search indexing</label>
         </div>
+        <?php
+        $tabSaveAction = ProductAdminSave::ACTION_SEO;
+        $tabSaveLabel = 'Save SEO details';
+        $tabSaveId = 'seo';
+        $tabSaveDisabled = !$product;
+        require APNI_TOKRI_ROOT . '/includes/partials/admin/product-edit-tab-save.php';
+        ?>
     </div>
 </form>
 
-    <div id="images" data-admin-panel="images" class="hidden mt-4">
+    <div id="images" data-admin-panel="images" class="hidden mt-4" data-at-tab-panel="images">
         <?php if ($useDb && $product): ?>
             <div class="at-admin-card">
                 <div class="at-admin-card__body space-y-2">
@@ -811,11 +688,36 @@ foreach (array_keys($pricingLinkedMaterialIds) as $rateMid): ?>
                 </div>
             </div>
         <?php endif; ?>
+        <?php if ($useDb && $product): ?>
+        <?php
+        $tabSaveAction = ProductAdminSave::ACTION_IMAGES;
+        $tabSaveLabel = 'Save image order';
+        $tabSaveId = 'images';
+        $tabSaveDisabled = false;
+        require APNI_TOKRI_ROOT . '/includes/partials/admin/product-edit-tab-save.php';
+        ?>
+        <?php endif; ?>
     </div>
 
     <div class="flex flex-wrap gap-3 mt-6">
-        <button type="submit" form="at-product-edit-form" class="at-btn at-btn--primary at-focusable" data-at-submit-once>Save product</button>
-        <a href="<?= Security::escape(url_base()) ?>/admin/products/index.php" class="at-btn at-btn--ghost at-focusable">Cancel</a>
+        <a href="<?= Security::escape(url_base()) ?>/admin/products/index.php" class="at-btn at-btn--ghost at-focusable">Back to products</a>
+    </div>
+</div>
+
+<div id="at-product-unsaved-modal" class="at-modal-backdrop" aria-hidden="true" role="presentation" data-at-product-unsaved-modal>
+    <div class="at-modal" role="dialog" aria-modal="true" aria-labelledby="at-product-unsaved-title">
+        <div class="at-modal__header">
+            <h2 id="at-product-unsaved-title" class="at-modal__title">Unsaved changes</h2>
+            <button type="button" class="at-close at-focusable" data-at-product-unsaved-close aria-label="Close"><span aria-hidden="true">×</span></button>
+        </div>
+        <div class="at-modal__body space-y-2">
+            <p class="text-sm">You have unsaved changes on this tab. Save them, discard, or stay here to keep editing.</p>
+        </div>
+        <div class="at-modal__footer flex flex-wrap gap-2">
+            <button type="button" class="at-btn at-btn--primary at-focusable" data-at-product-unsaved-save>Save changes</button>
+            <button type="button" class="at-btn at-btn--secondary at-focusable" data-at-product-unsaved-discard>Discard</button>
+            <button type="button" class="at-btn at-btn--ghost at-focusable" data-at-product-unsaved-stay>Stay on tab</button>
+        </div>
     </div>
 </div>
 
