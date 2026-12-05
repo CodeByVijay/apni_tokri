@@ -75,10 +75,8 @@ layout_public_start([
                     </div>
                     <button type="submit" class="at-btn at-btn--primary at-btn--lg at-btn--block at-focusable">Send OTP</button>
                     <p class="text-xs at-muted flex gap-2"><?= at_icon('lock', 'w-4 h-4 flex-shrink-0') ?><?php
-                        if (Install::isSchemaReady()) {
-                            echo 'OTP is hashed in the database. Rate limits apply (' . (int) OtpSecuritySettings::mobileLimit() . ' per number / 15 min).';
-                        } elseif (AppEnvironment::isProduction()) {
-                            echo 'Login requires a configured database.';
+                        if (Install::isSchemaReady() || AppEnvironment::isProduction()) {
+                            echo 'Secure login. Your mobile number stays private.';
                         } else {
                             echo 'Demo mode — use code 123456 on the next screen.';
                         }

@@ -50,8 +50,8 @@ final class OtpResendCooldown
         return ['mobile' => $mobile, 'available_at' => (int) $s['available_at']];
     }
 
-    /** Session-hint remaining seconds (UI only — never trusted for enforcement). */
-    private static function sessionRemainingSeconds(string $mobile): int
+    /** Session-hint remaining seconds (UI only — not authoritative for enforcement). */
+    public static function sessionRemainingSecondsForMobile(string $mobile): int
     {
         $st = self::state();
         if ($st === null || $st['mobile'] !== $mobile) {
@@ -94,7 +94,7 @@ final class OtpResendCooldown
             return 0;
         }
 
-        return max(self::dbRemainingSeconds($mobile), self::sessionRemainingSeconds($mobile));
+        return max(self::dbRemainingSeconds($mobile), self::sessionRemainingSecondsForMobile($mobile));
     }
 
     public static function resendAvailableAt(string $mobile): ?int
@@ -135,20 +135,7 @@ final class OtpResendCooldown
      */
     public static function assertCanSend(string $mobile, bool $dbBacked = true): void
     {
-        if (self::$bypassForTests) {
-            return;
-        }
-        $mobile = Validation::normalizeMobileIndia($mobile) ?? '';
-        $rem = $dbBacked
-            ? self::remainingSeconds($mobile)
-            : self::sessionRemainingSeconds($mobile);
-        if ($rem > 0) {
-            throw new OtpRequestException(
-                OtpSmsService::ERR_RESEND_COOLDOWN,
-                self::formatWaitMessage($rem),
-                $rem
-            );
-        }
+        OtpSendPolicy::assertCanSend($mobile, null, $dbBacked);
     }
 
     public static function formatWaitMessage(int $seconds): string

@@ -60,7 +60,9 @@ function remember_cookie_fixture(int $customerId): ?string
 
 $verifyOtp = (string) file_get_contents(APNI_TOKRI_ROOT . '/verify-otp.php');
 okRemember(str_contains($verifyOtp, 'remember_login'), 'verify-otp posts remember_login checkbox');
-okRemember(str_contains($verifyOtp, 'Stay signed in on this device for 30 days'), 'approved checkbox label present');
+okRemember(str_contains($verifyOtp, 'Keep me signed in'), 'remember checkbox primary label');
+okRemember(str_contains($verifyOtp, 'Enjoy faster shopping for the next 30 days on this device.'), 'remember checkbox helper copy');
+okRemember(str_contains($verifyOtp, 'font-medium') && str_contains($verifyOtp, 'text-xs at-muted'), 'remember checkbox two-line presentation');
 okRemember(
     !preg_match('/name="remember_login"[^>]*checked/i', $verifyOtp),
     'remember checkbox is not checked by default'

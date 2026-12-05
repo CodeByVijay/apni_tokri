@@ -43,9 +43,6 @@ final class OtpSendGuard
      */
     public static function assertAllLimitsUnderLock(string $mobile, ?string $ip = null): void
     {
-        OtpRateLimit::assertWithinLimits($mobile, $ip);
-        OtpResendCooldown::assertCanSend($mobile);
-        OtpRateLimit::assertDailyMobileWithinLimit($mobile);
-        OtpRateLimit::assertGlobalWithinLimit();
+        OtpSendPolicy::assertCanSend($mobile, $ip);
     }
 }

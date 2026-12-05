@@ -22,25 +22,18 @@ final class OtpRateLimit
 
     public static function assertWithinLimits(string $mobile, ?string $ip = null): void
     {
-        $block = self::activeBlock($mobile, $ip);
-        if ($block === null) {
-            return;
-        }
-        throw new OtpRequestException(
-            OtpSmsService::ERR_RATE_LIMITED,
-            $block['message'],
-            $block['remaining_seconds']
-        );
+        OtpSendPolicy::assertCanSend($mobile, $ip);
     }
 
     /**
-     * @return array{scope: string, remaining_seconds: int, message: string}|null
+     * @return list<array{scope: string, remaining_seconds: int, message: string}>
      */
-    public static function activeBlock(string $mobile, ?string $ip = null): ?array
+    public static function activeBlocks(string $mobile, ?string $ip = null): array
     {
+        $blocks = [];
         $mobile = Validation::normalizeMobileIndia($mobile) ?? '';
         if ($mobile === '') {
-            return null;
+            return $blocks;
         }
         $mobileBlock = self::windowBlock(
             'mobile = ?',
@@ -50,20 +43,41 @@ final class OtpRateLimit
             'mobile'
         );
         if ($mobileBlock !== null) {
-            return $mobileBlock;
+            $blocks[] = $mobileBlock;
         }
         $ip = $ip ?? ($_SERVER['REMOTE_ADDR'] ?? '');
-        if ($ip === '') {
-            return null;
+        if ($ip !== '') {
+            $ipBlock = self::windowBlock(
+                'ip_address = ?',
+                [$ip],
+                self::ipMax(),
+                OtpSecuritySettings::IP_WINDOW_SECONDS,
+                'ip'
+            );
+            if ($ipBlock !== null) {
+                $blocks[] = $ipBlock;
+            }
+        }
+        $daily = self::dailyMobileBlock($mobile);
+        if ($daily !== null) {
+            $blocks[] = $daily;
+        }
+        $global = self::globalBlock();
+        if ($global !== null) {
+            $blocks[] = $global;
         }
 
-        return self::windowBlock(
-            'ip_address = ?',
-            [$ip],
-            self::ipMax(),
-            OtpSecuritySettings::IP_WINDOW_SECONDS,
-            'ip'
-        );
+        return $blocks;
+    }
+
+    /**
+     * @return array{scope: string, remaining_seconds: int, message: string}|null
+     */
+    public static function activeBlock(string $mobile, ?string $ip = null): ?array
+    {
+        $blocks = self::activeBlocks($mobile, $ip);
+
+        return $blocks[0] ?? null;
     }
 
     /** Daily per-mobile successful-send limit. Call inside the send guard lock. */
@@ -74,8 +88,8 @@ final class OtpRateLimit
             return;
         }
         throw new OtpRequestException(
-            OtpSmsService::ERR_RATE_LIMITED,
-            $block['message'],
+            OtpSmsService::ERR_RESEND_COOLDOWN,
+            OtpSendPolicy::WAIT_MESSAGE,
             $block['remaining_seconds']
         );
     }
@@ -107,8 +121,8 @@ final class OtpRateLimit
             return;
         }
         throw new OtpRequestException(
-            OtpSmsService::ERR_RATE_LIMITED,
-            $block['message'],
+            OtpSmsService::ERR_RESEND_COOLDOWN,
+            OtpSendPolicy::WAIT_MESSAGE,
             $block['remaining_seconds']
         );
     }

@@ -49,6 +49,24 @@ final class Validation
         return $digits;
     }
 
+    /**
+     * Customer-facing mask for a 10-digit Indian mobile: +91 88*** *5612 (5 + 5 grouping).
+     */
+    public static function maskMobileIndiaForDisplay(string $value): string
+    {
+        $digits = self::normalizeMobileIndia($value);
+        if ($digits === null || strlen($digits) !== 10) {
+            $fallback = preg_replace('/\D+/', '', $value) ?? '';
+            if (strlen($fallback) === 10) {
+                $digits = $fallback;
+            } else {
+                return '+91 ***** *****';
+            }
+        }
+
+        return '+91 ' . substr($digits, 0, 2) . '*** *' . substr($digits, 6, 4);
+    }
+
     public static function email($value): bool
     {
         return is_string($value) && filter_var($value, FILTER_VALIDATE_EMAIL) !== false;

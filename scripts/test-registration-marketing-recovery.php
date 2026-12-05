@@ -23,6 +23,7 @@ foreach (['1.54.0_customer_cart_events.sql', '1.54.1_order_cart_cleanup_reservat
     InstallSqlImporter::importFile($pdo, $root . '/database/migrations/' . $m);
 }
 CartRecoverySchema::resetCache();
+CustomerMarketingPreferences::resetTableReadyCache();
 CartRecoveryTemplateSeeder::ensureDefaults();
 
 AppSettings::set('commerce.cart_recovery.enabled', '1');
@@ -37,11 +38,53 @@ $pdo->prepare('DELETE FROM customers WHERE mobile = ?')->execute([$mobile]);
 $pdo->prepare('INSERT INTO customers (mobile, name, email) VALUES (?, ?, ?)')->execute([$mobile, 'Mkt Test', 'mkt-test@example.com']);
 $custId = (int) $pdo->lastInsertId();
 
-CustomerMarketingPreferences::optInFromRegistration($custId);
+CustomerMarketingPreferences::applyNewCustomerRegistrationDefaults($custId);
 $row = CustomerMarketingPreferences::forCustomer($custId);
-$ok($row !== null && $row['email_status'] === CustomerMarketingPreferences::STATUS_OPTED_IN, 'registration opt-in email');
-$ok($row['whatsapp_status'] === CustomerMarketingPreferences::STATUS_OPTED_IN, 'registration opt-in whatsapp');
-$ok(($row['email_status_source'] ?? '') === 'registration', 'registration source email');
+$ok($row !== null && $row['email_status'] === CustomerMarketingPreferences::STATUS_OPTED_IN, 'new customer default email opted in');
+$ok($row['whatsapp_status'] === CustomerMarketingPreferences::STATUS_OPTED_IN, 'new customer default whatsapp opted in');
+$ok(($row['email_status_source'] ?? '') === CustomerMarketingPreferences::SOURCE_REGISTRATION_DEFAULT, 'source registration_default');
+
+// Full OTP registration: new customer defaults; legacy completion does not apply defaults.
+$mobileReg = '9811199902';
+$pdo->prepare('DELETE FROM customer_registration_consents WHERE customer_id IN (SELECT id FROM customers WHERE mobile=?)')->execute([$mobileReg]);
+$pdo->prepare('DELETE FROM customer_marketing_preferences WHERE customer_id IN (SELECT id FROM customers WHERE mobile=?)')->execute([$mobileReg]);
+$pdo->prepare('DELETE FROM customers WHERE mobile = ?')->execute([$mobileReg]);
+$pdo->prepare(
+    'INSERT INTO customer_otp_attempts (mobile, otp_hash, expires_at, ip_address)
+     VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 5 MINUTE), ?)'
+)->execute([$mobileReg, password_hash('246810', PASSWORD_DEFAULT), '127.0.0.1']);
+$resTermsOnly = CustomerAuth::verifyOtpWithRegistration($mobileReg, '246810', [
+    'name' => 'Terms Only',
+    'email' => 'terms-only@example.test',
+    'consent' => '1',
+]);
+$ok(!empty($resTermsOnly['ok']), 'OTP register new customer');
+$cidTerms = (int) ($resTermsOnly['customer_id'] ?? 0);
+$rowTerms = CustomerMarketingPreferences::forCustomer($cidTerms);
+$ok($rowTerms !== null && $rowTerms['email_status'] === CustomerMarketingPreferences::STATUS_OPTED_IN, 'OTP new customer email opted in');
+$ok($rowTerms['whatsapp_status'] === CustomerMarketingPreferences::STATUS_OPTED_IN, 'OTP new customer whatsapp opted in');
+$ok(($rowTerms['email_status_source'] ?? '') === CustomerMarketingPreferences::SOURCE_REGISTRATION_DEFAULT, 'OTP registration_default source');
+$ok(CustomerMarketingPreferences::channelAllowed($cidTerms, 'email'), 'registration default allows email recovery send gate');
+
+$disableEmail = CustomerMarketingPreferences::saveFromCustomerAccount($cidTerms, [
+    'whatsapp_recovery_opt_in' => '1',
+]);
+$ok(!empty($disableEmail['ok']), 'customer disables email channel');
+$rowPartial = CustomerMarketingPreferences::forCustomer($cidTerms);
+$ok($rowPartial['email_status'] === CustomerMarketingPreferences::STATUS_OPTED_OUT, 'email opted out');
+$ok($rowPartial['whatsapp_status'] === CustomerMarketingPreferences::STATUS_OPTED_IN, 'whatsapp still opted in');
+$ok(($rowPartial['email_status_source'] ?? '') === 'customer_account', 'email source customer_account after change');
+
+$pdo->prepare('DELETE FROM customer_otp_attempts WHERE mobile=?')->execute([$mobileReg]);
+$pdo->prepare(
+    'INSERT INTO customer_otp_attempts (mobile, otp_hash, expires_at, ip_address)
+     VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 5 MINUTE), ?)'
+)->execute([$mobileReg, password_hash('112233', PASSWORD_DEFAULT), '127.0.0.1']);
+$resReLogin = CustomerAuth::verifyOtpWithRegistration($mobileReg, '112233', []);
+$ok(!empty($resReLogin['ok']), 'returning OTP login after partial opt-out');
+$rowAfterLogin = CustomerMarketingPreferences::forCustomer($cidTerms);
+$ok($rowAfterLogin['email_status'] === CustomerMarketingPreferences::STATUS_OPTED_OUT, 'login preserves email opt-out');
+$ok($rowAfterLogin['whatsapp_status'] === CustomerMarketingPreferences::STATUS_OPTED_IN, 'login preserves whatsapp opt-in');
 
 $pdo->prepare("UPDATE customer_marketing_preferences SET email_status='opted_out', whatsapp_status='opted_out', email_status_source='customer_account', whatsapp_status_source='customer_account' WHERE customer_id=?")->execute([$custId]);
 $login = CustomerOtpRegistration::completeAfterOtp($mobile, []);
@@ -88,13 +131,19 @@ $ok($row4['whatsapp_status'] === CustomerMarketingPreferences::STATUS_OPTED_IN, 
 
 $otpFile = file_get_contents($root . '/verify-otp.php');
 $ok(
-    is_string($otpFile) && str_contains($otpFile, 'Get order updates, invoices and exclusive offers via Email &amp; WhatsApp.'),
-    'verify-otp copy updated'
+    is_string($otpFile) && str_contains($otpFile, 'Get order updates, invoices and offers.')
+        && !str_contains($otpFile, 'marketing_recovery_opt_in'),
+    'verify-otp email helper copy; no marketing checkbox'
 );
 
 $js = file_get_contents($root . '/assets/js/admin-cart-recovery.js');
 $ok(is_string($js) && !str_contains($js, 'alert(') && str_contains($js, 'showInlineStatus'), 'admin recovery uses inline status');
 
 AppSettings::set('commerce.cart_recovery.enabled', '0');
-$pdo->prepare('DELETE FROM customers WHERE id = ?')->execute([$custId]);
+foreach ([$custId, $cidTerms] as $cleanupId) {
+    if ($cleanupId > 0) {
+        $pdo->prepare('DELETE FROM customers WHERE id = ?')->execute([$cleanupId]);
+    }
+}
+$pdo->prepare('DELETE FROM customers WHERE mobile IN (?)')->execute([$mobileReg]);
 echo "All registration/marketing/recovery checks passed.\n";

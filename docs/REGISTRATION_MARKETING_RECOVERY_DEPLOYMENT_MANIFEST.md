@@ -1,46 +1,45 @@
-# Registration marketing & recovery — deployment manifest
+# Registration marketing defaults — deployment manifest
 
 **Date:** 2026-12-05  
-**Schema:** No new migrations (uses `customer_marketing_preferences` from 1.55.0).
+**Schema:** None (uses `customer_marketing_preferences` from migration 1.55.0).
 
-## Runtime files changed
+## Modified runtime files
 
-| File | Purpose |
-|------|---------|
-| `verify-otp.php` | Registration email hint copy (Email & WhatsApp offers). |
-| `includes/commerce/customer_otp_registration.php` | Opt-in email + WhatsApp marketing on new registration with consent. |
-| `includes/commerce/customer_marketing_preferences.php` | `optInFromRegistration`, `saveFromAdmin`, `normalizeChannel`. |
-| `includes/commerce/abandoned_cart_eligibility.php` | `validateForPreview` (no consent gate); per-channel send consent. |
-| `includes/commerce/cart_recovery_send.php` | Preview uses `validateForPreview`. |
-| `admin/customers/view.php` | POST handler for admin marketing preferences. |
-| `includes/partials/admin/customer-marketing-preferences.php` | Admin customer detail marketing UI. |
-| `includes/partials/admin/abandoned-cart-recovery-drawer.php` | Inline status + WhatsApp confirm button. |
-| `assets/js/admin-cart-recovery.js` | Inline messages instead of `alert()`; WhatsApp confirm UX. |
-| `scripts/test-otp-login-ux.php` | Updated copy assertion. |
-| `scripts/test-registration-marketing-recovery.php` | Acceptance tests (disposable DB). |
+| File | Change |
+|------|--------|
+| `includes/commerce/customer_marketing_preferences.php` | `SOURCE_REGISTRATION_DEFAULT`; `applyNewCustomerRegistrationDefaults()` sets both channels `opted_in` when still `unknown`. `tableReady()` unchanged. |
+| `includes/commerce/customer_otp_registration.php` | New customer insert transaction calls `applyNewCustomerRegistrationDefaults()`. Legacy profile completion only `ensureRow()`. Returning login unchanged. |
+| `verify-otp.php` | Email helper only: “Get order updates, invoices and offers.” (no extra registration controls). |
+| `includes/partials/admin/customer-marketing-preferences.php` | Uses `CustomerMarketingPreferences::tableReady()`. |
+| `my-marketing-preferences.php` | Customer can opt out per channel (unchanged save handler). |
+| `scripts/test-registration-marketing-recovery.php` | OTP registration defaults, partial opt-out, re-login preservation. |
+| `scripts/test-otp-login-ux.php` | verify-otp copy assertions. |
+
+## Behavior
+
+| Event | Marketing row |
+|--------|----------------|
+| **New** OTP registration (`INSERT` customer) | Row created; `email_status` + `whatsapp_status` = `opted_in`; source = `registration_default`. |
+| **Legacy** profile completion | Row ensured only; statuses stay `unknown` unless already set. |
+| **Returning** login | No marketing updates. |
+| **Account → Marketing** save | Per-channel opt-in/out; source `customer_account`. |
+| **Recovery send** | Still requires `opted_in` per channel (`channelAllowed`). |
+
+No bulk update of existing customers.
 
 ## Deploy steps
 
-1. Deploy PHP/JS assets above (no `composer` / migration required if 1.55.0 already applied).
-2. Clear opcode / CDN cache for `assets/js/admin-cart-recovery.js`.
-3. Smoke-test: new registration OTP flow, admin customer marketing save, recovery drawer preview when one channel opted out.
+1. Deploy the seven application files above (PHP only).
+2. Clear PHP opcode cache if applicable.
+3. Smoke: one new OTP registration → admin + account show both opted in; disable one channel → re-login → unchanged.
 
-## Rollback
-
-Revert listed files; no DB rollback needed.
-
-## Verification command
+## Verification
 
 ```bash
 php8.3 scripts/run-in-disposable-db.php scripts/test-registration-marketing-recovery.php
 php8.3 scripts/run-in-disposable-db.php scripts/test-otp-login-ux.php
-php8.3 scripts/run-in-disposable-db.php scripts/test-cart-recovery-phase3-final-acceptance.php
 ```
 
-## Test results (2026-12-05)
+## Rollback
 
-| Suite | Result |
-|-------|--------|
-| `scripts/test-registration-marketing-recovery.php` | **PASS** (17 checks) |
-| `scripts/test-otp-login-ux.php` | **PASS** (ALL OTP LOGIN UX CHECKS OK) |
-| `scripts/test-cart-recovery-phase3-final-acceptance.php` | **PASS** (26/26, ALL_OK) |
+Revert listed files; no database rollback.

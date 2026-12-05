@@ -22,7 +22,7 @@ $_acItems = [
     'subscriptions' => ['/my-subscriptions', 'Subscriptions', 'repeat'],
     'reviews' => ['/submit-review', 'Reviews', 'star'],
     'support' => ['/my-support', 'Support', 'chat'],
-    'marketing' => ['/my-marketing-preferences', 'Marketing', 'mail'],
+    'marketing' => ['/my-marketing-preferences', 'Communication', 'mail'],
 ];
 ?>
 <div class="at-pagehead<?= $accountActive === 'overview' && $_acLoggedIn ? ' at-pagehead--hub' : '' ?>">

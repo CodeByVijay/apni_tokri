@@ -194,16 +194,36 @@ okUx(str_contains($js, 'var attempted = false'), 'login JS: errors gated behind 
 okUx(!preg_match('/\}\);\s*\n\s*sync\(\);\s*\n\s*\}\s*\n\}\)\(jQuery\)/', $js), 'login JS: no init-time sync() call');
 
 $otp = (string) file_get_contents(APNI_TOKRI_ROOT . '/verify-otp.php');
-okUx(str_contains($otp, "substr(\$mobile, 0, 5) . ' ' . substr(\$mobile, 5, 1)"), 'verify-otp: masked display shows first 6 digits');
-okUx(str_contains($otp, '••••'), 'verify-otp: last 4 digits masked with bullets');
-okUx(str_contains($otp, '(optional)') && str_contains($otp, 'Get order updates, invoices and exclusive offers via Email &amp; WhatsApp.'), 'verify-otp: email optional label + helper');
+okUx(str_contains($otp, 'maskMobileIndiaForDisplay'), 'verify-otp: uses shared mobile mask helper');
+okUx(str_contains($otp, '$maskedMobileDisplay'), 'verify-otp: masked mobile rendered from helper');
+
+$maskMob = [Validation::class, 'maskMobileIndiaForDisplay'];
+okUx($maskMob('8856125612') === '+91 88*** *5612', 'mask mobile: spec format +91 88*** *5612');
+okUx($maskMob('9876543210') === '+91 98*** *3210', 'mask mobile: first 2 and last 4 visible');
+okUx($maskMob('9876543210') !== '+91 9876543210', 'mask mobile: never shows full number');
+okUx(str_contains($otp, '(optional)') && str_contains($otp, 'Get order updates, invoices and offers.'), 'verify-otp: email optional label + helper');
+okUx(!str_contains($otp, 'marketing_recovery_opt_in'), 'verify-otp: no marketing checkbox on registration');
 okUx(!preg_match('/name="email"[^>]*required/', $otp), 'verify-otp: email input no longer required');
 okUx(str_contains($otp, "emailVal === '' || emailRe.test(emailVal)"), 'verify-otp JS: empty email passes submit gate');
-okUx(str_contains($otp, 'You can update your profile from My account after signing in.'), 'verify-otp: returning helper text preserved');
+okUx(str_contains($otp, 'Welcome back,') && str_contains($otp, '$maskedReturningName'), 'verify-otp: returning welcome heading');
+okUx(str_contains($otp, 'maskNameForReturningOtp'), 'verify-otp: uses shared returning name mask helper');
+okUx(str_contains($otp, 'break-words'), 'verify-otp: returning heading wraps long masked names');
 
-// Mask format sanity: replicate the display expression.
-$m = '9999951234';
-okUx('+91 ' . substr($m, 0, 5) . ' ' . substr($m, 5, 1) . '••••' === '+91 99999 5••••', 'mask format matches spec example');
+$maskName = [CustomerOtpRegistration::class, 'maskNameForReturningOtp'];
+okUx($maskName('Test User') === 'Tes• U•••', 'mask: first name up to 4 with min one hidden + last initial');
+okUx($maskName('T') === 'T•••', 'mask: single character name');
+okUx($maskName('Jo') === 'J•', 'mask: short first name');
+okUx($maskName('John') === 'Joh•', 'mask: four-letter single name');
+okUx($maskName('Jonathan') === 'Jona••••', 'mask: long first name capped at 4 visible');
+okUx($maskName('Jonathan Paul Smith') === 'Jona•••• S•••', 'mask: uses first and last tokens');
+okUx($maskName('  Madhu   Sharma  ') === 'Madh• S•••', 'mask: collapses extra spaces');
+okUx($maskName('अनिकेत वर्मा') !== 'अनिकेत वर्मा' && str_contains($maskName('अनिकेत वर्मा'), '•'), 'mask: unicode name never full');
+okUx($maskName('Test User') !== 'Test User' && !str_contains($maskName('Test User'), 'User'), 'mask: never exposes full name or last name');
+okUx(str_contains($otp, 'if (!$isReturning)') && str_contains($otp, 'name="name"'), 'verify-otp: name/email only for non-returning');
+okUx(!str_contains($otp, 'You can update your profile from My account after signing in.'), 'verify-otp: returning profile helper removed');
+
+// Legacy mask format removed — helper enforces 5+5 asterisk grouping.
+okUx($maskMob('9999951234') === '+91 99*** *1234', 'mask mobile: 5+5 grouping');
 
 echo ($fail === 0 ? 'ALL OTP LOGIN UX CHECKS OK' : "FAILURES: $fail") . PHP_EOL;
 exit($fail === 0 ? 0 : 1);

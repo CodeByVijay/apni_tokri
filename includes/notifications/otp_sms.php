@@ -227,7 +227,7 @@ final class OtpSmsService
             case self::ERR_SERVER_ERROR:
                 return 'Something went wrong while requesting your OTP. Please try again.';
             case self::ERR_RESEND_COOLDOWN:
-                return 'Please wait before requesting another OTP.';
+                return OtpSendPolicy::WAIT_MESSAGE;
             case self::ERR_ACCOUNT_INACTIVE:
                 return self::inactiveAccountCustomerMessage();
             default:

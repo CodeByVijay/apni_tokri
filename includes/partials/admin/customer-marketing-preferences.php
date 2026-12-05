@@ -8,7 +8,7 @@ declare(strict_types=1);
  * @var int $customerId
  */
 
-if (!CartRecoverySchema::ready()) {
+if (!CustomerMarketingPreferences::tableReady()) {
     return;
 }
 

@@ -397,8 +397,7 @@ final class CustomerAuth
                 }
                 throw new OtpRequestException(OtpSmsService::ERR_INVALID_MOBILE);
             }
-            OtpRateLimit::assertWithinLimits($mobile);
-            OtpResendCooldown::assertCanSend($mobile, false);
+            OtpSendPolicy::assertCanSend($mobile, null, false);
             OtpResendCooldown::recordSuccessfulSend($mobile);
 
             return ['mobile' => $mobile, 'expires_in' => $ttlSeconds];
@@ -414,7 +413,7 @@ final class CustomerAuth
 
         self::assertExistingCustomerActiveForOtp($mobile);
 
-        OtpRateLimit::assertWithinLimits($mobile);
+        OtpSendPolicy::assertCanSend($mobile);
 
         $pdo = Database::pdo();
         $lockKey = 'at_otp_issue_' . $mobile;
@@ -434,6 +433,11 @@ final class CustomerAuth
 
             $ip = $_SERVER['REMOTE_ADDR'] ?? null;
             OtpSendGuard::assertAllLimitsUnderLock($mobile, $ip);
+
+            $pdo->prepare(
+                'UPDATE customer_otp_attempts SET expires_at = NOW()
+                 WHERE mobile = ? AND verified_at IS NULL AND expires_at > NOW()'
+            )->execute([$mobile]);
 
             $otp = OtpSmsService::generateOtpPlain();
             $hash = password_hash($otp, PASSWORD_DEFAULT);

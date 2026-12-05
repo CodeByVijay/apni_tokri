@@ -1,4 +1,4 @@
-/* OTP resend cooldown timer (server unix timestamp in data-resend-until). */
+/* OTP resend cooldown timer (authoritative unix timestamp in data-resend-until). */
 (function (root) {
   'use strict';
 
@@ -23,6 +23,7 @@
     var csrf = rootEl.getAttribute('data-csrf-token') || '';
     var status = rootEl.querySelector('[data-otp-resend-status]');
     var timerId = null;
+    var inFlight = false;
 
     function tick() {
       var rem = until > 0 ? Math.max(0, until - Math.floor(Date.now() / 1000)) : 0;
@@ -50,20 +51,36 @@
       }
     }
 
+    function applyRetryFromResponse(data) {
+      if (!data) {
+        return;
+      }
+      if (typeof data.retry_until === 'number' && data.retry_until > 0) {
+        setUntil(data.retry_until);
+        return;
+      }
+      var rem = data.remaining_seconds;
+      if (typeof rem === 'number' && rem > 0) {
+        setUntil(Math.floor(Date.now() / 1000) + rem);
+      }
+    }
+
     tick();
     if (until > Math.floor(Date.now() / 1000)) {
       timerId = setInterval(tick, 1000);
     }
 
     btn.addEventListener('click', function () {
-      if (btn.disabled || url === '' || csrf === '') {
+      if (btn.disabled || inFlight || url === '' || csrf === '') {
         return;
       }
+      inFlight = true;
       btn.disabled = true;
       btn.setAttribute('aria-busy', 'true');
       if (status) {
-        status.textContent = 'Sending…';
-        status.classList.remove('hidden');
+        status.textContent = '';
+        status.classList.add('hidden');
+        status.classList.remove('at-field-error');
       }
       fetch(url, {
         method: 'POST',
@@ -83,24 +100,19 @@
         .then(function (res) {
           var body = res.body || {};
           if (body.success) {
-            var cd = (body.data && body.data.cooldown_seconds) || 120;
-            setUntil(Math.floor(Date.now() / 1000) + cd);
+            applyRetryFromResponse(body.data);
             if (status) {
-              status.textContent = body.message || 'OTP sent.';
+              status.textContent = body.message || 'A new OTP has been sent.';
               status.classList.remove('at-field-error');
-              status.classList.add('text-sm', 'at-muted');
+              status.classList.remove('hidden');
             }
           } else {
-            var rem = body.data && body.data.remaining_seconds;
-            if (typeof rem === 'number' && rem > 0) {
-              setUntil(Math.floor(Date.now() / 1000) + rem);
-            } else {
-              tick();
-            }
+            applyRetryFromResponse(body.data);
             if (status) {
               status.textContent =
-                (body.error && body.error.message) || 'Could not resend OTP.';
+                (body.error && body.error.message) || 'Please wait before requesting another code.';
               status.classList.add('at-field-error');
+              status.classList.remove('hidden');
             }
           }
         })
@@ -109,9 +121,11 @@
           if (status) {
             status.textContent = 'Could not resend OTP. Try again.';
             status.classList.add('at-field-error');
+            status.classList.remove('hidden');
           }
         })
         .finally(function () {
+          inFlight = false;
           btn.removeAttribute('aria-busy');
         });
     });

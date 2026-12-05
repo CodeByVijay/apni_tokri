@@ -17,7 +17,7 @@ $_hubItems = [
     'reviews' => ['/submit-review', 'Reviews', 'star'],
     'profile' => ['/my-profile', 'Profile', 'user'],
     'support' => ['/my-support', 'Support', 'chat'],
-    'marketing' => ['/my-marketing-preferences', 'Marketing', 'mail'],
+    'marketing' => ['/my-marketing-preferences', 'Communication', 'mail'],
 ];
 $_hubStats = [
     ['orders', 'Orders', (int) $orderTotal, '/my-orders'],

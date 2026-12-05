@@ -12,6 +12,54 @@ final class CustomerOtpRegistration
     public const MODE_RETURNING = 'returning';
     public const MODE_LEGACY_PROFILE = 'legacy_profile';
 
+    /**
+     * Mask a stored customer name for the returning-user OTP screen (pre-verification).
+     * Never returns the full name; uses Unicode-safe string operations.
+     */
+    public static function maskNameForReturningOtp(string $name): string
+    {
+        $name = trim(preg_replace('/\s+/u', ' ', $name) ?? '');
+        if ($name === '') {
+            return '';
+        }
+        $parts = preg_split('/\s+/u', $name, -1, PREG_SPLIT_NO_EMPTY);
+        if (!is_array($parts) || $parts === []) {
+            return '';
+        }
+        $first = (string) $parts[0];
+        $last = count($parts) > 1 ? (string) $parts[count($parts) - 1] : '';
+
+        $maskToken = static function (string $token): string {
+            $len = function_exists('mb_strlen') ? mb_strlen($token, 'UTF-8') : strlen($token);
+            if ($len === 0) {
+                return '';
+            }
+            if ($len === 1) {
+                $one = function_exists('mb_substr') ? mb_substr($token, 0, 1, 'UTF-8') : substr($token, 0, 1);
+
+                return $one . '•••';
+            }
+            $visible = min(4, $len - 1);
+            $prefix = function_exists('mb_substr') ? mb_substr($token, 0, $visible, 'UTF-8') : substr($token, 0, $visible);
+            $hidden = $len - $visible;
+
+            return $prefix . str_repeat('•', max(1, $hidden));
+        };
+
+        $maskedFirst = $maskToken($first);
+        if ($last === '') {
+            return $maskedFirst;
+        }
+
+        $lastLen = function_exists('mb_strlen') ? mb_strlen($last, 'UTF-8') : strlen($last);
+        if ($lastLen === 0) {
+            return $maskedFirst;
+        }
+        $lastInitial = function_exists('mb_substr') ? mb_substr($last, 0, 1, 'UTF-8') : substr($last, 0, 1);
+
+        return $maskedFirst . ' ' . $lastInitial . '•••';
+    }
+
     public static function consentTableReady(): bool
     {
         if (!Install::isSchemaReady()) {
@@ -273,6 +321,7 @@ final class CustomerOtpRegistration
 
                     return ['ok' => false, 'error' => 'Account not found or inactive.'];
                 }
+                CustomerMarketingPreferences::ensureRow($customerId, $pdo);
                 $pdo->commit();
             } catch (Throwable $e) {
                 if ($pdo->inTransaction()) {
@@ -352,10 +401,7 @@ final class CustomerOtpRegistration
                 $ins->execute([$mobile, $name, $email]);
                 $customerId = (int) $pdo->lastInsertId();
                 self::recordRegistrationConsent($pdo, $customerId, true);
-                $consentGiven = !empty($input['consent']) || (isset($input['consent']) && (string) $input['consent'] === '1');
-                if ($consentGiven) {
-                    CustomerMarketingPreferences::optInFromRegistration($customerId, $pdo);
-                }
+                CustomerMarketingPreferences::applyNewCustomerRegistrationDefaults($customerId, $pdo);
                 $pdo->commit();
             } catch (Throwable $e) {
                 if ($pdo->inTransaction()) {

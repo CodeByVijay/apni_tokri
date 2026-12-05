@@ -9,9 +9,39 @@ final class CustomerMarketingPreferences
     public const STATUS_OPTED_IN = 'opted_in';
     public const STATUS_OPTED_OUT = 'opted_out';
 
-    public static function tableReady(): bool
+    /** Recorded when new-customer registration applies store marketing defaults (not explicit customer action). */
+    public const SOURCE_REGISTRATION_DEFAULT = 'registration_default';
+
+    private static ?bool $tableReady = null;
+
+    public static function tableReady(?PDO $pdo = null): bool
     {
-        return CartRecoverySchema::ready();
+        if (self::$tableReady !== null) {
+            return self::$tableReady;
+        }
+        if (!CommerceGateway::useDatabase() || !Install::isSchemaReady()) {
+            self::$tableReady = false;
+
+            return false;
+        }
+        $pdo = $pdo ?? Database::pdo();
+        try {
+            $stmt = $pdo->prepare(
+                'SELECT COUNT(*) FROM information_schema.TABLES
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?'
+            );
+            $stmt->execute(['customer_marketing_preferences']);
+            self::$tableReady = ((int) $stmt->fetchColumn()) > 0;
+        } catch (Throwable $e) {
+            self::$tableReady = false;
+        }
+
+        return self::$tableReady;
+    }
+
+    public static function resetTableReadyCache(): void
+    {
+        self::$tableReady = null;
     }
 
     /** @return array<string, mixed>|null */
@@ -67,10 +97,13 @@ final class CustomerMarketingPreferences
         return $status === self::STATUS_OPTED_IN;
     }
 
-    /** Opt in to email and WhatsApp recovery after account registration consent (new customers only). */
-    public static function optInFromRegistration(int $customerId, ?PDO $pdo = null): void
+    /**
+     * New OTP registration only: create row and set both channels to opted_in (registration default).
+     * Does not override existing non-unknown statuses (e.g. legacy rows or retries).
+     */
+    public static function applyNewCustomerRegistrationDefaults(int $customerId, ?PDO $pdo = null): void
     {
-        if ($customerId <= 0 || !self::tableReady()) {
+        if ($customerId <= 0 || !self::tableReady($pdo)) {
             return;
         }
         $pdo = $pdo ?? Database::pdo();
@@ -83,9 +116,9 @@ final class CustomerMarketingPreferences
                AND email_status = ? AND whatsapp_status = ?'
         )->execute([
             self::STATUS_OPTED_IN,
-            'registration',
+            self::SOURCE_REGISTRATION_DEFAULT,
             self::STATUS_OPTED_IN,
-            'registration',
+            self::SOURCE_REGISTRATION_DEFAULT,
             $customerId,
             self::STATUS_UNKNOWN,
             self::STATUS_UNKNOWN,

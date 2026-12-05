@@ -11,6 +11,7 @@ if (!is_string($mobile) || $mobile === '') {
     header('Location: ' . url_base() . '/login', true, 302);
     exit;
 }
+$maskedMobileDisplay = Validation::maskMobileIndiaForDisplay($mobile);
 
 $accountInactive = Install::isSchemaReady() && CustomerAuth::isExistingInactiveCustomer($mobile);
 if ($accountInactive) {
@@ -33,9 +34,10 @@ $privacyUrl = CmsPageService::publicPageUrl('privacy-policy');
 $error = '';
 $fieldErrors = [];
 $resendNotice = '';
+$resendWaitNotice = '';
 $verifyPageTestOtp = $accountInactive ? null : OtpSmsService::fixedTestOtpForVerifyPageDisplay();
-$resendRemaining = Install::isSchemaReady() && !$accountInactive ? OtpResendCooldown::remainingSeconds($mobile) : 0;
-$resendUntil = $resendRemaining > 0 ? time() + $resendRemaining : 0;
+$resendUntil = 0;
+$resendRemaining = 0;
 if (AppEnvironment::allowsDebugOtpDisplay() && !empty($_SESSION['otp_debug_plain'])) {
     unset($_SESSION['otp_debug_plain']);
 }
@@ -51,18 +53,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             CustomerAuth::issueOtp($mobile);
             $resendNotice = 'A new OTP has been sent.';
-            $resendRemaining = OtpResendCooldown::remainingSeconds($mobile);
-            $resendUntil = $resendRemaining > 0 ? time() + $resendRemaining : 0;
         } catch (OtpRequestException $e) {
             if ($e->errorCode() === OtpSmsService::ERR_ACCOUNT_INACTIVE) {
                 $accountInactive = true;
                 unset($_SESSION['otp_pending_mobile'], $_SESSION['otp_debug_plain'], $_SESSION['otp_demo_code']);
+                $error = $e->getMessage();
+            } elseif ($e->errorCode() === OtpSmsService::ERR_RESEND_COOLDOWN) {
+                $resendWaitNotice = OtpSendPolicy::WAIT_MESSAGE;
+            } else {
+                $error = $e->getMessage();
             }
-            $error = $e->getMessage();
-            $resendRemaining = $e->errorCode() === OtpSmsService::ERR_RESEND_COOLDOWN
-                ? $e->remainingSeconds()
-                : OtpResendCooldown::remainingSeconds($mobile);
-            $resendUntil = $resendRemaining > 0 ? time() + $resendRemaining : 0;
         } catch (Throwable $e) {
             error_log('verify-otp resend: ' . get_class($e));
             $error = OtpSmsService::publicErrorMessage(OtpSmsService::ERR_SERVER_ERROR);
@@ -129,40 +129,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+if (Install::isSchemaReady() && !$accountInactive) {
+    $resendUntil = OtpSendPolicy::retryAvailableAtUnix($mobile);
+    $resendRemaining = max(0, $resendUntil - time());
+}
+
 $isReturning = ($otpUi['mode'] ?? '') === CustomerOtpRegistration::MODE_RETURNING;
 $isLegacy = ($otpUi['mode'] ?? '') === CustomerOtpRegistration::MODE_LEGACY_PROFILE;
 $showConsent = !empty($otpUi['show_consent']);
-$fieldsEditable = !$isReturning;
 
-// A returning customer's stored name/email must not be rendered before the OTP
-// is verified — the page is reachable by anyone who can submit the mobile on
-// login.php. Mask identifiers so the owner still recognises the account without
-// disclosing full PII.
-$maskIdentifier = static function (string $value): string {
-    $value = trim($value);
-    if ($value === '') {
-        return '';
-    }
-    $first = function_exists('mb_substr') ? mb_substr($value, 0, 1, 'UTF-8') : substr($value, 0, 1);
-
-    return $first . '••••';
-};
-$maskEmail = static function (string $email) use ($maskIdentifier): string {
-    $email = trim($email);
-    if ($email === '' || !str_contains($email, '@')) {
-        return $maskIdentifier($email);
-    }
-    [$local, $domain] = explode('@', $email, 2);
-
-    return $maskIdentifier($local) . '@' . $maskIdentifier($domain);
-};
-
-$displayName = $postName !== ''
-    ? $postName
-    : ($isReturning ? $maskIdentifier((string) ($otpUi['name'] ?? '')) : (string) ($otpUi['name'] ?? ''));
-$displayEmail = $postEmail !== ''
-    ? $postEmail
-    : ($isReturning ? $maskEmail((string) ($otpUi['email'] ?? '')) : (string) ($otpUi['email'] ?? ''));
+// Returning customers: mask stored name before OTP verification (see maskNameForReturningOtp).
+$maskedReturningName = $isReturning
+    ? CustomerOtpRegistration::maskNameForReturningOtp((string) ($otpUi['name'] ?? ''))
+    : '';
+$displayName = $postName !== '' ? $postName : (string) ($otpUi['name'] ?? '');
+$displayEmail = $postEmail !== '' ? $postEmail : (string) ($otpUi['email'] ?? '');
 
 layout_public_start([
     'pageTitle' => 'Verify OTP — Veggie Tokri',
@@ -189,21 +170,28 @@ layout_public_start([
                 </div>
             </div>
             <?php else: ?>
+            <?php if ($isReturning): ?>
+            <h1 class="at-h1">Welcome back, <span class="break-words"><?= Security::escape($maskedReturningName !== '' ? $maskedReturningName : 'there') ?></span>!</h1>
+            <?php else: ?>
             <h1 class="at-h1">Verify your number</h1>
-            <p class="mt-2 at-muted">Code sent to <strong class="text-[var(--at-ink)]">+91 <?= Security::escape(substr($mobile, 0, 5) . ' ' . substr($mobile, 5, 1)) ?>••••</strong></p>
+            <?php endif; ?>
+            <p class="mt-2 at-muted">Code sent to <strong class="text-[var(--at-ink)]"><?= Security::escape($maskedMobileDisplay) ?></strong></p>
             <?php if ($verifyPageTestOtp !== null): ?>
                 <div class="at-otp-test-hint mt-3" role="note">
                     <p class="at-otp-test-hint__code">Test OTP: <?= Security::escape($verifyPageTestOtp) ?></p>
-                    <p class="at-otp-test-hint__sub">Development testing only</p>
+                    <p class="at-otp-test-hint__sub">For testing only</p>
                 </div>
             <?php elseif (Install::isSchemaReady() && OtpSmsService::operationMode() === OtpSmsService::MODE_TEST): ?>
-                <p class="mt-2"><span class="at-badge at-badge--neutral">Test mode — no real SMS sent</span></p>
+                <p class="mt-2"><span class="at-badge at-badge--neutral">No SMS sent</span></p>
             <?php endif; ?>
             <?php if ($isLegacy): ?>
                 <p class="mt-2 text-sm at-muted">Please add your name to finish setting up your account.</p>
             <?php endif; ?>
             <?php if ($resendNotice !== ''): ?>
                 <div class="at-alert mt-4" role="status"><?= Security::escape($resendNotice) ?></div>
+            <?php endif; ?>
+            <?php if ($resendWaitNotice !== ''): ?>
+                <div class="at-alert mt-4" role="status"><?= Security::escape($resendWaitNotice) ?></div>
             <?php endif; ?>
             <?php if ($error !== ''): ?>
                 <div class="at-alert at-alert--error mt-4" role="alert"><?= at_icon('info', 'w-5 h-5 flex-shrink-0') ?><span><?= Security::escape($error) ?></span></div>
@@ -224,38 +212,31 @@ layout_public_start([
                         </div>
                         <p id="otp-hint" class="at-field-error hidden" role="alert">Enter the 6-digit OTP.</p>
                     </div>
+                    <?php if (!$isReturning): ?>
                     <div>
-                        <label class="at-label" for="reg-name">Full name<?php if ($fieldsEditable): ?> <span class="at-muted font-normal">(required)</span><?php endif; ?></label>
-                        <?php if ($fieldsEditable): ?>
-                            <input id="reg-name" name="name" type="text" class="at-input at-focusable<?= isset($fieldErrors['name']) ? ' at-input--error' : '' ?>"
-                                autocomplete="name" maxlength="120" required
-                                value="<?= Security::escape($displayName) ?>"
-                                aria-invalid="<?= isset($fieldErrors['name']) ? 'true' : 'false' ?>"
-                                aria-describedby="<?= isset($fieldErrors['name']) ? 'reg-name-error' : '' ?>">
-                            <?php if (isset($fieldErrors['name'])): ?>
-                                <p id="reg-name-error" class="at-field-error" role="alert"><?= Security::escape($fieldErrors['name']) ?></p>
-                            <?php endif; ?>
-                        <?php else: ?>
-                            <input id="reg-name" type="text" class="at-input at-focusable" value="<?= Security::escape($displayName) ?>" readonly disabled aria-readonly="true">
-                            <p class="text-xs at-muted mt-1">You can update your profile from My account after signing in.</p>
+                        <label class="at-label" for="reg-name">Full name <span class="at-muted font-normal">(required)</span></label>
+                        <input id="reg-name" name="name" type="text" class="at-input at-focusable<?= isset($fieldErrors['name']) ? ' at-input--error' : '' ?>"
+                            autocomplete="name" maxlength="120" required
+                            value="<?= Security::escape($displayName) ?>"
+                            aria-invalid="<?= isset($fieldErrors['name']) ? 'true' : 'false' ?>"
+                            aria-describedby="<?= isset($fieldErrors['name']) ? 'reg-name-error' : '' ?>">
+                        <?php if (isset($fieldErrors['name'])): ?>
+                            <p id="reg-name-error" class="at-field-error" role="alert"><?= Security::escape($fieldErrors['name']) ?></p>
                         <?php endif; ?>
                     </div>
                     <div>
-                        <label class="at-label" for="reg-email">Email address<?php if ($fieldsEditable): ?> <span class="at-muted font-normal">(optional)</span><?php endif; ?></label>
-                        <?php if ($fieldsEditable): ?>
-                            <input id="reg-email" name="email" type="email" inputmode="email" class="at-input at-focusable<?= isset($fieldErrors['email']) ? ' at-input--error' : '' ?>"
-                                autocomplete="email" maxlength="191"
-                                value="<?= Security::escape($displayEmail) ?>"
-                                aria-invalid="<?= isset($fieldErrors['email']) ? 'true' : 'false' ?>"
-                                aria-describedby="reg-email-hint<?= isset($fieldErrors['email']) ? ' reg-email-error' : '' ?>">
-                            <p id="reg-email-hint" class="at-field-hint mt-1">Get order updates, invoices and exclusive offers via Email &amp; WhatsApp.</p>
-                            <?php if (isset($fieldErrors['email'])): ?>
-                                <p id="reg-email-error" class="at-field-error" role="alert"><?= Security::escape($fieldErrors['email']) ?></p>
-                            <?php endif; ?>
-                        <?php else: ?>
-                            <input id="reg-email" type="email" class="at-input at-focusable" value="<?= Security::escape($displayEmail) ?>" readonly disabled aria-readonly="true">
+                        <label class="at-label" for="reg-email">Email address <span class="at-muted font-normal">(optional)</span></label>
+                        <input id="reg-email" name="email" type="email" inputmode="email" class="at-input at-focusable<?= isset($fieldErrors['email']) ? ' at-input--error' : '' ?>"
+                            autocomplete="email" maxlength="191"
+                            value="<?= Security::escape($displayEmail) ?>"
+                            aria-invalid="<?= isset($fieldErrors['email']) ? 'true' : 'false' ?>"
+                            aria-describedby="reg-email-hint<?= isset($fieldErrors['email']) ? ' reg-email-error' : '' ?>">
+                        <p id="reg-email-hint" class="at-field-hint mt-1">Get order updates, invoices and offers.</p>
+                        <?php if (isset($fieldErrors['email'])): ?>
+                            <p id="reg-email-error" class="at-field-error" role="alert"><?= Security::escape($fieldErrors['email']) ?></p>
                         <?php endif; ?>
                     </div>
+                    <?php endif; ?>
                     <?php if ($showConsent): ?>
                         <label class="flex items-start gap-3 text-sm<?= isset($fieldErrors['consent']) ? ' text-[var(--at-error)]' : '' ?>">
                             <input type="checkbox" name="consent" value="1" class="mt-0.5" id="reg-consent" data-reg-consent
@@ -272,7 +253,10 @@ layout_public_start([
                     <?php if (Install::isSchemaReady() && AppEnvironment::usePersistedStorefront() && CustomerRememberAuth::tablesReady()): ?>
                         <label class="flex items-start gap-3 text-sm">
                             <input type="checkbox" name="remember_login" value="1" class="mt-0.5">
-                            <span>Stay signed in on this device for 30 days</span>
+                            <span class="flex flex-col gap-0.5 min-w-0">
+                                <span class="font-medium text-[var(--at-ink)]">Keep me signed in</span>
+                                <span class="text-xs at-muted">Enjoy faster shopping for the next 30 days on this device.</span>
+                            </span>
                         </label>
                     <?php endif; ?>
                     <button type="submit" class="at-btn at-btn--primary at-btn--lg at-btn--block at-focusable" id="otp-submit" data-otp-submit>Verify &amp; continue</button>

@@ -23,8 +23,10 @@ if (!Install::isSchemaReady()) {
 
 try {
     CustomerAuth::issueOtp($mobile);
+    $retryUntil = OtpSendPolicy::retryAvailableAtUnix($mobile);
     Ajax::success([
-        'remaining_seconds' => OtpResendCooldown::remainingSeconds($mobile),
+        'retry_until' => $retryUntil,
+        'remaining_seconds' => max(0, $retryUntil - time()),
         'cooldown_seconds' => OtpResendCooldown::cooldownSeconds(),
     ], 'A new OTP has been sent.');
 } catch (OtpRequestException $e) {
@@ -34,18 +36,19 @@ try {
     }
     if ($e->errorCode() === OtpSmsService::ERR_RESEND_COOLDOWN
         || $e->errorCode() === OtpSmsService::ERR_RATE_LIMITED) {
+        $retryUntil = OtpSendPolicy::retryAvailableAtUnix($mobile);
         http_response_code(429);
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
-        $code = $e->errorCode() === OtpSmsService::ERR_RESEND_COOLDOWN ? 'resend_cooldown' : 'rate_limited';
         echo json_encode([
             'success' => false,
             'error' => [
-                'code' => $code,
-                'message' => $e->getMessage(),
+                'code' => 'resend_cooldown',
+                'message' => OtpSendPolicy::WAIT_MESSAGE,
             ],
             'data' => [
-                'remaining_seconds' => $e->remainingSeconds(),
+                'retry_until' => $retryUntil,
+                'remaining_seconds' => max(0, $retryUntil - time()),
             ],
         ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
         exit;

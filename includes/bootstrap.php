@@ -109,6 +109,7 @@ require_once APNI_TOKRI_ROOT . '/includes/notifications/startmessaging_sms.php';
 require_once APNI_TOKRI_ROOT . '/includes/notifications/otp_sms.php';
 require_once APNI_TOKRI_ROOT . '/includes/notifications/otp_resend_cooldown.php';
 require_once APNI_TOKRI_ROOT . '/includes/notifications/otp_rate_limit.php';
+require_once APNI_TOKRI_ROOT . '/includes/notifications/otp_send_policy.php';
 require_once APNI_TOKRI_ROOT . '/includes/notifications/otp_send_guard.php';
 require_once APNI_TOKRI_ROOT . '/includes/notifications/smtp_settings.php';
 require_once APNI_TOKRI_ROOT . '/includes/notifications/smtp_mailer.php';
