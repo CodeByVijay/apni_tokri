@@ -1,0 +1,26 @@
+[
+    {
+        "sid": 959,
+        "sku": "VT-RC-MKK-2S",
+        "old": 59,
+        "new": 59,
+        "cost": 17.46,
+        "pack_g": 130
+    },
+    {
+        "sid": 942,
+        "sku": "VT-RC-MKK-4S",
+        "old": 65,
+        "new": 115,
+        "cost": 26.91,
+        "pack_g": 260
+    },
+    {
+        "sid": 943,
+        "sku": "VT-RC-MKK-6S",
+        "old": 179,
+        "new": 165,
+        "cost": 36.37,
+        "pack_g": 390
+    }
+]

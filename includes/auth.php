@@ -294,6 +294,9 @@ final class CustomerAuth
         AppSession::regenerate();
         unset($_SESSION[self::SESSION_AUTH_NOTICE]);
         $_SESSION[self::SESSION_CUSTOMER_ID] = $customerId;
+        $now = time();
+        $_SESSION['customer_auth_issued_at'] = $now;
+        $_SESSION['customer_auth_last_activity'] = $now;
     }
 
     public static function check(): bool
@@ -305,8 +308,84 @@ final class CustomerAuth
         if ($id <= 0) {
             return false;
         }
+        if (!self::sessionLifetimeValid()) {
+            return false;
+        }
+        if (!self::customerIsActive($id)) {
+            return false;
+        }
+        self::touchSessionActivity();
 
-        return self::customerIsActive($id);
+        return true;
+    }
+
+    /** Customer idle timeout (seconds); 0 disables. */
+    public static function idleTimeoutSeconds(): int
+    {
+        try {
+            $v = (int) (App::config()['security']['customer_session']['idle_timeout_seconds'] ?? 1800);
+        } catch (Throwable $e) {
+            $v = 1800;
+        }
+
+        return max(0, $v);
+    }
+
+    /** Customer absolute session cap (seconds); 0 disables. */
+    public static function absoluteTimeoutSeconds(): int
+    {
+        try {
+            $v = (int) (App::config()['security']['customer_session']['absolute_timeout_seconds'] ?? 28800);
+        } catch (Throwable $e) {
+            $v = 28800;
+        }
+
+        return max(0, $v);
+    }
+
+    /**
+     * Server-side session lifetime for the customer identity (independent of PHP cookie
+     * max-age and independent of the 30-day remember-me device token).
+     */
+    private static function sessionLifetimeValid(): bool
+    {
+        $now = time();
+        $issuedAt = (int) ($_SESSION['customer_auth_issued_at'] ?? 0);
+        $lastActivity = (int) ($_SESSION['customer_auth_last_activity'] ?? 0);
+        if ($issuedAt <= 0) {
+            $issuedAt = $now;
+            $_SESSION['customer_auth_issued_at'] = $now;
+        }
+        if ($lastActivity <= 0) {
+            $lastActivity = $now;
+            $_SESSION['customer_auth_last_activity'] = $now;
+        }
+        $absolute = self::absoluteTimeoutSeconds();
+        $idle = self::idleTimeoutSeconds();
+        if (($absolute > 0 && $now - $issuedAt >= $absolute)
+            || ($idle > 0 && $now - $lastActivity >= $idle)) {
+            self::clearCustomerAuthKeys();
+            $_SESSION[self::SESSION_AUTH_NOTICE] = 'Your session expired. Please sign in again to continue.';
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private static function touchSessionActivity(): void
+    {
+        $_SESSION['customer_auth_last_activity'] = time();
+    }
+
+    /** Drop customer-auth session keys only (preserve guest cart, delivery snapshot, OTP flow). */
+    private static function clearCustomerAuthKeys(): void
+    {
+        unset(
+            $_SESSION[self::SESSION_CUSTOMER_ID],
+            $_SESSION['customer_auth_issued_at'],
+            $_SESSION['customer_auth_last_activity']
+        );
     }
 
     private static function customerIsActive(int $customerId): bool
@@ -368,7 +447,8 @@ final class CustomerAuth
 
     public static function logout(): void
     {
-        unset($_SESSION[self::SESSION_CUSTOMER_ID], $_SESSION[self::SESSION_AUTH_NOTICE]);
+        unset($_SESSION[self::SESSION_AUTH_NOTICE]);
+        self::clearCustomerAuthKeys();
         AppSession::regenerate();
     }
 

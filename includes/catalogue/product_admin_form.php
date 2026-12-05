@@ -24,6 +24,7 @@ final class ProductAdminForm
         $vLows = $post['variant_low'] ?? [];
         $vMaxes = $post['variant_max'] ?? [];
         $vMins = $post['variant_min'] ?? [];
+        $vActives = $post['variant_is_active'] ?? [];
         $vPriceDirty = $post['variant_price_dirty'] ?? [];
         $vSaleDirty = $post['variant_sale_dirty'] ?? [];
         foreach ($vNames as $i => $vname) {
@@ -44,9 +45,10 @@ final class ProductAdminForm
                 'min_qty_per_order' => $minRaw,
                 'sort_order' => $i,
             ];
-            // The product form has no availability control: new rows start active (unchanged
-            // behaviour); existing rows omit the key so their stored state is preserved.
-            if ($rowId === '' || (int) $rowId <= 0) {
+            if (is_array($vActives) && array_key_exists($i, $vActives) && trim((string) $vActives[$i]) !== '') {
+                $row['is_active'] = (int) $vActives[$i] === 1 ? 1 : 0;
+            } elseif ($rowId === '' || (int) $rowId <= 0) {
+                // New rows default active unless variant_is_active[] is posted (ops automation).
                 $row['is_active'] = 1;
             }
             $rows[] = $row;

@@ -1,0 +1,45 @@
+product,variant,sku,cost_scenario,total_cost_inr,target_margin_pct,recommended_sale_rounded_inr,recommended_regular_markup_inr,current_live_sale_inr,margin_at_recommended,flags
+"Bhindi Masala Kit","2-serving pack",VT-RC-BMK-2S,base_protected,33.03,15%,39.00,56.55,49.00,15.3%,
+"Bhindi Masala Kit","2-serving pack",VT-RC-BMK-2S,procurement_plus_5,34.80,15%,45.00,65.25,49.00,22.67%,
+"Bhindi Masala Kit","2-serving pack",VT-RC-BMK-2S,procurement_plus_10,36.56,15%,45.00,65.25,49.00,18.75%,
+"Bhindi Masala Kit","2-serving pack",VT-RC-BMK-2S,procurement_plus_15,38.33,15%,49.00,71.05,49.00,21.78%,
+"Bhindi Masala Kit","4-serving pack",VT-RC-BMK-4S,base_protected,48.08,15%,59.00,85.55,95.00,18.5%,
+"Bhindi Masala Kit","4-serving pack",VT-RC-BMK-4S,procurement_plus_5,51.61,15%,65.00,94.25,95.00,20.6%,
+"Bhindi Masala Kit","4-serving pack",VT-RC-BMK-4S,procurement_plus_10,55.14,15%,65.00,94.25,95.00,15.17%,
+"Bhindi Masala Kit","4-serving pack",VT-RC-BMK-4S,procurement_plus_15,58.67,15%,75.00,108.75,95.00,21.77%,
+"Bhindi Masala Kit","6-serving family pack",VT-RC-BMK-6S,base_protected,68.28,15%,85.00,123.25,159.00,19.67%,
+"Bhindi Masala Kit","6-serving family pack",VT-RC-BMK-6S,procurement_plus_5,74.18,15%,89.00,129.05,159.00,16.65%,
+"Bhindi Masala Kit","6-serving family pack",VT-RC-BMK-6S,procurement_plus_10,80.08,15%,95.00,137.75,159.00,15.7%,
+"Bhindi Masala Kit","6-serving family pack",VT-RC-BMK-6S,procurement_plus_15,85.98,15%,105.00,152.25,159.00,18.11%,
+"Chopped Tomato",250g,VT-FC-CT-250,base_protected,14.85,10%,19.00,27.55,29.00,21.82%,
+"Chopped Tomato",250g,VT-FC-CT-250,procurement_plus_5,16.17,10%,19.00,27.55,29.00,14.9%,
+"Chopped Tomato",250g,VT-FC-CT-250,procurement_plus_10,17.49,10%,25.00,36.25,29.00,30.06%,
+"Chopped Tomato",250g,VT-FC-CT-250,procurement_plus_15,18.80,10%,25.00,36.25,29.00,24.79%,
+"Chopped Tomato",500g,VT-FC-CT-500,base_protected,25.70,10%,29.00,42.05,39.00,11.36%,
+"Chopped Tomato",500g,VT-FC-CT-500,procurement_plus_5,28.34,10%,35.00,50.75,39.00,19.04%,
+"Chopped Tomato",500g,VT-FC-CT-500,procurement_plus_10,30.97,10%,35.00,50.75,39.00,11.52%,
+"Chopped Tomato",500g,VT-FC-CT-500,procurement_plus_15,33.60,10%,39.00,56.55,39.00,13.85%,
+"Chopped Tomato",1kg,VT-FC-CT-1000,base_protected,46.34,10%,55.00,79.75,55.00,15.74%,
+"Chopped Tomato",1kg,VT-FC-CT-1000,procurement_plus_5,51.59,10%,59.00,85.55,55.00,12.56%,LIVE_SALE_BELOW_TARGET_AT_procurement_plus_5
+"Chopped Tomato",1kg,VT-FC-CT-1000,procurement_plus_10,56.84,10%,65.00,94.25,55.00,12.55%,LIVE_SALE_BELOW_TARGET_AT_procurement_plus_10
+"Chopped Tomato",1kg,VT-FC-CT-1000,procurement_plus_15,62.09,10%,69.00,100.05,55.00,10.01%,LIVE_SALE_BELOW_TARGET_AT_procurement_plus_15
+"Chopped Tomato",2kg,,base_protected,86.81,10%,99.00,143.55,110.00,12.31%,
+"Chopped Tomato",2kg,,procurement_plus_5,97.34,10%,109.00,158.05,110.00,10.7%,
+"Chopped Tomato",2kg,,procurement_plus_10,107.86,10%,125.00,181.25,110.00,13.71%,LIVE_SALE_BELOW_TARGET_AT_procurement_plus_10
+"Chopped Tomato",2kg,,procurement_plus_15,118.39,10%,135.00,195.75,110.00,12.3%,LIVE_SALE_BELOW_TARGET_AT_procurement_plus_15
+"Chopped Tomato",5kg,,base_protected,202.05,10%,225.00,326.25,275.00,10.2%,
+"Chopped Tomato",5kg,,procurement_plus_5,228.36,10%,255.00,369.75,275.00,10.45%,
+"Chopped Tomato",5kg,,procurement_plus_10,254.68,10%,285.00,413.25,275.00,10.64%,LIVE_SALE_BELOW_TARGET_AT_procurement_plus_10
+"Chopped Tomato",5kg,,procurement_plus_15,280.99,10%,315.00,456.75,275.00,10.8%,LIVE_SALE_BELOW_TARGET_AT_procurement_plus_15
+"Veg Pulao Mix",200g,VT-RC-VPM-200,base_protected,18.00,10%,25.00,36.25,36.00,28%,INCOMPLETE_COSTING
+"Veg Pulao Mix",200g,VT-RC-VPM-200,procurement_plus_5,18.00,10%,25.00,36.25,36.00,28%,INCOMPLETE_COSTING
+"Veg Pulao Mix",200g,VT-RC-VPM-200,procurement_plus_10,18.00,10%,25.00,36.25,36.00,28%,INCOMPLETE_COSTING
+"Veg Pulao Mix",200g,VT-RC-VPM-200,procurement_plus_15,18.00,10%,25.00,36.25,36.00,28%,INCOMPLETE_COSTING
+"Veg Pulao Mix",400g,VT-RC-VPM-400,base_protected,18.00,10%,25.00,36.25,55.00,28%,INCOMPLETE_COSTING
+"Veg Pulao Mix",400g,VT-RC-VPM-400,procurement_plus_5,18.00,10%,25.00,36.25,55.00,28%,INCOMPLETE_COSTING
+"Veg Pulao Mix",400g,VT-RC-VPM-400,procurement_plus_10,18.00,10%,25.00,36.25,55.00,28%,INCOMPLETE_COSTING
+"Veg Pulao Mix",400g,VT-RC-VPM-400,procurement_plus_15,18.00,10%,25.00,36.25,55.00,28%,INCOMPLETE_COSTING
+"Veg Pulao Mix",500g,VT-RC-VPM-500,base_protected,18.00,10%,25.00,36.25,63.00,28%,INCOMPLETE_COSTING
+"Veg Pulao Mix",500g,VT-RC-VPM-500,procurement_plus_5,18.00,10%,25.00,36.25,63.00,28%,INCOMPLETE_COSTING
+"Veg Pulao Mix",500g,VT-RC-VPM-500,procurement_plus_10,18.00,10%,25.00,36.25,63.00,28%,INCOMPLETE_COSTING
+"Veg Pulao Mix",500g,VT-RC-VPM-500,procurement_plus_15,18.00,10%,25.00,36.25,63.00,28%,INCOMPLETE_COSTING

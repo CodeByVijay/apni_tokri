@@ -1,0 +1,242 @@
+{
+    "1": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 3
+    },
+    "2": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 3
+    },
+    "3": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 4
+    },
+    "4": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 3
+    },
+    "5": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 3
+    },
+    "6": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 3
+    },
+    "8": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 3
+    },
+    "9": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 2
+    },
+    "10": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 3
+    },
+    "11": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 3
+    },
+    "12": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 5
+    },
+    "13": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 4
+    },
+    "14": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 4
+    },
+    "15": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 4
+    },
+    "16": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 4
+    },
+    "20": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 4
+    },
+    "22": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 4
+    },
+    "23": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 4
+    },
+    "24": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 4
+    },
+    "25": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 4
+    },
+    "27": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 4
+    },
+    "29": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 4
+    },
+    "30": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 4
+    },
+    "33": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 4
+    },
+    "36": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 4
+    },
+    "37": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 4
+    },
+    "38": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 6
+    },
+    "45": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 4
+    },
+    "47": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 6
+    },
+    "54": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 3
+    },
+    "55": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 3
+    },
+    "56": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 3
+    },
+    "60": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 2
+    },
+    "61": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 2
+    },
+    "62": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 2
+    },
+    "63": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 2
+    },
+    "64": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 2
+    },
+    "65": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 2
+    },
+    "66": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 2
+    },
+    "67": {
+        "variants": "ok",
+        "recipe": "configured",
+        "pricing_calc": "ok",
+        "suggestions": 2
+    }
+}

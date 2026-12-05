@@ -248,16 +248,20 @@ final class CartActivityService
         }
     }
 
+    /** Fixed InnoDB savepoint name (never derived from request input). */
+    private const CART_ACTIVITY_SAVEPOINT = 'cart_activity_ev';
+
     /**
      * Insert inside an open transaction using a savepoint; never throws for ordinary SQL errors.
      *
      * @param array<string, mixed> $event
      */
-    public static function insertInOpenTransaction(PDO $pdo, array $event, string $savepoint = 'cart_activity_ev'): void
+    public static function insertInOpenTransaction(PDO $pdo, array $event): void
     {
         if (!self::tableReady($pdo) || !$pdo->inTransaction()) {
             return;
         }
+        $savepoint = self::CART_ACTIVITY_SAVEPOINT;
         try {
             $pdo->exec('SAVEPOINT ' . $savepoint);
         } catch (Throwable $e) {

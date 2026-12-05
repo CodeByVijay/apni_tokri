@@ -19,6 +19,7 @@
 !/storage/firebase/.gitkeep
 /storage/secrets/*
 !/storage/secrets/.gitkeep
+/storage/image-gen/*
 
 # Node / Playwright (local acceptance testing — run npm ci in storage/acceptance-tools/)
 node_modules/

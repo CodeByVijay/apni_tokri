@@ -1,0 +1,112 @@
+[
+    {
+        "suggestion_id": 1,
+        "Select": "",
+        "Product": "Bhindi Masala Kit 2-serving pack Applied VT-RC-BMK-2S",
+        "Current price": "₹49.00 on sale regular ₹59.00",
+        "Total cost": "₹25.76",
+        "Suggested price": "₹35.00 applied",
+        "Target margin": "15%",
+        "Difference": "▼ −₹14.00 decrease"
+    },
+    {
+        "suggestion_id": 2,
+        "Select": "",
+        "Product": "Bhindi Masala Kit 4-serving pack Applied VT-RC-BMK-4S",
+        "Current price": "₹95.00 on sale regular ₹109.00",
+        "Total cost": "₹33.53",
+        "Suggested price": "₹45.00 applied",
+        "Target margin": "15%",
+        "Difference": "▼ −₹50.00 decrease"
+    },
+    {
+        "suggestion_id": 3,
+        "Select": "",
+        "Product": "Bhindi Masala Kit 6-serving family pack Applied VT-RC-BMK-6S",
+        "Current price": "₹159.00 on sale regular ₹179.00",
+        "Total cost": "₹43.88",
+        "Suggested price": "₹55.00 applied",
+        "Target margin": "15%",
+        "Difference": "▼ −₹104.00 decrease"
+    },
+    {
+        "suggestion_id": 31,
+        "Select": "",
+        "Product": "Chopped Tomato 1kg Applied VT-FC-CT-1000",
+        "Current price": "₹55.00 on sale regular ₹69.00",
+        "Total cost": "₹45.32",
+        "Suggested price": "₹55.00 applied",
+        "Target margin": "10%",
+        "Difference": "No change"
+    },
+    {
+        "suggestion_id": 29,
+        "Select": "",
+        "Product": "Chopped Tomato 250g Applied VT-FC-CT-250",
+        "Current price": "₹29.00 on sale regular ₹37.00",
+        "Total cost": "₹14.58",
+        "Suggested price": "₹19.00 applied",
+        "Target margin": "10%",
+        "Difference": "▼ −₹10.00 decrease"
+    },
+    {
+        "suggestion_id": 32,
+        "Select": "",
+        "Product": "Chopped Tomato 2kg Applied",
+        "Current price": "₹110.00 on sale regular ₹150.00",
+        "Total cost": "₹84.63",
+        "Suggested price": "₹95.00 applied",
+        "Target margin": "10%",
+        "Difference": "▼ −₹15.00 decrease"
+    },
+    {
+        "suggestion_id": 30,
+        "Select": "",
+        "Product": "Chopped Tomato 500g Applied VT-FC-CT-500",
+        "Current price": "₹39.00 on sale regular ₹49.00",
+        "Total cost": "₹25.16",
+        "Suggested price": "₹29.00 applied",
+        "Target margin": "10%",
+        "Difference": "▼ −₹10.00 decrease"
+    },
+    {
+        "suggestion_id": 33,
+        "Select": "",
+        "Product": "Chopped Tomato 5kg Applied",
+        "Current price": "₹275.00 on sale regular ₹300.00",
+        "Total cost": "₹196.58",
+        "Suggested price": "₹219.00 applied",
+        "Target margin": "10%",
+        "Difference": "▼ −₹56.00 decrease"
+    },
+    {
+        "suggestion_id": 8,
+        "Select": "",
+        "Product": "Veg Pulao Mix 200g Needs Configuration VT-RC-VPM-200 Veg Pulao Mix – 200g: No raw material has been configured for this product. Veg Pulao Mix – 200g: Cutting and chopping: rate is set but total purchased raw weight is unavailable (add weight-based ingredients).",
+        "Current price": "₹36.00 on sale regular ₹39.00",
+        "Total cost": "₹18.00",
+        "Suggested price": "—",
+        "Target margin": "15%",
+        "Difference": "—"
+    },
+    {
+        "suggestion_id": 9,
+        "Select": "",
+        "Product": "Veg Pulao Mix 400g Needs Configuration VT-RC-VPM-400 Veg Pulao Mix – 400g: No raw material has been configured for this product. Veg Pulao Mix – 400g: Cutting and chopping: rate is set but total purchased raw weight is unavailable (add weight-based ingredients).",
+        "Current price": "₹55.00 on sale regular ₹59.00",
+        "Total cost": "₹18.00",
+        "Suggested price": "—",
+        "Target margin": "15%",
+        "Difference": "—"
+    },
+    {
+        "suggestion_id": 10,
+        "Select": "",
+        "Product": "Veg Pulao Mix 500g Needs Configuration VT-RC-VPM-500 Veg Pulao Mix – 500g: No raw material has been configured for this product. Veg Pulao Mix – 500g: Cutting and chopping: rate is set but total purchased raw weight is unavailable (add weight-based ingredients).",
+        "Current price": "₹63.00 on sale regular ₹69.00",
+        "Total cost": "₹18.00",
+        "Suggested price": "—",
+        "Target margin": "15%",
+        "Difference": "—"
+    }
+]

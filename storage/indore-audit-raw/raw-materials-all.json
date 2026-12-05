@@ -1,0 +1,2802 @@
+[
+    {
+        "code": "AJWAIN",
+        "name": "Ajwain",
+        "unit": "Kilogram (kg)",
+        "rate": 160,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "ALMONDS",
+        "name": "Almonds",
+        "unit": "Kilogram (kg)",
+        "rate": 750,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "APPLE",
+        "name": "Apple",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "APRICOT",
+        "name": "Apricot",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "ARUGULA",
+        "name": "Arugula",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "ASAFOETIDA-HING",
+        "name": "Asafoetida (Hing)",
+        "unit": "Kilogram (kg)",
+        "rate": 3500,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "ASH-GOURD-PETHA",
+        "name": "Ash Gourd (Petha)",
+        "unit": "Kilogram (kg)",
+        "rate": 18,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "ASPARAGUS",
+        "name": "Asparagus",
+        "unit": "Kilogram (kg)",
+        "rate": 280,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "AVOCADO",
+        "name": "Avocado",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BABY-CORN",
+        "name": "Baby Corn",
+        "unit": "Kilogram (kg)",
+        "rate": 55,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BABY-POTATO",
+        "name": "Baby Potato",
+        "unit": "Kilogram (kg)",
+        "rate": 11,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BABY-SPINACH",
+        "name": "Baby Spinach",
+        "unit": "Kilogram (kg)",
+        "rate": 32,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BAJRA-FLOUR",
+        "name": "Bajra Flour",
+        "unit": "Kilogram (kg)",
+        "rate": 48,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BAKING-POWDER",
+        "name": "Baking Powder",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BAKING-SODA",
+        "name": "Baking Soda",
+        "unit": "Kilogram (kg)",
+        "rate": 65,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BANANA",
+        "name": "Banana",
+        "unit": "Kilogram (kg)",
+        "rate": 38,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BASIL",
+        "name": "Basil",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BASMATI-RICE",
+        "name": "Basmati Rice",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BATHUA",
+        "name": "Bathua",
+        "unit": "Kilogram (kg)",
+        "rate": 32,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BAY-LEAF",
+        "name": "Bay Leaf",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BEAN-SPROUTS",
+        "name": "Bean Sprouts",
+        "unit": "Kilogram (kg)",
+        "rate": 45,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BEETROOT-CHUKANDAR",
+        "name": "Beetroot (Chukandar)",
+        "unit": "Kilogram (kg)",
+        "rate": 30,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BEETROOT-LEAVES",
+        "name": "Beetroot Leaves",
+        "unit": "Kilogram (kg)",
+        "rate": 32,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BELL-PEPPER-MIX",
+        "name": "Bell Pepper Mix",
+        "unit": "Kilogram (kg)",
+        "rate": 75,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BHINDI",
+        "name": "Bhindi",
+        "unit": "Kilogram (kg)",
+        "rate": 20,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BIRYANI-MASALA",
+        "name": "Biryani Masala",
+        "unit": "Kilogram (kg)",
+        "rate": 420,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BITTER-GOURD-KARELA",
+        "name": "Bitter Gourd (Karela)",
+        "unit": "Kilogram (kg)",
+        "rate": 40,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BLACK-CARDAMOM",
+        "name": "Black Cardamom",
+        "unit": "Kilogram (kg)",
+        "rate": 650,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BLACK-GRAPES",
+        "name": "Black Grapes",
+        "unit": "Kilogram (kg)",
+        "rate": 110,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BLACK-MUSTARD-SEEDS",
+        "name": "Black Mustard Seeds",
+        "unit": "Kilogram (kg)",
+        "rate": 100,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BLACK-PEPPER",
+        "name": "Black Pepper",
+        "unit": "Kilogram (kg)",
+        "rate": 550,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BLACK-PEPPER-POWDER",
+        "name": "Black Pepper Powder",
+        "unit": "Kilogram (kg)",
+        "rate": 650,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BLACK-SALT",
+        "name": "Black Salt",
+        "unit": "Kilogram (kg)",
+        "rate": 45,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BLACK-SESAME-SEEDS",
+        "name": "Black Sesame Seeds",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BLACKBERRY",
+        "name": "Blackberry",
+        "unit": "Kilogram (kg)",
+        "rate": 350,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BLUEBERRY",
+        "name": "Blueberry",
+        "unit": "Kilogram (kg)",
+        "rate": 450,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BOK-CHOY",
+        "name": "Bok Choy",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BOONDI",
+        "name": "Boondi",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BOTTLE-GOURD-LAUKI",
+        "name": "Bottle Gourd (Lauki)",
+        "unit": "Kilogram (kg)",
+        "rate": 22,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BREAD-CRUMBS",
+        "name": "Bread Crumbs",
+        "unit": "Kilogram (kg)",
+        "rate": 90,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BREAD-SLICES",
+        "name": "Bread Slices",
+        "unit": "Piece",
+        "rate": 45,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BRINJAL-BAINGAN",
+        "name": "Brinjal (Baingan)",
+        "unit": "Kilogram (kg)",
+        "rate": 35,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BROAD-BEANS-SEM-PHALI",
+        "name": "Broad Beans (Sem Phali)",
+        "unit": "Kilogram (kg)",
+        "rate": 42,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BROCCOLI",
+        "name": "Broccoli",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BROWN-RICE",
+        "name": "Brown Rice",
+        "unit": "Kilogram (kg)",
+        "rate": 75,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BRUSSELS-SPROUTS",
+        "name": "Brussels Sprouts",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BUCKWHEAT-FLOUR-KUTTU",
+        "name": "Buckwheat Flour (Kuttu)",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BUTTER",
+        "name": "Butter",
+        "unit": "Kilogram (kg)",
+        "rate": 480,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BUTTERMILK",
+        "name": "Buttermilk",
+        "unit": "Litre (L)",
+        "rate": 45,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "BUTTON-MUSHROOM",
+        "name": "Button Mushroom",
+        "unit": "Kilogram (kg)",
+        "rate": 140,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CABBAGE-PATTA-GOBHI",
+        "name": "Cabbage (Patta Gobhi)",
+        "unit": "Kilogram (kg)",
+        "rate": 22,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CASHEWS",
+        "name": "Cashews",
+        "unit": "Kilogram (kg)",
+        "rate": 850,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CAULIFLOWER-PHOOL-GOBHI",
+        "name": "Cauliflower (Phool Gobhi)",
+        "unit": "Kilogram (kg)",
+        "rate": 38,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CELERY",
+        "name": "Celery",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CHAAT-MASALA",
+        "name": "Chaat Masala",
+        "unit": "Kilogram (kg)",
+        "rate": 280,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CHANA-DAL",
+        "name": "Chana Dal",
+        "unit": "Kilogram (kg)",
+        "rate": 90,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CHANA-SPROUTS",
+        "name": "Chana Sprouts",
+        "unit": "Kilogram (kg)",
+        "rate": 40,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CHEESE",
+        "name": "Cheese",
+        "unit": "Kilogram (kg)",
+        "rate": 450,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CHERRY-TOMATO",
+        "name": "Cherry Tomato",
+        "unit": "Kilogram (kg)",
+        "rate": 22,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CHIA-SEEDS",
+        "name": "Chia Seeds",
+        "unit": "Kilogram (kg)",
+        "rate": 450,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CHIKOO",
+        "name": "Chikoo",
+        "unit": "Kilogram (kg)",
+        "rate": 65,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CHILLI-FLAKES",
+        "name": "Chilli Flakes",
+        "unit": "Kilogram (kg)",
+        "rate": 380,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CHINESE-CABBAGE",
+        "name": "Chinese Cabbage",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CHIVES",
+        "name": "Chives",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CHOLE-MASALA",
+        "name": "Chole Masala",
+        "unit": "Kilogram (kg)",
+        "rate": 320,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CINNAMON",
+        "name": "Cinnamon",
+        "unit": "Kilogram (kg)",
+        "rate": 280,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CITRIC-ACID-FOOD-GRADE",
+        "name": "Citric Acid (Food Grade)",
+        "unit": "Kilogram (kg)",
+        "rate": 220,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CLOVES",
+        "name": "Cloves",
+        "unit": "Kilogram (kg)",
+        "rate": 850,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CLUSTER-BEANS-GAWAR-PHALI",
+        "name": "Cluster Beans (Gawar Phali)",
+        "unit": "Kilogram (kg)",
+        "rate": 40,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "COCONUT",
+        "name": "Coconut",
+        "unit": "Kilogram (kg)",
+        "rate": 35,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "COCONUT-CREAM",
+        "name": "Coconut Cream",
+        "unit": "Kilogram (kg)",
+        "rate": 220,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "COCONUT-MILK",
+        "name": "Coconut Milk",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "COCONUT-OIL",
+        "name": "Coconut Oil",
+        "unit": "Litre (L)",
+        "rate": 220,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "COLOCASIA-ARBI",
+        "name": "Colocasia (Arbi)",
+        "unit": "Kilogram (kg)",
+        "rate": 40,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "COLOCASIA-LEAVES-ARBI-PATTA",
+        "name": "Colocasia Leaves (Arbi Patta)",
+        "unit": "Kilogram (kg)",
+        "rate": 32,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CORIANDER-LEAVES-DHANIYA",
+        "name": "Coriander Leaves (Dhaniya)",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CORIANDER-POWDER",
+        "name": "Coriander Powder",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CORIANDER-SEEDS",
+        "name": "Coriander Seeds",
+        "unit": "Kilogram (kg)",
+        "rate": 75,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CORN-FLOUR",
+        "name": "Corn Flour",
+        "unit": "Kilogram (kg)",
+        "rate": 48,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "COTTONSEED-OIL",
+        "name": "Cottonseed Oil",
+        "unit": "Litre (L)",
+        "rate": 135,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CUCUMBER-KHEERA",
+        "name": "Cucumber (Kheera)",
+        "unit": "Kilogram (kg)",
+        "rate": 28,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CUMIN-POWDER",
+        "name": "Cumin Powder",
+        "unit": "Kilogram (kg)",
+        "rate": 280,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CUMIN-SEEDS-JEERA",
+        "name": "Cumin Seeds (Jeera)",
+        "unit": "Kilogram (kg)",
+        "rate": 220,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CURD",
+        "name": "Curd",
+        "unit": "Kilogram (kg)",
+        "rate": 65,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CURD-DAHI--STARTER",
+        "name": "Curd (Dahi) — starter",
+        "unit": "Kilogram (kg)",
+        "rate": 65,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CURRY-LEAVES-KADI-PATTA",
+        "name": "Curry Leaves (Kadi Patta)",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "CUSTARD-APPLE-SITAPHAL",
+        "name": "Custard Apple (Sitaphal)",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "DAL-MAKHANI-MASALA",
+        "name": "Dal Makhani Masala",
+        "unit": "Kilogram (kg)",
+        "rate": 380,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "DALIYA",
+        "name": "Daliya",
+        "unit": "Kilogram (kg)",
+        "rate": 48,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "DESICCATED-COCONUT",
+        "name": "Desiccated Coconut",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "DILL-LEAVES-SUVA-BHAJI",
+        "name": "Dill Leaves (Suva Bhaji)",
+        "unit": "Kilogram (kg)",
+        "rate": 32,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "DRAGON-FRUIT",
+        "name": "Dragon Fruit",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "DRIED-FENUGREEK-KASURI-METHI-DRY",
+        "name": "Dried Fenugreek (Kasuri Methi Dry)",
+        "unit": "Kilogram (kg)",
+        "rate": 450,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "DRIED-GREEN-PEAS",
+        "name": "Dried Green Peas",
+        "unit": "Kilogram (kg)",
+        "rate": 65,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "DRIED-WHITE-PEAS",
+        "name": "Dried White Peas",
+        "unit": "Kilogram (kg)",
+        "rate": 60,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "DRUMSTICK-SAHJAN",
+        "name": "Drumstick (Sahjan)",
+        "unit": "Kilogram (kg)",
+        "rate": 55,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "DRUMSTICK-LEAVES",
+        "name": "Drumstick Leaves",
+        "unit": "Kilogram (kg)",
+        "rate": 32,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "DRY-COCONUT",
+        "name": "Dry Coconut",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "DRY-DATES",
+        "name": "Dry Dates",
+        "unit": "Kilogram (kg)",
+        "rate": 220,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "DRY-FIGS",
+        "name": "Dry Figs",
+        "unit": "Kilogram (kg)",
+        "rate": 650,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "DRY-GINGER",
+        "name": "Dry Ginger",
+        "unit": "Kilogram (kg)",
+        "rate": 280,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "DRY-MANGO-POWDER-AMCHUR",
+        "name": "Dry Mango Powder (Amchur)",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "DRY-RED-CHILLI",
+        "name": "Dry Red Chilli",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "DRY-TURMERIC",
+        "name": "Dry Turmeric",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "ELEPHANT-FOOT-YAM-SURAN",
+        "name": "Elephant Foot Yam (Suran)",
+        "unit": "Kilogram (kg)",
+        "rate": 35,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "FENNEL-SEEDS-SAUNF",
+        "name": "Fennel Seeds (Saunf)",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "FENUGREEK-LEAVES-METHI",
+        "name": "Fenugreek Leaves (Methi)",
+        "unit": "Kilogram (kg)",
+        "rate": 32,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "FENUGREEK-SEEDS",
+        "name": "Fenugreek Seeds",
+        "unit": "Kilogram (kg)",
+        "rate": 85,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "FIG-ANJEER",
+        "name": "Fig (Anjeer)",
+        "unit": "Kilogram (kg)",
+        "rate": 350,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "FLAT-BEANS",
+        "name": "Flat Beans",
+        "unit": "Kilogram (kg)",
+        "rate": 40,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "FLATTENED-RICE",
+        "name": "Flattened Rice",
+        "unit": "Kilogram (kg)",
+        "rate": 52,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "FLAX-SEEDS",
+        "name": "Flax Seeds",
+        "unit": "Kilogram (kg)",
+        "rate": 150,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "FRENCH-BEANS",
+        "name": "French Beans",
+        "unit": "Kilogram (kg)",
+        "rate": 45,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "FRESH-BAMBOO-SHOOTS",
+        "name": "Fresh Bamboo Shoots",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "FRESH-CREAM",
+        "name": "Fresh Cream",
+        "unit": "Litre (L)",
+        "rate": 220,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "FRESH-DATES",
+        "name": "Fresh Dates",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "FRESH-FIELD-BEANS",
+        "name": "Fresh Field Beans",
+        "unit": "Kilogram (kg)",
+        "rate": 50,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "FRESH-PIGEON-PEAS-HARA-TUVAR",
+        "name": "Fresh Pigeon Peas (Hara Tuvar)",
+        "unit": "Kilogram (kg)",
+        "rate": 65,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "FRESH-RED-CHILLI",
+        "name": "Fresh Red Chilli",
+        "unit": "Kilogram (kg)",
+        "rate": 55,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "FRESH-TURMERIC",
+        "name": "Fresh Turmeric",
+        "unit": "Kilogram (kg)",
+        "rate": 90,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "FRESH-WATER-CHESTNUT-SINGHARA",
+        "name": "Fresh Water Chestnut (Singhara)",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GARAM-MASALA",
+        "name": "Garam Masala",
+        "unit": "Kilogram (kg)",
+        "rate": 350,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GARLIC-LAHSUN",
+        "name": "Garlic (Lahsun)",
+        "unit": "Kilogram (kg)",
+        "rate": 40,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GARLIC-PASTE",
+        "name": "Garlic Paste",
+        "unit": "Kilogram (kg)",
+        "rate": 160,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GHEE",
+        "name": "Ghee",
+        "unit": "Kilogram (kg)",
+        "rate": 520,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GINGER-ADRAK",
+        "name": "Ginger (Adrak)",
+        "unit": "Kilogram (kg)",
+        "rate": 140,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GINGER-GARLIC-PASTE",
+        "name": "Ginger Garlic Paste",
+        "unit": "Kilogram (kg)",
+        "rate": 170,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GINGER-PASTE",
+        "name": "Ginger Paste",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GRAM-FLOUR-BESAN",
+        "name": "Gram Flour (Besan)",
+        "unit": "Kilogram (kg)",
+        "rate": 65,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GREEN-AMARANTH-CHAULAI",
+        "name": "Green Amaranth (Chaulai)",
+        "unit": "Kilogram (kg)",
+        "rate": 32,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GREEN-APPLE",
+        "name": "Green Apple",
+        "unit": "Kilogram (kg)",
+        "rate": 130,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GREEN-CAPSICUM",
+        "name": "Green Capsicum",
+        "unit": "Kilogram (kg)",
+        "rate": 55,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GREEN-CARDAMOM",
+        "name": "Green Cardamom",
+        "unit": "Kilogram (kg)",
+        "rate": 1200,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GREEN-CHICKPEAS-HARA-CHANA",
+        "name": "Green Chickpeas (Hara Chana)",
+        "unit": "Kilogram (kg)",
+        "rate": 55,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GREEN-CHILLI-HARI-MIRCH",
+        "name": "Green Chilli (Hari Mirch)",
+        "unit": "Kilogram (kg)",
+        "rate": 45,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GREEN-CHILLI-PASTE",
+        "name": "Green Chilli Paste",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GREEN-CHILLI-SAUCE",
+        "name": "Green Chilli Sauce",
+        "unit": "Millilitre (ml)",
+        "rate": 0.11,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GREEN-GARLIC",
+        "name": "Green Garlic",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GREEN-GRAPES",
+        "name": "Green Grapes",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GREEN-LEAF-LETTUCE",
+        "name": "Green Leaf Lettuce",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GREEN-MOONG",
+        "name": "Green Moong",
+        "unit": "Kilogram (kg)",
+        "rate": 85,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GREEN-PAPDI",
+        "name": "Green Papdi",
+        "unit": "Kilogram (kg)",
+        "rate": 55,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GREEN-PEAS-MATAR",
+        "name": "Green Peas (Matar)",
+        "unit": "Kilogram (kg)",
+        "rate": 62,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GREEN-ZUCCHINI",
+        "name": "Green Zucchini",
+        "unit": "Kilogram (kg)",
+        "rate": 65,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GROUNDNUT-OIL",
+        "name": "Groundnut Oil",
+        "unit": "Litre (L)",
+        "rate": 165,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "GUAVA",
+        "name": "Guava",
+        "unit": "Kilogram (kg)",
+        "rate": 55,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "HONEY",
+        "name": "Honey",
+        "unit": "Kilogram (kg)",
+        "rate": 350,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "HUNG-CURD",
+        "name": "Hung Curd",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "ICEBERG-LETTUCE",
+        "name": "Iceberg Lettuce",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "INDIAN-CUCUMBER-KAKDI",
+        "name": "Indian Cucumber (Kakdi)",
+        "unit": "Kilogram (kg)",
+        "rate": 25,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "INDIAN-GOOSEBERRY-AMLA",
+        "name": "Indian Gooseberry (Amla)",
+        "unit": "Kilogram (kg)",
+        "rate": 55,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "INDIAN-JUJUBE-BER",
+        "name": "Indian Jujube (Ber)",
+        "unit": "Kilogram (kg)",
+        "rate": 55,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "IVY-GOURD-KUNDRU",
+        "name": "Ivy Gourd (Kundru)",
+        "unit": "Kilogram (kg)",
+        "rate": 40,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "JACKFRUIT",
+        "name": "Jackfruit",
+        "unit": "Kilogram (kg)",
+        "rate": 45,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "JAGGERY",
+        "name": "Jaggery",
+        "unit": "Kilogram (kg)",
+        "rate": 52,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "JALAPENO",
+        "name": "Jalapeno",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "JALJEERA-POWDER",
+        "name": "Jaljeera Powder",
+        "unit": "Kilogram (kg)",
+        "rate": 280,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "JAMUN",
+        "name": "Jamun",
+        "unit": "Kilogram (kg)",
+        "rate": 85,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "JOWAR-FLOUR",
+        "name": "Jowar Flour",
+        "unit": "Kilogram (kg)",
+        "rate": 50,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "KABULI-CHANA",
+        "name": "Kabuli Chana",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "KACHRI",
+        "name": "Kachri",
+        "unit": "Kilogram (kg)",
+        "rate": 75,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "KALA-CHANA",
+        "name": "Kala Chana",
+        "unit": "Kilogram (kg)",
+        "rate": 70,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "KALE",
+        "name": "Kale",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "KASHMIRI-CHILLI-POWDER",
+        "name": "Kashmiri Chilli Powder",
+        "unit": "Kilogram (kg)",
+        "rate": 220,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "KASHMIRI-DRY-CHILLI",
+        "name": "Kashmiri Dry Chilli",
+        "unit": "Kilogram (kg)",
+        "rate": 220,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "KASURI-METHI",
+        "name": "Kasuri Methi",
+        "unit": "Kilogram (kg)",
+        "rate": 450,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "KHOYA-MAWA",
+        "name": "Khoya (Mawa)",
+        "unit": "Kilogram (kg)",
+        "rate": 380,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "KINNOW",
+        "name": "Kinnow",
+        "unit": "Kilogram (kg)",
+        "rate": 50,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "KITCHEN-KING-MASALA",
+        "name": "Kitchen King Masala",
+        "unit": "Kilogram (kg)",
+        "rate": 320,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "KIWI",
+        "name": "Kiwi",
+        "unit": "Kilogram (kg)",
+        "rate": 220,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "KOHLRABI-GANTH-GOBHI",
+        "name": "Kohlrabi (Ganth Gobhi)",
+        "unit": "Kilogram (kg)",
+        "rate": 35,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "LEEK",
+        "name": "Leek",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "LEMON",
+        "name": "Lemon",
+        "unit": "Kilogram (kg)",
+        "rate": 45,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "LEMONGRASS",
+        "name": "Lemongrass",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "LIME",
+        "name": "Lime",
+        "unit": "Kilogram (kg)",
+        "rate": 50,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "LITCHI",
+        "name": "Litchi",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "LOBIA",
+        "name": "Lobia",
+        "unit": "Kilogram (kg)",
+        "rate": 75,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "LONG-BEANS-BARBATI",
+        "name": "Long Beans (Barbati)",
+        "unit": "Kilogram (kg)",
+        "rate": 38,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "LONG-BRINJAL",
+        "name": "Long Brinjal",
+        "unit": "Kilogram (kg)",
+        "rate": 32,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "LOTUS-STEM-KAMAL-KAKDI",
+        "name": "Lotus Stem (Kamal Kakdi)",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MACARONI",
+        "name": "Macaroni",
+        "unit": "Kilogram (kg)",
+        "rate": 80,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MACE",
+        "name": "Mace",
+        "unit": "Kilogram (kg)",
+        "rate": 950,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MAIZE-FLOUR",
+        "name": "Maize Flour",
+        "unit": "Kilogram (kg)",
+        "rate": 45,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MAKHANA",
+        "name": "Makhana",
+        "unit": "Kilogram (kg)",
+        "rate": 650,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MANGO",
+        "name": "Mango",
+        "unit": "Kilogram (kg)",
+        "rate": 80,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MASOOR-DAL",
+        "name": "Masoor Dal",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MAYONNAISE",
+        "name": "Mayonnaise",
+        "unit": "Millilitre (ml)",
+        "rate": 0.22,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MELON-SEEDS",
+        "name": "Melon Seeds",
+        "unit": "Kilogram (kg)",
+        "rate": 350,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MICROGREENS",
+        "name": "Microgreens",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MILK",
+        "name": "Milk",
+        "unit": "Litre (L)",
+        "rate": 58,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MINT-LEAVES-PUDINA",
+        "name": "Mint Leaves (Pudina)",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MIXED-DAL",
+        "name": "Mixed Dal",
+        "unit": "Kilogram (kg)",
+        "rate": 100,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MIXED-HERBS",
+        "name": "Mixed Herbs",
+        "unit": "Kilogram (kg)",
+        "rate": 650,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MIXED-SEEDS",
+        "name": "Mixed Seeds",
+        "unit": "Kilogram (kg)",
+        "rate": 280,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MIXED-SPROUTS",
+        "name": "Mixed Sprouts",
+        "unit": "Kilogram (kg)",
+        "rate": 45,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MOONG-DAL",
+        "name": "Moong Dal",
+        "unit": "Kilogram (kg)",
+        "rate": 105,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MOONG-SPROUTS",
+        "name": "Moong Sprouts",
+        "unit": "Kilogram (kg)",
+        "rate": 45,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MOTH-BEANS",
+        "name": "Moth Beans",
+        "unit": "Kilogram (kg)",
+        "rate": 75,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MOTH-SPROUTS",
+        "name": "Moth Sprouts",
+        "unit": "Kilogram (kg)",
+        "rate": 42,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MOZZARELLA-CHEESE",
+        "name": "Mozzarella Cheese",
+        "unit": "Kilogram (kg)",
+        "rate": 480,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MULBERRY",
+        "name": "Mulberry",
+        "unit": "Kilogram (kg)",
+        "rate": 200,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MUSKMELON",
+        "name": "Muskmelon",
+        "unit": "Kilogram (kg)",
+        "rate": 28,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MUSTARD-LEAVES-SARSON",
+        "name": "Mustard Leaves (Sarson)",
+        "unit": "Kilogram (kg)",
+        "rate": 32,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MUSTARD-OIL",
+        "name": "Mustard Oil",
+        "unit": "Litre (L)",
+        "rate": 155,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MUSTARD-SAUCE",
+        "name": "Mustard Sauce",
+        "unit": "Millilitre (ml)",
+        "rate": 0.18,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "MUSTARD-SEEDS-RAI",
+        "name": "Mustard Seeds (Rai)",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "NIGELLA-SEEDS-KALONJI",
+        "name": "Nigella Seeds (Kalonji)",
+        "unit": "Kilogram (kg)",
+        "rate": 220,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "NOODLES",
+        "name": "Noodles",
+        "unit": "Kilogram (kg)",
+        "rate": 70,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "NUTMEG",
+        "name": "Nutmeg",
+        "unit": "Kilogram (kg)",
+        "rate": 850,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "OATS",
+        "name": "Oats",
+        "unit": "Kilogram (kg)",
+        "rate": 75,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "OLIVE-OIL",
+        "name": "Olive Oil",
+        "unit": "Litre (L)",
+        "rate": 650,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "ONION",
+        "name": "Onion",
+        "unit": "Kilogram (kg)",
+        "rate": 50,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "ORANGE",
+        "name": "Orange",
+        "unit": "Kilogram (kg)",
+        "rate": 65,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "ORANGE-CARROT",
+        "name": "Orange Carrot",
+        "unit": "Kilogram (kg)",
+        "rate": 32,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "OREGANO",
+        "name": "Oregano",
+        "unit": "Kilogram (kg)",
+        "rate": 550,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "OREGANO-LEAVES",
+        "name": "Oregano Leaves",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "OYSTER-MUSHROOM",
+        "name": "Oyster Mushroom",
+        "unit": "Kilogram (kg)",
+        "rate": 160,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PANEER",
+        "name": "Paneer",
+        "unit": "Kilogram (kg)",
+        "rate": 320,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PANEER-MASALA",
+        "name": "Paneer Masala",
+        "unit": "Kilogram (kg)",
+        "rate": 320,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PAPAD",
+        "name": "Papad",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PAPAYA",
+        "name": "Papaya",
+        "unit": "Kilogram (kg)",
+        "rate": 35,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PARSLEY",
+        "name": "Parsley",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PASSION-FRUIT",
+        "name": "Passion Fruit",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PASTA",
+        "name": "Pasta",
+        "unit": "Kilogram (kg)",
+        "rate": 85,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PAV-BHAJI-MASALA",
+        "name": "Pav Bhaji Masala",
+        "unit": "Kilogram (kg)",
+        "rate": 380,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PAV-BUN",
+        "name": "Pav Bun",
+        "unit": "Piece",
+        "rate": 55,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PEACH",
+        "name": "Peach",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PEANUT-POWDER",
+        "name": "Peanut Powder",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PEANUTS",
+        "name": "Peanuts",
+        "unit": "Kilogram (kg)",
+        "rate": 85,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PEAR",
+        "name": "Pear",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PICKLE-MASALA",
+        "name": "Pickle Masala",
+        "unit": "Kilogram (kg)",
+        "rate": 280,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PINEAPPLE",
+        "name": "Pineapple",
+        "unit": "Kilogram (kg)",
+        "rate": 45,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PISTACHIOS",
+        "name": "Pistachios",
+        "unit": "Kilogram (kg)",
+        "rate": 950,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PLUM",
+        "name": "Plum",
+        "unit": "Kilogram (kg)",
+        "rate": 110,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "POHA",
+        "name": "Poha",
+        "unit": "Kilogram (kg)",
+        "rate": 55,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "POHA-MASALA",
+        "name": "Poha Masala",
+        "unit": "Kilogram (kg)",
+        "rate": 320,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "POINTED-GOURD-PARWAL",
+        "name": "Pointed Gourd (Parwal)",
+        "unit": "Kilogram (kg)",
+        "rate": 45,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "POMEGRANATE",
+        "name": "Pomegranate",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "POPPY-SEEDS",
+        "name": "Poppy Seeds",
+        "unit": "Kilogram (kg)",
+        "rate": 950,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "POTATO-ALOO",
+        "name": "Potato (Aloo)",
+        "unit": "Kilogram (kg)",
+        "rate": 9,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PROCESSED-CHEESE",
+        "name": "Processed Cheese",
+        "unit": "Kilogram (kg)",
+        "rate": 420,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PUFFED-RICE-MURMURA",
+        "name": "Puffed Rice (Murmura)",
+        "unit": "Kilogram (kg)",
+        "rate": 55,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PULAO-MASALA",
+        "name": "Pulao Masala",
+        "unit": "Kilogram (kg)",
+        "rate": 380,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PUMPKIN-KADDU",
+        "name": "Pumpkin (Kaddu)",
+        "unit": "Kilogram (kg)",
+        "rate": 20,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PUMPKIN-SEEDS",
+        "name": "Pumpkin Seeds",
+        "unit": "Kilogram (kg)",
+        "rate": 350,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "PURPLE-YAM-RATALU",
+        "name": "Purple Yam (Ratalu)",
+        "unit": "Kilogram (kg)",
+        "rate": 38,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "QUINOA",
+        "name": "Quinoa",
+        "unit": "Kilogram (kg)",
+        "rate": 280,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RADISH-LEAVES",
+        "name": "Radish Leaves",
+        "unit": "Kilogram (kg)",
+        "rate": 32,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RAGI-FLOUR",
+        "name": "Ragi Flour",
+        "unit": "Kilogram (kg)",
+        "rate": 55,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RAISINS",
+        "name": "Raisins",
+        "unit": "Kilogram (kg)",
+        "rate": 280,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RAJGIRA-FLOUR",
+        "name": "Rajgira Flour",
+        "unit": "Kilogram (kg)",
+        "rate": 140,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RAJMA",
+        "name": "Rajma",
+        "unit": "Kilogram (kg)",
+        "rate": 110,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RAJMA-MASALA",
+        "name": "Rajma Masala",
+        "unit": "Kilogram (kg)",
+        "rate": 320,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RASAM-POWDER",
+        "name": "Rasam Powder",
+        "unit": "Kilogram (kg)",
+        "rate": 280,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RASPBERRY",
+        "name": "Raspberry",
+        "unit": "Kilogram (kg)",
+        "rate": 500,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RAW-BANANA",
+        "name": "Raw Banana",
+        "unit": "Kilogram (kg)",
+        "rate": 28,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RAW-JACKFRUIT-KATHAL",
+        "name": "Raw Jackfruit (Kathal)",
+        "unit": "Kilogram (kg)",
+        "rate": 45,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RAW-MANGO",
+        "name": "Raw Mango",
+        "unit": "Kilogram (kg)",
+        "rate": 55,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RAW-PAPAYA",
+        "name": "Raw Papaya",
+        "unit": "Kilogram (kg)",
+        "rate": 22,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RED-AMARANTH",
+        "name": "Red Amaranth",
+        "unit": "Kilogram (kg)",
+        "rate": 32,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RED-CABBAGE",
+        "name": "Red Cabbage",
+        "unit": "Kilogram (kg)",
+        "rate": 65,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RED-CAPSICUM",
+        "name": "Red Capsicum",
+        "unit": "Kilogram (kg)",
+        "rate": 75,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RED-CARROT",
+        "name": "Red Carrot",
+        "unit": "Kilogram (kg)",
+        "rate": 35,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RED-CHILLI-POWDER",
+        "name": "Red Chilli Powder",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RED-CHILLI-SAUCE",
+        "name": "Red Chilli Sauce",
+        "unit": "Millilitre (ml)",
+        "rate": 0.11,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RED-LEAF-LETTUCE",
+        "name": "Red Leaf Lettuce",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RED-RADISH",
+        "name": "Red Radish",
+        "unit": "Kilogram (kg)",
+        "rate": 28,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RED-RAJMA",
+        "name": "Red Rajma",
+        "unit": "Kilogram (kg)",
+        "rate": 115,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "REFINED-FLOUR-MAIDA",
+        "name": "Refined Flour (Maida)",
+        "unit": "Kilogram (kg)",
+        "rate": 42,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "REGULAR-RICE",
+        "name": "Regular Rice",
+        "unit": "Kilogram (kg)",
+        "rate": 45,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "REGULAR-SALT",
+        "name": "Regular Salt",
+        "unit": "Kilogram (kg)",
+        "rate": 18,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RICE-BRAN-OIL",
+        "name": "Rice Bran Oil",
+        "unit": "Litre (L)",
+        "rate": 140,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RICE-FLOUR",
+        "name": "Rice Flour",
+        "unit": "Kilogram (kg)",
+        "rate": 55,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RICE-VERMICELLI-SEWAI",
+        "name": "Rice Vermicelli (Sewai)",
+        "unit": "Kilogram (kg)",
+        "rate": 85,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "RIDGE-GOURD-TURAI",
+        "name": "Ridge Gourd (Turai)",
+        "unit": "Kilogram (kg)",
+        "rate": 30,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "ROASTED-PEANUTS",
+        "name": "Roasted Peanuts",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "ROCK-SALT",
+        "name": "Rock Salt",
+        "unit": "Kilogram (kg)",
+        "rate": 35,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "ROMAINE-LETTUCE",
+        "name": "Romaine Lettuce",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "ROSEMARY",
+        "name": "Rosemary",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "ROUND-GOURD-TINDA",
+        "name": "Round Gourd (Tinda)",
+        "unit": "Kilogram (kg)",
+        "rate": 32,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SABJI-MASALA",
+        "name": "Sabji Masala",
+        "unit": "Kilogram (kg)",
+        "rate": 280,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SABUDANA",
+        "name": "Sabudana",
+        "unit": "Kilogram (kg)",
+        "rate": 65,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SAFFRON",
+        "name": "Saffron",
+        "unit": "Gram (g)",
+        "rate": 250,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SAMAK-RICE",
+        "name": "Samak Rice",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SAMBHAR-MASALA",
+        "name": "Sambhar Masala",
+        "unit": "Kilogram (kg)",
+        "rate": 320,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SCHEZWAN-SAUCE",
+        "name": "Schezwan Sauce",
+        "unit": "Millilitre (ml)",
+        "rate": 0.18,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SEMOLINA-SUJI",
+        "name": "Semolina (Suji)",
+        "unit": "Kilogram (kg)",
+        "rate": 42,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SESAME-OIL",
+        "name": "Sesame Oil",
+        "unit": "Litre (L)",
+        "rate": 280,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SESAME-SEEDS",
+        "name": "Sesame Seeds",
+        "unit": "Kilogram (kg)",
+        "rate": 140,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SEV",
+        "name": "Sev",
+        "unit": "Kilogram (kg)",
+        "rate": 140,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SHAHI-PANEER-MASALA",
+        "name": "Shahi Paneer Masala",
+        "unit": "Kilogram (kg)",
+        "rate": 380,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SHIITAKE-MUSHROOM",
+        "name": "Shiitake Mushroom",
+        "unit": "Kilogram (kg)",
+        "rate": 450,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SINGHARA-FLOUR",
+        "name": "Singhara Flour",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SMALL-BRINJAL",
+        "name": "Small Brinjal",
+        "unit": "Kilogram (kg)",
+        "rate": 35,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SMALL-ONION",
+        "name": "Small Onion",
+        "unit": "Kilogram (kg)",
+        "rate": 38,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SNAKE-GOURD",
+        "name": "Snake Gourd",
+        "unit": "Kilogram (kg)",
+        "rate": 35,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SNOW-PEAS",
+        "name": "Snow Peas",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SORREL-LEAVES-AMBADI",
+        "name": "Sorrel Leaves (Ambadi)",
+        "unit": "Kilogram (kg)",
+        "rate": 32,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SOY-SAUCE",
+        "name": "Soy Sauce",
+        "unit": "Millilitre (ml)",
+        "rate": 0.12,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SOYA-CHUNKS",
+        "name": "Soya Chunks",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SOYA-GRANULES",
+        "name": "Soya Granules",
+        "unit": "Kilogram (kg)",
+        "rate": 110,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SOYBEAN",
+        "name": "Soybean",
+        "unit": "Kilogram (kg)",
+        "rate": 55,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SOYBEAN-OIL",
+        "name": "Soybean Oil",
+        "unit": "Litre (L)",
+        "rate": 130,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SPINACH-PALAK",
+        "name": "Spinach (Palak)",
+        "unit": "Kilogram (kg)",
+        "rate": 32,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SPONGE-GOURD-GILKI",
+        "name": "Sponge Gourd (Gilki)",
+        "unit": "Kilogram (kg)",
+        "rate": 40,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SPRING-ONION",
+        "name": "Spring Onion",
+        "unit": "Kilogram (kg)",
+        "rate": 45,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "STAR-ANISE",
+        "name": "Star Anise",
+        "unit": "Kilogram (kg)",
+        "rate": 450,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "STAR-FRUIT",
+        "name": "Star Fruit",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "STRAWBERRY",
+        "name": "Strawberry",
+        "unit": "Kilogram (kg)",
+        "rate": 250,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SUGAR",
+        "name": "Sugar",
+        "unit": "Kilogram (kg)",
+        "rate": 48,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SUGAR-SNAP-PEAS",
+        "name": "Sugar Snap Peas",
+        "unit": "Kilogram (kg)",
+        "rate": 130,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SUNFLOWER-OIL",
+        "name": "Sunflower Oil",
+        "unit": "Litre (L)",
+        "rate": 145,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SUNFLOWER-SEEDS",
+        "name": "Sunflower Seeds",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SURTI-PAPDI",
+        "name": "Surti Papdi",
+        "unit": "Kilogram (kg)",
+        "rate": 65,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SWEET-CORN",
+        "name": "Sweet Corn",
+        "unit": "Kilogram (kg)",
+        "rate": 35,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SWEET-LIME-MOSAMBI",
+        "name": "Sweet Lime (Mosambi)",
+        "unit": "Kilogram (kg)",
+        "rate": 55,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "SWEET-POTATO-SHAKARKAND",
+        "name": "Sweet Potato (Shakarkand)",
+        "unit": "Kilogram (kg)",
+        "rate": 35,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "TAMARIND",
+        "name": "Tamarind",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "TAMARIND-PASTE",
+        "name": "Tamarind Paste",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "TAMARIND-PULP",
+        "name": "Tamarind Pulp",
+        "unit": "Kilogram (kg)",
+        "rate": 140,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "TAMRIND-PULP-IMLI",
+        "name": "Tamrind Pulp (Imli)",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "TANDOORI-MASALA",
+        "name": "Tandoori Masala",
+        "unit": "Kilogram (kg)",
+        "rate": 380,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "TENDER-COCONUT",
+        "name": "Tender Coconut",
+        "unit": "Kilogram (kg)",
+        "rate": 45,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "THAI-BASIL",
+        "name": "Thai Basil",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "THICK-POHA",
+        "name": "Thick Poha",
+        "unit": "Kilogram (kg)",
+        "rate": 58,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "THIN-POHA",
+        "name": "Thin Poha",
+        "unit": "Kilogram (kg)",
+        "rate": 52,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "THYME",
+        "name": "Thyme",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "TOFU",
+        "name": "Tofu",
+        "unit": "Kilogram (kg)",
+        "rate": 180,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "TOMATO",
+        "name": "Tomato",
+        "unit": "Kilogram (kg)",
+        "rate": 25,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "TOMATO-KETCHUP",
+        "name": "Tomato Ketchup",
+        "unit": "Kilogram (kg)",
+        "rate": 95,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "TOMATO-PASTE",
+        "name": "Tomato Paste",
+        "unit": "Kilogram (kg)",
+        "rate": 85,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "TOMATO-PUREE",
+        "name": "Tomato Puree",
+        "unit": "Kilogram (kg)",
+        "rate": 65,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "TOOR-DAL",
+        "name": "Toor Dal",
+        "unit": "Kilogram (kg)",
+        "rate": 115,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "TURMERIC-POWDER",
+        "name": "Turmeric Powder",
+        "unit": "Kilogram (kg)",
+        "rate": 140,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "TURNIP-SHALGAM",
+        "name": "Turnip (Shalgam)",
+        "unit": "Kilogram (kg)",
+        "rate": 28,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "URAD-DAL",
+        "name": "Urad Dal",
+        "unit": "Kilogram (kg)",
+        "rate": 110,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "VERMICELLI",
+        "name": "Vermicelli",
+        "unit": "Kilogram (kg)",
+        "rate": 65,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "VINEGAR",
+        "name": "Vinegar",
+        "unit": "Millilitre (ml)",
+        "rate": 0.07,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "WALNUTS",
+        "name": "Walnuts",
+        "unit": "Kilogram (kg)",
+        "rate": 650,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "WATERMELON",
+        "name": "Watermelon",
+        "unit": "Kilogram (kg)",
+        "rate": 18,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "WHEAT-FLOUR-ATTA",
+        "name": "Wheat Flour (Atta)",
+        "unit": "Kilogram (kg)",
+        "rate": 38,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "WHITE-ONION",
+        "name": "White Onion",
+        "unit": "Kilogram (kg)",
+        "rate": 35,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "WHITE-PEPPER",
+        "name": "White Pepper",
+        "unit": "Kilogram (kg)",
+        "rate": 650,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "WHITE-RADISH-MOOLI",
+        "name": "White Radish (Mooli)",
+        "unit": "Kilogram (kg)",
+        "rate": 22,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "WHITE-RAJMA",
+        "name": "White Rajma",
+        "unit": "Kilogram (kg)",
+        "rate": 120,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "WHOLE-BLACK-URAD",
+        "name": "Whole Black Urad",
+        "unit": "Kilogram (kg)",
+        "rate": 110,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "WOOD-APPLE-BAEL",
+        "name": "Wood Apple (Bael)",
+        "unit": "Kilogram (kg)",
+        "rate": 45,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "YELLOW-CAPSICUM",
+        "name": "Yellow Capsicum",
+        "unit": "Kilogram (kg)",
+        "rate": 80,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "YELLOW-ZUCCHINI",
+        "name": "Yellow Zucchini",
+        "unit": "Kilogram (kg)",
+        "rate": 70,
+        "updated": "—",
+        "status": "active"
+    },
+    {
+        "code": "ZZ-TEST-IMPORT-99",
+        "name": "ZZ Test Import 99                         Inactive",
+        "unit": "Kilogram (kg)",
+        "rate": 11,
+        "updated": "—",
+        "status": "inactive"
+    }
+]

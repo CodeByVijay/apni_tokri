@@ -1,0 +1,79 @@
+product_id,product_name,variant_id,sku,pack_size,total_product_cost,previous_regular_price,previous_sale_price,new_regular_price,new_sale_price,target_margin,actual_gross_margin,gross_profit_per_pack,price_update_status,production_verification_status
+1,"Cut Lauki (Bottle Gourd)",2,VT-FC-LK-500,"500 g",33.74,57,39,72,49,30,31.14,15.26,published,export_match
+1,"Cut Lauki (Bottle Gourd)",3,VT-FC-LK-1000,"1 kg",62.48,109,75,138,95,30,34.23,32.52,published,export_match
+2,"Peeled Garlic",4,VT-FC-PG-100,100g,27.54,39,36,66,45,35,38.8,17.46,published,export_match
+2,"Peeled Garlic",5,VT-FC-PG-250,250g,62.35,79,73,144,99,35,37.02,36.65,published,export_match
+3,"Chopped Onion",9,VT-FC-CO-500,500g,45.33,69,63,95,65,25,30.26,19.67,published,export_match
+3,"Chopped Onion",229,VT-FC-CO-1000,"1 kg",85.67,20,,167,115,25,25.5,29.33,published,export_match
+4,"Peeled Ginger",10,VT-FC-PGNG-100,100g,22.65,40,37,54,37,35,38.78,14.35,published,export_match
+4,"Peeled Ginger",11,VT-FC-PGNG-250,250g,50.12,85,79,115,79,35,36.56,28.88,published,export_match
+5,"Peeled & Diced Potato",14,VT-FC-PDP-500,500g,28.3,55,51,74,51,25,44.51,22.7,published,export_match
+5,"Peeled & Diced Potato",15,VT-FC-PDP-1000,1kg,51.61,89,82,119,82,25,37.06,30.39,published,export_match
+6,"Veg Pulao Mix",18,VT-RC-VPM-500,500g,42.45,69,63,101,69,35,38.48,26.55,published,export_match
+8,"Pav Bhaji Mix",23,VT-RC-PBM-500,500g,33.83,65,59,86,59,35,42.66,25.17,published,export_match
+8,"Pav Bhaji Mix",24,VT-RC-PBM-1000,1kg,62.64,109,99,144,99,35,36.73,36.36,published,export_match
+11,"Daily Sabzi Mix",31,VT-RC-DSM-500,500g,36.8,69,63,92,63,35,41.59,26.2,published,export_match
+11,"Daily Sabzi Mix",32,VT-RC-DSM-1000,1kg,68.59,119,109,159,109,35,37.07,40.41,published,export_match
+12,"Chopped Tomato",35,VT-FC-CT-500,500g,30.42,43,29,66,45,25,32.4,14.58,published,export_match
+12,"Chopped Tomato",36,VT-FC-CT-1000,1kg,55.84,80,55,109,75,25,25.55,19.16,published,export_match
+13,"Chopped Capsicum",38,VT-FC-CC-250,250g,24.3,39,36,53,36,30,32.5,11.7,published,export_match
+13,"Chopped Capsicum",39,VT-FC-CC-500,500g,44.61,69,63,95,65,30,31.37,20.39,published,export_match
+14,"Grated Carrot",43,VT-FC-GC-500,500g,33.74,49,45,72,49,30,31.14,15.26,published,export_match
+14,"Grated Carrot",44,VT-FC-GC-1000,1kg,62.48,89,82,138,95,30,34.23,32.52,published,export_match
+15,"Shredded Cabbage",46,VT-FC-SC-500,500g,25.59,39,36,57,39,30,34.38,13.41,published,export_match
+15,"Shredded Cabbage",47,VT-FC-SC-1000,1kg,46.17,69,63,101,69,30,33.09,22.83,published,export_match
+16,"Fresh Shelled Green Peas",50,VT-FC-SGP-500,500g,51.13,89,82,119,82,30,37.65,30.87,published,export_match
+16,"Fresh Shelled Green Peas",51,VT-FC-SGP-1000,1kg,97.26,169,155,225,155,30,37.25,57.74,published,export_match
+20,"Dal Tadka Preparation Kit",63,VT-RC-DTK-200,200g,23.1,39,36,57,39,35,40.77,15.9,published,export_match
+20,"Dal Tadka Preparation Kit",65,VT-RC-DTK-500,500g,45.74,85,79,115,79,35,42.1,33.26,published,export_match
+56,"Bhindi Masala Kit",199,VT-RC-BMK-2S,"2-serving pack",29.81,48,35,72,49,35,39.16,19.19,published,export_match
+56,"Bhindi Masala Kit",200,VT-RC-BMK-4S,"4-serving pack",51.62,61,45,124,85,35,39.27,33.38,published,export_match
+9,"Indori Poha Topping Kit",26,VT-RC-IPT-200,200g,20.86,55,51,74,51,35,59.1,30.14,published,export_match
+10,"Upma Vegetable Mix",28,VT-RC-UVM-200,200g,23.17,35,32,57,39,35,40.59,15.83,published,export_match
+10,"Upma Vegetable Mix",29,VT-RC-UVM-400,400g,38.35,59,55,86,59,35,35,20.65,published,export_match
+22,"Chopped Bitter Gourd (Karela)",69,VT-FC-BG-250G,250g,22.95,39,35,51,35,30,34.43,12.05,published,export_match
+22,"Chopped Bitter Gourd (Karela)",70,VT-FC-BG-500G,500g,41.89,69,59,95,65,30,35.55,23.11,published,export_match
+23,"Chopped Okra (Bhindi)",73,VT-FC-OK-250G,250g,24.18,35,29,51,35,30,30.91,10.82,published,export_match
+23,"Chopped Okra (Bhindi)",74,VT-FC-OK-500G,500g,44.35,65,55,95,65,30,31.77,20.65,published,export_match
+24,"Diced Brinjal (Baingan)",77,VT-FC-DB-250G,250g,18.87,35,29,43,29,30,34.93,10.13,published,export_match
+24,"Diced Brinjal (Baingan)",78,VT-FC-DB-500G,500g,33.74,65,49,72,49,30,31.14,15.26,published,export_match
+25,"Chopped Ridge Gourd (Turai)",81,VT-FC-RG-250G,250g,18.05,35,29,43,29,30,37.76,10.95,published,export_match
+25,"Chopped Ridge Gourd (Turai)",82,VT-FC-RG-500G,500g,32.11,65,49,72,49,30,34.47,16.89,published,export_match
+27,"Chopped Tinda",89,VT-FC-TD-250G,250g,18.6,35,29,43,29,30,35.86,10.4,published,export_match
+27,"Chopped Tinda",90,VT-FC-TD-500G,500g,33.2,65,49,72,49,30,32.24,15.8,published,export_match
+29,"Chopped French Beans",97,VT-FC-FB-250G,250g,31.1,45,39,66,45,30,30.89,13.9,published,export_match
+29,"Chopped French Beans",98,VT-FC-FB-500G,500g,58.2,85,75,124,85,30,31.53,26.8,published,export_match
+30,"Cauliflower Florets",101,VT-FC-CF-250G,250g,17.51,35,29,43,29,30,39.62,11.49,published,export_match
+30,"Cauliflower Florets",102,VT-FC-CF-500G,500g,31.02,65,49,72,49,30,36.69,17.98,published,export_match
+33,"Diced Pumpkin (Kaddu)",114,VT-FC-KD-500G,500g,25.59,59,49,72,49,30,47.78,23.41,published,export_match
+33,"Diced Pumpkin (Kaddu)",115,VT-FC-KD-1KG,1kg,46.17,109,89,130,89,30,48.12,42.83,published,export_match
+36,"Cleaned Spinach (Palak)",125,VT-FC-PL-250G,250g,19.36,29,25,51,35,35,44.69,15.64,published,export_match
+36,"Cleaned Spinach (Palak)",126,VT-FC-PL-500G,500g,34.73,49,39,80,55,35,36.85,20.27,published,export_match
+37,"Cleaned Fenugreek Leaves (Methi)",129,VT-FC-MT-250G,250g,22.2,29,25,51,35,35,36.57,12.8,published,export_match
+37,"Cleaned Fenugreek Leaves (Methi)",130,VT-FC-MT-500G,500g,40.41,49,39,95,65,35,37.83,24.59,published,export_match
+38,"Chopped Coriander Leaves (Dhaniya)",230,VT-FC-DH-050,"50 g",9.66,29,,43,29,35,66.69,19.34,published,export_match
+38,"Chopped Coriander Leaves (Dhaniya)",231,VT-FC-DH-100,"100 g",14.32,29,,43,29,35,50.62,14.68,published,export_match
+45,"Chopped Spring Onion",161,VT-FC-SO-250G,250g,22.13,39,35,51,35,30,36.77,12.87,published,export_match
+45,"Chopped Spring Onion",162,VT-FC-SO-500G,500g,40.26,69,59,86,59,30,31.76,18.74,published,export_match
+47,"Fresh Curry Leaves (Kadi Patta)",232,VT-FC-CL-025,"25 g",8.81,29,,43,29,35,69.62,20.19,published,export_match
+47,"Fresh Curry Leaves (Kadi Patta)",233,VT-FC-CL-050,"50 g",12.62,29,,43,29,35,56.48,16.38,published,export_match
+54,"Masala Khichdi Kit",193,VT-RC-MKK-2S,"2-serving pack",16.05,69,59,86,59,35,72.8,42.95,published,export_match
+54,"Masala Khichdi Kit",194,VT-RC-MKK-4S,"4-serving pack",24.11,119,99,57,39,35,38.18,14.89,published,export_match
+55,"Aloo Gobi Masala Kit",196,VT-RC-AGM-2S,"2-serving pack",17.83,59,49,72,49,35,63.61,31.17,published,export_match
+55,"Aloo Gobi Masala Kit",197,VT-RC-AGM-4S,"4-serving pack",27.67,109,95,138,95,35,70.87,67.33,published,export_match
+60,"Peeled Onion",213,VT-FC-PON-500,"500 g",45.33,99,,95,65,25,30.26,19.67,published,export_match
+60,"Peeled Onion",214,VT-FC-PON-1000,"1 kg",85.67,99,,167,115,25,25.5,29.33,published,export_match
+61,"Sliced Onion",215,VT-FC-SON-500,"500 g",45.33,99,,95,65,25,30.26,19.67,published,export_match
+61,"Sliced Onion",216,VT-FC-SON-1000,"1 kg",85.67,99,,167,115,25,25.5,29.33,published,export_match
+62,"Cleaned Lemon (Wedges)",217,VT-FC-LM-100,"100 g",11.45,99,,28,19,35,39.74,7.55,published,export_match
+62,"Cleaned Lemon (Wedges)",218,VT-FC-LM-250,"250 g",22.13,99,,51,35,35,36.77,12.87,published,export_match
+63,"Cleaned Mustard Greens (Sarson)",219,VT-FC-SR-250,"250 g",19.08,99,,51,35,35,45.49,15.92,published,export_match
+63,"Cleaned Mustard Greens (Sarson)",220,VT-FC-SR-500,"500 g",34.16,99,,80,55,35,37.89,20.84,published,export_match
+64,"Cleaned Bathua",221,VT-FC-BT-250,"250 g",19.08,99,,51,35,35,45.49,15.92,published,export_match
+64,"Cleaned Bathua",222,VT-FC-BT-500,"500 g",34.16,99,,80,55,35,37.89,20.84,published,export_match
+65,"Aloo Matar Preparation Kit",223,VT-RC-AMK-500,"500 g",37.73,99,,86,59,35,36.05,21.27,published,export_match
+65,"Aloo Matar Preparation Kit",224,VT-RC-AMK-1000,"1 kg",70.45,99,,159,109,35,35.37,38.55,published,export_match
+66,"Gajar Matar Preparation Kit",225,VT-RC-GMK-500,"500 g",41.71,99,,95,65,35,35.83,23.29,published,export_match
+66,"Gajar Matar Preparation Kit",226,VT-RC-GMK-1000,"1 kg",78.42,99,,182,125,35,37.26,46.58,published,export_match
+67,"Peeled & Chopped Green Chilli",227,VT-FC-HM-100,"100 g",13.75,99,,37,25,35,45,11.25,published,export_match
+67,"Peeled & Chopped Green Chilli",228,VT-FC-HM-250,"250 g",27.89,99,,66,45,35,38.02,17.11,published,export_match

@@ -1,0 +1,98 @@
+[
+    {
+        "type": "usable_weight_mismatch",
+        "pid": 17,
+        "sku": "VT-RC-FSM-200",
+        "detail": "usable_100g_expected_200g"
+    },
+    {
+        "type": "usable_weight_mismatch",
+        "pid": 17,
+        "sku": "VT-RC-FSM-400",
+        "detail": "usable_200g_expected_400g"
+    },
+    {
+        "type": "usable_weight_mismatch",
+        "pid": 17,
+        "sku": "VT-RC-FSM-500",
+        "detail": "usable_250g_expected_500g"
+    },
+    {
+        "type": "usable_weight_mismatch",
+        "pid": 18,
+        "sku": "VT-RC-SVM-250",
+        "detail": "usable_100g_expected_250g"
+    },
+    {
+        "type": "usable_weight_mismatch",
+        "pid": 18,
+        "sku": "VT-RC-SVM-500",
+        "detail": "usable_200g_expected_500g"
+    },
+    {
+        "type": "usable_weight_mismatch",
+        "pid": 18,
+        "sku": "VT-RC-SVM-1000",
+        "detail": "usable_400g_expected_1000g"
+    },
+    {
+        "type": "usable_weight_mismatch",
+        "pid": 19,
+        "sku": "VT-RC-CPK-150",
+        "detail": "usable_158.85g_expected_150g"
+    },
+    {
+        "type": "usable_weight_mismatch",
+        "pid": 19,
+        "sku": "VT-RC-CPK-300",
+        "detail": "usable_317.61g_expected_300g"
+    },
+    {
+        "type": "usable_weight_mismatch",
+        "pid": 19,
+        "sku": "VT-RC-CPK-500",
+        "detail": "usable_529.38g_expected_500g"
+    },
+    {
+        "type": "usable_weight_mismatch",
+        "pid": 21,
+        "sku": "VT-RC-PBV-150",
+        "detail": "usable_137.5g_expected_150g"
+    },
+    {
+        "type": "usable_weight_mismatch",
+        "pid": 21,
+        "sku": "VT-RC-PBV-300",
+        "detail": "usable_275g_expected_300g"
+    },
+    {
+        "type": "usable_weight_mismatch",
+        "pid": 21,
+        "sku": "VT-RC-PBV-500",
+        "detail": "usable_458.37g_expected_500g"
+    },
+    {
+        "type": "price_ladder_inversion",
+        "pid": 54,
+        "sku": "VT-RC-MKK-4S",
+        "detail": "sale_45_lt_smaller_pack_VT-RC-MKK-2S_59"
+    },
+    {
+        "type": "usable_weight_mismatch",
+        "pid": 57,
+        "sku": "VT-RC-BSK-2S",
+        "detail": "usable_100g_expected_300g"
+    },
+    {
+        "type": "usable_weight_mismatch",
+        "pid": 57,
+        "sku": "VT-RC-BSK-4S",
+        "detail": "usable_200g_expected_600g"
+    },
+    {
+        "type": "usable_weight_mismatch",
+        "pid": 57,
+        "sku": "VT-RC-BSK-6S",
+        "detail": "usable_300g_expected_900g"
+    }
+]

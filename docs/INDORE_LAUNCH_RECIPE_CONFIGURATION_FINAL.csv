@@ -1,0 +1,72 @@
+export_product_id,product_name,recipe_scope,variant_reference,finished_weight_rule,finished_unit,raw_material_id,material_code,material_name,usable_qty,qty_unit,wastage_pct,variant_scope_id,recipe_multiplier,status,admin_notes
+5,"Peeled & Diced Potato",base,"(all active variants)","finished=variant pack weight",g,4,POTATO-ALOO,"Potato (Aloo)",usable=finished_qty,g,8,0,1,READY_FOR_ADMIN,
+NEW-PEELED-ONION,"Peeled Onion",base,"(all active variants)","finished=variant pack weight",g,3,ONION,Onion,usable=finished_qty,g,10,0,1,READY_FOR_ADMIN,"Create product first"
+3,"Chopped Onion",base,"(all active variants)","finished=variant pack weight",g,3,ONION,Onion,usable=finished_qty,g,10,0,1,READY_FOR_ADMIN,
+NEW-SLICED-ONION,"Sliced Onion",base,"(all active variants)","finished=variant pack weight",g,3,ONION,Onion,usable=finished_qty,g,10,0,1,READY_FOR_ADMIN,"Create product first"
+12,"Chopped Tomato",base,"(all active variants)","finished=variant pack weight",g,2,TOMATO,Tomato,usable=finished_qty,g,5,0,1,READY_FOR_ADMIN,
+2,"Peeled Garlic",base,"(all active variants)","finished=variant pack weight",g,12,GARLIC-LAHSUN,"Garlic (Lahsun)",usable=finished_qty,g,8,0,1,READY_FOR_ADMIN,
+4,"Peeled Ginger",base,"(all active variants)","finished=variant pack weight",g,11,GINGER-ADRAK,"Ginger (Adrak)",usable=finished_qty,g,8,0,1,READY_FOR_ADMIN,
+NEW-GREEN-CHILLI,"Peeled & Chopped Green Chilli",base,"(all active variants)","finished=variant pack weight",g,9,GREEN-CHILLI-HARI-MIRCH,"Green Chilli (Hari Mirch)",usable=finished_qty,g,12,0,1,READY_FOR_ADMIN,"Create product first"
+38,"Chopped Coriander Leaves (Dhaniya)",base,"(all active variants)","finished=variant pack weight",g,60,CORIANDER-LEAVES-DHANIYA,"Coriander Leaves (Dhaniya)",usable=finished_qty,g,12,0,1,READY_FOR_ADMIN,
+47,"Fresh Curry Leaves (Kadi Patta)",base,"(all active variants)","finished=variant pack weight",g,66,CURRY-LEAVES-KADI-PATTA,"Curry Leaves (Kadi Patta)",usable=finished_qty,g,12,0,1,READY_FOR_ADMIN,
+NEW-LEMON,"Cleaned Lemon (Wedges)",base,"(all active variants)","finished=variant pack weight",g,26,LEMON,Lemon,usable=finished_qty,g,8,0,1,READY_FOR_ADMIN,"Create product first"
+23,"Chopped Okra (Bhindi)",base,"(all active variants)","finished=variant pack weight",g,1,BHINDI,Bhindi,usable=finished_qty,g,15,0,1,READY_FOR_ADMIN,
+1,"Cut Lauki (Bottle Gourd)",base,"(all active variants)","finished=variant pack weight",g,32,BOTTLE-GOURD-LAUKI,"Bottle Gourd (Lauki)",usable=finished_qty,g,8,0,1,READY_FOR_ADMIN,"FIX: replace Ash Gourd (ID 50) with Bottle Gourd (ID 32)"
+30,"Cauliflower Florets",base,"(all active variants)","finished=variant pack weight",g,18,CAULIFLOWER-PHOOL-GOBHI,"Cauliflower (Phool Gobhi)",usable=finished_qty,g,8,0,1,READY_FOR_ADMIN,
+15,"Shredded Cabbage",base,"(all active variants)","finished=variant pack weight",g,19,CABBAGE-PATTA-GOBHI,"Cabbage (Patta Gobhi)",usable=finished_qty,g,8,0,1,READY_FOR_ADMIN,
+13,"Chopped Capsicum",base,"(all active variants)","finished=variant pack weight",g,37,GREEN-CAPSICUM,"Green Capsicum",usable=finished_qty,g,8,0,1,READY_FOR_ADMIN,
+29,"Chopped French Beans",base,"(all active variants)","finished=variant pack weight",g,24,FRENCH-BEANS,"French Beans",usable=finished_qty,g,8,0,1,READY_FOR_ADMIN,
+14,"Grated Carrot",base,"(all active variants)","finished=variant pack weight",g,22,ORANGE-CARROT,"Orange Carrot",usable=finished_qty,g,8,0,1,READY_FOR_ADMIN,
+24,"Diced Brinjal (Baingan)",base,"(all active variants)","finished=variant pack weight",g,15,BRINJAL-BAINGAN,"Brinjal (Baingan)",usable=finished_qty,g,8,0,1,READY_FOR_ADMIN,
+27,"Chopped Tinda",base,"(all active variants)","finished=variant pack weight",g,44,ROUND-GOURD-TINDA,"Round Gourd (Tinda)",usable=finished_qty,g,8,0,1,READY_FOR_ADMIN,
+25,"Chopped Ridge Gourd (Turai)",base,"(all active variants)","finished=variant pack weight",g,38,RIDGE-GOURD-TURAI,"Ridge Gourd (Turai)",usable=finished_qty,g,8,0,1,READY_FOR_ADMIN,
+33,"Diced Pumpkin (Kaddu)",base,"(all active variants)","finished=variant pack weight",g,47,PUMPKIN-KADDU,"Pumpkin (Kaddu)",usable=finished_qty,g,8,0,1,READY_FOR_ADMIN,
+22,"Chopped Bitter Gourd (Karela)",base,"(all active variants)","finished=variant pack weight",g,35,BITTER-GOURD-KARELA,"Bitter Gourd (Karela)",usable=finished_qty,g,8,0,1,READY_FOR_ADMIN,
+16,"Fresh Shelled Green Peas",base,"(all active variants)","finished=variant pack weight",g,23,GREEN-PEAS-MATAR,"Green Peas (Matar)",usable=finished_qty,g,8,0,1,READY_FOR_ADMIN,"Shelled peas ID 23 only"
+36,"Cleaned Spinach (Palak)",base,"(all active variants)","finished=variant pack weight",g,51,SPINACH-PALAK,"Spinach (Palak)",usable=finished_qty,g,12,0,1,READY_FOR_ADMIN,
+37,"Cleaned Fenugreek Leaves (Methi)",base,"(all active variants)","finished=variant pack weight",g,57,FENUGREEK-LEAVES-METHI,"Fenugreek Leaves (Methi)",usable=finished_qty,g,12,0,1,READY_FOR_ADMIN,
+NEW-SARSON,"Cleaned Mustard Greens (Sarson)",base,"(all active variants)","finished=variant pack weight",g,69,MUSTARD-LEAVES-SARSON,"Mustard Leaves (Sarson)",usable=finished_qty,g,12,0,1,READY_FOR_ADMIN,"Create product first"
+NEW-BATHUA,"Cleaned Bathua",base,"(all active variants)","finished=variant pack weight",g,72,BATHUA,Bathua,usable=finished_qty,g,12,0,1,READY_FOR_ADMIN,"Create product first"
+45,"Chopped Spring Onion",base,"(all active variants)","finished=variant pack weight",g,73,SPRING-ONION,"Spring Onion",usable=finished_qty,g,8,0,1,READY_FOR_ADMIN,
+9,"Indori Poha Topping Kit",base,"2-serving / 200g class","finished=variant pack weight",g,3,ONION,Onion,40,g,10,0,1,READY_FOR_ADMIN,"No seed spices"
+9,"Indori Poha Topping Kit",base,"2-serving / 200g class","finished=variant pack weight",g,2,TOMATO,Tomato,20,g,5,0,1,READY_FOR_ADMIN,"No seed spices"
+9,"Indori Poha Topping Kit",base,"2-serving / 200g class","finished=variant pack weight",g,23,GREEN-PEAS-MATAR,"Green Peas (Matar)",15,g,8,0,1,READY_FOR_ADMIN,"No seed spices"
+9,"Indori Poha Topping Kit",base,"2-serving / 200g class","finished=variant pack weight",g,4,POTATO-ALOO,"Potato (Aloo)",15,g,8,0,1,READY_FOR_ADMIN,"No seed spices"
+56,"Bhindi Masala Kit",base,"2-serving pack (scale: 4s=600g, 6s=1000g usable bhindi)","finished=variant pack weight",g,1,BHINDI,Bhindi,300,g,15,0,1,READY_FOR_ADMIN,"Verified production Dec 2025 — update bhindi rate to 55/kg"
+6,"Veg Pulao Mix",base,"200g pack baseline (scale for 400/500g)","finished=variant pack weight",g,2,TOMATO,Tomato,40,g,5,0,1,READY_FOR_ADMIN,"No seed spices"
+6,"Veg Pulao Mix",base,"200g pack baseline (scale for 400/500g)","finished=variant pack weight",g,22,ORANGE-CARROT,"Orange Carrot",30,g,8,0,1,READY_FOR_ADMIN,"No seed spices"
+6,"Veg Pulao Mix",base,"200g pack baseline (scale for 400/500g)","finished=variant pack weight",g,24,FRENCH-BEANS,"French Beans",30,g,8,0,1,READY_FOR_ADMIN,"No seed spices"
+6,"Veg Pulao Mix",base,"200g pack baseline (scale for 400/500g)","finished=variant pack weight",g,23,GREEN-PEAS-MATAR,"Green Peas (Matar)",25,g,8,0,1,READY_FOR_ADMIN,"No seed spices"
+6,"Veg Pulao Mix",base,"200g pack baseline (scale for 400/500g)","finished=variant pack weight",g,37,GREEN-CAPSICUM,"Green Capsicum",25,g,8,0,1,READY_FOR_ADMIN,"No seed spices"
+8,"Pav Bhaji Mix",base,"250g pack baseline (scale for 500g/1kg)","finished=variant pack weight",g,4,POTATO-ALOO,"Potato (Aloo)",120,g,8,0,1,READY_FOR_ADMIN,"No seed spices"
+8,"Pav Bhaji Mix",base,"250g pack baseline (scale for 500g/1kg)","finished=variant pack weight",g,2,TOMATO,Tomato,60,g,5,0,1,READY_FOR_ADMIN,"No seed spices"
+8,"Pav Bhaji Mix",base,"250g pack baseline (scale for 500g/1kg)","finished=variant pack weight",g,37,GREEN-CAPSICUM,"Green Capsicum",40,g,8,0,1,READY_FOR_ADMIN,"No seed spices"
+8,"Pav Bhaji Mix",base,"250g pack baseline (scale for 500g/1kg)","finished=variant pack weight",g,23,GREEN-PEAS-MATAR,"Green Peas (Matar)",30,g,8,0,1,READY_FOR_ADMIN,"No seed spices"
+8,"Pav Bhaji Mix",base,"250g pack baseline (scale for 500g/1kg)","finished=variant pack weight",g,18,CAULIFLOWER-PHOOL-GOBHI,"Cauliflower (Phool Gobhi)",30,g,8,0,1,READY_FOR_ADMIN,"No seed spices"
+11,"Daily Sabzi Mix",base,"250g pack baseline","finished=variant pack weight",g,4,POTATO-ALOO,"Potato (Aloo)",50,g,8,0,1,READY_FOR_ADMIN,"No seed spices"
+11,"Daily Sabzi Mix",base,"250g pack baseline","finished=variant pack weight",g,22,ORANGE-CARROT,"Orange Carrot",40,g,8,0,1,READY_FOR_ADMIN,"No seed spices"
+11,"Daily Sabzi Mix",base,"250g pack baseline","finished=variant pack weight",g,24,FRENCH-BEANS,"French Beans",35,g,8,0,1,READY_FOR_ADMIN,"No seed spices"
+11,"Daily Sabzi Mix",base,"250g pack baseline","finished=variant pack weight",g,18,CAULIFLOWER-PHOOL-GOBHI,"Cauliflower (Phool Gobhi)",35,g,8,0,1,READY_FOR_ADMIN,"No seed spices"
+55,"Aloo Gobi Masala Kit",base,"2-serving pack","finished=variant pack weight",g,4,POTATO-ALOO,"Potato (Aloo)",80,g,8,0,1,READY_FOR_ADMIN,"No seed spices"
+55,"Aloo Gobi Masala Kit",base,"2-serving pack","finished=variant pack weight",g,18,CAULIFLOWER-PHOOL-GOBHI,"Cauliflower (Phool Gobhi)",70,g,8,0,1,READY_FOR_ADMIN,"No seed spices"
+55,"Aloo Gobi Masala Kit",base,"2-serving pack","finished=variant pack weight",g,3,ONION,Onion,30,g,10,0,1,READY_FOR_ADMIN,"No seed spices"
+55,"Aloo Gobi Masala Kit",base,"2-serving pack","finished=variant pack weight",g,2,TOMATO,Tomato,25,g,5,0,1,READY_FOR_ADMIN,"No seed spices"
+NEW-ALOO-MATAR,"Aloo Matar Preparation Kit",base,"250g baseline","finished=variant pack weight",g,4,POTATO-ALOO,"Potato (Aloo)",90,g,8,0,1,READY_FOR_ADMIN,"Create product; no seed spices"
+NEW-ALOO-MATAR,"Aloo Matar Preparation Kit",base,"250g baseline","finished=variant pack weight",g,23,GREEN-PEAS-MATAR,"Green Peas (Matar)",60,g,8,0,1,READY_FOR_ADMIN,"Create product; no seed spices"
+NEW-ALOO-MATAR,"Aloo Matar Preparation Kit",base,"250g baseline","finished=variant pack weight",g,3,ONION,Onion,25,g,10,0,1,READY_FOR_ADMIN,"Create product; no seed spices"
+NEW-ALOO-MATAR,"Aloo Matar Preparation Kit",base,"250g baseline","finished=variant pack weight",g,2,TOMATO,Tomato,20,g,5,0,1,READY_FOR_ADMIN,"Create product; no seed spices"
+NEW-GAJAR-MATAR,"Gajar Matar Preparation Kit",base,"250g baseline","finished=variant pack weight",g,22,ORANGE-CARROT,"Orange Carrot",80,g,8,0,1,READY_FOR_ADMIN,"Create product; no seed spices"
+NEW-GAJAR-MATAR,"Gajar Matar Preparation Kit",base,"250g baseline","finished=variant pack weight",g,23,GREEN-PEAS-MATAR,"Green Peas (Matar)",60,g,8,0,1,READY_FOR_ADMIN,"Create product; no seed spices"
+NEW-GAJAR-MATAR,"Gajar Matar Preparation Kit",base,"250g baseline","finished=variant pack weight",g,3,ONION,Onion,20,g,10,0,1,READY_FOR_ADMIN,"Create product; no seed spices"
+54,"Masala Khichdi Kit",base,"2-serving pack","finished=variant pack weight",g,4,POTATO-ALOO,"Potato (Aloo)",40,g,8,0,1,READY_FOR_ADMIN,"No cumin/coriander seeds unless owner adds dry spices to SKU"
+54,"Masala Khichdi Kit",base,"2-serving pack","finished=variant pack weight",g,23,GREEN-PEAS-MATAR,"Green Peas (Matar)",35,g,8,0,1,READY_FOR_ADMIN,"No cumin/coriander seeds unless owner adds dry spices to SKU"
+54,"Masala Khichdi Kit",base,"2-serving pack","finished=variant pack weight",g,22,ORANGE-CARROT,"Orange Carrot",30,g,8,0,1,READY_FOR_ADMIN,"No cumin/coriander seeds unless owner adds dry spices to SKU"
+54,"Masala Khichdi Kit",base,"2-serving pack","finished=variant pack weight",g,3,ONION,Onion,25,g,10,0,1,READY_FOR_ADMIN,"No cumin/coriander seeds unless owner adds dry spices to SKU"
+10,"Upma Vegetable Mix",base,"200g pack baseline","finished=variant pack weight",g,3,ONION,Onion,30,g,10,0,1,READY_FOR_ADMIN,"No seed spices"
+10,"Upma Vegetable Mix",base,"200g pack baseline","finished=variant pack weight",g,22,ORANGE-CARROT,"Orange Carrot",25,g,8,0,1,READY_FOR_ADMIN,"No seed spices"
+10,"Upma Vegetable Mix",base,"200g pack baseline","finished=variant pack weight",g,24,FRENCH-BEANS,"French Beans",20,g,8,0,1,READY_FOR_ADMIN,"No seed spices"
+10,"Upma Vegetable Mix",base,"200g pack baseline","finished=variant pack weight",g,23,GREEN-PEAS-MATAR,"Green Peas (Matar)",15,g,8,0,1,READY_FOR_ADMIN,"No seed spices"
+20,"Dal Tadka Preparation Kit",base,"200g pack baseline","finished=variant pack weight",g,2,TOMATO,Tomato,40,g,5,0,1,READY_FOR_ADMIN,"Tadka veg only — no cumin/coriander seeds in kit"
+20,"Dal Tadka Preparation Kit",base,"200g pack baseline","finished=variant pack weight",g,3,ONION,Onion,35,g,10,0,1,READY_FOR_ADMIN,"Tadka veg only — no cumin/coriander seeds in kit"
+20,"Dal Tadka Preparation Kit",base,"200g pack baseline","finished=variant pack weight",g,12,GARLIC-LAHSUN,"Garlic (Lahsun)",5,g,8,0,1,READY_FOR_ADMIN,"Tadka veg only — no cumin/coriander seeds in kit"
+20,"Dal Tadka Preparation Kit",base,"200g pack baseline","finished=variant pack weight",g,11,GINGER-ADRAK,"Ginger (Adrak)",5,g,8,0,1,READY_FOR_ADMIN,"Tadka veg only — no cumin/coriander seeds in kit"

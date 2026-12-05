@@ -1,0 +1,34 @@
+product,variant,sku,costing_status,protected_total_cost_inr,scenario_target_margin,recommended_sale_inr,recommended_regular_inr,expected_profit_inr,expected_margin_pct,materials_snapshot
+"Bhindi Masala Kit","2-serving pack",VT-RC-BMK-2S,ok,33.03,25%,45.00,65.25,11.97,26.59%,Bhindi:352.9g@prot₹40.62
+"Bhindi Masala Kit","2-serving pack",VT-RC-BMK-2S,ok,33.03,30%,49.00,71.05,15.97,32.58%,Bhindi:352.9g@prot₹40.62
+"Bhindi Masala Kit","2-serving pack",VT-RC-BMK-2S,ok,33.03,35%,55.00,79.75,21.97,39.94%,Bhindi:352.9g@prot₹40.62
+"Bhindi Masala Kit","4-serving pack",VT-RC-BMK-4S,ok,48.08,25%,65.00,94.25,16.92,26.03%,Bhindi:705.9g@prot₹40.62
+"Bhindi Masala Kit","4-serving pack",VT-RC-BMK-4S,ok,48.08,30%,69.00,100.05,20.92,30.31%,Bhindi:705.9g@prot₹40.62
+"Bhindi Masala Kit","4-serving pack",VT-RC-BMK-4S,ok,48.08,35%,75.00,108.75,26.92,35.89%,Bhindi:705.9g@prot₹40.62
+"Bhindi Masala Kit","6-serving family pack",VT-RC-BMK-6S,ok,68.28,25%,95.00,137.75,26.72,28.12%,Bhindi:1180g@prot₹40.62
+"Bhindi Masala Kit","6-serving family pack",VT-RC-BMK-6S,ok,68.28,30%,99.00,143.55,30.72,31.03%,Bhindi:1180g@prot₹40.62
+"Bhindi Masala Kit","6-serving family pack",VT-RC-BMK-6S,ok,68.28,35%,109.00,158.05,40.72,37.36%,Bhindi:1180g@prot₹40.62
+"Chopped Tomato",250g,VT-FC-CT-250,ok,14.85,25%,25.00,36.25,10.15,40.59%,Tomato:263.2g@prot₹26.04
+"Chopped Tomato",250g,VT-FC-CT-250,ok,14.85,30%,25.00,36.25,10.15,40.59%,Tomato:263.2g@prot₹26.04
+"Chopped Tomato",250g,VT-FC-CT-250,ok,14.85,35%,25.00,36.25,10.15,40.59%,Tomato:263.2g@prot₹26.04
+"Chopped Tomato",500g,VT-FC-CT-500,ok,25.70,25%,35.00,50.75,9.30,26.56%,Tomato:526.3g@prot₹26.04
+"Chopped Tomato",500g,VT-FC-CT-500,ok,25.70,30%,39.00,56.55,13.30,34.09%,Tomato:526.3g@prot₹26.04
+"Chopped Tomato",500g,VT-FC-CT-500,ok,25.70,35%,45.00,65.25,19.30,42.88%,Tomato:526.3g@prot₹26.04
+"Chopped Tomato",1kg,VT-FC-CT-1000,ok,46.34,25%,65.00,94.25,18.66,28.7%,Tomato:1050g@prot₹26.04
+"Chopped Tomato",1kg,VT-FC-CT-1000,ok,46.34,30%,69.00,100.05,22.66,32.84%,Tomato:1050g@prot₹26.04
+"Chopped Tomato",1kg,VT-FC-CT-1000,ok,46.34,35%,75.00,108.75,28.66,38.21%,Tomato:1050g@prot₹26.04
+"Chopped Tomato",2kg,,ok,86.81,25%,119.00,172.55,32.19,27.05%,Tomato:2105g@prot₹26.04
+"Chopped Tomato",2kg,,ok,86.81,30%,125.00,181.25,38.19,30.55%,Tomato:2105g@prot₹26.04
+"Chopped Tomato",2kg,,ok,86.81,35%,135.00,195.75,48.19,35.69%,Tomato:2105g@prot₹26.04
+"Chopped Tomato",5kg,,ok,202.05,25%,275.00,398.75,72.95,26.53%,Tomato:5263g@prot₹26.04
+"Chopped Tomato",5kg,,ok,202.05,30%,289.00,419.05,86.95,30.09%,Tomato:5263g@prot₹26.04
+"Chopped Tomato",5kg,,ok,202.05,35%,315.00,456.75,112.95,35.86%,Tomato:5263g@prot₹26.04
+"Veg Pulao Mix",200g,VT-RC-VPM-200,needs_configuration,18.00,25%,25.00,36.25,7.00,28%,
+"Veg Pulao Mix",200g,VT-RC-VPM-200,needs_configuration,18.00,30%,29.00,42.05,11.00,37.93%,
+"Veg Pulao Mix",200g,VT-RC-VPM-200,needs_configuration,18.00,35%,29.00,42.05,11.00,37.93%,
+"Veg Pulao Mix",400g,VT-RC-VPM-400,needs_configuration,18.00,25%,25.00,36.25,7.00,28%,
+"Veg Pulao Mix",400g,VT-RC-VPM-400,needs_configuration,18.00,30%,29.00,42.05,11.00,37.93%,
+"Veg Pulao Mix",400g,VT-RC-VPM-400,needs_configuration,18.00,35%,29.00,42.05,11.00,37.93%,
+"Veg Pulao Mix",500g,VT-RC-VPM-500,needs_configuration,18.00,25%,25.00,36.25,7.00,28%,
+"Veg Pulao Mix",500g,VT-RC-VPM-500,needs_configuration,18.00,30%,29.00,42.05,11.00,37.93%,
+"Veg Pulao Mix",500g,VT-RC-VPM-500,needs_configuration,18.00,35%,29.00,42.05,11.00,37.93%,

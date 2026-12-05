@@ -67,7 +67,7 @@ if [[ -f "$ROOT/scripts/test-bulk-import-download-security.php" ]]; then
 fi
 
 # Reuse existing security-adjacent regressions when present
-for extra in test-cart-price-validation.php test-admin-session-timeout.php; do
+for extra in test-cart-price-validation.php test-admin-session-timeout.php test-customer-session-timeout.php; do
   if [[ -f "$ROOT/scripts/$extra" ]]; then
     echo ""
     echo "--- existing: $extra ---"

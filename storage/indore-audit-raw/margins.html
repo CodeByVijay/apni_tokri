@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="csrf-token" content="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">
+    <title>Margin settings — Admin · Veggie Tokri</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script nonce="Ix/dx5oQS6Z0cWNYJySekg==">
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { green: '#245C3A', yellow: '#F5A623', cream: '#FFF8E9', charcoal: '#292D29' }
+                    },
+                    fontFamily: {
+                        sans: ['DM Sans', 'system-ui', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+    <script nonce="Ix/dx5oQS6Z0cWNYJySekg==">
+        (function () {
+            var storageKey = 'vt_admin_sidebar_state_v1';
+            var saved = null;
+            try {
+                saved = window.localStorage.getItem(storageKey);
+            } catch (e) {}
+            var mobileDefault = window.matchMedia
+                ? window.matchMedia('(max-width: 1023.98px)').matches
+                : window.innerWidth < 1024;
+            var hidden = mobileDefault || saved === 'hidden';
+            var root = document.documentElement;
+            root.classList.toggle('at-admin-sidebar-hidden', hidden);
+            root.classList.add('at-admin-sidebar-no-transition');
+            root.setAttribute('data-at-admin-sidebar-state', hidden ? 'hidden' : 'visible');
+        })();
+    </script>
+    <link rel="stylesheet" href="/assets/css/apni-tokri.css?v=1796477195">
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
+</head>
+<body class="at-body  text-brand-charcoal min-h-screen">
+<div class="at-admin-layout"><aside class="at-admin-sidebar" id="at-admin-sidebar" aria-label="Admin navigation"><a href="/admin/dashboard.php" class="at-admin-sidebar__brand"><img src="/assets/images/logo.svg?v=1796148281" alt="" width="38" height="38" class="rounded-lg"><span><strong>Veggie Tokri</strong><small>Admin</small></span></a><nav class="flex-1 pb-4"><p class="at-admin-sidebar__group">Overview</p><a class="at-focusable" href="/admin/dashboard.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg><span>Dashboard</span></a><p class="at-admin-sidebar__group">Sales</p><a class="at-focusable" href="/admin/orders/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/></svg><span>Orders</span></a><a class="at-focusable" href="/admin/invoices/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/></svg><span>Invoices</span></a><a class="at-focusable" href="/admin/subscriptions/operations.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/></svg><span>Subscriptions</span></a><a class="at-focusable" href="/admin/deliveries/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg><span>Deliveries</span></a><a class="at-focusable" href="/admin/refunds/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4"/></svg><span>Refunds</span></a><a class="at-focusable" href="/admin/payments/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7a2 2 0 0 1 2-2h12v4"/><path d="M4 7v11a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1.1"/></svg><span>Payments</span></a><p class="at-admin-sidebar__group">Catalogue</p><a class="at-focusable" href="/admin/products/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10h18l-2 9H5l-2-9z"/><path d="m8 10 3-6M16 10l-3-6M9 14v2M12 14v2M15 14v2"/></svg><span>Products</span></a><a class="at-focusable is-active" aria-current="page" href="/admin/pricing/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1.2"/></svg><span>Pricing management</span></a><a class="at-focusable" href="/admin/categories/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span>Categories</span></a><a class="at-focusable" href="/admin/media/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg><span>Media library</span></a><a class="at-focusable" href="/admin/inventory/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5v-9z"/><path d="m3.5 7.5 8.5 4.5 8.5-4.5M12 12v9"/></svg><span>Inventory</span></a><p class="at-admin-sidebar__group">People</p><a class="at-focusable" href="/admin/customers/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.2A6.5 6.5 0 0 1 21.5 20"/></svg><span>Customers</span></a><a class="at-focusable" href="/admin/reviews/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8L3.5 9.7l5.9-.9L12 3.5z"/></svg><span>Reviews</span></a><a class="at-focusable" href="/admin/testimonials/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20s-7.5-4.6-7.5-10A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7.5 3c0 5.4-7.5 10-7.5 10z"/></svg><span>Testimonials</span></a><a class="at-focusable" href="/admin/support/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4V5z"/></svg><span>Support tickets</span></a><a class="at-focusable" href="/admin/notifications/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15L6 17z"/><path d="M10 21h4"/></svg><span>Notifications</span></a><p class="at-admin-sidebar__group">Marketing</p><a class="at-focusable" href="/admin/coupons/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1.2"/></svg><span>Coupons</span></a><a class="at-focusable" href="/admin/offers/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.2"/><circle cx="17" cy="17" r="2.2"/></svg><span>Offers</span></a><a class="at-focusable" href="/admin/seo/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>SEO &amp; redirects</span></a><a class="at-focusable" href="/admin/marketing/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v4M12 16v4M4 12h4M16 12h4M7 7l2 2M15 15l2 2M17 7l-2 2M9 15l-2 2"/></svg><span>Marketing &amp; conversion</span></a><a class="at-focusable" href="/admin/marketing/abandoned-carts/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10h18l-2 9H5l-2-9z"/><path d="m8 10 3-6M16 10l-3-6M9 14v2M12 14v2M15 14v2"/></svg><span>Abandoned carts</span></a><a class="at-focusable" href="/admin/meta/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>Meta Ads</span></a><p class="at-admin-sidebar__group">Content</p><a class="at-focusable" href="/admin/homepage/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg><span>Homepage</span></a><a class="at-focusable" href="/admin/faqs/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span>FAQs</span></a><a class="at-focusable" href="/admin/cms/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3h7l5 5v13H7V3z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span>CMS pages</span></a><p class="at-admin-sidebar__group">System</p><a class="at-focusable" href="/admin/reports/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/></svg><span>Reports</span></a><a class="at-focusable" href="/admin/notifications/delivery-logs.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15L6 17z"/><path d="M10 21h4"/></svg><span>Notification delivery logs</span></a><a class="at-focusable" href="/admin/firebase/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15L6 17z"/><path d="M10 21h4"/></svg><span>Firebase push</span></a><a class="at-focusable" href="/admin/settings/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a><a class="at-focusable" href="/admin/users/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Admin users</span></a><a class="at-focusable" href="/admin/roles/index.php"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Roles &amp; permissions</span></a></nav><div class="px-5 py-4 border-t border-white/10 text-xs text-white/60">Super Admin</div></aside><div class="at-admin-sidebar-backdrop" id="at-admin-sidebar-backdrop" aria-hidden="true"></div><div class="at-admin-main"><header class="at-admin-topbar"><div class="at-admin-topbar__row"><div class="at-admin-topbar__title flex items-center gap-3 min-w-0 flex-1"><button type="button" id="at-admin-sidebar-toggle" class="at-iconbtn at-focusable at-admin-sidebar-toggle" aria-expanded="true" aria-controls="at-admin-sidebar" aria-label="Hide sidebar" title="Hide sidebar"><span class="at-admin-sidebar-toggle__icon at-admin-sidebar-toggle__icon--hide"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m16.5 9-3 3 3 3"/></svg></span><span class="at-admin-sidebar-toggle__icon at-admin-sidebar-toggle__icon--show"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m13.5 9 3 3-3 3"/></svg></span></button><h1 class="at-admin-topbar__title-text text-lg font-bold truncate">Margin settings</h1></div><span class="hidden xl:inline text-sm at-muted">admin@veggietokri.com</span><div class="at-admin-topbar__actions flex items-center gap-2 flex-shrink-0 overflow-visible"><button type="button" id="at-admin-refresh" class="at-iconbtn at-focusable" title="Refresh admin" aria-label="Refresh admin" data-at-admin-refresh data-refresh-url="/admin/pricing/margins" data-request-method="GET"><svg class="at-admin-refresh__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4"/></svg></button><div class="relative overflow-visible" id="at-admin-notifications" data-poll-url="/admin/ajax/notifications.php" data-csrf="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7" data-inbox-url="/admin/notifications/index.php"><button type="button" id="at-admin-notifications-toggle" class="at-iconbtn at-focusable relative" aria-expanded="false" aria-controls="at-admin-notifications-panel" aria-haspopup="true" aria-label="Notifications"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15L6 17z"/><path d="M10 21h4"/></svg><span id="at-admin-notifications-badge" class="absolute -top-1 -right-1 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold leading-[1.1rem] text-center hidden">0</span></button><div id="at-admin-notifications-panel" class="at-admin-notifications-panel" role="dialog" aria-label="Recent notifications"><div class="at-admin-notifications-panel__head"><p class="text-sm font-bold">Notifications</p><p class="text-xs at-muted">Support &amp; refund alerts</p></div><div class="at-admin-notifications-panel__list" id="at-admin-notifications-list"><p class="text-sm at-muted p-4">Loading…</p></div><div class="at-admin-notifications-panel__foot"><button type="button" id="at-admin-notifications-mark-all" class="at-btn at-btn--ghost at-btn--sm at-focusable">Mark all read</button><a href="/admin/notifications/index.php" class="at-btn at-btn--secondary at-btn--sm at-focusable">View all</a></div></div></div><a href="/" class="at-btn at-btn--ghost at-btn--sm at-focusable hidden sm:inline-flex"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9 5.5 4h13L20 9"/><path d="M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9"/><path d="M5 12v8h14v-8"/></svg>View site</a><form method="post" action="/admin/logout.php" class="inline-flex m-0"><input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7"><button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable at-admin-signout" aria-label="Sign out" title="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 4H5v16h5"/><path d="M15 8l4 4-4 4M19 12H9"/></svg><span class="at-admin-signout__text">Sign out</span></button></form></div></div></header><div class="at-admin-content"><header class="at-page-header mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div class="at-page-header__main">
+                    <nav class="text-xs at-muted mb-1" aria-label="Breadcrumb">
+                                                                                <span>Catalogue</span>
+                                                        <span class="mx-1">/</span>                                            <span>Pricing management</span>
+                                                        <span class="mx-1">/</span>                                            <span>Margin settings</span>
+                                                </nav>
+                            <h2 class="text-xl font-extrabold">Margin settings</h2>
+                            <p class="text-sm at-muted mt-1">Profit margin as a share of the selling price. Example: if total cost is ₹75 and selling price is ₹100, profit is ₹25 — a 25% margin. You can set a default margin for all products and a different margin for a category or a single product. A blank field always uses the default.</p>
+            </div>
+    </header>
+<div class="at-admin-tabs-wrap at-admin-tabs-wrap--settings" data-at-settings-tabs>
+<nav class="at-admin-tabs at-admin-tabs--settings at-pricing-nav" aria-label="Pricing Management sections">
+    <a href="/admin/pricing/index.php" class=" at-focusable">Home</a>
+    <a href="/admin/pricing/rates.php" class=" at-focusable">Purchase Rates</a>
+    <a href="/admin/pricing/review.php" class=" at-focusable">Review Prices</a>
+    <a href="/admin/pricing/history.php" class=" at-focusable">History</a>
+    <a href="/admin/pricing/raw-materials.php" class=" at-focusable">Raw Materials</a>
+    <a href="/admin/pricing/cost-settings.php" class=" at-focusable">Cost Settings</a>
+    <a href="/admin/pricing/margins.php" class="is-active at-focusable">Margin Settings</a>
+</nav>
+</div>
+<div class="at-pricing-twocol">
+<form method="post" class="at-admin-card at-pricing-section" aria-labelledby="at-mar-h-global">
+    <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">    <input type="hidden" name="margin_action" value="save_global">
+    <header class="at-pricing-section__head">
+        <h2 id="at-mar-h-global">Default margin for all products</h2>
+        <p>Profit as a share of the selling price. Example: cost ₹75 + 25% margin → selling price ₹100 (profit ₹25).</p>
+    </header>
+    <div class="at-pricing-section__body">
+        <div class="at-pricing-field at-pricing-field--short">
+            <label class="at-label" for="margin_pct">Margin</label>
+            <div class="at-pricing-affix">
+                <input id="margin_pct" name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                       class="at-input at-focusable" required value="10">
+                <span class="at-pricing-affix__tag" aria-hidden="true">%</span>
+            </div>
+        </div>
+    </div>
+    <footer class="at-pricing-section__foot">
+        <p>Used unless a category or product sets its own.</p>
+        <button type="submit" class="at-btn at-btn--primary at-focusable">Save global margin</button>
+    </footer>
+</form>
+
+<form method="post" class="at-admin-card at-pricing-section" aria-labelledby="at-mar-h-regular-markup">
+    <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">    <input type="hidden" name="margin_action" value="save_regular_markup">
+    <header class="at-pricing-section__head">
+        <h2 id="at-mar-h-regular-markup">Regular price markup</h2>
+        <p>When selling prices are published, the approved price is saved as the <strong>sale price</strong>. The <strong>regular price</strong> is set higher by this markup (for example 25% → sale ₹17.90 and regular ₹22.38).</p>
+    </header>
+    <div class="at-pricing-section__body">
+        <div class="at-pricing-field at-pricing-field--short">
+            <label class="at-label" for="regular_price_markup_pct">Regular price markup</label>
+            <div class="at-pricing-affix">
+                <input id="regular_price_markup_pct" name="regular_price_markup_pct" type="number" step="0.01" min="0" max="500" inputmode="decimal"
+                       class="at-input at-focusable" required value="45">
+                <span class="at-pricing-affix__tag" aria-hidden="true">%</span>
+            </div>
+        </div>
+    </div>
+    <footer class="at-pricing-section__foot">
+        <p>Used at publish time only — it does not change cost formulas or suggested prices.</p>
+        <button type="submit" class="at-btn at-btn--primary at-focusable">Save regular price markup</button>
+    </footer>
+</form>
+
+<form method="post" class="at-admin-card at-pricing-section" aria-labelledby="at-mar-h-round">
+    <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">    <input type="hidden" name="margin_action" value="save_rounding">
+    <header class="at-pricing-section__head">
+        <h2 id="at-mar-h-round">Price rounding</h2>
+        <p>Applied to suggested prices after the margin calculation. Rounding only ever rounds up, so a price never falls below what the target margin needs. Changing this does not change live prices.</p>
+    </header>
+    <div class="at-pricing-section__body">
+        <div class="at-pricing-field">
+            <label class="at-label" for="rounding_mode">Rounding rule</label>
+            <select id="rounding_mode" name="rounding_mode" class="at-select at-focusable">
+                                    <option value="end59" selected>Round up to whole rupee ending in 5 or 9 (recommended)</option>
+                                    <option value="none" >No psychological rounding (up to nearest paise)</option>
+                                    <option value="rupee" >Round up to next whole rupee</option>
+                                    <option value="end90" >Round up to price ending in .90 (legacy)</option>
+                                    <option value="end99" >Round up to price ending in .99</option>
+                                    <option value="end9" >Round up to whole-rupee price ending in 9</option>
+                                    <option value="end5" >Round up to whole-rupee price ending in 5</option>
+                            </select>
+        </div>
+    </div>
+    <footer class="at-pricing-section__foot">
+        <p>Takes effect the next time prices are calculated.</p>
+        <button type="submit" class="at-btn at-btn--primary at-focusable">Save rounding</button>
+    </footer>
+</form>
+</div>
+
+<section class="at-admin-card at-pricing-section" aria-labelledby="at-mar-h-cat">
+    <header class="at-pricing-section__head">
+        <h2 id="at-mar-h-cat">Different margin for a category</h2>
+        <p>Leave blank to use the global margin (10%).</p>
+    </header>
+    <div class="at-pricing-section__body">
+        <div class="at-pricing-tablewrap">
+            <table class="at-admin-table at-admin-table--cards at-admin-table--compact">
+                <thead><tr>
+                    <th scope="col" class="is-grow">Category</th>
+                    <th scope="col" class="text-right">Products</th>
+                    <th scope="col">Margin (%) — blank uses default</th>
+                </tr></thead>
+                <tbody>
+                                    <tr>
+                        <td data-label="Category" class="is-grow">
+                            Fresh &amp; Chopped                            <form method="post" id="at-cat-margin-1">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_category">
+                                <input type="hidden" name="category_id" value="1">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                            </form>
+                        </td>
+                        <td data-label="Products" class="text-right">38</td>
+                        <td data-label="Margin override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-cat-margin-1"
+                                       value=""
+                                       placeholder="10% (global)">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-cat-margin-1">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Category" class="is-grow">
+                            Ready-to-Cook Combos                            <form method="post" id="at-cat-margin-2">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_category">
+                                <input type="hidden" name="category_id" value="2">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                            </form>
+                        </td>
+                        <td data-label="Products" class="text-right">21</td>
+                        <td data-label="Margin override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-cat-margin-2"
+                                       value="15"
+                                       placeholder="10% (global)">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-cat-margin-2">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<form method="get" class="at-admin-card at-pricing-filters" aria-label="Search products">
+    <div class="at-pricing-filters__row at-pricing-filters__row--wrap">
+        <div class="at-pricing-field at-pricing-filters__search">
+            <label class="at-label" for="q">Search products</label>
+            <input id="q" name="q" type="search" class="at-input at-focusable" value="" placeholder="Name or SKU">
+        </div>
+        <div class="at-pricing-field at-pricing-field--select">
+            <label class="at-label" for="cat">Category</label>
+            <select id="cat" name="cat" class="at-select at-focusable">
+                <option value="0">All</option>
+                                    <option value="1">Fresh &amp; Chopped</option>
+                                    <option value="2">Ready-to-Cook Combos</option>
+                            </select>
+        </div>
+        <input type="hidden" name="per_page" value="25">
+        <button type="submit" class="at-btn at-btn--secondary at-focusable">Search</button>
+    </div>
+</form>
+
+<section class="at-admin-card at-pricing-section" id="product-margins" aria-labelledby="at-mar-h-prod">
+    <header class="at-pricing-section__head">
+        <h2 id="at-mar-h-prod">Different margin for a product</h2>
+        <p>Leave blank to use the category margin when set, otherwise the default margin. Tick products to apply a bulk margin below.</p>
+    </header>
+    <div class="at-pricing-section__body">
+        <div class="at-pricing-tablewrap">
+            <table class="at-admin-table at-admin-table--cards at-admin-table--compact">
+                <thead><tr>
+                    <th scope="col"><span class="sr-only">Select</span></th>
+                    <th scope="col" class="is-grow">Product</th>
+                    <th scope="col">Category</th>
+                    <th scope="col">Effective margin</th>
+                    <th scope="col">Margin (%) — blank uses default</th>
+                </tr></thead>
+                <tbody>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="55" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-55">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="55">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Aloo Gobi Masala Kit                            <span class="at-muted text-xs">(VT-RC-AGM)</span>                        </td>
+                        <td data-label="Category">Ready-to-Cook Combos</td>
+                        <td data-label="Effective margin">15% <span class="at-muted text-xs">· Category</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-55"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-55">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="52" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-52">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="52">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Aloo Paratha Stuffing Kit                            <span class="at-muted text-xs">(VT-RC-APS)</span>                        </td>
+                        <td data-label="Category">Ready-to-Cook Combos</td>
+                        <td data-label="Effective margin">15% <span class="at-muted text-xs">· Category</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-52"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-52">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="51" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-51">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="51">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Baingan Bharta Kit                            <span class="at-muted text-xs">(VT-RC-BBK)</span>                        </td>
+                        <td data-label="Category">Ready-to-Cook Combos</td>
+                        <td data-label="Effective margin">15% <span class="at-muted text-xs">· Category</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-51"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-51">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="57" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-57">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="57">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Bharwa Shimla Mirch Kit                            <span class="at-muted text-xs">(VT-RC-BSK)</span>                        </td>
+                        <td data-label="Category">Ready-to-Cook Combos</td>
+                        <td data-label="Effective margin">15% <span class="at-muted text-xs">· Category</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-57"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-57">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="56" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-56">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="56">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Bhindi Masala Kit                            <span class="at-muted text-xs">(VT-RC-BMK)</span>                        </td>
+                        <td data-label="Category">Ready-to-Cook Combos</td>
+                        <td data-label="Effective margin">15% <span class="at-muted text-xs">· Category</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-56"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-56">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="35" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-35">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="35">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Broccoli Florets                            <span class="at-muted text-xs">(VT-FC-BR)</span>                        </td>
+                        <td data-label="Category">Fresh &amp; Chopped</td>
+                        <td data-label="Effective margin">10% <span class="at-muted text-xs">· Global</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-35"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-35">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="30" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-30">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="30">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Cauliflower Florets                            <span class="at-muted text-xs">(VT-FC-CF)</span>                        </td>
+                        <td data-label="Category">Fresh &amp; Chopped</td>
+                        <td data-label="Effective margin">10% <span class="at-muted text-xs">· Global</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-30"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-30">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="19" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-19">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="19">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Chole Preparation Kit                            <span class="at-muted text-xs">(VT-RC-CPK)</span>                        </td>
+                        <td data-label="Category">Ready-to-Cook Combos</td>
+                        <td data-label="Effective margin">15% <span class="at-muted text-xs">· Category</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-19"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-19">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="22" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-22">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="22">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Chopped Bitter Gourd (Karela)                            <span class="at-muted text-xs">(VT-FC-BG)</span>                        </td>
+                        <td data-label="Category">Fresh &amp; Chopped</td>
+                        <td data-label="Effective margin">10% <span class="at-muted text-xs">· Global</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-22"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-22">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="13" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-13">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="13">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Chopped Capsicum                            <span class="at-muted text-xs">(VT-FC-CC)</span>                        </td>
+                        <td data-label="Category">Fresh &amp; Chopped</td>
+                        <td data-label="Effective margin">10% <span class="at-muted text-xs">· Global</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-13"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-13">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="38" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-38">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="38">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Chopped Coriander Leaves (Dhaniya)                            <span class="at-muted text-xs">(VT-FC-DH)</span>                        </td>
+                        <td data-label="Category">Fresh &amp; Chopped</td>
+                        <td data-label="Effective margin">10% <span class="at-muted text-xs">· Global</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-38"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-38">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="40" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-40">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="40">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Chopped Drumstick (Sahjan)                            <span class="at-muted text-xs">(VT-FC-SD)</span>                        </td>
+                        <td data-label="Category">Fresh &amp; Chopped</td>
+                        <td data-label="Effective margin">10% <span class="at-muted text-xs">· Global</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-40"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-40">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="29" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-29">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="29">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Chopped French Beans                            <span class="at-muted text-xs">(VT-FC-FB)</span>                        </td>
+                        <td data-label="Category">Fresh &amp; Chopped</td>
+                        <td data-label="Effective margin">10% <span class="at-muted text-xs">· Global</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-29"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-29">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="23" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-23">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="23">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Chopped Okra (Bhindi)                            <span class="at-muted text-xs">(VT-FC-OK)</span>                        </td>
+                        <td data-label="Category">Fresh &amp; Chopped</td>
+                        <td data-label="Effective margin">10% <span class="at-muted text-xs">· Global</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-23"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-23">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="3" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-3">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="3">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Chopped Onion                            <span class="at-muted text-xs">(VT-FC-CO)</span>                        </td>
+                        <td data-label="Category">Fresh &amp; Chopped</td>
+                        <td data-label="Effective margin">10% <span class="at-muted text-xs">· Global</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-3"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-3">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="26" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-26">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="26">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Chopped Pointed Gourd (Parwal)                            <span class="at-muted text-xs">(VT-FC-PP)</span>                        </td>
+                        <td data-label="Category">Fresh &amp; Chopped</td>
+                        <td data-label="Effective margin">10% <span class="at-muted text-xs">· Global</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-26"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-26">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="25" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-25">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="25">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Chopped Ridge Gourd (Turai)                            <span class="at-muted text-xs">(VT-FC-RG)</span>                        </td>
+                        <td data-label="Category">Fresh &amp; Chopped</td>
+                        <td data-label="Effective margin">10% <span class="at-muted text-xs">· Global</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-25"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-25">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="45" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-45">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="45">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Chopped Spring Onion                            <span class="at-muted text-xs">(VT-FC-SO)</span>                        </td>
+                        <td data-label="Category">Fresh &amp; Chopped</td>
+                        <td data-label="Effective margin">10% <span class="at-muted text-xs">· Global</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-45"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-45">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="27" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-27">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="27">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Chopped Tinda                            <span class="at-muted text-xs">(VT-FC-TD)</span>                        </td>
+                        <td data-label="Category">Fresh &amp; Chopped</td>
+                        <td data-label="Effective margin">10% <span class="at-muted text-xs">· Global</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-27"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-27">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="12" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-12">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="12">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Chopped Tomato                            <span class="at-muted text-xs">(VT-FC-CT)</span>                        </td>
+                        <td data-label="Category">Fresh &amp; Chopped</td>
+                        <td data-label="Effective margin">10% <span class="at-muted text-xs">· Product</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-12"
+                                       value="10"
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-12">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="37" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-37">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="37">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Cleaned Fenugreek Leaves (Methi)                            <span class="at-muted text-xs">(VT-FC-MT)</span>                        </td>
+                        <td data-label="Category">Fresh &amp; Chopped</td>
+                        <td data-label="Effective margin">10% <span class="at-muted text-xs">· Global</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-37"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-37">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="48" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-48">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="48">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Cleaned Lettuce Leaves                            <span class="at-muted text-xs">(VT-FC-LE)</span>                        </td>
+                        <td data-label="Category">Fresh &amp; Chopped</td>
+                        <td data-label="Effective margin">10% <span class="at-muted text-xs">· Global</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-48"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-48">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="46" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-46">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="46">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Cleaned Mint Leaves (Pudina)                            <span class="at-muted text-xs">(VT-FC-MI)</span>                        </td>
+                        <td data-label="Category">Fresh &amp; Chopped</td>
+                        <td data-label="Effective margin">10% <span class="at-muted text-xs">· Global</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-46"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-46">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="36" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-36">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="36">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Cleaned Spinach (Palak)                            <span class="at-muted text-xs">(VT-FC-PL)</span>                        </td>
+                        <td data-label="Category">Fresh &amp; Chopped</td>
+                        <td data-label="Effective margin">10% <span class="at-muted text-xs">· Global</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-36"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-36">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                    <tr>
+                        <td data-label="Select">
+                            <input type="checkbox" name="product_ids[]" value="31" class="at-focusable" form="at-bulk-margin-form">
+                            <form method="post" id="at-prod-margin-31">
+                                <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">                                <input type="hidden" name="margin_action" value="save_product">
+                                <input type="hidden" name="product_id" value="31">
+                                <input type="hidden" name="q" value="">
+                                <input type="hidden" name="cat" value="0">
+                                <input type="hidden" name="page" value="1">
+                            </form>
+                        </td>
+                        <td data-label="Product" class="is-grow">Cucumber Slices (Kheera)                            <span class="at-muted text-xs">(VT-FC-KH)</span>                        </td>
+                        <td data-label="Category">Fresh &amp; Chopped</td>
+                        <td data-label="Effective margin">10% <span class="at-muted text-xs">· Global</span></td>
+                        <td data-label="Override (%)">
+                            <div class="at-pricing-inline at-pricing-inline--tight">
+                                <input name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                                       class="at-input at-focusable" form="at-prod-margin-31"
+                                       value=""
+                                       placeholder="inherit">
+                                <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable" form="at-prod-margin-31">Save</button>
+                            </div>
+                        </td>
+                    </tr>
+                                                </tbody>
+            </table>
+        </div>
+
+        <form method="post" id="at-bulk-margin-form" class="at-pricing-block">
+            <input type="hidden" name="_csrf_token" value="a137d3fea4188e76efeef0da3896fe7e2cb406862d1b9ff5c1a2385307d342a7">            <input type="hidden" name="margin_action" value="bulk">
+            <input type="hidden" name="q" value="">
+            <input type="hidden" name="cat" value="0">
+            <input type="hidden" name="page" value="1">
+            <h3 class="at-pricing-block__title">Bulk apply margin</h3>
+            <div class="at-pricing-calc__row">
+                <div class="at-pricing-field">
+                    <label class="at-label" for="bulk_scope">Apply to</label>
+                    <select id="bulk_scope" name="scope" class="at-select at-focusable" data-at-bulk-scope>
+                        <option value="products">Selected products above</option>
+                        <option value="category">Selected categories below</option>
+                        <option value="all">Every product (global margin)</option>
+                    </select>
+                </div>
+                <div class="at-pricing-field at-pricing-field--select">
+                    <label class="at-label" for="bulk_margin">Margin (%)</label>
+                    <input id="bulk_margin" name="margin_pct" type="number" step="0.01" min="0" max="99.99" inputmode="decimal"
+                           class="at-input at-focusable" placeholder="blank clears">
+                </div>
+                <button type="submit" class="at-btn at-btn--primary at-focusable">Apply margin</button>
+            </div>
+            <div data-at-bulk-pane="category" hidden>
+                <label class="at-label">Categories</label>
+                <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-1">
+                                            <label class="at-pricing-check">
+                            <input type="checkbox" name="category_ids[]" value="1" class="at-focusable">
+                            <span>Fresh &amp; Chopped</span>
+                        </label>
+                                            <label class="at-pricing-check">
+                            <input type="checkbox" name="category_ids[]" value="2" class="at-focusable">
+                            <span>Ready-to-Cook Combos</span>
+                        </label>
+                                    </div>
+                <label class="at-pricing-check">
+                    <input type="checkbox" name="reset_products" value="1" class="at-focusable" data-at-reset-flag>
+                    <span>Also clear product-level margin overrides inside these categories</span>
+                </label>
+            </div>
+            <div data-at-bulk-pane="products">
+                <label class="at-pricing-check">
+                    <input type="checkbox" name="overwrite" value="1" class="at-focusable" data-at-reset-flag>
+                    <span>Replace existing product margin overrides (default keeps them)</span>
+                </label>
+            </div>
+            <div data-at-bulk-pane="all" hidden>
+                <label class="at-pricing-check">
+                    <input type="checkbox" name="reset_lower" value="1" class="at-focusable" data-at-reset-flag>
+                    <span>Also clear all category and product margin overrides</span>
+                </label>
+            </div>
+        </form>
+                        <div class="at-admin-pager flex flex-wrap items-center justify-between gap-3 mt-3">
+        <span class="text-sm at-muted" role="status">
+            Showing 1–25 of 59 products                            <span class="at-admin-pager__page-of"> · Page 1 of 3</span>
+                    </span>
+        <form method="get" action="/admin/pricing/margins.php#product-margins" class="flex flex-wrap items-center gap-2 text-sm">
+                        <input type="hidden" name="page" value="1">
+            <label class="flex items-center gap-1">
+                <span class="at-muted">Show</span>
+                <select name="per_page" class="at-select at-select--sm at-focusable" onchange="this.form.submit()">
+                                            <option value="10">10</option>
+                                            <option value="25" selected>25</option>
+                                            <option value="50">50</option>
+                                            <option value="100">100</option>
+                                    </select>
+            </label>
+        </form>
+        <nav class="at-admin-pager__nav flex flex-wrap items-center gap-1" aria-label="Pagination">
+                                        <span class="at-btn at-btn--sm at-btn--secondary opacity-50 pointer-events-none" aria-disabled="true">Previous</span>
+                                                                        <span class="at-btn at-btn--sm at-btn--primary pointer-events-none" aria-current="page">1</span>
+                                                                <a class="at-btn at-btn--sm at-btn--ghost at-focusable" href="?page=2&amp;per_page=25">2</a>
+                                                                <a class="at-btn at-btn--sm at-btn--ghost at-focusable" href="?page=3&amp;per_page=25">3</a>
+                                                                    <a class="at-btn at-btn--sm at-btn--secondary at-focusable" href="?page=2&amp;per_page=25">Next</a>
+                    </nav>
+    </div>
+                </div>
+</section>
+
+<script>
+(function () {
+    var scope = document.querySelector('[data-at-bulk-scope]');
+    var panes = document.querySelectorAll('[data-at-bulk-pane]');
+    var form = document.getElementById('at-bulk-margin-form');
+    if (scope) {
+        var sync = function () {
+            panes.forEach(function (p) { p.hidden = p.getAttribute('data-at-bulk-pane') !== scope.value; });
+        };
+        scope.addEventListener('change', sync);
+        sync();
+    }
+    if (form) {
+        form.addEventListener('submit', function (e) {
+            var resets = form.querySelectorAll('[data-at-reset-flag]:checked');
+            if (resets.length > 0 && !window.confirm('This will remove existing margin overrides for the selected scope and restore inheritance. Continue?')) {
+                e.preventDefault();
+            }
+        });
+    }
+})();
+</script>
+
+</div></div></div><script src="/assets/js/apni-tokri.js?v=1796220823"></script><script src="/assets/js/admin-searchable-select.js?v=1796230865"></script><script src="/assets/js/admin.js?v=1796455229"></script></body></html>

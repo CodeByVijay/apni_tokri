@@ -1,0 +1,26 @@
+[
+    {
+        "type": "price_per_100g_ladder",
+        "pid": 14,
+        "sku": "VT-FC-GC-250",
+        "detail": "per100_11.60_vs_prev_19.00"
+    },
+    {
+        "type": "price_per_100g_ladder",
+        "pid": 38,
+        "sku": "VT-FC-DH-100",
+        "detail": "per100_29.00_vs_prev_58.00"
+    },
+    {
+        "type": "price_per_100g_ladder",
+        "pid": 47,
+        "sku": "VT-FC-CL-050",
+        "detail": "per100_58.00_vs_prev_116.00"
+    },
+    {
+        "type": "price_per_100g_ladder",
+        "pid": 54,
+        "sku": "VT-RC-MKK-4S",
+        "detail": "per100_25.00_vs_prev_45.38"
+    }
+]

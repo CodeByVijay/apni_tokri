@@ -1,0 +1,5 @@
+data_source,product_name,category,pack_sizes,raw_materials,reason,launch_priority,notes
+ESTIMATE,"Cleaned Green Coriander (Dhaniya) 100g","Fresh & Chopped","100g,250g","Coriander leaves","High daily demand; draft exists as chopped coriander — consider smaller packs",P1,"Already in catalogue as draft — activate after costing"
+ESTIMATE,"Daily Kitchen Trio Combo","Ready-to-Cook Combos","500g each pouch","Onion,Tomato,Potato","Indore households buy staples together",P2,"New SKU — reduces delivery friction"
+ESTIMATE,"Palak Paneer Prep Pack","Ready-to-Cook Combos","250g,500g","Spinach,Paneer spices","Winter demand in MP",P3,"Partial overlap with cleaned palak draft"
+ESTIMATE,"Whole Raw Onion (unprocessed)","Fresh & Chopped","1kg,2kg",Onion,"Gap: only chopped onion listed today",P2,"Optional — only if positioning against mandi"

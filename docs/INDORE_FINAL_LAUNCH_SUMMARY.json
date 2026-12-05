@@ -1,0 +1,15 @@
+{
+    "audit_date_ist": "2026-12-05",
+    "launch_products": 40,
+    "existing_retain_published": 15,
+    "existing_activate_draft": 17,
+    "new_products_required": 8,
+    "catalogue_products_not_in_launch": 27,
+    "launch_variants_retain_active": 27,
+    "launch_variants_keep_inactive_within_launch_products": 88,
+    "launch_variants_to_add": 22,
+    "final_sellable_launch_variants_estimate": 49,
+    "launch_raw_materials": 31,
+    "launch_products_needing_full_recipe_configuration": 38,
+    "verified_cost_variant_rows": 11
+}

@@ -142,6 +142,14 @@ return [
             'idle_timeout_seconds' => 1800,       // 30 minutes of inactivity
             'absolute_timeout_seconds' => 28800,  // 8 hours from authentication
         ],
+        /**
+         * Customer storefront session (PHP session customer_id). Does not affect guest
+         * carts, delivery area cookies, or VT_REMEMBER device tokens (30-day opt-in).
+         */
+        'customer_session' => [
+            'idle_timeout_seconds' => 1800,
+            'absolute_timeout_seconds' => 28800,
+        ],
         'admin_login' => [
             'max_failures_email' => 5,
             'max_failures_ip' => 20,

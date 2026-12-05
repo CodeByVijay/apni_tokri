@@ -1,0 +1,21 @@
+raw_material_code,raw_material_name,purchase_unit,current_rate,new_rate
+ONION,Onion,kg,50.00,60.00
+POTATO-ALOO,"Potato (Aloo)",kg,9.00,30.00
+TOMATO,Tomato,kg,25.00,35.00
+ORANGE-CARROT,"Orange Carrot",kg,32.00,40.00
+BEETROOT-CHUKANDAR,"Beetroot (Chukandar)",kg,30.00,40.00
+GREEN-CHILLI-HARI-MIRCH,"Green Chilli (Hari Mirch)",kg,45.00,70.00
+FRENCH-BEANS,"French Beans",kg,45.00,85.00
+GINGER-ADRAK,"Ginger (Adrak)",kg,140.00,155.00
+GARLIC-LAHSUN,"Garlic (Lahsun)",kg,40.00,200.00
+BHINDI,Bhindi,kg,20.00,55.00
+GREEN-CAPSICUM,"Green Capsicum",kg,55.00,60.00
+CAULIFLOWER-PHOOL-GOBHI,"Cauliflower (Phool Gobhi)",kg,38.00,35.00
+CABBAGE-PATTA-GOBHI,"Cabbage (Patta Gobhi)",kg,22.00,25.00
+BOTTLE-GOURD-LAUKI,"Bottle Gourd (Lauki)",kg,22.00,40.00
+BRINJAL-BAINGAN,"Brinjal (Baingan)",kg,35.00,40.00
+BITTER-GOURD-KARELA,"Bitter Gourd (Karela)",kg,40.00,55.00
+PUMPKIN-KADDU,"Pumpkin (Kaddu)",kg,20.00,25.00
+SPINACH-PALAK,"Spinach (Palak)",kg,32.00,40.00
+FENUGREEK-LEAVES-METHI,"Fenugreek Leaves (Methi)",kg,32.00,50.00
+CORIANDER-LEAVES-DHANIYA,"Coriander Leaves (Dhaniya)",kg,120.00,75.00

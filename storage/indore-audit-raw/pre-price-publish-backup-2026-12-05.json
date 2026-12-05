@@ -1,0 +1,1629 @@
+{
+    "variants": [
+        {
+            "product_id": 1,
+            "variant_name": "250 g",
+            "sku": "",
+            "price": 37,
+            "sale_price": 25
+        },
+        {
+            "product_id": 1,
+            "variant_name": "500 g",
+            "sku": "VT-FC-LK-500",
+            "price": 57,
+            "sale_price": 39
+        },
+        {
+            "product_id": 1,
+            "variant_name": "1 kg",
+            "sku": "VT-FC-LK-1000",
+            "price": 109,
+            "sale_price": 75
+        },
+        {
+            "product_id": 2,
+            "variant_name": "100g",
+            "sku": "VT-FC-PG-100",
+            "price": 39,
+            "sale_price": 36
+        },
+        {
+            "product_id": 2,
+            "variant_name": "250g",
+            "sku": "VT-FC-PG-250",
+            "price": 79,
+            "sale_price": 73
+        },
+        {
+            "product_id": 2,
+            "variant_name": "500g",
+            "sku": "VT-FC-PG-500",
+            "price": 149,
+            "sale_price": 139
+        },
+        {
+            "product_id": 3,
+            "variant_name": "100g",
+            "sku": "VT-FC-CO-100",
+            "price": 20,
+            "sale_price": 19
+        },
+        {
+            "product_id": 3,
+            "variant_name": "250g",
+            "sku": "VT-FC-CO-250",
+            "price": 39,
+            "sale_price": 36
+        },
+        {
+            "product_id": 3,
+            "variant_name": "500g",
+            "sku": "VT-FC-CO-500",
+            "price": 69,
+            "sale_price": 63
+        },
+        {
+            "product_id": 3,
+            "variant_name": "1 kg",
+            "sku": "VT-FC-CO-1000",
+            "price": 20,
+            "sale_price": null
+        },
+        {
+            "product_id": 4,
+            "variant_name": "100g",
+            "sku": "VT-FC-PGNG-100",
+            "price": 40,
+            "sale_price": 37
+        },
+        {
+            "product_id": 4,
+            "variant_name": "250g",
+            "sku": "VT-FC-PGNG-250",
+            "price": 85,
+            "sale_price": 79
+        },
+        {
+            "product_id": 4,
+            "variant_name": "500g",
+            "sku": "VT-FC-PGNG-500",
+            "price": 159,
+            "sale_price": 149
+        },
+        {
+            "product_id": 5,
+            "variant_name": "200g",
+            "sku": "VT-FC-PDP-200",
+            "price": 30,
+            "sale_price": 28
+        },
+        {
+            "product_id": 5,
+            "variant_name": "500g",
+            "sku": "VT-FC-PDP-500",
+            "price": 55,
+            "sale_price": 51
+        },
+        {
+            "product_id": 5,
+            "variant_name": "1kg",
+            "sku": "VT-FC-PDP-1000",
+            "price": 89,
+            "sale_price": 82
+        },
+        {
+            "product_id": 6,
+            "variant_name": "200g",
+            "sku": "VT-RC-VPM-200",
+            "price": 39,
+            "sale_price": 36
+        },
+        {
+            "product_id": 6,
+            "variant_name": "400g",
+            "sku": "VT-RC-VPM-400",
+            "price": 59,
+            "sale_price": 55
+        },
+        {
+            "product_id": 6,
+            "variant_name": "500g",
+            "sku": "VT-RC-VPM-500",
+            "price": 69,
+            "sale_price": 63
+        },
+        {
+            "product_id": 7,
+            "variant_name": "100g",
+            "sku": "VT-RC-FRN-100",
+            "price": 25,
+            "sale_price": 23
+        },
+        {
+            "product_id": 7,
+            "variant_name": "200g",
+            "sku": "VT-RC-FRN-200",
+            "price": 35,
+            "sale_price": 32
+        },
+        {
+            "product_id": 7,
+            "variant_name": "400g",
+            "sku": "VT-RC-FRN-400",
+            "price": 55,
+            "sale_price": 51
+        },
+        {
+            "product_id": 8,
+            "variant_name": "250g",
+            "sku": "VT-RC-PBM-250",
+            "price": 39,
+            "sale_price": 36
+        },
+        {
+            "product_id": 8,
+            "variant_name": "500g",
+            "sku": "VT-RC-PBM-500",
+            "price": 65,
+            "sale_price": 59
+        },
+        {
+            "product_id": 8,
+            "variant_name": "1kg",
+            "sku": "VT-RC-PBM-1000",
+            "price": 109,
+            "sale_price": 99
+        },
+        {
+            "product_id": 9,
+            "variant_name": "100g",
+            "sku": "VT-RC-IPT-100",
+            "price": 35,
+            "sale_price": 32
+        },
+        {
+            "product_id": 9,
+            "variant_name": "200g",
+            "sku": "VT-RC-IPT-200",
+            "price": 55,
+            "sale_price": 51
+        },
+        {
+            "product_id": 10,
+            "variant_name": "100g",
+            "sku": "VT-RC-UVM-100",
+            "price": 25,
+            "sale_price": 23
+        },
+        {
+            "product_id": 10,
+            "variant_name": "200g",
+            "sku": "VT-RC-UVM-200",
+            "price": 35,
+            "sale_price": 32
+        },
+        {
+            "product_id": 10,
+            "variant_name": "400g",
+            "sku": "VT-RC-UVM-400",
+            "price": 59,
+            "sale_price": 55
+        },
+        {
+            "product_id": 11,
+            "variant_name": "250g",
+            "sku": "VT-RC-DSM-250",
+            "price": 40,
+            "sale_price": 37
+        },
+        {
+            "product_id": 11,
+            "variant_name": "500g",
+            "sku": "VT-RC-DSM-500",
+            "price": 69,
+            "sale_price": 63
+        },
+        {
+            "product_id": 11,
+            "variant_name": "1kg",
+            "sku": "VT-RC-DSM-1000",
+            "price": 119,
+            "sale_price": 109
+        },
+        {
+            "product_id": 12,
+            "variant_name": "250g",
+            "sku": "VT-FC-CT-250",
+            "price": 28,
+            "sale_price": 19
+        },
+        {
+            "product_id": 12,
+            "variant_name": "500g",
+            "sku": "VT-FC-CT-500",
+            "price": 43,
+            "sale_price": 29
+        },
+        {
+            "product_id": 12,
+            "variant_name": "1kg",
+            "sku": "VT-FC-CT-1000",
+            "price": 80,
+            "sale_price": 55
+        },
+        {
+            "product_id": 12,
+            "variant_name": "2kg",
+            "sku": "",
+            "price": 138,
+            "sale_price": 95
+        },
+        {
+            "product_id": 12,
+            "variant_name": "5kg",
+            "sku": "",
+            "price": 318,
+            "sale_price": 219
+        },
+        {
+            "product_id": 13,
+            "variant_name": "100g",
+            "sku": "VT-FC-CC-100",
+            "price": 20,
+            "sale_price": 19
+        },
+        {
+            "product_id": 13,
+            "variant_name": "250g",
+            "sku": "VT-FC-CC-250",
+            "price": 39,
+            "sale_price": 36
+        },
+        {
+            "product_id": 13,
+            "variant_name": "500g",
+            "sku": "VT-FC-CC-500",
+            "price": 69,
+            "sale_price": 63
+        },
+        {
+            "product_id": 13,
+            "variant_name": "1kg",
+            "sku": "VT-FC-CC-1000",
+            "price": 129,
+            "sale_price": 119
+        },
+        {
+            "product_id": 14,
+            "variant_name": "100g",
+            "sku": "VT-FC-GC-100",
+            "price": 15,
+            "sale_price": 14
+        },
+        {
+            "product_id": 14,
+            "variant_name": "250g",
+            "sku": "VT-FC-GC-250",
+            "price": 29,
+            "sale_price": 27
+        },
+        {
+            "product_id": 14,
+            "variant_name": "500g",
+            "sku": "VT-FC-GC-500",
+            "price": 49,
+            "sale_price": 45
+        },
+        {
+            "product_id": 14,
+            "variant_name": "1kg",
+            "sku": "VT-FC-GC-1000",
+            "price": 89,
+            "sale_price": 82
+        },
+        {
+            "product_id": 15,
+            "variant_name": "250g",
+            "sku": "VT-FC-SC-250",
+            "price": 25,
+            "sale_price": 23
+        },
+        {
+            "product_id": 15,
+            "variant_name": "500g",
+            "sku": "VT-FC-SC-500",
+            "price": 39,
+            "sale_price": 36
+        },
+        {
+            "product_id": 15,
+            "variant_name": "1kg",
+            "sku": "VT-FC-SC-1000",
+            "price": 69,
+            "sale_price": 63
+        },
+        {
+            "product_id": 15,
+            "variant_name": "2kg",
+            "sku": "VT-FC-SC-2000",
+            "price": 129,
+            "sale_price": 119
+        },
+        {
+            "product_id": 16,
+            "variant_name": "250g",
+            "sku": "VT-FC-SGP-250",
+            "price": 49,
+            "sale_price": 45
+        },
+        {
+            "product_id": 16,
+            "variant_name": "500g",
+            "sku": "VT-FC-SGP-500",
+            "price": 89,
+            "sale_price": 82
+        },
+        {
+            "product_id": 16,
+            "variant_name": "1kg",
+            "sku": "VT-FC-SGP-1000",
+            "price": 169,
+            "sale_price": 155
+        },
+        {
+            "product_id": 16,
+            "variant_name": "2kg",
+            "sku": "VT-FC-SGP-2000",
+            "price": 319,
+            "sale_price": 299
+        },
+        {
+            "product_id": 17,
+            "variant_name": "200g",
+            "sku": "VT-RC-FSM-200",
+            "price": 49,
+            "sale_price": 45
+        },
+        {
+            "product_id": 17,
+            "variant_name": "400g",
+            "sku": "VT-RC-FSM-400",
+            "price": 89,
+            "sale_price": 82
+        },
+        {
+            "product_id": 17,
+            "variant_name": "500g",
+            "sku": "VT-RC-FSM-500",
+            "price": 109,
+            "sale_price": 99
+        },
+        {
+            "product_id": 18,
+            "variant_name": "250g",
+            "sku": "VT-RC-SVM-250",
+            "price": 39,
+            "sale_price": 36
+        },
+        {
+            "product_id": 18,
+            "variant_name": "500g",
+            "sku": "VT-RC-SVM-500",
+            "price": 69,
+            "sale_price": 63
+        },
+        {
+            "product_id": 18,
+            "variant_name": "1kg",
+            "sku": "VT-RC-SVM-1000",
+            "price": 129,
+            "sale_price": 119
+        },
+        {
+            "product_id": 19,
+            "variant_name": "150g",
+            "sku": "VT-RC-CPK-150",
+            "price": 29,
+            "sale_price": 27
+        },
+        {
+            "product_id": 19,
+            "variant_name": "300g",
+            "sku": "VT-RC-CPK-300",
+            "price": 49,
+            "sale_price": 45
+        },
+        {
+            "product_id": 19,
+            "variant_name": "500g",
+            "sku": "VT-RC-CPK-500",
+            "price": 79,
+            "sale_price": 73
+        },
+        {
+            "product_id": 20,
+            "variant_name": "100g",
+            "sku": "VT-RC-DTK-100",
+            "price": 25,
+            "sale_price": 23
+        },
+        {
+            "product_id": 20,
+            "variant_name": "200g",
+            "sku": "VT-RC-DTK-200",
+            "price": 39,
+            "sale_price": 36
+        },
+        {
+            "product_id": 20,
+            "variant_name": "400g",
+            "sku": "VT-RC-DTK-400",
+            "price": 69,
+            "sale_price": 63
+        },
+        {
+            "product_id": 20,
+            "variant_name": "500g",
+            "sku": "VT-RC-DTK-500",
+            "price": 85,
+            "sale_price": 79
+        },
+        {
+            "product_id": 21,
+            "variant_name": "150g",
+            "sku": "VT-RC-PBV-150",
+            "price": 29,
+            "sale_price": 27
+        },
+        {
+            "product_id": 21,
+            "variant_name": "300g",
+            "sku": "VT-RC-PBV-300",
+            "price": 49,
+            "sale_price": 45
+        },
+        {
+            "product_id": 21,
+            "variant_name": "500g",
+            "sku": "VT-RC-PBV-500",
+            "price": 79,
+            "sale_price": 73
+        },
+        {
+            "product_id": 22,
+            "variant_name": "250g",
+            "sku": "VT-FC-BG-250G",
+            "price": 39,
+            "sale_price": 35
+        },
+        {
+            "product_id": 22,
+            "variant_name": "500g",
+            "sku": "VT-FC-BG-500G",
+            "price": 69,
+            "sale_price": 59
+        },
+        {
+            "product_id": 22,
+            "variant_name": "1kg",
+            "sku": "VT-FC-BG-1KG",
+            "price": 129,
+            "sale_price": 109
+        },
+        {
+            "product_id": 22,
+            "variant_name": "2kg",
+            "sku": "VT-FC-BG-2KG",
+            "price": 239,
+            "sale_price": 199
+        },
+        {
+            "product_id": 23,
+            "variant_name": "250g",
+            "sku": "VT-FC-OK-250G",
+            "price": 35,
+            "sale_price": 29
+        },
+        {
+            "product_id": 23,
+            "variant_name": "500g",
+            "sku": "VT-FC-OK-500G",
+            "price": 65,
+            "sale_price": 55
+        },
+        {
+            "product_id": 23,
+            "variant_name": "1kg",
+            "sku": "VT-FC-OK-1KG",
+            "price": 119,
+            "sale_price": 99
+        },
+        {
+            "product_id": 23,
+            "variant_name": "2kg",
+            "sku": "VT-FC-OK-2KG",
+            "price": 219,
+            "sale_price": 189
+        },
+        {
+            "product_id": 24,
+            "variant_name": "250g",
+            "sku": "VT-FC-DB-250G",
+            "price": 35,
+            "sale_price": 29
+        },
+        {
+            "product_id": 24,
+            "variant_name": "500g",
+            "sku": "VT-FC-DB-500G",
+            "price": 65,
+            "sale_price": 49
+        },
+        {
+            "product_id": 24,
+            "variant_name": "1kg",
+            "sku": "VT-FC-DB-1KG",
+            "price": 119,
+            "sale_price": 89
+        },
+        {
+            "product_id": 24,
+            "variant_name": "2kg",
+            "sku": "VT-FC-DB-2KG",
+            "price": 219,
+            "sale_price": 169
+        },
+        {
+            "product_id": 25,
+            "variant_name": "250g",
+            "sku": "VT-FC-RG-250G",
+            "price": 35,
+            "sale_price": 29
+        },
+        {
+            "product_id": 25,
+            "variant_name": "500g",
+            "sku": "VT-FC-RG-500G",
+            "price": 65,
+            "sale_price": 49
+        },
+        {
+            "product_id": 25,
+            "variant_name": "1kg",
+            "sku": "VT-FC-RG-1KG",
+            "price": 119,
+            "sale_price": 89
+        },
+        {
+            "product_id": 25,
+            "variant_name": "2kg",
+            "sku": "VT-FC-RG-2KG",
+            "price": 219,
+            "sale_price": 169
+        },
+        {
+            "product_id": 26,
+            "variant_name": "250g",
+            "sku": "VT-FC-PP-250G",
+            "price": 45,
+            "sale_price": 39
+        },
+        {
+            "product_id": 26,
+            "variant_name": "500g",
+            "sku": "VT-FC-PP-500G",
+            "price": 85,
+            "sale_price": 75
+        },
+        {
+            "product_id": 26,
+            "variant_name": "1kg",
+            "sku": "VT-FC-PP-1KG",
+            "price": 159,
+            "sale_price": 139
+        },
+        {
+            "product_id": 26,
+            "variant_name": "2kg",
+            "sku": "VT-FC-PP-2KG",
+            "price": 299,
+            "sale_price": 259
+        },
+        {
+            "product_id": 27,
+            "variant_name": "250g",
+            "sku": "VT-FC-TD-250G",
+            "price": 35,
+            "sale_price": 29
+        },
+        {
+            "product_id": 27,
+            "variant_name": "500g",
+            "sku": "VT-FC-TD-500G",
+            "price": 65,
+            "sale_price": 49
+        },
+        {
+            "product_id": 27,
+            "variant_name": "1kg",
+            "sku": "VT-FC-TD-1KG",
+            "price": 119,
+            "sale_price": 89
+        },
+        {
+            "product_id": 27,
+            "variant_name": "2kg",
+            "sku": "VT-FC-TD-2KG",
+            "price": 219,
+            "sale_price": 169
+        },
+        {
+            "product_id": 28,
+            "variant_name": "250g",
+            "sku": "VT-FC-DR-250G",
+            "price": 35,
+            "sale_price": 29
+        },
+        {
+            "product_id": 28,
+            "variant_name": "500g",
+            "sku": "VT-FC-DR-500G",
+            "price": 65,
+            "sale_price": 49
+        },
+        {
+            "product_id": 28,
+            "variant_name": "1kg",
+            "sku": "VT-FC-DR-1KG",
+            "price": 119,
+            "sale_price": 89
+        },
+        {
+            "product_id": 28,
+            "variant_name": "2kg",
+            "sku": "VT-FC-DR-2KG",
+            "price": 219,
+            "sale_price": 169
+        },
+        {
+            "product_id": 29,
+            "variant_name": "250g",
+            "sku": "VT-FC-FB-250G",
+            "price": 45,
+            "sale_price": 39
+        },
+        {
+            "product_id": 29,
+            "variant_name": "500g",
+            "sku": "VT-FC-FB-500G",
+            "price": 85,
+            "sale_price": 75
+        },
+        {
+            "product_id": 29,
+            "variant_name": "1kg",
+            "sku": "VT-FC-FB-1KG",
+            "price": 159,
+            "sale_price": 139
+        },
+        {
+            "product_id": 29,
+            "variant_name": "2kg",
+            "sku": "VT-FC-FB-2KG",
+            "price": 299,
+            "sale_price": 259
+        },
+        {
+            "product_id": 30,
+            "variant_name": "250g",
+            "sku": "VT-FC-CF-250G",
+            "price": 35,
+            "sale_price": 29
+        },
+        {
+            "product_id": 30,
+            "variant_name": "500g",
+            "sku": "VT-FC-CF-500G",
+            "price": 65,
+            "sale_price": 49
+        },
+        {
+            "product_id": 30,
+            "variant_name": "1kg",
+            "sku": "VT-FC-CF-1KG",
+            "price": 119,
+            "sale_price": 89
+        },
+        {
+            "product_id": 30,
+            "variant_name": "2kg",
+            "sku": "VT-FC-CF-2KG",
+            "price": 219,
+            "sale_price": 169
+        },
+        {
+            "product_id": 31,
+            "variant_name": "250g",
+            "sku": "VT-FC-KH-250G",
+            "price": 35,
+            "sale_price": 29
+        },
+        {
+            "product_id": 31,
+            "variant_name": "500g",
+            "sku": "VT-FC-KH-500G",
+            "price": 59,
+            "sale_price": 49
+        },
+        {
+            "product_id": 31,
+            "variant_name": "1kg",
+            "sku": "VT-FC-KH-1KG",
+            "price": 109,
+            "sale_price": 89
+        },
+        {
+            "product_id": 31,
+            "variant_name": "2kg",
+            "sku": "VT-FC-KH-2KG",
+            "price": 199,
+            "sale_price": 169
+        },
+        {
+            "product_id": 32,
+            "variant_name": "250g",
+            "sku": "VT-FC-MO-250G",
+            "price": 35,
+            "sale_price": 29
+        },
+        {
+            "product_id": 32,
+            "variant_name": "500g",
+            "sku": "VT-FC-MO-500G",
+            "price": 59,
+            "sale_price": 49
+        },
+        {
+            "product_id": 32,
+            "variant_name": "1kg",
+            "sku": "VT-FC-MO-1KG",
+            "price": 109,
+            "sale_price": 89
+        },
+        {
+            "product_id": 32,
+            "variant_name": "2kg",
+            "sku": "VT-FC-MO-2KG",
+            "price": 199,
+            "sale_price": 169
+        },
+        {
+            "product_id": 33,
+            "variant_name": "250g",
+            "sku": "VT-FC-KD-250G",
+            "price": 35,
+            "sale_price": 29
+        },
+        {
+            "product_id": 33,
+            "variant_name": "500g",
+            "sku": "VT-FC-KD-500G",
+            "price": 59,
+            "sale_price": 49
+        },
+        {
+            "product_id": 33,
+            "variant_name": "1kg",
+            "sku": "VT-FC-KD-1KG",
+            "price": 109,
+            "sale_price": 89
+        },
+        {
+            "product_id": 33,
+            "variant_name": "2kg",
+            "sku": "VT-FC-KD-2KG",
+            "price": 199,
+            "sale_price": 169
+        },
+        {
+            "product_id": 34,
+            "variant_name": "250g",
+            "sku": "VT-FC-SCK-250G",
+            "price": 45,
+            "sale_price": 39
+        },
+        {
+            "product_id": 34,
+            "variant_name": "500g",
+            "sku": "VT-FC-SCK-500G",
+            "price": 79,
+            "sale_price": 69
+        },
+        {
+            "product_id": 34,
+            "variant_name": "1kg",
+            "sku": "VT-FC-SCK-1KG",
+            "price": 149,
+            "sale_price": 129
+        },
+        {
+            "product_id": 34,
+            "variant_name": "2kg",
+            "sku": "VT-FC-SCK-2KG",
+            "price": 279,
+            "sale_price": 239
+        },
+        {
+            "product_id": 35,
+            "variant_name": "250g",
+            "sku": "VT-FC-BR-250G",
+            "price": 69,
+            "sale_price": 59
+        },
+        {
+            "product_id": 35,
+            "variant_name": "500g",
+            "sku": "VT-FC-BR-500G",
+            "price": 129,
+            "sale_price": 109
+        },
+        {
+            "product_id": 35,
+            "variant_name": "1kg",
+            "sku": "VT-FC-BR-1KG",
+            "price": 239,
+            "sale_price": 209
+        },
+        {
+            "product_id": 35,
+            "variant_name": "2kg",
+            "sku": "VT-FC-BR-2KG",
+            "price": 459,
+            "sale_price": 399
+        },
+        {
+            "product_id": 36,
+            "variant_name": "250g",
+            "sku": "VT-FC-PL-250G",
+            "price": 29,
+            "sale_price": 25
+        },
+        {
+            "product_id": 36,
+            "variant_name": "500g",
+            "sku": "VT-FC-PL-500G",
+            "price": 49,
+            "sale_price": 39
+        },
+        {
+            "product_id": 36,
+            "variant_name": "1kg",
+            "sku": "VT-FC-PL-1KG",
+            "price": 89,
+            "sale_price": 75
+        },
+        {
+            "product_id": 36,
+            "variant_name": "2kg",
+            "sku": "VT-FC-PL-2KG",
+            "price": 169,
+            "sale_price": 149
+        },
+        {
+            "product_id": 37,
+            "variant_name": "250g",
+            "sku": "VT-FC-MT-250G",
+            "price": 29,
+            "sale_price": 25
+        },
+        {
+            "product_id": 37,
+            "variant_name": "500g",
+            "sku": "VT-FC-MT-500G",
+            "price": 49,
+            "sale_price": 39
+        },
+        {
+            "product_id": 37,
+            "variant_name": "1kg",
+            "sku": "VT-FC-MT-1KG",
+            "price": 89,
+            "sale_price": 75
+        },
+        {
+            "product_id": 37,
+            "variant_name": "2kg",
+            "sku": "VT-FC-MT-2KG",
+            "price": 169,
+            "sale_price": 149
+        },
+        {
+            "product_id": 38,
+            "variant_name": "250g",
+            "sku": "VT-FC-DH-250G",
+            "price": 29,
+            "sale_price": 25
+        },
+        {
+            "product_id": 38,
+            "variant_name": "500g",
+            "sku": "VT-FC-DH-500G",
+            "price": 49,
+            "sale_price": 39
+        },
+        {
+            "product_id": 38,
+            "variant_name": "1kg",
+            "sku": "VT-FC-DH-1KG",
+            "price": 89,
+            "sale_price": 75
+        },
+        {
+            "product_id": 38,
+            "variant_name": "2kg",
+            "sku": "VT-FC-DH-2KG",
+            "price": 169,
+            "sale_price": 149
+        },
+        {
+            "product_id": 38,
+            "variant_name": "50 g",
+            "sku": "VT-FC-DH-050",
+            "price": 29,
+            "sale_price": null
+        },
+        {
+            "product_id": 38,
+            "variant_name": "100 g",
+            "sku": "VT-FC-DH-100",
+            "price": 29,
+            "sale_price": null
+        },
+        {
+            "product_id": 39,
+            "variant_name": "250g",
+            "sku": "VT-FC-RB-250G",
+            "price": 35,
+            "sale_price": 29
+        },
+        {
+            "product_id": 39,
+            "variant_name": "500g",
+            "sku": "VT-FC-RB-500G",
+            "price": 59,
+            "sale_price": 49
+        },
+        {
+            "product_id": 39,
+            "variant_name": "1kg",
+            "sku": "VT-FC-RB-1KG",
+            "price": 109,
+            "sale_price": 89
+        },
+        {
+            "product_id": 39,
+            "variant_name": "2kg",
+            "sku": "VT-FC-RB-2KG",
+            "price": 199,
+            "sale_price": 169
+        },
+        {
+            "product_id": 40,
+            "variant_name": "250g",
+            "sku": "VT-FC-SD-250G",
+            "price": 39,
+            "sale_price": 35
+        },
+        {
+            "product_id": 40,
+            "variant_name": "500g",
+            "sku": "VT-FC-SD-500G",
+            "price": 69,
+            "sale_price": 59
+        },
+        {
+            "product_id": 40,
+            "variant_name": "1kg",
+            "sku": "VT-FC-SD-1KG",
+            "price": 129,
+            "sale_price": 109
+        },
+        {
+            "product_id": 40,
+            "variant_name": "2kg",
+            "sku": "VT-FC-SD-2KG",
+            "price": 239,
+            "sale_price": 199
+        },
+        {
+            "product_id": 41,
+            "variant_name": "250g",
+            "sku": "VT-FC-AR-250G",
+            "price": 39,
+            "sale_price": 35
+        },
+        {
+            "product_id": 41,
+            "variant_name": "500g",
+            "sku": "VT-FC-AR-500G",
+            "price": 69,
+            "sale_price": 59
+        },
+        {
+            "product_id": 41,
+            "variant_name": "1kg",
+            "sku": "VT-FC-AR-1KG",
+            "price": 129,
+            "sale_price": 109
+        },
+        {
+            "product_id": 41,
+            "variant_name": "2kg",
+            "sku": "VT-FC-AR-2KG",
+            "price": 239,
+            "sale_price": 199
+        },
+        {
+            "product_id": 42,
+            "variant_name": "250g",
+            "sku": "VT-FC-SY-250G",
+            "price": 39,
+            "sale_price": 35
+        },
+        {
+            "product_id": 42,
+            "variant_name": "500g",
+            "sku": "VT-FC-SY-500G",
+            "price": 69,
+            "sale_price": 59
+        },
+        {
+            "product_id": 42,
+            "variant_name": "1kg",
+            "sku": "VT-FC-SY-1KG",
+            "price": 129,
+            "sale_price": 109
+        },
+        {
+            "product_id": 42,
+            "variant_name": "2kg",
+            "sku": "VT-FC-SY-2KG",
+            "price": 239,
+            "sale_price": 199
+        },
+        {
+            "product_id": 43,
+            "variant_name": "250g",
+            "sku": "VT-FC-SS-250G",
+            "price": 35,
+            "sale_price": 29
+        },
+        {
+            "product_id": 43,
+            "variant_name": "500g",
+            "sku": "VT-FC-SS-500G",
+            "price": 65,
+            "sale_price": 55
+        },
+        {
+            "product_id": 43,
+            "variant_name": "1kg",
+            "sku": "VT-FC-SS-1KG",
+            "price": 119,
+            "sale_price": 99
+        },
+        {
+            "product_id": 43,
+            "variant_name": "2kg",
+            "sku": "VT-FC-SS-2KG",
+            "price": 219,
+            "sale_price": 189
+        },
+        {
+            "product_id": 44,
+            "variant_name": "250g",
+            "sku": "VT-FC-RP-250G",
+            "price": 35,
+            "sale_price": 29
+        },
+        {
+            "product_id": 44,
+            "variant_name": "500g",
+            "sku": "VT-FC-RP-500G",
+            "price": 65,
+            "sale_price": 55
+        },
+        {
+            "product_id": 44,
+            "variant_name": "1kg",
+            "sku": "VT-FC-RP-1KG",
+            "price": 119,
+            "sale_price": 99
+        },
+        {
+            "product_id": 44,
+            "variant_name": "2kg",
+            "sku": "VT-FC-RP-2KG",
+            "price": 219,
+            "sale_price": 189
+        },
+        {
+            "product_id": 45,
+            "variant_name": "250g",
+            "sku": "VT-FC-SO-250G",
+            "price": 39,
+            "sale_price": 35
+        },
+        {
+            "product_id": 45,
+            "variant_name": "500g",
+            "sku": "VT-FC-SO-500G",
+            "price": 69,
+            "sale_price": 59
+        },
+        {
+            "product_id": 45,
+            "variant_name": "1kg",
+            "sku": "VT-FC-SO-1KG",
+            "price": 129,
+            "sale_price": 109
+        },
+        {
+            "product_id": 45,
+            "variant_name": "2kg",
+            "sku": "VT-FC-SO-2KG",
+            "price": 239,
+            "sale_price": 199
+        },
+        {
+            "product_id": 46,
+            "variant_name": "250g",
+            "sku": "VT-FC-MI-250G",
+            "price": 29,
+            "sale_price": 25
+        },
+        {
+            "product_id": 46,
+            "variant_name": "500g",
+            "sku": "VT-FC-MI-500G",
+            "price": 49,
+            "sale_price": 39
+        },
+        {
+            "product_id": 46,
+            "variant_name": "1kg",
+            "sku": "VT-FC-MI-1KG",
+            "price": 89,
+            "sale_price": 75
+        },
+        {
+            "product_id": 46,
+            "variant_name": "2kg",
+            "sku": "VT-FC-MI-2KG",
+            "price": 169,
+            "sale_price": 149
+        },
+        {
+            "product_id": 47,
+            "variant_name": "250g",
+            "sku": "VT-FC-CL-250G",
+            "price": 29,
+            "sale_price": 25
+        },
+        {
+            "product_id": 47,
+            "variant_name": "500g",
+            "sku": "VT-FC-CL-500G",
+            "price": 49,
+            "sale_price": 39
+        },
+        {
+            "product_id": 47,
+            "variant_name": "1kg",
+            "sku": "VT-FC-CL-1KG",
+            "price": 89,
+            "sale_price": 75
+        },
+        {
+            "product_id": 47,
+            "variant_name": "2kg",
+            "sku": "VT-FC-CL-2KG",
+            "price": 169,
+            "sale_price": 149
+        },
+        {
+            "product_id": 47,
+            "variant_name": "25 g",
+            "sku": "VT-FC-CL-025",
+            "price": 29,
+            "sale_price": null
+        },
+        {
+            "product_id": 47,
+            "variant_name": "50 g",
+            "sku": "VT-FC-CL-050",
+            "price": 29,
+            "sale_price": null
+        },
+        {
+            "product_id": 48,
+            "variant_name": "250g",
+            "sku": "VT-FC-LE-250G",
+            "price": 49,
+            "sale_price": 39
+        },
+        {
+            "product_id": 48,
+            "variant_name": "500g",
+            "sku": "VT-FC-LE-500G",
+            "price": 89,
+            "sale_price": 79
+        },
+        {
+            "product_id": 48,
+            "variant_name": "1kg",
+            "sku": "VT-FC-LE-1KG",
+            "price": 169,
+            "sale_price": 149
+        },
+        {
+            "product_id": 48,
+            "variant_name": "2kg",
+            "sku": "VT-FC-LE-2KG",
+            "price": 319,
+            "sale_price": 279
+        },
+        {
+            "product_id": 49,
+            "variant_name": "250g",
+            "sku": "VT-FC-MU-250G",
+            "price": 59,
+            "sale_price": 49
+        },
+        {
+            "product_id": 49,
+            "variant_name": "500g",
+            "sku": "VT-FC-MU-500G",
+            "price": 109,
+            "sale_price": 95
+        },
+        {
+            "product_id": 49,
+            "variant_name": "1kg",
+            "sku": "VT-FC-MU-1KG",
+            "price": 199,
+            "sale_price": 179
+        },
+        {
+            "product_id": 49,
+            "variant_name": "2kg",
+            "sku": "VT-FC-MU-2KG",
+            "price": 379,
+            "sale_price": 339
+        },
+        {
+            "product_id": 50,
+            "variant_name": "2-serving pack",
+            "sku": "VT-RC-STK-2S",
+            "price": 49,
+            "sale_price": 45
+        },
+        {
+            "product_id": 50,
+            "variant_name": "4-serving pack",
+            "sku": "VT-RC-STK-4S",
+            "price": 89,
+            "sale_price": 79
+        },
+        {
+            "product_id": 50,
+            "variant_name": "6-serving family pack",
+            "sku": "VT-RC-STK-6S",
+            "price": 149,
+            "sale_price": 129
+        },
+        {
+            "product_id": 51,
+            "variant_name": "2-serving pack",
+            "sku": "VT-RC-BBK-2S",
+            "price": 69,
+            "sale_price": 59
+        },
+        {
+            "product_id": 51,
+            "variant_name": "4-serving pack",
+            "sku": "VT-RC-BBK-4S",
+            "price": 119,
+            "sale_price": 99
+        },
+        {
+            "product_id": 51,
+            "variant_name": "6-serving family pack",
+            "sku": "VT-RC-BBK-6S",
+            "price": 199,
+            "sale_price": 179
+        },
+        {
+            "product_id": 52,
+            "variant_name": "2-serving pack",
+            "sku": "VT-RC-APS-2S",
+            "price": 49,
+            "sale_price": 45
+        },
+        {
+            "product_id": 52,
+            "variant_name": "4-serving pack",
+            "sku": "VT-RC-APS-4S",
+            "price": 89,
+            "sale_price": 79
+        },
+        {
+            "product_id": 52,
+            "variant_name": "6-serving family pack",
+            "sku": "VT-RC-APS-6S",
+            "price": 149,
+            "sale_price": 129
+        },
+        {
+            "product_id": 53,
+            "variant_name": "2-serving pack",
+            "sku": "VT-RC-DDK-2S",
+            "price": 79,
+            "sale_price": 69
+        },
+        {
+            "product_id": 53,
+            "variant_name": "4-serving pack",
+            "sku": "VT-RC-DDK-4S",
+            "price": 139,
+            "sale_price": 119
+        },
+        {
+            "product_id": 53,
+            "variant_name": "6-serving family pack",
+            "sku": "VT-RC-DDK-6S",
+            "price": 229,
+            "sale_price": 199
+        },
+        {
+            "product_id": 54,
+            "variant_name": "2-serving pack",
+            "sku": "VT-RC-MKK-2S",
+            "price": 69,
+            "sale_price": 59
+        },
+        {
+            "product_id": 54,
+            "variant_name": "4-serving pack",
+            "sku": "VT-RC-MKK-4S",
+            "price": 119,
+            "sale_price": 99
+        },
+        {
+            "product_id": 54,
+            "variant_name": "6-serving family pack",
+            "sku": "VT-RC-MKK-6S",
+            "price": 199,
+            "sale_price": 179
+        },
+        {
+            "product_id": 55,
+            "variant_name": "2-serving pack",
+            "sku": "VT-RC-AGM-2S",
+            "price": 59,
+            "sale_price": 49
+        },
+        {
+            "product_id": 55,
+            "variant_name": "4-serving pack",
+            "sku": "VT-RC-AGM-4S",
+            "price": 109,
+            "sale_price": 95
+        },
+        {
+            "product_id": 55,
+            "variant_name": "6-serving family pack",
+            "sku": "VT-RC-AGM-6S",
+            "price": 179,
+            "sale_price": 159
+        },
+        {
+            "product_id": 56,
+            "variant_name": "2-serving pack",
+            "sku": "VT-RC-BMK-2S",
+            "price": 48,
+            "sale_price": 35
+        },
+        {
+            "product_id": 56,
+            "variant_name": "4-serving pack",
+            "sku": "VT-RC-BMK-4S",
+            "price": 61,
+            "sale_price": 45
+        },
+        {
+            "product_id": 56,
+            "variant_name": "6-serving family pack",
+            "sku": "VT-RC-BMK-6S",
+            "price": 75,
+            "sale_price": 55
+        },
+        {
+            "product_id": 57,
+            "variant_name": "2-serving pack",
+            "sku": "VT-RC-BSK-2S",
+            "price": 69,
+            "sale_price": 59
+        },
+        {
+            "product_id": 57,
+            "variant_name": "4-serving pack",
+            "sku": "VT-RC-BSK-4S",
+            "price": 129,
+            "sale_price": 109
+        },
+        {
+            "product_id": 57,
+            "variant_name": "6-serving family pack",
+            "sku": "VT-RC-BSK-6S",
+            "price": 219,
+            "sale_price": 189
+        },
+        {
+            "product_id": 58,
+            "variant_name": "2-serving pack",
+            "sku": "VT-RC-VHK-2S",
+            "price": 89,
+            "sale_price": 79
+        },
+        {
+            "product_id": 58,
+            "variant_name": "4-serving pack",
+            "sku": "VT-RC-VHK-4S",
+            "price": 159,
+            "sale_price": 139
+        },
+        {
+            "product_id": 58,
+            "variant_name": "6-serving family pack",
+            "sku": "VT-RC-VHK-6S",
+            "price": 269,
+            "sale_price": 239
+        },
+        {
+            "product_id": 59,
+            "variant_name": "2-serving pack",
+            "sku": "VT-RC-SFK-2S",
+            "price": 59,
+            "sale_price": 49
+        },
+        {
+            "product_id": 59,
+            "variant_name": "4-serving pack",
+            "sku": "VT-RC-SFK-4S",
+            "price": 109,
+            "sale_price": 95
+        },
+        {
+            "product_id": 59,
+            "variant_name": "6-serving family pack",
+            "sku": "VT-RC-SFK-6S",
+            "price": 179,
+            "sale_price": 159
+        },
+        {
+            "product_id": 60,
+            "variant_name": "500 g",
+            "sku": "VT-FC-PON-500",
+            "price": 99,
+            "sale_price": null
+        },
+        {
+            "product_id": 60,
+            "variant_name": "1 kg",
+            "sku": "VT-FC-PON-1000",
+            "price": 99,
+            "sale_price": null
+        },
+        {
+            "product_id": 61,
+            "variant_name": "500 g",
+            "sku": "VT-FC-SON-500",
+            "price": 99,
+            "sale_price": null
+        },
+        {
+            "product_id": 61,
+            "variant_name": "1 kg",
+            "sku": "VT-FC-SON-1000",
+            "price": 99,
+            "sale_price": null
+        },
+        {
+            "product_id": 62,
+            "variant_name": "100 g",
+            "sku": "VT-FC-LM-100",
+            "price": 99,
+            "sale_price": null
+        },
+        {
+            "product_id": 62,
+            "variant_name": "250 g",
+            "sku": "VT-FC-LM-250",
+            "price": 99,
+            "sale_price": null
+        },
+        {
+            "product_id": 63,
+            "variant_name": "250 g",
+            "sku": "VT-FC-SR-250",
+            "price": 99,
+            "sale_price": null
+        },
+        {
+            "product_id": 63,
+            "variant_name": "500 g",
+            "sku": "VT-FC-SR-500",
+            "price": 99,
+            "sale_price": null
+        },
+        {
+            "product_id": 64,
+            "variant_name": "250 g",
+            "sku": "VT-FC-BT-250",
+            "price": 99,
+            "sale_price": null
+        },
+        {
+            "product_id": 64,
+            "variant_name": "500 g",
+            "sku": "VT-FC-BT-500",
+            "price": 99,
+            "sale_price": null
+        },
+        {
+            "product_id": 65,
+            "variant_name": "500 g",
+            "sku": "VT-RC-AMK-500",
+            "price": 99,
+            "sale_price": null
+        },
+        {
+            "product_id": 65,
+            "variant_name": "1 kg",
+            "sku": "VT-RC-AMK-1000",
+            "price": 99,
+            "sale_price": null
+        },
+        {
+            "product_id": 66,
+            "variant_name": "500 g",
+            "sku": "VT-RC-GMK-500",
+            "price": 99,
+            "sale_price": null
+        },
+        {
+            "product_id": 66,
+            "variant_name": "1 kg",
+            "sku": "VT-RC-GMK-1000",
+            "price": 99,
+            "sale_price": null
+        },
+        {
+            "product_id": 67,
+            "variant_name": "100 g",
+            "sku": "VT-FC-HM-100",
+            "price": 99,
+            "sale_price": null
+        },
+        {
+            "product_id": 67,
+            "variant_name": "250 g",
+            "sku": "VT-FC-HM-250",
+            "price": 99,
+            "sale_price": null
+        }
+    ],
+    "exported_at": "2026-12-05T15:04:14+00:00"
+}

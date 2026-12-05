@@ -46,6 +46,11 @@ SecurityAuditLib::section('Login throttling');
 SecurityAuditLib::ok(is_file($root . '/includes/admin/login_security.php'), 'admin login throttling module');
 SecurityAuditLib::ok(is_file($root . '/includes/notifications/otp_rate_limit.php'), 'OTP rate limit module');
 
+SecurityAuditLib::section('Customer session lifetime');
+$customerAuth = (string) file_get_contents($root . '/includes/auth.php');
+SecurityAuditLib::ok(str_contains($customerAuth, 'customer_auth_last_activity'), 'customer session tracks last activity');
+SecurityAuditLib::ok(str_contains($customerAuth, 'customer_session'), 'customer session timeout reads security.customer_session config');
+
 SecurityAuditLib::section('Logout CSRF');
 $logoutSrc = (string) file_get_contents($root . '/logout.php');
 SecurityAuditLib::ok(str_contains($logoutSrc, 'Csrf::requireValid') || str_contains($logoutSrc, 'REQUEST_METHOD'), 'storefront logout guards POST/CSRF');

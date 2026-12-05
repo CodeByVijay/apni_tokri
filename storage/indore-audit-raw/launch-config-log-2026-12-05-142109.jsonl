@@ -1,0 +1,8 @@
+{"step":"pack_defaults","packs":[{"qty":25,"unit":"g","charge":"5.00"},{"qty":50,"unit":"g","charge":"5.00"},{"qty":100,"unit":"g","charge":"5.00"},{"qty":250,"unit":"g","charge":"6.00"},{"qty":500,"unit":"g","charge":"8.00"},{"qty":1,"unit":"kg","charge":"11.00"},{"qty":2,"unit":"serving","charge":"7.00"},{"qty":4,"unit":"serving","charge":"7.00"},{"qty":6,"unit":"serving","charge":"7.00"},{"qty":2,"unit":"kg","charge":"16.00"},{"qty":5,"unit":"kg","charge":"25.00"}],"dry":false,"ts":"2026-12-05T14:21:11+00:00"}
+{"step":"pack_defaults_result","http":200,"ts":"2026-12-05T14:21:12+00:00"}
+{"product_id":3,"step":"save_variants","http":200,"ok":true,"new_variants":1,"ts":"2026-12-05T14:21:14+00:00"}
+{"product_id":3,"step":"save_pricing_calc","http":200,"ok":true,"review_rows":4,"ts":"2026-12-05T14:21:16+00:00"}
+{"product_id":38,"step":"save_variants","http":200,"ok":true,"new_variants":2,"ts":"2026-12-05T14:21:18+00:00"}
+{"product_id":38,"step":"save_pricing_calc","http":200,"ok":true,"review_rows":6,"ts":"2026-12-05T14:21:21+00:00"}
+{"product_id":47,"step":"save_variants","http":200,"ok":true,"new_variants":2,"ts":"2026-12-05T14:21:23+00:00"}
+{"product_id":47,"step":"save_pricing_calc","http":200,"ok":true,"review_rows":6,"ts":"2026-12-05T14:21:25+00:00"}

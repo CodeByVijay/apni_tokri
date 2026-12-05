@@ -1,0 +1,17 @@
+{
+    "product_id": 23,
+    "review": [
+        {
+            "suggestion_id": 86
+        },
+        {
+            "suggestion_id": 87
+        },
+        {
+            "suggestion_id": 88
+        },
+        {
+            "suggestion_id": 89
+        }
+    ]
+}

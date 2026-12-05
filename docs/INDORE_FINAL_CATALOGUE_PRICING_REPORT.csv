@@ -1,0 +1,43 @@
+product_id,sku,variant,ingredients_summary,total_cost_inr,previous_effective_sale,new_sale_inr,target_margin_pct,actual_gross_margin_pct,gross_profit_per_pack,status
+1,,"250 g",simple_material_id=32,18.87,25,29,30,34.93,10.13,published
+2,VT-FC-PG-500,500g,simple_material_id=12,120.7,139,189,35,36.14,68.3,published
+3,VT-FC-CO-100,100g,simple_material_id=3,12.47,19,19,25,34.37,6.53,published
+3,VT-FC-CO-250,250g,simple_material_id=3,24.67,36,36,25,31.47,11.33,published
+4,VT-FC-PGNG-500,500g,simple_material_id=11,96.24,149,149,35,35.41,52.76,published
+5,VT-FC-PDP-200,200g,simple_material_id=4,16.12,28,28,25,42.43,11.88,published
+6,VT-RC-VPM-200,200g,"ingredients:2,22,24,23,37",21.78,36,36,35,39.5,14.22,published
+6,VT-RC-VPM-400,400g,"ingredients:2,22,24,23,37",35.57,55,55,35,35.33,19.43,published
+8,VT-RC-PBM-250,250g,"ingredients:4,2,37,23,18",18.91,36,36,35,47.47,17.09,published
+11,VT-RC-DSM-250,250g,"ingredients:4,22,24,18",20.4,37,37,35,44.86,16.6,published
+12,VT-FC-CT-250,250g,simple_material_id=2,17.21,19,25,25,31.16,7.79,published
+12,,2kg,simple_material_id=2,105.68,95,145,25,27.12,39.32,published
+12,,5kg,simple_material_id=2,249.21,219,335,25,25.61,85.79,published
+13,VT-FC-CC-100,100g,simple_material_id=37,12.32,19,19,30,35.16,6.68,published
+13,VT-FC-CC-1000,1kg,simple_material_id=37,84.22,119,125,30,32.62,40.78,published
+14,VT-FC-GC-100,100g,simple_material_id=22,10.15,14,15,30,32.33,4.85,published
+14,VT-FC-GC-250,250g,simple_material_id=22,18.87,27,29,30,34.93,10.13,published
+15,VT-FC-SC-250,250g,simple_material_id=19,14.79,23,25,30,40.84,10.21,published
+15,VT-FC-SC-2000,2kg,simple_material_id=19,86.35,119,125,30,30.92,38.65,published
+16,VT-FC-SGP-250,250g,simple_material_id=23,27.57,45,45,30,38.73,17.43,published
+16,VT-FC-SGP-2000,2kg,simple_material_id=23,188.52,299,299,30,36.95,110.48,published
+19,VT-RC-CPK-150,150g,"ingredients:2,3,12,11,9",20.03,27,35,35,42.77,14.97,published
+19,VT-RC-CPK-300,300g,"ingredients:2,3,12,11,9",32.05,45,55,35,41.73,22.95,published
+19,VT-RC-CPK-500,500g,"ingredients:2,3,12,11,9",48.08,73,75,35,35.89,26.92,published
+20,VT-RC-DTK-100,100g,"ingredients:2,3,12,11",12.55,23,25,35,49.8,12.45,published
+20,VT-RC-DTK-400,400g,"ingredients:2,3,12,11",38.2,63,63,35,39.37,24.8,published
+21,VT-RC-PBV-150,150g,"ingredients:3,2,37,9",17.09,27,29,35,41.07,11.91,published
+21,VT-RC-PBV-300,300g,"ingredients:3,2,37,9",26.18,45,45,35,41.82,18.82,published
+21,VT-RC-PBV-500,500g,"ingredients:3,2,37,9",38.3,73,73,35,47.53,34.7,published
+56,VT-RC-BMK-6S,"6-serving family pack",simple_material_id=1,73.44,55,115,35,36.14,41.56,published
+7,VT-RC-FRN-100,100g,"Fresh carrot, fresh cabbage, fresh French beans, fresh capsicum and fresh spring onion",11.28,19,19,35,40.63,7.72,published
+7,VT-RC-FRN-200,200g,"Fresh carrot, fresh cabbage, fresh French beans, fresh capsicum and fresh spring onion",20.57,35,35,35,41.23,14.43,published
+7,VT-RC-FRN-400,400g,"Fresh carrot, fresh cabbage, fresh French beans, fresh capsicum and fresh spring onion",33.13,55,55,35,39.76,21.87,published
+17,VT-RC-FSM-200,200g,"Fresh cucumber, fresh carrot, fresh beetroot and fresh tomato",13.29,19,19,30,30.05,5.71,published
+17,VT-RC-FSM-400,400g,"Fresh cucumber, fresh carrot, fresh beetroot and fresh tomato",18.59,29,29,30,35.9,10.41,published
+17,VT-RC-FSM-500,500g,"Fresh cucumber, fresh carrot, fresh beetroot and fresh tomato",21.23,35,35,30,39.34,13.77,published
+18,VT-RC-SVM-250,250g,"Fresh bottle gourd, fresh pumpkin, fresh drumstick, fresh brinjal, fresh carrot and fresh tomato",12.09,19,19,35,36.37,6.91,published
+18,VT-RC-SVM-500,500g,"Fresh bottle gourd, fresh pumpkin, fresh drumstick, fresh brinjal, fresh carrot and fresh tomato",20.17,35,35,35,42.37,14.83,published
+18,VT-RC-SVM-1000,1kg,"Fresh bottle gourd, fresh pumpkin, fresh drumstick, fresh brinjal, fresh carrot and fresh tomato",35.34,55,55,35,35.75,19.66,published
+57,VT-RC-BSK-2S,"2-serving pack","Fresh capsicum, fresh potato and fresh onion (stuffing vegetable mix)",15.96,25,25,35,36.16,9.04,published
+57,VT-RC-BSK-4S,"4-serving pack","Fresh capsicum, fresh potato and fresh onion (stuffing vegetable mix)",23.92,39,39,35,38.67,15.08,published
+57,VT-RC-BSK-6S,"6-serving family pack","Fresh capsicum, fresh potato and fresh onion (stuffing vegetable mix)",31.87,55,55,35,42.05,23.13,published

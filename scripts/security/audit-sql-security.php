@@ -68,6 +68,9 @@ $allowedAppHits = array_filter($appHits, static function (array $h): bool {
   if (str_contains($sn, 'GROUP BY status')) {
     return false;
   }
+  if (str_contains($f, '/includes/commerce/cart_activity.php') && str_contains($sn, 'SAVEPOINT')) {
+    return false;
+  }
 
   return true;
 });

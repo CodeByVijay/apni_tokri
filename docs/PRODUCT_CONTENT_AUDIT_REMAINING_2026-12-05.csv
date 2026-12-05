@@ -1,0 +1,18 @@
+product_id,product_name,status,ingredients_attribute,flags
+2,"Peeled Garlic",published,,description_lists_ingredients_but_no_ingredients_attribute
+3,"Chopped Onion",published,,description_lists_ingredients_but_no_ingredients_attribute
+4,"Peeled Ginger",published,,description_lists_ingredients_but_no_ingredients_attribute
+5,"Peeled & Diced Potato",published,,description_lists_ingredients_but_no_ingredients_attribute
+7,"Fried Rice & Noodles Veg Mix",published,,description_lists_ingredients_but_no_ingredients_attribute
+8,"Pav Bhaji Mix",published,"Potato (Aloo), Tomato, Green Capsicum, Green Peas (Matar), Cauliflower (Phool Gobhi)",placeholder_ingredient_wording
+9,"Indori Poha Topping Kit",draft,,"description_lists_ingredients_but_no_ingredients_attribute; placeholder_ingredient_wording"
+10,"Upma Vegetable Mix",draft,,"description_lists_ingredients_but_no_ingredients_attribute; placeholder_ingredient_wording"
+11,"Daily Sabzi Mix",published,"Potato (Aloo), Orange Carrot, French Beans, Cauliflower (Phool Gobhi)",placeholder_ingredient_wording
+12,"Chopped Tomato",published,,description_lists_ingredients_but_no_ingredients_attribute
+13,"Chopped Capsicum",published,,description_lists_ingredients_but_no_ingredients_attribute
+14,"Grated Carrot",published,,description_lists_ingredients_but_no_ingredients_attribute
+15,"Shredded Cabbage",published,,description_lists_ingredients_but_no_ingredients_attribute
+16,"Fresh Shelled Green Peas",published,,description_lists_ingredients_but_no_ingredients_attribute
+17,"Fresh Salad Mix",published,,description_lists_ingredients_but_no_ingredients_attribute
+18,"Sambhar Vegetable Mix",published,,description_lists_ingredients_but_no_ingredients_attribute
+20,"Dal Tadka Preparation Kit",published,,"description_lists_ingredients_but_no_ingredients_attribute; placeholder_ingredient_wording"

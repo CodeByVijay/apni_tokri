@@ -1,0 +1,47 @@
+product_id,product_name,status,ingredients_attribute,flags
+1,"Cut Lauki (Bottle Gourd)",published,"Fresh bottle gourd (lauki), peeled and cut",ok
+2,"Peeled Garlic",published,"Fresh garlic, peeled",ok
+3,"Chopped Onion",published,"Fresh onion, chopped",ok
+4,"Peeled Ginger",published,"Fresh ginger, peeled",ok
+5,"Peeled & Diced Potato",published,"Fresh potato, peeled and diced",ok
+6,"Veg Pulao Mix",published,"Fresh tomato, Fresh carrot, Fresh French beans, Fresh shelled green peas and Fresh green capsicum",ok
+7,"Fried Rice & Noodles Veg Mix",published,"Fresh carrot, fresh cabbage, fresh French beans, fresh capsicum and fresh spring onion",ok
+8,"Pav Bhaji Mix",published,"Fresh potato, Fresh tomato, Fresh green capsicum, Fresh shelled green peas and Fresh cauliflower",ok
+9,"Indori Poha Topping Kit",draft,"Fresh onion, Fresh tomato, Fresh shelled green peas and Fresh potato",ok
+10,"Upma Vegetable Mix",draft,"Fresh onion, Fresh carrot, Fresh French beans and Fresh shelled green peas",ok
+11,"Daily Sabzi Mix",published,"Fresh potato, Fresh carrot, Fresh French beans and Fresh cauliflower",ok
+12,"Chopped Tomato",published,"Fresh tomato, chopped",ok
+13,"Chopped Capsicum",published,"Fresh green capsicum, diced",ok
+14,"Grated Carrot",published,"Fresh carrot, grated",ok
+15,"Shredded Cabbage",published,"Fresh cabbage, shredded",ok
+16,"Fresh Shelled Green Peas",published,"Fresh shelled green peas",ok
+17,"Fresh Salad Mix",published,"Fresh cucumber, fresh carrot, fresh beetroot and fresh tomato",ok
+18,"Sambhar Vegetable Mix",published,"Fresh bottle gourd, fresh pumpkin, fresh drumstick, fresh brinjal, fresh carrot and fresh tomato",ok
+19,"Chole Preparation Kit",published,"Fresh tomato, Fresh onion, Fresh garlic, Fresh ginger and Fresh green chilli",ok
+20,"Dal Tadka Preparation Kit",published,"Fresh tomato, Fresh onion, Fresh garlic and Fresh ginger",ok
+21,"Paneer Bhurji Vegetable Mix",published,"Fresh onion, Fresh tomato, Fresh green capsicum and Fresh green chilli",ok
+22,"Chopped Bitter Gourd (Karela)",draft,"Fresh bitter gourd (karela), sliced",ok
+23,"Chopped Okra (Bhindi)",draft,"Fresh bhindi (okra), sliced",ok
+24,"Diced Brinjal (Baingan)",draft,"Fresh brinjal (eggplant), diced",ok
+25,"Chopped Ridge Gourd (Turai)",draft,"Fresh ridge gourd (turai), chopped",ok
+27,"Chopped Tinda",draft,"Fresh round gourd (tinda), chopped",ok
+29,"Chopped French Beans",draft,"Fresh French beans, chopped",ok
+30,"Cauliflower Florets",draft,"Fresh cauliflower florets",ok
+33,"Diced Pumpkin (Kaddu)",draft,"Fresh pumpkin (kaddu), diced",ok
+36,"Cleaned Spinach (Palak)",draft,"Fresh spinach (palak), cleaned",ok
+37,"Cleaned Fenugreek Leaves (Methi)",draft,"Fresh fenugreek leaves (methi), cleaned",ok
+38,"Chopped Coriander Leaves (Dhaniya)",draft,"Fresh coriander leaves, chopped",ok
+45,"Chopped Spring Onion",draft,"Fresh spring onion, chopped",ok
+47,"Fresh Curry Leaves (Kadi Patta)",draft,"Fresh curry leaves",ok
+54,"Masala Khichdi Kit",draft,"Fresh potato, Fresh shelled green peas, Fresh carrot and Fresh onion",ok
+55,"Aloo Gobi Masala Kit",draft,"Fresh potato, Fresh cauliflower, Fresh onion and Fresh tomato",ok
+56,"Bhindi Masala Kit",published,"Bhindi (okra) only",ok
+57,"Bharwa Shimla Mirch Kit",published,"Fresh capsicum, fresh potato and fresh onion (stuffing vegetable mix)",ok
+60,"Peeled Onion",draft,"Fresh onion, peeled",ok
+61,"Sliced Onion",draft,"Fresh onion, sliced",ok
+62,"Cleaned Lemon (Wedges)",draft,"Fresh lemon, cleaned and cut into wedges",ok
+63,"Cleaned Mustard Greens (Sarson)",draft,"Fresh mustard greens (sarson), cleaned",ok
+64,"Cleaned Bathua",draft,"Fresh bathua, cleaned",ok
+65,"Aloo Matar Preparation Kit",draft,"Fresh potato, Fresh shelled green peas, Fresh onion and Fresh tomato",ok
+66,"Gajar Matar Preparation Kit",draft,"Fresh carrot, Fresh shelled green peas and Fresh onion",ok
+67,"Peeled & Chopped Green Chilli",draft,"Fresh green chilli, peeled and chopped",ok

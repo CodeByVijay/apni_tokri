@@ -1,0 +1,404 @@
+[
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 1,
+        "sku": "VT-FC-LK-500",
+        "detail": "recipe_net_1750g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 1,
+        "sku": "VT-FC-LK-1000",
+        "detail": "recipe_net_1750g_declared_pack_1000g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 1,
+        "sku": "",
+        "detail": "recipe_net_1750g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 2,
+        "sku": "VT-FC-PG-100",
+        "detail": "recipe_net_850g_declared_pack_100g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 2,
+        "sku": "VT-FC-PG-250",
+        "detail": "recipe_net_850g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 2,
+        "sku": "VT-FC-PG-500",
+        "detail": "recipe_net_850g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 3,
+        "sku": "VT-FC-CO-500",
+        "detail": "recipe_net_1850g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 3,
+        "sku": "VT-FC-CO-1000",
+        "detail": "recipe_net_1850g_declared_pack_1000g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 3,
+        "sku": "VT-FC-CO-100",
+        "detail": "recipe_net_1850g_declared_pack_100g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 3,
+        "sku": "VT-FC-CO-250",
+        "detail": "recipe_net_1850g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 4,
+        "sku": "VT-FC-PGNG-100",
+        "detail": "recipe_net_850g_declared_pack_100g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 4,
+        "sku": "VT-FC-PGNG-250",
+        "detail": "recipe_net_850g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 4,
+        "sku": "VT-FC-PGNG-500",
+        "detail": "recipe_net_850g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 5,
+        "sku": "VT-FC-PDP-500",
+        "detail": "recipe_net_1700g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 5,
+        "sku": "VT-FC-PDP-1000",
+        "detail": "recipe_net_1700g_declared_pack_1000g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 5,
+        "sku": "VT-FC-PDP-200",
+        "detail": "recipe_net_1700g_declared_pack_200g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 12,
+        "sku": "VT-FC-CT-500",
+        "detail": "recipe_net_8750g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 12,
+        "sku": "VT-FC-CT-1000",
+        "detail": "recipe_net_8750g_declared_pack_1000g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 12,
+        "sku": "VT-FC-CT-250",
+        "detail": "recipe_net_8750g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 12,
+        "sku": "",
+        "detail": "recipe_net_8750g_declared_pack_2000g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 12,
+        "sku": "",
+        "detail": "recipe_net_8750g_declared_pack_5000g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 13,
+        "sku": "VT-FC-CC-250",
+        "detail": "recipe_net_1850g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 13,
+        "sku": "VT-FC-CC-500",
+        "detail": "recipe_net_1850g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 13,
+        "sku": "VT-FC-CC-100",
+        "detail": "recipe_net_1850g_declared_pack_100g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 13,
+        "sku": "VT-FC-CC-1000",
+        "detail": "recipe_net_1850g_declared_pack_1000g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 14,
+        "sku": "VT-FC-GC-500",
+        "detail": "recipe_net_1850g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 14,
+        "sku": "VT-FC-GC-1000",
+        "detail": "recipe_net_1850g_declared_pack_1000g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 14,
+        "sku": "VT-FC-GC-100",
+        "detail": "recipe_net_1850g_declared_pack_100g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 14,
+        "sku": "VT-FC-GC-250",
+        "detail": "recipe_net_1850g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 15,
+        "sku": "VT-FC-SC-500",
+        "detail": "recipe_net_3750g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 15,
+        "sku": "VT-FC-SC-1000",
+        "detail": "recipe_net_3750g_declared_pack_1000g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 15,
+        "sku": "VT-FC-SC-250",
+        "detail": "recipe_net_3750g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 15,
+        "sku": "VT-FC-SC-2000",
+        "detail": "recipe_net_3750g_declared_pack_2000g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 22,
+        "sku": "VT-FC-BG-250G",
+        "detail": "recipe_net_753g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 22,
+        "sku": "VT-FC-BG-500G",
+        "detail": "recipe_net_753g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 23,
+        "sku": "VT-FC-OK-250G",
+        "detail": "recipe_net_753g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 23,
+        "sku": "VT-FC-OK-500G",
+        "detail": "recipe_net_753g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 24,
+        "sku": "VT-FC-DB-250G",
+        "detail": "recipe_net_753g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 24,
+        "sku": "VT-FC-DB-500G",
+        "detail": "recipe_net_753g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 25,
+        "sku": "VT-FC-RG-250G",
+        "detail": "recipe_net_753g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 25,
+        "sku": "VT-FC-RG-500G",
+        "detail": "recipe_net_753g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 27,
+        "sku": "VT-FC-TD-250G",
+        "detail": "recipe_net_753g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 27,
+        "sku": "VT-FC-TD-500G",
+        "detail": "recipe_net_753g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 29,
+        "sku": "VT-FC-FB-250G",
+        "detail": "recipe_net_753g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 29,
+        "sku": "VT-FC-FB-500G",
+        "detail": "recipe_net_753g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 33,
+        "sku": "VT-FC-KD-500G",
+        "detail": "recipe_net_1752g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 33,
+        "sku": "VT-FC-KD-1KG",
+        "detail": "recipe_net_1752g_declared_pack_1000g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 36,
+        "sku": "VT-FC-PL-250G",
+        "detail": "recipe_net_753g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 36,
+        "sku": "VT-FC-PL-500G",
+        "detail": "recipe_net_753g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 37,
+        "sku": "VT-FC-MT-250G",
+        "detail": "recipe_net_753g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 37,
+        "sku": "VT-FC-MT-500G",
+        "detail": "recipe_net_753g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 38,
+        "sku": "VT-FC-DH-050",
+        "detail": "recipe_net_903g_declared_pack_50g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 38,
+        "sku": "VT-FC-DH-100",
+        "detail": "recipe_net_903g_declared_pack_100g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 45,
+        "sku": "VT-FC-SO-250G",
+        "detail": "recipe_net_753g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 45,
+        "sku": "VT-FC-SO-500G",
+        "detail": "recipe_net_753g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 60,
+        "sku": "VT-FC-PON-500",
+        "detail": "recipe_net_1500g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 60,
+        "sku": "VT-FC-PON-1000",
+        "detail": "recipe_net_1500g_declared_pack_1000g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 61,
+        "sku": "VT-FC-SON-500",
+        "detail": "recipe_net_1500g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 61,
+        "sku": "VT-FC-SON-1000",
+        "detail": "recipe_net_1500g_declared_pack_1000g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 62,
+        "sku": "VT-FC-LM-100",
+        "detail": "recipe_net_350g_declared_pack_100g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 62,
+        "sku": "VT-FC-LM-250",
+        "detail": "recipe_net_350g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 63,
+        "sku": "VT-FC-SR-250",
+        "detail": "recipe_net_750g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 63,
+        "sku": "VT-FC-SR-500",
+        "detail": "recipe_net_750g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 64,
+        "sku": "VT-FC-BT-250",
+        "detail": "recipe_net_750g_declared_pack_250g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 64,
+        "sku": "VT-FC-BT-500",
+        "detail": "recipe_net_750g_declared_pack_500g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 67,
+        "sku": "VT-FC-HM-100",
+        "detail": "recipe_net_350g_declared_pack_100g"
+    },
+    {
+        "type": "recipe_weight_mismatch",
+        "pid": 67,
+        "sku": "VT-FC-HM-250",
+        "detail": "recipe_net_350g_declared_pack_250g"
+    }
+]

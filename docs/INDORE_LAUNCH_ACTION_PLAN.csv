@@ -1,0 +1,10 @@
+priority,area,action,module,owner,timing
+IMMEDIATE,"Raw materials","Re-verify Onion purchase rate (production ₹50/kg vs Indore APMC modal ~₹16/kg Dec 2025)",Pricing,"Owner + ops","Before launch"
+IMMEDIATE,"Raw materials","Review Ginger ₹140/kg and Garlic ₹40/kg against Choupat mandi Dec 2025 snapshots",Pricing,Owner,"Before launch"
+IMMEDIATE,"Smart Pricing","Complete recipes for 18/21 published products (admin shows 3/21 configured)",Catalogue,Ops,"Before launch"
+IMMEDIATE,Products,"Fix Veg Pulao Mix all variants — Needs Configuration (no raw materials + missing weight)",Catalogue,Ops,"Before launch"
+IMMEDIATE,Pricing,"Review Bhindi Masala Kit + Chopped Tomato variants where live sale >> Smart Pricing suggested",Pricing,Owner,"Before launch"
+IMMEDIATE,"Data hygiene","Keep ZZ Test Import 99 inactive; do not use in recipes",Catalogue,Owner,Launch
+OPTIONAL,Catalogue,"Activate high-demand draft chopped items (Palak, Methi, Bhindi, Coriander) after costing",Catalogue,Ops,"Wave 2"
+OPTIONAL,Catalogue,"Keep 38 draft regional/seasonal items inactive for initial Indore assortment control",Catalogue,Owner,Launch
+OPTIONAL,Market,"Collect pincode-specific Blinkit/Zepto/BigBasket screenshots for Indore 452001",Research,Marketing,"Post-launch tuning"

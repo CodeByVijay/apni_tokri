@@ -1,0 +1,71 @@
+export_product_id,product_name,category,current_status,launch_action,launch_status_recommendation,notes
+5,"Peeled & Diced Potato","Fresh & Chopped",published,retain_published,in_launch_assortment,"Peeled potato priority"
+NEW-PEELED-ONION,"Peeled Onion","Fresh & Chopped",new,new_product,create_then_publish,"Gap — no existing peeled-onion SKU"
+3,"Chopped Onion","Fresh & Chopped",published,retain_published,in_launch_assortment,"Chopped onion"
+NEW-SLICED-ONION,"Sliced Onion","Fresh & Chopped",new,new_product,create_then_publish,"Gap — no existing sliced-onion SKU"
+12,"Chopped Tomato","Fresh & Chopped",published,retain_published,in_launch_assortment,"Chopped tomato"
+2,"Peeled Garlic","Fresh & Chopped",published,retain_published,in_launch_assortment,Garlic
+4,"Peeled Ginger","Fresh & Chopped",published,retain_published,in_launch_assortment,Ginger
+NEW-GREEN-CHILLI,"Peeled & Chopped Green Chilli","Fresh & Chopped",new,new_product,create_then_publish,"Gap — no existing chilli SKU"
+38,"Chopped Coriander Leaves (Dhaniya)","Fresh & Chopped",draft,activate_draft,publish_when_costing_ready,Coriander
+47,"Fresh Curry Leaves (Kadi Patta)","Fresh & Chopped",draft,activate_draft,publish_when_costing_ready,"Curry leaves"
+NEW-LEMON,"Cleaned Lemon (Wedges)","Fresh & Chopped",new,new_product,create_then_publish,"Gap — no existing lemon SKU"
+23,"Chopped Okra (Bhindi)","Fresh & Chopped",draft,activate_draft,publish_when_costing_ready,"Bhindi chopped"
+1,"Cut Lauki (Bottle Gourd)","Fresh & Chopped",published,retain_published,in_launch_assortment,Lauki
+30,"Cauliflower Florets","Fresh & Chopped",draft,activate_draft,publish_when_costing_ready,Cauliflower
+15,"Shredded Cabbage","Fresh & Chopped",published,retain_published,in_launch_assortment,Cabbage
+13,"Chopped Capsicum","Fresh & Chopped",published,retain_published,in_launch_assortment,Capsicum
+29,"Chopped French Beans","Fresh & Chopped",draft,activate_draft,publish_when_costing_ready,"French beans"
+14,"Grated Carrot","Fresh & Chopped",published,retain_published,in_launch_assortment,"Carrot grated"
+24,"Diced Brinjal (Baingan)","Fresh & Chopped",draft,activate_draft,publish_when_costing_ready,Brinjal
+27,"Chopped Tinda","Fresh & Chopped",draft,activate_draft,publish_when_costing_ready,Tinda
+25,"Chopped Ridge Gourd (Turai)","Fresh & Chopped",draft,activate_draft,publish_when_costing_ready,"Ridge gourd"
+33,"Diced Pumpkin (Kaddu)","Fresh & Chopped",draft,activate_draft,publish_when_costing_ready,Pumpkin
+22,"Chopped Bitter Gourd (Karela)","Fresh & Chopped",draft,activate_draft,publish_when_costing_ready,"Bitter gourd"
+16,"Fresh Shelled Green Peas","Fresh & Chopped",published,retain_published,in_launch_assortment,"Green peas"
+36,"Cleaned Spinach (Palak)","Fresh & Chopped",draft,activate_draft,publish_when_costing_ready,Palak
+37,"Cleaned Fenugreek Leaves (Methi)","Fresh & Chopped",draft,activate_draft,publish_when_costing_ready,Methi
+NEW-SARSON,"Cleaned Mustard Greens (Sarson)","Fresh & Chopped",new,new_product,create_then_publish,"Gap — no sarson SKU"
+NEW-BATHUA,"Cleaned Bathua","Fresh & Chopped",new,new_product,create_then_publish,"Gap — no bathua SKU"
+45,"Chopped Spring Onion","Fresh & Chopped",draft,activate_draft,publish_when_costing_ready,"Spring onion"
+9,"Indori Poha Topping Kit","Ready-to-Cook Combos",draft,activate_draft,publish_when_costing_ready,"Indori poha mix"
+56,"Bhindi Masala Kit","Ready-to-Cook Combos",published,retain_published,in_launch_assortment,"Bhindi masala kit"
+6,"Veg Pulao Mix","Ready-to-Cook Combos",published,retain_published,in_launch_assortment,"Veg pulao — fix Smart Pricing recipe before promote"
+8,"Pav Bhaji Mix","Ready-to-Cook Combos",published,retain_published,in_launch_assortment,"Pav bhaji mix"
+11,"Daily Sabzi Mix","Ready-to-Cook Combos",published,retain_published,in_launch_assortment,"Daily sabzi / mix veg"
+55,"Aloo Gobi Masala Kit","Ready-to-Cook Combos",draft,activate_draft,publish_when_costing_ready,"Aloo gobi kit"
+NEW-ALOO-MATAR,"Aloo Matar Preparation Kit","Ready-to-Cook Combos",new,new_product,create_then_publish,"Gap — no existing kit"
+NEW-GAJAR-MATAR,"Gajar Matar Preparation Kit","Ready-to-Cook Combos",new,new_product,create_then_publish,"Gap — no existing kit"
+54,"Masala Khichdi Kit","Ready-to-Cook Combos",draft,activate_draft,publish_when_costing_ready,"Khichdi mix"
+10,"Upma Vegetable Mix","Ready-to-Cook Combos",draft,activate_draft,publish_when_costing_ready,"Upma mix"
+20,"Dal Tadka Preparation Kit","Ready-to-Cook Combos",published,retain_published,in_launch_assortment,"Dal tadka — practical daily combo"
+
+"--- CATALOGUE PRODUCTS NOT IN LAUNCH ASSORTMENT (59 total products) ---"
+export_product_id,product_name,current_status,recommendation,notes
+7,"Fried Rice & Noodles Veg Mix",published,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+17,"Fresh Salad Mix",published,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+18,"Sambhar Vegetable Mix",published,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+19,"Chole Preparation Kit",published,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+21,"Paneer Bhurji Vegetable Mix",published,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+26,"Chopped Pointed Gourd (Parwal)",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+28,"Diced Beetroot",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+31,"Cucumber Slices (Kheera)",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+32,"Sliced Radish (Mooli)",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+34,"Fresh Sweet Corn Kernels",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+35,"Broccoli Florets",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+39,"Peeled & Sliced Raw Banana (Kachha Kela)",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+40,"Chopped Drumstick (Sahjan)",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+41,"Peeled & Chopped Arbi",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+42,"Diced Yam (Suran)",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+43,"Diced Sweet Potato (Shakarkandi)",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+44,"Diced Raw Papaya",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+46,"Cleaned Mint Leaves (Pudina)",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+48,"Cleaned Lettuce Leaves",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+49,"Sliced Button Mushrooms",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+50,"Sev Tamatar Sabzi Kit",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+51,"Baingan Bharta Kit",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+52,"Aloo Paratha Stuffing Kit",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+53,"Dal Dhokli Kit",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+57,"Bharwa Shimla Mirch Kit",published,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+58,"Vegetable Handvo Kit",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
+59,"Samosa Filling Kit",draft,exclude_from_launch_assortment,"Keep in catalogue — do not delete"
