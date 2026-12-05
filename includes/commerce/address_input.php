@@ -61,7 +61,7 @@ final class AddressInput
         if (strlen($line2) > 255 || self::unsafe($line2)) {
             $errors['line2'] = 'Landmark is too long or has invalid characters.';
         }
-        self::checkPin($pin, $errors);
+        self::checkPin($pin, $errors, $input);
 
         return [
             'errors' => $errors,
@@ -124,7 +124,7 @@ final class AddressInput
         $instructions = self::opt($input, 'delivery_instructions', 500, 'delivery_instructions', 'Delivery instructions', $errors);
 
         $pin = preg_replace('/\D+/', '', self::str($input, 'pincode')) ?? '';
-        self::checkPin($pin, $errors);
+        self::checkPin($pin, $errors, $input);
 
         // Step D — receiver
         $receiver = preg_replace('/\s+/u', ' ', self::str($input, 'receiver_name')) ?? '';
@@ -394,13 +394,28 @@ final class AddressInput
         ], $over);
     }
 
-    /** @param array<string, string> $errors */
-    private static function checkPin(string $pin, array &$errors): void
+    /**
+     * @param array<string, mixed> $input
+     * @param array<string, string> $errors
+     */
+    private static function checkPin(string $pin, array &$errors, array $input = []): void
     {
-        if (!preg_match('/^\d{6}$/', $pin)) {
-            $errors['pincode'] = DeliveryCustomerMessages::invalidAreaCodeFormat();
-        } elseif (!DeliveryService::isPincodeServiceable($pin)) {
-            $errors['pincode'] = DeliveryCustomerMessages::addressValidationOutsideCoverage();
+        $coords = self::parseCoordinates(self::str($input, 'latitude'), self::str($input, 'longitude'));
+        if ($coords['error'] !== null) {
+            $errors['location'] = $coords['error'];
+
+            return;
+        }
+        $coverage = DeliveryService::coverageValidationForAddress($pin, $coords['lat'], $coords['lng']);
+        if ($coverage['ok']) {
+            return;
+        }
+        $field = (string) ($coverage['field'] ?? 'pincode');
+        $message = (string) ($coverage['message'] ?? DeliveryCustomerMessages::addressValidationOutsideCoverage());
+        if ($field === 'location') {
+            $errors['location'] = $message;
+        } else {
+            $errors['pincode'] = $message;
         }
     }
 

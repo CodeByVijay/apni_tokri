@@ -294,6 +294,20 @@
     $msg.prop('hidden', false).text(text).removeClass('is-ok is-err is-warn').addClass('is-' + (kind || 'err'));
   }
 
+  function showFormErr(text) {
+    var $err = $modal.find('[data-at-dl-formerr]');
+    if (!text) {
+      $err.prop('hidden', true).text('');
+      return;
+    }
+    $err.prop('hidden', false).text(text);
+  }
+
+  function clearCoverageUi() {
+    showFormErr('');
+    $modal.find('[data-at-dl-formsvc]').prop('hidden', true).text('').removeClass('is-ok is-err is-warn');
+  }
+
   function updateHeader(title, subtitle) {
     if (title) $('[data-at-loc-title]').text(title);
     $('[data-at-loc-pin]').text(subtitle ? ' · ' + subtitle : '');
@@ -871,6 +885,9 @@
       $note.find('[data-at-dl-pinnote-text]').text(noteText || DEFAULT_PINNOTE);
     }
     $note.prop('hidden', !showNote);
+    if ($modal.find('[data-at-dl-step="form"]').hasClass('is-active')) {
+      scheduleFormCoverageCheck();
+    }
   }
 
   function clearCoords() {
@@ -885,6 +902,12 @@
   $form.on('input change', 'input[name], textarea[name], select[name]', function () {
     userEdited[this.name] = true;
     delete autoFilled[this.name];
+    if (this.name === 'pincode') {
+      clearCoords();
+      scheduleFormCoverageCheck();
+    } else if (this.name === 'latitude' || this.name === 'longitude') {
+      scheduleFormCoverageCheck();
+    }
   });
 
   var ADDR_FIELD_MAX = { house_number: 100, building_name: 150, street: 150, area: 150, landmark: 191, city: 128, state: 128 };
@@ -940,10 +963,66 @@
   }
 
   $modal.on('change', '[data-at-dl-form] input[name="address_type"]', syncOtherNameField);
+
+  var formCoverageSeq = 0;
+  var formCoverageTimer = null;
+  function scheduleFormCoverageCheck() {
+    if (!CFG.checkPinUrl) return;
+    window.clearTimeout(formCoverageTimer);
+    formCoverageTimer = window.setTimeout(runFormCoverageCheck, 400);
+  }
+
+  function runFormCoverageCheck() {
+    if (!$modal.find('[data-at-dl-step="form"]').hasClass('is-active')) return;
+    var pin = $.trim(field('pincode').val() || '').replace(/\D/g, '').slice(0, 6);
+    if (pin.length !== 6) {
+      clearCoverageUi();
+      return;
+    }
+    var lat = field('latitude').val();
+    var lng = field('longitude').val();
+    var payload = { _csrf_token: csrf(), pincode: pin };
+    if (lat && lng) {
+      payload.latitude = lat;
+      payload.longitude = lng;
+    }
+    var seq = ++formCoverageSeq;
+    $.ajax({
+      url: CFG.checkPinUrl,
+      method: 'POST',
+      dataType: 'json',
+      data: payload,
+      timeout: 10000
+    }).done(function (res) {
+      if (seq !== formCoverageSeq) return;
+      if (!$modal.find('[data-at-dl-step="form"]').hasClass('is-active')) return;
+      var $svc = $modal.find('[data-at-dl-formsvc]');
+      if (!$svc.length) return;
+      var ok = res && res.success && res.data && res.data.serviceable === true;
+      if (ok) {
+        $svc.prop('hidden', false).text(dlvMsg('deliveryAvailable', 'Delivery available'))
+          .removeClass('is-err is-warn').addClass('is-ok');
+        showFormErr('');
+        return;
+      }
+      var m = (res && res.data && res.data.message) || dlvMsg('generalMessage', '');
+      if (!m) {
+        clearCoverageUi();
+        return;
+      }
+      var kind = res && res.data && res.data.requires_map_pin ? 'warn' : 'err';
+      $svc.prop('hidden', false).text(m).removeClass('is-ok is-err is-warn').addClass('is-' + kind);
+      showFormErr('');
+    }).fail(function () {
+      if (seq !== formCoverageSeq) return;
+    });
+  }
   $modal.on('click', '[data-at-dl-manual]', function () {
     beginSelection();
     selectedPlaceId = null;
+    clearCoords();
     showMsg('', null);
+    clearCoverageUi();
     showStep('form');
   });
 
@@ -1311,9 +1390,14 @@
       if (seq !== saveSeq) return;
       if (!res || !res.success) {
         var m = (res && res.error && res.error.message) || 'Could not save the address. Please try again.';
-        showMsg(m, 'err');
-        // Field-validation failures leave the previous selection (and its quote) intact.
-        if (!(res && res.errors)) {
+        if (res && res.errors) {
+          showMsg('', null);
+          var firstKey = Object.keys(res.errors)[0];
+          var fe = firstKey ? String(res.errors[firstKey]) : m;
+          showFormErr(fe || m);
+        } else {
+          showFormErr('');
+          showMsg(m, 'err');
           notifyCartQuoteError(m);
         }
         return;
@@ -1325,13 +1409,13 @@
       if (xhr && xhr.responseJSON && xhr.responseJSON.error && xhr.responseJSON.error.message) {
         m = xhr.responseJSON.error.message;
       }
-      showMsg(m, 'err');
-      if (!(xhr && xhr.responseJSON && xhr.responseJSON.errors)) {
-        notifyCartQuoteError(m);
-      }
       if (xhr && xhr.responseJSON && xhr.responseJSON.errors) {
-        var $err = $modal.find('[data-at-dl-formerr]');
-        $err.prop('hidden', false).text(m);
+        showMsg('', null);
+        showFormErr(m);
+      } else {
+        showFormErr('');
+        showMsg(m, 'err');
+        notifyCartQuoteError(m);
       }
     }).always(function () {
       $controls.prop('disabled', false);
@@ -1342,11 +1426,10 @@
 
   $form.on('submit', function (e) {
     e.preventDefault();
-    var $err = $modal.find('[data-at-dl-formerr]');
-    $err.prop('hidden', true).text('');
+    showFormErr('');
     if (String($form.find('input[name="address_type"]:checked').val() || '') === 'Other' &&
         $.trim($form.find('input[name="address_name"]').val() || '') === '') {
-      $err.prop('hidden', false).text('Enter a name for this address (for example Parents\u2019 Home, Friend\u2019s House, Shop or Office).');
+      showFormErr('Enter a name for this address (for example Parents\u2019 Home, Friend\u2019s House, Shop or Office).');
       return;
     }
     var payload = {};

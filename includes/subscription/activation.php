@@ -135,6 +135,44 @@ final class CustomerSubscriptionRepository
         return is_array($raw) ? $raw : [];
     }
 
+    /**
+     * Normalize a full or partial subscription row for menu resolution (dashboard, crons, basket services).
+     * Preserves Menu Planner rules: subscription_plan_id + created_at (not snapshotted_at).
+     *
+     * @param array<string, mixed> $row customer_subscriptions columns and optional aliases (sub_id)
+     * @return array<string, mixed>
+     */
+    public static function rowForMenuResolution(array $row): array
+    {
+        $snapshot = self::decodeSnapshot($row);
+        if (isset($row['sub_id'])) {
+            $subId = (int) $row['sub_id'];
+        } elseif (isset($row['customer_subscription_id'])) {
+            $subId = (int) $row['customer_subscription_id'];
+        } else {
+            $subId = (int) ($row['id'] ?? 0);
+        }
+        $planId = (int) ($row['subscription_plan_id'] ?? 0);
+        if ($planId <= 0) {
+            $planId = (int) ($snapshot['plan_id'] ?? 0);
+        }
+        $createdAt = (string) ($row['created_at'] ?? '');
+        $out = $row;
+        $out['id'] = $subId;
+        $out['customer_id'] = (int) ($row['customer_id'] ?? 0);
+        if (!array_key_exists('plan_snapshot_json', $out)) {
+            $out['plan_snapshot_json'] = json_encode($snapshot, JSON_UNESCAPED_UNICODE);
+        }
+        if ($planId > 0) {
+            $out['subscription_plan_id'] = $planId;
+        }
+        if ($createdAt !== '') {
+            $out['created_at'] = $createdAt;
+        }
+
+        return $out;
+    }
+
     /** @return list<array<string, mixed>> */
     public static function deliveryDays(int $subscriptionId): array
     {

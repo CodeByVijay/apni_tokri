@@ -66,9 +66,11 @@ final class SubscriptionRefundService
                 if ($creditMode === 'gateway_refund') {
                     self::queueGatewayRefund($pdo, (int) $day['sub_id'], $dayId, $perDelivery, $idempotency);
                 } else {
+                    $subId = (int) $day['sub_id'];
                     $pdo->prepare(
                         'UPDATE customer_subscriptions SET deliveries_remaining = deliveries_remaining + 1, updated_at = NOW() WHERE id = ?'
-                    )->execute([(int) $day['sub_id']]);
+                    )->execute([$subId]);
+                    SubscriptionCreditScheduleService::ensureScheduleCoversRemainingCredits($subId, $pdo);
                 }
 
                 $pdo->prepare(

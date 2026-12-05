@@ -1,0 +1,14 @@
+-- PROPOSED (owner approval required before adding to migration chain)
+-- Subscription Phase 2 optional hardening: indexed checkout address on subscriptions.
+-- Phase 2 stores delivery address + pricing in plan_snapshot_json.checkout_context (no schema required).
+--
+-- If approved, apply after review of backward compatibility:
+--
+-- ALTER TABLE customer_subscriptions
+--   ADD COLUMN subscription_checkout_address_id BIGINT UNSIGNED NULL DEFAULT NULL AFTER preferred_delivery_slot_slug,
+--   ADD KEY idx_cs_checkout_address (subscription_checkout_address_id);
+--
+-- Rollback:
+-- ALTER TABLE customer_subscriptions DROP COLUMN subscription_checkout_address_id;
+--
+-- Impact: faster admin queries by address; JSON snapshot remains source of truth for purchased terms.

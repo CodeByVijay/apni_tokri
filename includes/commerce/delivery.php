@@ -111,11 +111,50 @@ final class DeliveryService
         ];
     }
 
-    public static function isPincodeServiceable(string $pincode): bool
+    public static function isPincodeServiceable(string $pincode, ?float $customerLat = null, ?float $customerLon = null): bool
     {
         $pin = preg_replace('/\D+/', '', $pincode) ?? '';
 
-        return self::evaluatePincode($pin)['serviceable'];
+        return !empty(self::evaluatePincode($pin, $customerLat, $customerLon)['serviceable']);
+    }
+
+    /**
+     * Customer-facing validation copy for address save / pin check (same resolver as quotes).
+     *
+     * @return array{ok: bool, failure_code: ?string, field: ?string, message: ?string}
+     */
+    public static function coverageValidationForAddress(string $pincode, ?float $customerLat = null, ?float $customerLon = null): array
+    {
+        $pin = preg_replace('/\D+/', '', $pincode) ?? '';
+        if (!preg_match('/^\d{6}$/', $pin)) {
+            return [
+                'ok' => false,
+                'failure_code' => 'invalid_pin',
+                'field' => 'pincode',
+                'message' => DeliveryCustomerMessages::invalidAreaCodeFormat(),
+            ];
+        }
+        $eval = self::evaluatePincode($pin, $customerLat, $customerLon);
+        if (!empty($eval['serviceable'])) {
+            return ['ok' => true, 'failure_code' => null, 'field' => null, 'message' => null];
+        }
+        if (!empty($eval['requires_map_pin'])) {
+            $copy = DeliveryCustomerMessages::mapPinRequired();
+
+            return [
+                'ok' => false,
+                'failure_code' => 'coordinates_required',
+                'field' => 'location',
+                'message' => (string) ($copy['message'] ?? DeliveryCustomerMessages::mapPinRequiredHeadline()),
+            ];
+        }
+
+        return [
+            'ok' => false,
+            'failure_code' => 'outside_zone',
+            'field' => 'pincode',
+            'message' => DeliveryCustomerMessages::addressValidationOutsideCoverage(),
+        ];
     }
 
     /**

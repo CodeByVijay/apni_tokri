@@ -105,6 +105,9 @@ register_shutdown_function(static function () use ($db, $fresh, $originalAppDb):
     } catch (Throwable $e) {
         // ignore
     }
+    if (class_exists('ApniTokriTestDbPointer', false)) {
+        ApniTokriTestDbPointer::clear();
+    }
     if (disposable_refuse_drop($fresh, $originalAppDb)) {
         return;
     }
@@ -115,6 +118,8 @@ $mergedDb = array_merge($db, ['name' => $fresh]);
 App::setConfig(array_replace_recursive(App::config(), ['database' => $mergedDb]));
 Database::disconnect();
 AppSettings::resetCache();
+require_once $root . '/includes/test_db_pointer.php';
+ApniTokriTestDbPointer::publish($mergedDb);
 
 putenv('APNI_TOKRI_DISPOSABLE_DB=1');
 putenv('APNI_TOKRI_TEST_DB_NAME=' . $fresh);

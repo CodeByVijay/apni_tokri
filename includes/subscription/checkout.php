@@ -7,8 +7,12 @@ final class SubscriptionCheckoutService
     /**
      * @return array{ok: bool, message?: string, subscription_number?: string, redirect?: string}
      */
-    public static function beginPurchase(int $planId, int $customerId, string $preferredSlotSlug = ''): array
-    {
+    public static function beginPurchase(
+        int $planId,
+        int $customerId,
+        string $preferredSlotSlug = '',
+        int $customerAddressId = 0
+    ): array {
         if (!Install::isSchemaReady() || !CommerceGateway::useDatabase()) {
             return ['ok' => false, 'message' => 'Subscriptions are not available yet.'];
         }
@@ -18,8 +22,28 @@ final class SubscriptionCheckoutService
             return ['ok' => false, 'message' => 'This plan is not available.'];
         }
 
-        $price = round((float) $plan['price'], 2);
+        $addrCheck = SubscriptionDeliveryPolicyService::validateCustomerAddress($customerId, $customerAddressId);
+        if (!$addrCheck['ok']) {
+            return ['ok' => false, 'message' => (string) ($addrCheck['message'] ?? 'Invalid delivery address.')];
+        }
+        $address = (array) ($addrCheck['address'] ?? []);
+
+        $preferredSlotSlug = trim($preferredSlotSlug);
+        $pricingBuild = SubscriptionDeliveryPolicyService::buildCheckoutPricing($plan, $address, $preferredSlotSlug);
+        if (!$pricingBuild['ok']) {
+            return ['ok' => false, 'message' => (string) ($pricingBuild['message'] ?? 'Could not price subscription delivery.')];
+        }
+        $checkoutPricing = (array) ($pricingBuild['pricing'] ?? []);
+        $price = round((float) ($checkoutPricing['total_payable_inr'] ?? $plan['price']), 2);
+        $policy = SubscriptionDeliveryPolicyService::policyFromPlanRow($plan);
         $snapshot = SubscriptionPlanRepository::toSnapshotArray($plan, $price);
+        $snapshot = SubscriptionDeliveryPolicyService::enrichSnapshotAtPurchase(
+            $snapshot,
+            $policy,
+            $address,
+            $checkoutPricing,
+            $preferredSlotSlug
+        );
         $valid = SubscriptionPlanValidator::validate(array_merge($plan, [
             'frequency_config' => json_decode((string) ($plan['frequency_config'] ?? '{}'), true),
             'basket_rules_json' => $snapshot['basket_rules_json'],
@@ -28,7 +52,6 @@ final class SubscriptionCheckoutService
             return ['ok' => false, 'message' => 'Plan configuration is invalid. Please contact support.'];
         }
 
-        $preferredSlotSlug = trim($preferredSlotSlug);
         if ($preferredSlotSlug !== '') {
             $slotErr = SubscriptionSlotService::validatePreferredSlug($preferredSlotSlug);
             if ($slotErr !== null) {
@@ -108,6 +131,41 @@ final class SubscriptionCheckoutService
         return $cards;
     }
 
+    /**
+     * Server-side subscription checkout totals for the subscribe page.
+     *
+     * @return array{ok: bool, message?: string, pricing?: array<string, mixed>, address?: array<string, mixed>}
+     */
+    public static function subscribeCheckoutSummary(
+        int $planId,
+        int $customerId,
+        int $customerAddressId,
+        string $preferredSlotSlug = ''
+    ): array {
+        $plan = SubscriptionPlanRepository::find($planId);
+        if ($plan === null || empty($plan['is_active'])) {
+            return ['ok' => false, 'message' => 'Plan not available.'];
+        }
+        if ($customerAddressId <= 0) {
+            return ['ok' => false, 'message' => 'Select a delivery address.'];
+        }
+        $addrCheck = SubscriptionDeliveryPolicyService::validateCustomerAddress($customerId, $customerAddressId);
+        if (!$addrCheck['ok']) {
+            return ['ok' => false, 'message' => (string) ($addrCheck['message'] ?? 'Invalid address.')];
+        }
+        $address = (array) ($addrCheck['address'] ?? []);
+        $build = SubscriptionDeliveryPolicyService::buildCheckoutPricing($plan, $address, trim($preferredSlotSlug));
+        if (!$build['ok']) {
+            return $build;
+        }
+
+        return [
+            'ok' => true,
+            'pricing' => (array) ($build['pricing'] ?? []),
+            'address' => $address,
+        ];
+    }
+
     /** @return array<string, mixed>|null */
     public static function publicPlanCard(array $planRow): ?array
     {
@@ -116,6 +174,17 @@ final class SubscriptionCheckoutService
         }
         $basket = json_decode((string) ($planRow['basket_rules_json'] ?? '{}'), true) ?: [];
         $freq = (string) ($planRow['frequency_type'] ?? 'daily');
+        $policy = SubscriptionDeliveryPolicyService::policyFromPlanRow($planRow);
+        $gross = (float) ($basket['daily_allowance_inr'] ?? 0);
+        $per = ($policy['charge_method'] ?? '') === SubscriptionDeliveryPolicyService::CHARGE_FIXED
+            ? (float) ($policy['fixed_charge_inr'] ?? 0) : 0.0;
+        $net = $gross;
+        if (($policy['mode'] ?? '') === SubscriptionDeliveryPolicyService::MODE_DEDUCT) {
+            $net = round($gross - $per, 2);
+        }
+
+        $price = (float) $planRow['price'];
+        $displayCompare = SubscriptionPlanCompareAt::displayCompareAt($price, $planRow['compare_at_price'] ?? null);
 
         return [
             'id' => (int) $planRow['id'],
@@ -124,10 +193,14 @@ final class SubscriptionCheckoutService
             'calendar_duration_days' => (int) $planRow['calendar_duration_days'],
             'delivery_count' => (int) $planRow['delivery_count'],
             'frequency_label' => self::frequencyLabel($freq),
-            'daily_allowance_inr' => (float) ($basket['daily_allowance_inr'] ?? 0),
+            'daily_allowance_inr' => $net,
+            'gross_daily_allowance_inr' => $gross,
+            'delivery_policy_mode' => (string) ($policy['mode'] ?? SubscriptionDeliveryPolicyService::MODE_INCLUDED),
             'unused_allowance_policy' => (string) ($basket['unused_allowance_policy'] ?? 'expire'),
-            'price' => (float) $planRow['price'],
-            'compare_at_price' => isset($planRow['compare_at_price']) ? (float) $planRow['compare_at_price'] : null,
+            'price' => $price,
+            'compare_at_price' => $displayCompare,
+            'compare_savings_inr' => SubscriptionPlanCompareAt::savingsInr($price, $displayCompare),
+            'compare_savings_pct' => SubscriptionPlanCompareAt::savingsPct($price, $displayCompare),
         ];
     }
 
@@ -420,5 +493,323 @@ final class SubscriptionPaymentService
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
         return $row ?: null;
+    }
+
+    /** @return array<string, mixed>|null */
+    public static function findSubscriptionByNumber(string $subscriptionNumber): ?array
+    {
+        if ($subscriptionNumber === '') {
+            return null;
+        }
+
+        return CustomerSubscriptionRepository::findByNumber($subscriptionNumber);
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function listPaymentsForSubscription(int $subscriptionId): array
+    {
+        if ($subscriptionId <= 0) {
+            return [];
+        }
+        Install::ensureConnection();
+        $stmt = Database::pdo()->prepare(
+            'SELECT * FROM subscription_payments WHERE customer_subscription_id = ? ORDER BY id ASC'
+        );
+        $stmt->execute([$subscriptionId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /** @return array<string, mixed>|null */
+    public static function latestOpenCashfreePayment(int $subscriptionId): ?array
+    {
+        Install::ensureConnection();
+        $stmt = Database::pdo()->prepare(
+            "SELECT * FROM subscription_payments WHERE customer_subscription_id = ?
+             AND gateway = 'cashfree' AND status IN ('created', 'pending') ORDER BY id DESC LIMIT 1"
+        );
+        $stmt->execute([$subscriptionId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ?: null;
+    }
+
+    /**
+     * Server-side Cashfree verification for subscription checkout (never trust browser alone).
+     *
+     * @return array{ok: bool, state: string, redirect?: string, message?: string, idempotent?: bool}
+     */
+    public static function reconcileCashfreeSubscriptionFromGateway(
+        string $subscriptionNumber,
+        ?int $restrictCustomerId,
+        string $source,
+        ?string $gatewayEventId = null
+    ): array {
+        if (!CashfreeGateway::isConfigured()) {
+            return ['ok' => false, 'state' => 'error', 'message' => 'Cashfree is not configured.'];
+        }
+
+        $sub = $restrictCustomerId !== null
+            ? CustomerSubscriptionRepository::findByNumberForCustomer($subscriptionNumber, $restrictCustomerId)
+            : CustomerSubscriptionRepository::findByNumber($subscriptionNumber);
+        if ($sub === null) {
+            return ['ok' => false, 'state' => 'error', 'message' => 'Subscription not found.'];
+        }
+
+        $subId = (int) $sub['id'];
+        $status = (string) ($sub['status'] ?? '');
+        if ($status === 'active') {
+            return [
+                'ok' => true,
+                'state' => 'confirmed',
+                'idempotent' => true,
+                'redirect' => url_base() . '/subscription-details.php?sub=' . rawurlencode($subscriptionNumber),
+            ];
+        }
+        if ($status !== 'pending_payment') {
+            return ['ok' => false, 'state' => 'error', 'message' => 'Subscription is not awaiting payment.'];
+        }
+
+        $payments = self::listPaymentsForSubscription($subId);
+        $hasCashfree = false;
+        foreach ($payments as $p) {
+            if ((string) ($p['gateway'] ?? '') === 'cashfree') {
+                $hasCashfree = true;
+                break;
+            }
+        }
+        if (!$hasCashfree) {
+            return ['ok' => true, 'state' => 'noop', 'message' => 'No Cashfree payment attempts on this subscription.'];
+        }
+
+        foreach ($payments as $p) {
+            if ((string) ($p['status'] ?? '') === 'captured') {
+                return [
+                    'ok' => true,
+                    'state' => 'confirmed',
+                    'redirect' => url_base() . '/subscription-details.php?sub=' . rawurlencode($subscriptionNumber),
+                ];
+            }
+        }
+
+        $openCashfree = self::latestOpenCashfreePayment($subId);
+        $orderFetch = CashfreeGateway::fetchOrder($subscriptionNumber, null);
+        if (!$orderFetch['ok']) {
+            $msg = (string) ($orderFetch['error'] ?? 'Could not verify payment status.');
+
+            return ['ok' => false, 'state' => 'error', 'message' => $msg];
+        }
+
+        $cfOrderId = trim((string) ($orderFetch['cf_order_id'] ?? ''));
+        if ($cfOrderId !== '' && !self::cashfreeSubscriptionGatewayOrderMatches($payments, $cfOrderId)) {
+            return ['ok' => false, 'state' => 'error', 'message' => 'Gateway order reference mismatch.'];
+        }
+
+        $paymentsFetch = CashfreeGateway::fetchPayments($subscriptionNumber, null);
+        if (!$paymentsFetch['ok']) {
+            return [
+                'ok' => false,
+                'state' => 'error',
+                'message' => $paymentsFetch['error'] ?? 'Could not verify payment status.',
+            ];
+        }
+
+        $analysis = CashfreeGateway::analyzeGatewayPayments($paymentsFetch['payments'] ?? []);
+        $success = $analysis['success'];
+        if ($success !== null) {
+            return self::captureCashfreeSubscriptionFromGatewayAnalysis(
+                $sub,
+                $payments,
+                $openCashfree,
+                $success,
+                $cfOrderId,
+                $orderFetch,
+                $gatewayEventId ?? ('cashfree:' . $source . ':' . ($success['cf_payment_id'] ?? $success['payment_id'] ?? ''))
+            );
+        }
+
+        if ($analysis['should_mark_order_failed'] ?? false) {
+            $failKey = self::resolveCashfreeSubscriptionIdempotencyKey($payments, $openCashfree);
+            if ($failKey !== '') {
+                SubscriptionActivationService::markPaymentFailed(
+                    $subscriptionNumber,
+                    $failKey,
+                    'Cashfree reported payment failure (server verification).'
+                );
+            }
+
+            return [
+                'ok' => true,
+                'state' => 'failed',
+                'redirect' => url_base() . '/subscription-payment.php?sub=' . rawurlencode($subscriptionNumber) . '&failed=1',
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'state' => 'pending',
+            'message' => 'Complete payment below or wait if you already paid — we will verify with Cashfree.',
+        ];
+    }
+
+    /**
+     * Apply a verified Cashfree PAYMENT_SUCCESS webhook payload for a subscription merchant order id.
+     *
+     * @param array<string, mixed> $orderData
+     * @param array<string, mixed> $paymentData
+     * @return array{ok: bool, state: string, message?: string}
+     */
+    public static function completeCashfreeSubscriptionFromWebhookPayload(
+        array $orderData,
+        array $paymentData,
+        string $eventId
+    ): array {
+        $merchantOrderId = trim((string) ($orderData['order_id'] ?? ''));
+        if ($merchantOrderId === '') {
+            return ['ok' => false, 'state' => 'error', 'message' => 'Missing order id.'];
+        }
+        $sub = CustomerSubscriptionRepository::findByNumber($merchantOrderId);
+        if ($sub === null) {
+            return ['ok' => false, 'state' => 'error', 'message' => 'Subscription not found.'];
+        }
+
+        $cfPaymentId = (string) ($paymentData['cf_payment_id'] ?? $paymentData['payment_id'] ?? '');
+        $cfOrderId = trim((string) ($orderData['cf_order_id'] ?? ''));
+        $amount = (float) ($orderData['order_amount'] ?? $paymentData['payment_amount'] ?? 0);
+        $currency = strtoupper((string) ($paymentData['payment_currency'] ?? 'INR'));
+        if ($currency !== 'INR') {
+            return ['ok' => false, 'state' => 'error', 'message' => 'Unsupported currency.'];
+        }
+        if ($cfPaymentId === '') {
+            return ['ok' => false, 'state' => 'error', 'message' => 'Invalid Cashfree payment reference.'];
+        }
+
+        $payments = self::listPaymentsForSubscription((int) $sub['id']);
+        $openCashfree = self::latestOpenCashfreePayment((int) $sub['id']);
+        $idempotency = self::resolveCashfreeSubscriptionIdempotencyKey($payments, $openCashfree);
+        if ($idempotency === '') {
+            return ['ok' => false, 'state' => 'error', 'message' => 'Payment record invalid.'];
+        }
+
+        $snapshot = CustomerSubscriptionRepository::decodeSnapshot($sub);
+        $expected = (float) ($snapshot['price_paid'] ?? $sub['price_paid'] ?? 0);
+        if (abs($expected - $amount) > 0.02) {
+            return ['ok' => false, 'state' => 'error', 'message' => 'Amount mismatch.'];
+        }
+
+        $gwOrderId = $cfOrderId !== '' ? $cfOrderId : trim((string) ($openCashfree['gateway_order_id'] ?? ''));
+        if ($gwOrderId !== '' && !self::cashfreeSubscriptionGatewayOrderMatches($payments, $gwOrderId)) {
+            return ['ok' => false, 'state' => 'error', 'message' => 'Gateway order reference mismatch.'];
+        }
+
+        $result = SubscriptionActivationService::activateFromPayment(
+            $merchantOrderId,
+            $amount,
+            'cashfree',
+            $cfPaymentId,
+            $gwOrderId,
+            $idempotency,
+            $eventId
+        );
+        if (!$result['ok']) {
+            return ['ok' => false, 'state' => 'error', 'message' => $result['message'] ?? 'Could not confirm payment.'];
+        }
+
+        return ['ok' => true, 'state' => 'confirmed'];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $payments
+     * @param array<string, mixed> $successPayment
+     * @param array<string, mixed> $orderFetch
+     * @return array{ok: bool, state: string, redirect?: string, message?: string, idempotent?: bool}
+     */
+    private static function captureCashfreeSubscriptionFromGatewayAnalysis(
+        array $sub,
+        array $payments,
+        ?array $openCashfree,
+        array $successPayment,
+        string $cfOrderId,
+        array $orderFetch,
+        string $gatewayEventId
+    ): array {
+        $subscriptionNumber = (string) ($sub['subscription_number'] ?? '');
+        $idempotency = self::resolveCashfreeSubscriptionIdempotencyKey($payments, $openCashfree);
+        if ($idempotency === '') {
+            return ['ok' => false, 'state' => 'error', 'message' => 'Payment record invalid.'];
+        }
+        $cfPaymentId = (string) ($successPayment['cf_payment_id'] ?? $successPayment['payment_id'] ?? '');
+        if ($cfPaymentId === '') {
+            return ['ok' => false, 'state' => 'error', 'message' => 'Invalid Cashfree payment reference.'];
+        }
+        $amount = (float) ($successPayment['payment_amount'] ?? $orderFetch['order_amount'] ?? 0);
+        $currency = strtoupper((string) ($successPayment['payment_currency'] ?? 'INR'));
+        if ($currency !== 'INR') {
+            return ['ok' => false, 'state' => 'error', 'message' => 'Unsupported currency.'];
+        }
+        $gwOrderId = $cfOrderId !== '' ? $cfOrderId : trim((string) ($openCashfree['gateway_order_id'] ?? ''));
+        $result = SubscriptionActivationService::activateFromPayment(
+            $subscriptionNumber,
+            $amount,
+            'cashfree',
+            $cfPaymentId,
+            $gwOrderId,
+            $idempotency,
+            $gatewayEventId
+        );
+        if (!$result['ok']) {
+            return ['ok' => false, 'state' => 'error', 'message' => $result['message'] ?? 'Could not confirm payment.'];
+        }
+
+        return [
+            'ok' => true,
+            'state' => 'confirmed',
+            'idempotent' => !empty($result['idempotent']),
+            'redirect' => url_base() . '/subscription-details.php?sub=' . rawurlencode($subscriptionNumber),
+        ];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $payments
+     * @param array<string, mixed>|null $openCashfree
+     */
+    private static function resolveCashfreeSubscriptionIdempotencyKey(array $payments, ?array $openCashfree): string
+    {
+        if ($openCashfree !== null && (string) ($openCashfree['idempotency_key'] ?? '') !== '') {
+            return (string) $openCashfree['idempotency_key'];
+        }
+        for ($i = count($payments) - 1; $i >= 0; $i--) {
+            $row = $payments[$i];
+            if ((string) ($row['gateway'] ?? '') === 'cashfree'
+                && in_array((string) ($row['status'] ?? ''), ['created', 'pending'], true)) {
+                return (string) ($row['idempotency_key'] ?? '');
+            }
+        }
+        for ($i = count($payments) - 1; $i >= 0; $i--) {
+            if ((string) ($payments[$i]['gateway'] ?? '') === 'cashfree') {
+                return (string) ($payments[$i]['idempotency_key'] ?? '');
+            }
+        }
+
+        return '';
+    }
+
+    /** @param list<array<string, mixed>> $payments */
+    private static function cashfreeSubscriptionGatewayOrderMatches(array $payments, string $cfOrderId): bool
+    {
+        if ($cfOrderId === '') {
+            return true;
+        }
+        foreach ($payments as $payment) {
+            if ((string) ($payment['gateway'] ?? '') !== 'cashfree') {
+                continue;
+            }
+            $stored = trim((string) ($payment['gateway_order_id'] ?? ''));
+            if ($stored !== '' && $stored !== $cfOrderId) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

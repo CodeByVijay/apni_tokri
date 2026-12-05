@@ -36,11 +36,31 @@ if ($action === 'skip') {
     }
     $result = SubscriptionLifecycleService::skipDeliveryDay($customerId, $subNumber, $dayId);
     if (!$result['ok']) {
-        Ajax::error($result['message'] ?? 'Could not skip delivery.');
+        Ajax::error($result['message'] ?? 'We couldn\'t complete your request. Please try again.');
+    }
+    $skipMessage = (string) ($result['message'] ?? '');
+    if ($skipMessage === '') {
+        $skipMessage = 'Delivery skipped successfully. Your delivery credit is safe.';
     }
     Ajax::success([
-        'message' => 'Delivery skipped.',
+        'message' => $skipMessage,
         'carry_forward_date' => $result['carry_forward_date'] ?? '',
+    ]);
+}
+
+if ($action === 'restore') {
+    $dayId = isset($_POST['day_id']) ? (int) $_POST['day_id'] : 0;
+    if ($dayId <= 0) {
+        Ajax::error('We could not find this delivery on your subscription.');
+    }
+    $result = SubscriptionLifecycleService::restoreDeliveryDay($customerId, $subNumber, $dayId);
+    if (!$result['ok']) {
+        Ajax::error($result['message'] ?? 'We couldn\'t complete your request. Please try again.');
+    }
+    Ajax::success([
+        'message' => (string) ($result['message'] ?? 'Your delivery has been restored successfully.'),
+        'date' => $result['date'] ?? '',
+        'already_restored' => !empty($result['already_restored']),
     ]);
 }
 
@@ -56,17 +76,17 @@ if ($action === 'pause') {
         $result = SubscriptionLifecycleService::pause($customerId, $subNumber, $note);
     }
     if (!$result['ok']) {
-        Ajax::error($result['message'] ?? 'Could not pause.');
+        Ajax::error($result['message'] ?? 'We couldn\'t pause your subscription. Please try again.');
     }
-    Ajax::success(['message' => 'Pause scheduled.']);
+    Ajax::success(['message' => 'Your pause has been scheduled. Delivery credits are unchanged.']);
 }
 
 if ($action === 'resume') {
     $result = SubscriptionLifecycleService::resume($customerId, $subNumber);
     if (!$result['ok']) {
-        Ajax::error($result['message'] ?? 'Could not resume.');
+        Ajax::error($result['message'] ?? 'We couldn\'t resume your subscription. Please try again.');
     }
-    Ajax::success(['message' => 'Subscription resumed.']);
+    Ajax::success(['message' => 'Your subscription is active again.']);
 }
 
 Ajax::error('Unknown action.');

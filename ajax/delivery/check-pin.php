@@ -30,15 +30,19 @@ if ($result['serviceable']) {
 }
 
 $requiresMap = !empty($result['requires_map_pin']);
-$customerMessage = $result['serviceable']
-    ? (string) $result['message']
-    : DeliveryCustomerMessages::pinCheckUnavailable();
+if (!empty($result['serviceable'])) {
+    $customerMessage = (string) $result['message'];
+} elseif ($requiresMap) {
+    $customerMessage = (string) ($result['message'] ?? DeliveryCustomerMessages::mapPinRequiredHeadline());
+} else {
+    $customerMessage = DeliveryCustomerMessages::pinCheckUnavailable();
+}
 $data = [
     'serviceable' => $result['serviceable'],
     'cleared_address' => $clearedAddress,
     'requires_map_pin' => $requiresMap,
     'message' => $customerMessage,
-    'message_detail' => null,
+    'message_detail' => $requiresMap ? ($result['message_detail'] ?? null) : null,
     'zone' => $result['zone']['name'] ?? null,
     'totals' => CartService::itemCount() > 0 ? CartService::totals() : null,
 ];

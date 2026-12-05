@@ -162,6 +162,7 @@ $navIsCategoryPage = $activeNav === 'categories';
 $atDlGpsEnabled = AddressAutocompleteSettings::gpsEnabled();
 $atDlConfig = [
     'saveUrl' => $base . '/ajax/delivery/select-address.php',
+    'checkPinUrl' => $base . '/ajax/delivery/check-pin.php',
     'selectionStateUrl' => $base . '/ajax/delivery/selection-state.php',
     'selectionEpoch' => DeliverySessionAddress::selectionEpoch(),
     'autoOpen' => DeliveryLocationUx::shouldOfferAutoOpen(),
@@ -387,6 +388,7 @@ if ($selAddr !== null) {
                         </div>
                     </div>
 
+                    <p class="at-dl__msg at-dl__formsvc" data-at-dl-formsvc role="status" aria-live="polite" hidden></p>
                     <p class="at-dl__err" data-at-dl-formerr role="alert" hidden></p>
                     <button type="submit" class="at-btn at-btn--primary at-btn--block at-focusable" data-at-dl-save>Confirm &amp; save address</button>
                 </form>

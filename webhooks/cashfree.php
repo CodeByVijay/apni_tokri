@@ -83,8 +83,22 @@ if (stripos($type, 'REFUND') !== false) {
         $cfOrderId = (string) ($orderData['cf_order_id'] ?? '');
         $paymentId = (string) ($paymentData['cf_payment_id'] ?? $paymentData['payment_id'] ?? '');
         $amount = (float) ($orderData['order_amount'] ?? 0);
-        $orderRow = $merchantOrderId !== '' ? PaymentRepository::orderByNumber($merchantOrderId) : null;
-        if ($orderRow) {
+        $subRow = $merchantOrderId !== '' ? SubscriptionPaymentService::findSubscriptionByNumber($merchantOrderId) : null;
+        if ($subRow !== null && (string) ($subRow['status'] ?? '') === 'pending_payment') {
+            $subResult = SubscriptionPaymentService::completeCashfreeSubscriptionFromWebhookPayload(
+                $orderData,
+                $paymentData,
+                $eventId
+            );
+            $ok = $subResult['ok'];
+            $err = $subResult['message'] ?? null;
+            $retryable = false;
+        } elseif ($subRow !== null && (string) ($subRow['status'] ?? '') === 'active') {
+            $ok = true;
+            $retryable = false;
+        } else {
+            $orderRow = $merchantOrderId !== '' ? PaymentRepository::orderByNumber($merchantOrderId) : null;
+            if ($orderRow) {
             $pay = PaymentRepository::latestPaymentForOrder((int) $orderRow['id']);
             $idempotency = $pay ? (string) ($pay['idempotency_key'] ?? '') : '';
             $result = PaymentService::completePayment(
@@ -100,10 +114,11 @@ if (stripos($type, 'REFUND') !== false) {
             $ok = $result['ok'];
             $err = $result['message'] ?? null;
             $retryable = false;
-        } else {
-            $ok = false;
-            $err = 'Order not found';
-            $retryable = false;
+            } else {
+                $ok = false;
+                $err = 'Order not found';
+                $retryable = false;
+            }
         }
     } else {
         $ok = true;

@@ -36,9 +36,13 @@ if ($action === 'accept') {
     }
     $result = SubscriptionBasketService::acceptSuggested($customerId, $subNumber, $dayId);
     if (!$result['ok']) {
-        Ajax::error($result['message'] ?? 'Could not accept basket.');
+        Ajax::error($result['message'] ?? 'There isn\'t a suggested basket to accept for this delivery. Choose vegetables yourself.');
     }
-    Ajax::success(['message' => 'Basket confirmed.']);
+    Ajax::success([
+        'message' => (string) ($result['message'] ?? 'Your basket has been confirmed.'),
+        'succeeded' => $result['succeeded'] ?? [],
+        'failed' => $result['failed'] ?? [],
+    ]);
 }
 
 if ($action === 'save') {
@@ -71,9 +75,13 @@ if ($action === 'save') {
     }
     $result = SubscriptionBasketService::saveCustomerDays($customerId, $subNumber, $parsed, $confirm);
     if (!$result['ok']) {
-        Ajax::error($result['message'] ?? 'Could not save basket.');
+        Ajax::error($result['message'] ?? 'We couldn\'t complete your request. Please try again.');
     }
-    Ajax::success(['message' => $confirm ? 'Baskets confirmed.' : 'Draft saved.']);
+    Ajax::success([
+        'message' => (string) ($result['message'] ?? ($confirm ? 'Your basket has been confirmed.' : 'Your basket draft has been saved.')),
+        'succeeded' => $result['succeeded'] ?? [],
+        'failed' => $result['failed'] ?? [],
+    ]);
 }
 
 Ajax::error('Unknown action.');

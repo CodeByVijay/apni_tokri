@@ -8,13 +8,19 @@ final class SubscriptionLifecycleService
     public static function skipDeliveryDay(int $customerId, string $subscriptionNumber, int $dayId): array
     {
         $sub = CustomerSubscriptionRepository::findByNumberForCustomer($subscriptionNumber, $customerId);
-        if ($sub === null || (string) $sub['status'] !== 'active') {
-            return ['ok' => false, 'message' => 'Subscription not available.'];
+        if ($sub === null) {
+            return ['ok' => false, 'message' => 'We could not find this delivery on your subscription.'];
+        }
+        if ((string) $sub['status'] !== 'active') {
+            return ['ok' => false, 'message' => 'This subscription is not active.'];
         }
         SubscriptionCreditScheduleService::resolveSubscription((int) $sub['id']);
         $sub = CustomerSubscriptionRepository::findByNumberForCustomer($subscriptionNumber, $customerId);
-        if ($sub === null || (string) $sub['status'] !== 'active') {
-            return ['ok' => false, 'message' => 'Subscription not available.'];
+        if ($sub === null) {
+            return ['ok' => false, 'message' => 'We could not find this delivery on your subscription.'];
+        }
+        if ((string) $sub['status'] !== 'active') {
+            return ['ok' => false, 'message' => 'This subscription is not active.'];
         }
         $snapshot = CustomerSubscriptionRepository::decodeSnapshot($sub);
         $policy = is_array($snapshot['skip_pause_policy_json'] ?? null) ? $snapshot['skip_pause_policy_json'] : [];
@@ -25,31 +31,19 @@ final class SubscriptionLifecycleService
                 $pdo = Database::pdo();
                 $day = SubscriptionBasketRepository::dayByIdForSubscription($dayId, $subId);
                 if ($day === null) {
-                    throw new RuntimeException('Delivery day not found.');
+                    throw new RuntimeException('We could not find this delivery on your subscription.');
                 }
                 $pdo->prepare('SELECT id FROM subscription_skips WHERE subscription_delivery_day_id = ? FOR UPDATE')
                     ->execute([$dayId]);
                 $chkEarly = $pdo->prepare('SELECT id FROM subscription_skips WHERE subscription_delivery_day_id = ?');
                 $chkEarly->execute([$dayId]);
                 if ($chkEarly->fetchColumn()) {
-                    return ['ok' => true, 'message' => 'Already skipped.', 'carry_forward_date' => ''];
+                    return ['ok' => true, 'message' => 'This delivery is already skipped. Your delivery credit is safe.', 'carry_forward_date' => ''];
                 }
-                if ((string) $day['status'] !== 'scheduled') {
-                    throw new RuntimeException('This day cannot be skipped.');
-                }
-                if (!empty($day['generated_order_id'])) {
-                    throw new RuntimeException('An order was already created for this day.');
-                }
-
-                $skipHours = max(1, (int) ($policy['skip_cutoff_hours'] ?? 18));
-                if (!self::beforeSkipCutoff((string) $day['delivery_date'], $skipHours)) {
-                    throw new RuntimeException('Skip cutoff has passed for this delivery.');
-                }
-
-                $maxSkips = (int) ($policy['max_skips'] ?? 0);
                 $used = self::countSkips($subId);
-                if ($maxSkips > 0 && $used >= $maxSkips) {
-                    throw new RuntimeException('You have used all allowed skips on this plan.');
+                $block = self::customerSkipBlockReason($sub, $day, $policy, $used);
+                if ($block !== null) {
+                    throw new RuntimeException($block);
                 }
 
                 self::prepareSkippedDay($dayId, $day, $pdo);
@@ -93,8 +87,349 @@ final class SubscriptionLifecycleService
                 return ['ok' => true, 'carry_forward_date' => $carryDate ?? ''];
             });
         } catch (Throwable $e) {
-            return ['ok' => false, 'message' => $e->getMessage()];
+            return ['ok' => false, 'message' => self::customerLifecycleMessage($e)];
         }
+    }
+
+    /**
+     * Why a scheduled delivery cannot be skipped, or null when the customer may skip it.
+     * Mirrors the checks inside skipDeliveryDay. Does not lock rows.
+     *
+     * @param array<string, mixed> $sub
+     * @param array<string, mixed> $day
+     * @param array<string, mixed> $policy
+     */
+    public static function customerSkipBlockReason(array $sub, array $day, array $policy, ?int $skipsUsed = null): ?string
+    {
+        if ((string) ($sub['status'] ?? '') !== 'active') {
+            return 'This subscription is not active.';
+        }
+        $status = (string) ($day['status'] ?? '');
+        if ($status !== 'scheduled') {
+            return match ($status) {
+                'skipped' => 'This delivery is already skipped.',
+                'delivered' => 'This delivery has already been delivered.',
+                'cancelled' => 'This delivery has been cancelled.',
+                default => 'This delivery cannot be skipped.',
+            };
+        }
+        if (!empty($day['generated_order_id'])) {
+            return 'This delivery can no longer be skipped because an order has already been created.';
+        }
+        $skipHours = max(1, (int) ($policy['skip_cutoff_hours'] ?? 18));
+        if (!self::beforeSkipCutoff((string) ($day['delivery_date'] ?? ''), $skipHours)) {
+            return 'The skip deadline for this delivery has passed.';
+        }
+        $maxSkips = (int) ($policy['max_skips'] ?? 0);
+        $used = $skipsUsed ?? self::countSkips((int) ($sub['id'] ?? 0));
+        if ($maxSkips > 0 && $used >= $maxSkips) {
+            return 'You have used all the skips included in this plan.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Put a skipped delivery back on the schedule when that is still safe.
+     * Does not create credits, duplicate deliveries, or charges.
+     *
+     * @return array{ok: bool, message?: string, already_restored?: bool, date?: string}
+     */
+    public static function restoreDeliveryDay(int $customerId, string $subscriptionNumber, int $dayId): array
+    {
+        $sub = CustomerSubscriptionRepository::findByNumberForCustomer($subscriptionNumber, $customerId);
+        if ($sub === null) {
+            return ['ok' => false, 'message' => 'We could not find this delivery on your subscription.'];
+        }
+        if ((string) $sub['status'] !== 'active') {
+            return ['ok' => false, 'message' => 'Restore is available only while your subscription is active.'];
+        }
+
+        try {
+            return Database::transaction(static function () use ($customerId, $sub, $dayId): array {
+                $pdo = Database::pdo();
+                $subId = (int) $sub['id'];
+                $locked = $pdo->prepare('SELECT * FROM customer_subscriptions WHERE id = ? AND customer_id = ? FOR UPDATE');
+                $locked->execute([$subId, $customerId]);
+                $subRow = $locked->fetch(PDO::FETCH_ASSOC);
+                if (!$subRow) {
+                    throw new RuntimeException('We could not find this delivery on your subscription.');
+                }
+                if ((string) $subRow['status'] !== 'active') {
+                    throw new RuntimeException('Restore is available only while your subscription is active.');
+                }
+
+                $skipStmt = $pdo->prepare('SELECT * FROM subscription_skips WHERE subscription_delivery_day_id = ? FOR UPDATE');
+                $skipStmt->execute([$dayId]);
+                $skip = $skipStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+
+                $dayStmt = $pdo->prepare(
+                    'SELECT * FROM subscription_delivery_days WHERE id = ? AND customer_subscription_id = ? FOR UPDATE'
+                );
+                $dayStmt->execute([$dayId, $subId]);
+                $day = $dayStmt->fetch(PDO::FETCH_ASSOC);
+                if (!$day) {
+                    throw new RuntimeException('We could not find this delivery on your subscription.');
+                }
+
+                $remainingBefore = (int) $subRow['deliveries_remaining'];
+                $purchasedBefore = SubscriptionCreditScheduleService::purchasedCredits($subRow);
+                $scheduledBefore = SubscriptionCreditScheduleService::countScheduledDays($subId, $pdo);
+
+                if ((string) $day['status'] === 'scheduled' && $skip === null) {
+                    return [
+                        'ok' => true,
+                        'already_restored' => true,
+                        'date' => (string) $day['delivery_date'],
+                        'message' => 'Your delivery has been restored successfully.',
+                    ];
+                }
+                if ((string) $day['status'] !== 'skipped' || $skip === null || (int) $skip['customer_subscription_id'] !== $subId) {
+                    throw new RuntimeException(self::restoreStatusMessage((string) $day['status']));
+                }
+                if (SubscriptionCutoff::isLocked($day)) {
+                    throw new RuntimeException('This delivery can no longer be restored because its selection deadline has passed.');
+                }
+                $tz = new DateTimeZone(SubscriptionScheduleGenerator::TZ);
+                $today = (new DateTimeImmutable('now', $tz))->format('Y-m-d');
+                if ((string) $day['delivery_date'] < $today) {
+                    throw new RuntimeException('This delivery can no longer be restored because its delivery date has passed.');
+                }
+                self::assertRestoreNotInPause($pdo, $subId, (string) $day['delivery_date']);
+                self::assertDayNotCommitted($pdo, $day, 'This delivery can no longer be restored because fulfilment has already started.');
+
+                $slot = SubscriptionSlotService::resolveForDay($day, (string) $day['delivery_date']);
+                if (empty($slot['ok'])) {
+                    throw new RuntimeException('This delivery can no longer be restored because no delivery slot is available for that date.');
+                }
+
+                $carryId = (int) ($skip['carry_forward_day_id'] ?? 0);
+                $removeCarry = false;
+                if ($carryId > 0) {
+                    $carryStmt = $pdo->prepare(
+                        'SELECT * FROM subscription_delivery_days WHERE id = ? AND customer_subscription_id = ? FOR UPDATE'
+                    );
+                    $carryStmt->execute([$carryId, $subId]);
+                    $carry = $carryStmt->fetch(PDO::FETCH_ASSOC);
+                    if ($carry) {
+                        self::assertCarryForwardReversible($pdo, $carry, (int) $skip['id']);
+                        $removeCarry = true;
+                    }
+                } elseif ($scheduledBefore >= $remainingBefore) {
+                    throw new RuntimeException('This delivery can no longer be restored because the replacement delivery cannot safely be reversed.');
+                }
+
+                if ($removeCarry) {
+                    $deleted = $pdo->prepare(
+                        'DELETE FROM subscription_delivery_days
+                         WHERE id = ? AND customer_subscription_id = ? AND status = \'scheduled\' AND generated_order_id IS NULL'
+                    );
+                    $deleted->execute([$carryId, $subId]);
+                    if ($deleted->rowCount() !== 1) {
+                        throw new RuntimeException('This delivery can no longer be restored because the replacement delivery cannot safely be reversed.');
+                    }
+                }
+
+                $pdo->prepare('DELETE FROM subscription_skips WHERE id = ? AND subscription_delivery_day_id = ?')
+                    ->execute([(int) $skip['id'], $dayId]);
+
+                $pdo->prepare(
+                    'DELETE FROM subscription_delivery_baskets WHERE subscription_delivery_day_id = ? AND status = \'cancelled\''
+                )->execute([$dayId]);
+
+                $restored = $pdo->prepare(
+                    'UPDATE subscription_delivery_days
+                     SET status = \'scheduled\', basket_status = \'none\', fulfilment_status = \'none\', updated_at = NOW()
+                     WHERE id = ? AND customer_subscription_id = ? AND status = \'skipped\''
+                );
+                $restored->execute([$dayId, $subId]);
+                if ($restored->rowCount() !== 1) {
+                    throw new RuntimeException('This delivery is not skipped.');
+                }
+
+                $pdo->prepare(
+                    'UPDATE subscription_fulfilment_events
+                     SET error_message = \'Skip restored by customer\', updated_at = NOW()
+                     WHERE subscription_delivery_day_id = ? AND status = \'failed\' AND error_message = \'Delivery day skipped\''
+                )->execute([$dayId]);
+
+                if ($removeCarry) {
+                    $maxStmt = $pdo->prepare('SELECT MAX(delivery_date) FROM subscription_delivery_days WHERE customer_subscription_id = ?');
+                    $maxStmt->execute([$subId]);
+                    $maxDate = (string) ($maxStmt->fetchColumn() ?: '');
+                    if ($maxDate !== '') {
+                        $pdo->prepare('UPDATE customer_subscriptions SET calendar_end_date = ?, updated_at = NOW() WHERE id = ?')
+                            ->execute([$maxDate, $subId]);
+                    }
+                }
+
+                $remStmt = $pdo->prepare('SELECT deliveries_remaining, price_paid, plan_snapshot_json FROM customer_subscriptions WHERE id = ?');
+                $remStmt->execute([$subId]);
+                $afterSub = $remStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+                if ((int) ($afterSub['deliveries_remaining'] ?? -1) !== $remainingBefore) {
+                    throw new RuntimeException('This delivery can no longer be restored because the replacement delivery cannot safely be reversed.');
+                }
+                if (abs((float) ($afterSub['price_paid'] ?? 0) - (float) $subRow['price_paid']) > 0.001) {
+                    throw new RuntimeException('This delivery can no longer be restored because the replacement delivery cannot safely be reversed.');
+                }
+                $purchasedAfter = SubscriptionCreditScheduleService::purchasedCredits($afterSub);
+                if ($purchasedAfter !== $purchasedBefore) {
+                    throw new RuntimeException('This delivery can no longer be restored because the replacement delivery cannot safely be reversed.');
+                }
+                $scheduledAfter = SubscriptionCreditScheduleService::countScheduledDays($subId, $pdo);
+                if ($scheduledAfter > $scheduledBefore && $scheduledAfter > $remainingBefore) {
+                    throw new RuntimeException('This delivery can no longer be restored because the replacement delivery cannot safely be reversed.');
+                }
+                if ($scheduledAfter > $scheduledBefore + 1) {
+                    throw new RuntimeException('This delivery can no longer be restored because the replacement delivery cannot safely be reversed.');
+                }
+
+                SubscriptionAudit::log(
+                    $subId,
+                    (string) $day['delivery_date'],
+                    'customer',
+                    $customerId,
+                    'delivery_restored',
+                    [
+                        'removed_carry_forward_day_id' => $removeCarry ? $carryId : null,
+                        'deliveries_remaining' => $remainingBefore,
+                        'scheduled_before' => $scheduledBefore,
+                        'scheduled_after' => $scheduledAfter,
+                    ]
+                );
+
+                return [
+                    'ok' => true,
+                    'date' => (string) $day['delivery_date'],
+                    'message' => 'Your delivery has been restored successfully.',
+                ];
+            });
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => self::customerLifecycleMessage($e)];
+        }
+    }
+
+    private static function restoreStatusMessage(string $status): string
+    {
+        return match ($status) {
+            'delivered' => 'This delivery has already been delivered.',
+            'cancelled' => 'This delivery has been cancelled.',
+            'scheduled' => 'This delivery is already on your schedule.',
+            default => 'This delivery is not skipped.',
+        };
+    }
+
+    private static function assertRestoreNotInPause(PDO $pdo, int $subId, string $deliveryDate): void
+    {
+        $stmt = $pdo->prepare(
+            "SELECT * FROM subscription_pauses
+             WHERE customer_subscription_id = ? AND status IN ('open', 'pending')
+             ORDER BY id DESC LIMIT 1 FOR UPDATE"
+        );
+        $stmt->execute([$subId]);
+        $pause = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$pause) {
+            return;
+        }
+        $start = (string) ($pause['pause_start_date'] ?? '');
+        if ($start === '' && !empty($pause['paused_at'])) {
+            $start = substr((string) $pause['paused_at'], 0, 10);
+        }
+        $resume = (string) ($pause['resume_on_date'] ?? '');
+        if ($start !== '' && $deliveryDate >= $start && ($resume === '' || $deliveryDate < $resume)) {
+            throw new RuntimeException('This delivery falls during a pause, so it cannot be restored yet.');
+        }
+    }
+
+    /** @param array<string, mixed> $day */
+    private static function assertDayNotCommitted(PDO $pdo, array $day, string $message): void
+    {
+        if (!empty($day['generated_order_id'])) {
+            throw new RuntimeException($message);
+        }
+        $fulfil = (string) ($day['fulfilment_status'] ?? 'none');
+        if (in_array($fulfil, ['delivered', 'generated', 'awaiting_substitution', 'cancelled'], true)) {
+            throw new RuntimeException($message);
+        }
+        $dayId = (int) $day['id'];
+        $res = $pdo->prepare(
+            "SELECT COUNT(*) FROM subscription_stock_reservations
+             WHERE subscription_delivery_day_id = ? AND status IN ('held', 'deducted')"
+        );
+        $res->execute([$dayId]);
+        if ((int) $res->fetchColumn() > 0) {
+            throw new RuntimeException($message);
+        }
+        $order = $pdo->prepare('SELECT COUNT(*) FROM orders WHERE subscription_delivery_day_id = ?');
+        $order->execute([$dayId]);
+        if ((int) $order->fetchColumn() > 0) {
+            throw new RuntimeException($message);
+        }
+        $ent = $pdo->prepare('SELECT COUNT(*) FROM subscription_delivery_entitlement_events WHERE subscription_delivery_day_id = ?');
+        $ent->execute([$dayId]);
+        if ((int) $ent->fetchColumn() > 0) {
+            throw new RuntimeException($message);
+        }
+    }
+
+    /** @param array<string, mixed> $carry */
+    private static function assertCarryForwardReversible(PDO $pdo, array $carry, int $skipId): void
+    {
+        $blocked = 'This delivery can no longer be restored because the replacement delivery cannot safely be reversed.';
+        if ((string) ($carry['status'] ?? '') !== 'scheduled') {
+            throw new RuntimeException($blocked);
+        }
+        self::assertDayNotCommitted($pdo, $carry, $blocked);
+        $fulfil = (string) ($carry['fulfilment_status'] ?? 'none');
+        if (!in_array($fulfil, ['none', '', 'failed'], true)) {
+            throw new RuntimeException($blocked);
+        }
+        $basket = SubscriptionBasketRepository::basketByDayId((int) $carry['id']);
+        if ($basket !== null) {
+            $bStatus = (string) ($basket['status'] ?? '');
+            $source = (string) ($basket['source_type'] ?? '');
+            $systemSuggestion = $bStatus === 'suggested' && $source === 'suggested';
+            if (!$systemSuggestion) {
+                throw new RuntimeException($blocked);
+            }
+        }
+        $auto = $pdo->prepare('SELECT COUNT(*) FROM subscription_auto_confirm_events WHERE subscription_delivery_day_id = ?');
+        $auto->execute([(int) $carry['id']]);
+        if ((int) $auto->fetchColumn() > 0) {
+            throw new RuntimeException($blocked);
+        }
+        $subs = $pdo->prepare(
+            "SELECT COUNT(*) FROM subscription_basket_substitutions
+             WHERE subscription_delivery_day_id = ? AND status = 'pending_customer'"
+        );
+        $subs->execute([(int) $carry['id']]);
+        if ((int) $subs->fetchColumn() > 0) {
+            throw new RuntimeException($blocked);
+        }
+        $credits = $pdo->prepare('SELECT COUNT(*) FROM subscription_day_credits WHERE subscription_delivery_day_id = ?');
+        $credits->execute([(int) $carry['id']]);
+        if ((int) $credits->fetchColumn() > 0) {
+            throw new RuntimeException($blocked);
+        }
+        $others = $pdo->prepare('SELECT COUNT(*) FROM subscription_skips WHERE carry_forward_day_id = ? AND id <> ?');
+        $others->execute([(int) $carry['id'], $skipId]);
+        if ((int) $others->fetchColumn() > 0) {
+            throw new RuntimeException($blocked);
+        }
+    }
+
+    private static function customerLifecycleMessage(Throwable $e): string
+    {
+        $message = $e->getMessage();
+        $sqlState = $e instanceof PDOException ? (string) $e->getCode() : '';
+        if ($sqlState === '40001' || str_contains($message, 'Deadlock') || str_contains($message, 'Lock wait timeout')) {
+            return 'We couldn\'t complete your request. Please try again.';
+        }
+        if ($message === '' || str_contains($message, 'SQLSTATE') || str_contains($message, 'PDO')) {
+            return 'We couldn\'t complete your request. Please try again.';
+        }
+
+        return $message;
     }
 
     /**

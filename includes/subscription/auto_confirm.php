@@ -93,7 +93,8 @@ final class SubscriptionAutoConfirmService
             return Database::transaction(static function () use ($dayId, $runId, $now): array {
                 $pdo = Database::pdo();
                 $stmt = $pdo->prepare(
-                    'SELECT d.*, cs.id AS sub_id, cs.subscription_number, cs.customer_id, cs.plan_snapshot_json
+                    'SELECT d.*, cs.id AS sub_id, cs.subscription_number, cs.customer_id, cs.subscription_plan_id,
+                            cs.created_at, cs.plan_snapshot_json
                      FROM subscription_delivery_days d
                      INNER JOIN customer_subscriptions cs ON cs.id = d.customer_subscription_id
                      WHERE d.id = ? FOR UPDATE'
@@ -122,12 +123,7 @@ final class SubscriptionAutoConfirmService
                     return ['ok' => true, 'idempotent' => true];
                 }
 
-                $sub = [
-                    'id' => (int) $day['sub_id'],
-                    'subscription_number' => (string) $day['subscription_number'],
-                    'customer_id' => (int) $day['customer_id'],
-                    'plan_snapshot_json' => $day['plan_snapshot_json'],
-                ];
+                $sub = CustomerSubscriptionRepository::rowForMenuResolution($day);
                 $snapshot = CustomerSubscriptionRepository::decodeSnapshot($sub);
 
                 $basket = SubscriptionBasketRepository::basketByDayId($dayId);

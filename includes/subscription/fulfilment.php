@@ -185,7 +185,10 @@ final class SubscriptionFulfilmentService
                     return ['ok' => false, 'message' => $hold['message'] ?? 'Insufficient stock.'];
                 }
 
-                $address = self::defaultAddress($pdo, (int) $day['customer_id']);
+                $subRow = CustomerSubscriptionRepository::findById((int) $day['customer_subscription_id']);
+                $address = $subRow !== null
+                    ? SubscriptionDeliveryPolicyService::fulfilmentAddressForSubscription($subRow, $pdo)
+                    : self::legacyDefaultAddress($pdo, (int) $day['customer_id']);
                 if ($address === null) {
                     SubscriptionInventoryReserveService::releaseDay($dayId, $pdo);
                     self::upsertFulfilmentEvent($pdo, $dayId, $idempotencyKey, $runId, 'failed', null, 'No delivery address');
@@ -464,8 +467,72 @@ final class SubscriptionFulfilmentService
         ];
     }
 
+    /**
+     * Deliveries blocked on customer substitution decisions.
+     *
+     * @return array{rows: list<array<string, mixed>>, total: int, page: int, per_page: int, total_pages: int}
+     */
+    public static function searchStalledSubstitutionsForAdmin(string $query, int $page, int $perPage): array
+    {
+        if (!Install::isSchemaReady()) {
+            return ['rows' => [], 'total' => 0, 'page' => 1, 'per_page' => $perPage, 'total_pages' => 1];
+        }
+        Install::ensureConnection();
+        $pdo = Database::pdo();
+        $page = max(1, $page);
+        $perPage = max(1, min(100, $perPage));
+        $where = [
+            "d.fulfilment_status = 'awaiting_substitution'",
+            "s.status = 'pending_customer'",
+        ];
+        $params = [];
+        $q = trim($query);
+        if ($q !== '') {
+            $like = '%' . AdminServerList::escapeLike($q) . '%';
+            $where[] = '(cs.subscription_number LIKE ? OR c.mobile LIKE ? OR c.name LIKE ?)';
+            array_push($params, $like, $like, $like);
+        }
+        $whereSql = implode(' AND ', $where);
+        $from = ' FROM subscription_basket_substitutions s
+             INNER JOIN subscription_delivery_days d ON d.id = s.subscription_delivery_day_id
+             INNER JOIN customer_subscriptions cs ON cs.id = d.customer_subscription_id
+             INNER JOIN customers c ON c.id = cs.customer_id
+             LEFT JOIN product_variants ov ON ov.id = s.original_variant_id
+             LEFT JOIN product_variants rv ON rv.id = s.proposed_variant_id
+             WHERE ' . $whereSql;
+        $countStmt = $pdo->prepare('SELECT COUNT(*)' . $from);
+        $countStmt->execute($params);
+        $total = (int) $countStmt->fetchColumn();
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        if ($page > $totalPages) {
+            $page = $totalPages;
+        }
+        $offset = ($page - 1) * $perPage;
+        $sql = 'SELECT s.id AS substitution_id, s.status AS substitution_status, s.created_at AS stalled_since,
+                    s.price_difference_inr, d.id AS day_id, d.delivery_date, d.fulfilment_status,
+                    cs.subscription_number, cs.id AS subscription_id, c.mobile, c.name AS customer_name,
+                    ov.id AS original_variant_id, rv.id AS proposed_variant_id' . $from
+            . ' ORDER BY d.delivery_date ASC, s.id ASC LIMIT ? OFFSET ?';
+        $stmt = $pdo->prepare($sql);
+        $i = 1;
+        foreach ($params as $p) {
+            $stmt->bindValue($i++, $p);
+        }
+        $stmt->bindValue($i++, $perPage, PDO::PARAM_INT);
+        $stmt->bindValue($i, $offset, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return [
+            'rows' => $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [],
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $perPage,
+            'total_pages' => $totalPages,
+        ];
+    }
+
     /** @return array<string, mixed>|null */
-    private static function defaultAddress(PDO $pdo, int $customerId): ?array
+    public static function legacyDefaultAddress(PDO $pdo, int $customerId): ?array
     {
         $stmt = $pdo->prepare(
             'SELECT * FROM customer_addresses WHERE customer_id = ? AND archived_at IS NULL ORDER BY is_default DESC, id ASC LIMIT 1'

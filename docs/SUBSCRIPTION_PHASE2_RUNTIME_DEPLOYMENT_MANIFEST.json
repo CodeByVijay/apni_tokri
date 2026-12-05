@@ -1,0 +1,92 @@
+{
+    "generated_at": "2026-12-05T10:13:02+00:00",
+    "disposable_db": null,
+    "http_base": "http://localhost/veggie_tokri",
+    "cashfree_sandbox": "Cashfree sandbox not invoked; Phase 1 uses mocked PG HTTP only.",
+    "plan_id_6_preserved": true,
+    "totals": {
+        "pass": 3,
+        "fail": 9,
+        "skip": 1
+    },
+    "results": [
+        {
+            "file": "test-subscription-phase2.php",
+            "label": "Phase 2 core (policies, smart pricing math)",
+            "status": "FAIL",
+            "detail": "exit 2"
+        },
+        {
+            "file": "test-subscription-phase2-reliability.php",
+            "label": "Phase 2 reliability (H5, pause)",
+            "status": "FAIL",
+            "detail": "exit 2"
+        },
+        {
+            "file": "test-subscription-phase2-h6.php",
+            "label": "H6 substitution reject fixture",
+            "status": "FAIL",
+            "detail": "exit 2"
+        },
+        {
+            "file": "test-subscription-phase2-concurrent.php",
+            "label": "Concurrent payment + cron",
+            "status": "FAIL",
+            "detail": "exit 2"
+        },
+        {
+            "file": "test-subscription-phase2-zone-costing.php",
+            "label": "Zone quotes + missing costing",
+            "status": "FAIL",
+            "detail": "exit 2"
+        },
+        {
+            "file": "test-subscription-test-infra-security.php",
+            "label": "Test DB pointer + identity security",
+            "status": "FAIL",
+            "detail": "exit 2"
+        },
+        {
+            "file": "test-subscription-phase1-blockers.php",
+            "label": "Phase 1 blockers (incl. Cashfree mock)",
+            "status": "FAIL",
+            "detail": "exit 2"
+        },
+        {
+            "file": "test-subscription-plan-admin-ui.php",
+            "label": "Plan admin form markers",
+            "status": "FAIL",
+            "detail": "exit 1"
+        },
+        {
+            "file": "test-subscription-phase2-pricing-ux.php",
+            "label": "Pricing UX compare-at + recommendations",
+            "status": "PASS",
+            "detail": "assertions ~10 ok / 0 fail"
+        },
+        {
+            "file": "test-subscription-payment-page-layout.php",
+            "label": "Subscription payment HTTP layout",
+            "status": "PASS",
+            "detail": "checks 16"
+        },
+        {
+            "file": "test-subscription-customer-dashboard.php",
+            "label": "Customer subscription dashboard HTTP",
+            "status": "PASS",
+            "detail": "exit 0"
+        },
+        {
+            "file": "verify-subscription-plan-editor-browser.php",
+            "label": "Plan editor browser matrix",
+            "status": "FAIL",
+            "detail": "exit 2"
+        },
+        {
+            "file": "verify-subscription-payment-layout.mjs",
+            "label": "Payment page browser matrix",
+            "status": "SKIP",
+            "detail": "playwright missing"
+        }
+    ]
+}

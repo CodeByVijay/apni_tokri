@@ -367,7 +367,7 @@ final class SubscriptionPlanValidator
             'price' => max(0, (float) ($input['price'] ?? 0)),
             'compare_at_price' => isset($input['compare_at_price']) && $input['compare_at_price'] !== ''
                 ? (float) $input['compare_at_price'] : null,
-            'payment_rules_json' => ['prepaid_percent' => 100],
+            'payment_rules_json' => self::paymentRulesFromInput($input),
             'skip_pause_policy_json' => [
                 'max_skips' => max(0, (int) ($input['max_skips'] ?? 2)),
                 'skip_cutoff_hours' => max(1, (int) ($input['skip_cutoff_hours'] ?? 18)),
@@ -395,6 +395,14 @@ final class SubscriptionPlanValidator
         if ((float) ($plan['price'] ?? 0) < 0) {
             $errors[] = 'Price cannot be negative.';
         }
+        $errors = array_merge(
+            $errors,
+            SubscriptionPlanCompareAt::validateForSave(
+                (float) ($plan['price'] ?? 0),
+                $plan['compare_at_price'] ?? null
+            )
+        );
+        $errors = array_merge($errors, SubscriptionDeliveryPolicyService::validatePolicy($plan));
         $schedule = SubscriptionScheduleGenerator::validatePlanSchedule($plan);
         if (!$schedule['ok']) {
             $errors = array_merge($errors, $schedule['errors'] ?? []);
@@ -417,6 +425,22 @@ final class SubscriptionPlanValidator
         return [
             'ok' => true,
             'preview_dates' => $preview['dates'] ?? [],
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function paymentRulesFromInput(array $input): array
+    {
+        $delivery = SubscriptionDeliveryPolicyService::effectivePolicyFromInput($input);
+        $smart = SubscriptionSmartPricingService::normalizeSmartPricingInput($input);
+        if ((float) ($input['smart_delivery_expense_inr'] ?? 0) <= 0 && $delivery['estimated_delivery_expense_inr'] > 0) {
+            $smart['delivery_expense_per_delivery_inr'] = $delivery['estimated_delivery_expense_inr'];
+        }
+
+        return [
+            'prepaid_percent' => 100,
+            'delivery_policy' => $delivery,
+            'smart_pricing' => $smart,
         ];
     }
 }

@@ -41,8 +41,11 @@ layout_public_start([
                         <p class="text-sm at-muted mt-2"><?= Security::escape($plan['description']) ?></p>
                     <?php endif; ?>
                     <p class="at-plan__price mt-4"><?= Security::escape(catalogue_format_price((float) $plan['price'])) ?></p>
-                    <?php if ($plan['compare_at_price'] !== null && $plan['compare_at_price'] > $plan['price']): ?>
+                    <?php if (!empty($plan['compare_at_price'])): ?>
                         <p class="text-sm line-through at-muted"><?= Security::escape(catalogue_format_price((float) $plan['compare_at_price'])) ?></p>
+                        <?php if (!empty($plan['compare_savings_inr'])): ?>
+                            <p class="text-sm text-[var(--at-green,#245c3a)] font-semibold">Save <?= Security::escape(catalogue_format_price((float) $plan['compare_savings_inr'])) ?><?= !empty($plan['compare_savings_pct']) ? ' (' . Security::escape((string) $plan['compare_savings_pct']) . '%)' : '' ?></p>
+                        <?php endif; ?>
                     <?php endif; ?>
                     <ul class="flex-1 mt-4 text-sm">
                         <li><?= at_icon('check') ?><span><?= (int) $plan['calendar_duration_days'] ?>-day calendar window</span></li>

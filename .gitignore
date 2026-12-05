@@ -1,4 +1,5 @@
 /includes/config.local.php
+.runtime/
 /storage/backups/*
 !/storage/backups/.gitkeep
 /storage/logs/*

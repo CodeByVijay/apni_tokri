@@ -62,15 +62,35 @@ if ($substitutionId > 0) {
 }
 
 if ($subscriptionNumber !== '') {
-    if ($gateway !== 'razorpay') {
-        Ajax::error('Unsupported gateway.');
-    }
     $sub = CustomerSubscriptionRepository::findByNumberForCustomer($subscriptionNumber, $customerId);
     if ($sub === null) {
         Ajax::error('Subscription not found.', 404);
     }
     if ((string) $sub['status'] === 'active') {
         Ajax::success(['redirect' => url_base() . '/subscription-details.php?sub=' . rawurlencode($subscriptionNumber)]);
+    }
+    if ($gateway === 'cashfree') {
+        $result = SubscriptionPaymentService::reconcileCashfreeSubscriptionFromGateway(
+            $subscriptionNumber,
+            $customerId,
+            'customer_verify'
+        );
+        if (!$result['ok'] && ($result['state'] ?? '') === 'error') {
+            Ajax::error($result['message'] ?? 'Could not verify payment status.');
+        }
+        if (($result['state'] ?? '') === 'pending') {
+            Ajax::success(['pending' => true, 'message' => $result['message'] ?? 'Payment still pending.']);
+        }
+        if (($result['state'] ?? '') === 'failed' && !empty($result['redirect'])) {
+            Ajax::success(['redirect' => $result['redirect']]);
+        }
+        if (!empty($result['redirect'])) {
+            Ajax::success(['redirect' => $result['redirect']]);
+        }
+        Ajax::error($result['message'] ?? 'Payment not confirmed yet.');
+    }
+    if ($gateway !== 'razorpay') {
+        Ajax::error('Unsupported gateway.');
     }
     $paymentId = isset($_POST['razorpay_payment_id']) && is_string($_POST['razorpay_payment_id']) ? trim($_POST['razorpay_payment_id']) : '';
     $gatewayOrderId = isset($_POST['razorpay_order_id']) && is_string($_POST['razorpay_order_id']) ? trim($_POST['razorpay_order_id']) : '';

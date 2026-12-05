@@ -127,8 +127,10 @@ final class SubscriptionBasketService
     }
 
     /**
-     * @param list<array{variant_id: int, qty: float}> $requestedLines
-     * @return array{ok: bool, message?: string}
+     * Save each requested day in its own transaction so a failed date does not roll back dates that passed validation.
+     *
+     * @param array<int|string, array{lines?: list<array{variant_id: int, qty: float}>}> $requestedDays
+     * @return array{ok: bool, message?: string, succeeded?: list<array<string, mixed>>, failed?: list<array<string, mixed>>}
      */
     public static function saveCustomerDays(
         int $customerId,
@@ -138,89 +140,194 @@ final class SubscriptionBasketService
     ): array {
         $sub = CustomerSubscriptionRepository::findByNumberForCustomer($subscriptionNumber, $customerId);
         if ($sub === null || (string) $sub['status'] !== 'active') {
-            return ['ok' => false, 'message' => 'Subscription not found or not active.'];
+            return ['ok' => false, 'message' => 'This subscription is not active.'];
         }
         $snapshot = CustomerSubscriptionRepository::decodeSnapshot($sub);
         $subId = (int) $sub['id'];
+        $succeeded = [];
+        $failed = [];
 
-        try {
-            Database::transaction(static function () use ($subId, $snapshot, $requestedDays, $confirm, $customerId, $sub): void {
-                foreach ($requestedDays as $dayId => $payload) {
-                    $dayId = (int) $dayId;
-                    $day = SubscriptionBasketRepository::dayByIdForSubscription($dayId, $subId);
-                    if ($day === null) {
-                        throw new RuntimeException('Invalid delivery day.');
-                    }
-                    if (SubscriptionCutoff::isLocked($day)) {
-                        throw new RuntimeException('Cutoff passed for ' . $day['delivery_date'] . '.');
-                    }
-                    $linesIn = is_array($payload['lines'] ?? null) ? $payload['lines'] : [];
-                    $normalized = self::normalizeCustomerLines($linesIn, $snapshot, $customerId);
-                    if (!$normalized['ok']) {
-                        throw new RuntimeException($normalized['message'] ?? 'Invalid basket.');
-                    }
-                    $lines = $normalized['lines'];
-                    $total = self::sumLines($lines);
-                    $allowance = self::dailyAllowance($snapshot);
-                    if ($total > $allowance + 0.01) {
-                        throw new RuntimeException(
-                            'Basket total exceeds your daily allowance. No extra charges are applied — reduce items or remove lines.'
-                        );
-                    }
-
-                    $basket = SubscriptionBasketRepository::basketByDayId($dayId);
-                    $pdo = Database::pdo();
-                    if ($basket === null) {
-                        $pdo->prepare(
-                            'INSERT INTO subscription_delivery_baskets
-                             (subscription_delivery_day_id, source_type, status, allowance_inr, total_inr)
-                             VALUES (?, ?, ?, ?, ?)'
-                        )->execute([
-                            $dayId,
-                            'custom',
-                            $confirm ? 'confirmed' : 'draft',
-                            $allowance,
-                            $total,
-                        ]);
-                        $basketId = (int) $pdo->lastInsertId();
-                    } else {
-                        if ((string) $basket['status'] === 'confirmed' && !$confirm) {
-                            throw new RuntimeException('Confirmed baskets cannot be edited without admin override.');
-                        }
-                        $basketId = (int) $basket['id'];
-                        $pdo->prepare('DELETE FROM subscription_delivery_basket_items WHERE basket_id = ?')->execute([$basketId]);
-                        $pdo->prepare(
-                            'UPDATE subscription_delivery_baskets SET source_type = ?, status = ?, allowance_inr = ?, total_inr = ?,
-                             confirmed_at = ?, updated_at = NOW() WHERE id = ?'
-                        )->execute([
-                            'custom',
-                            $confirm ? 'confirmed' : 'draft',
-                            $allowance,
-                            $total,
-                            $confirm ? date('Y-m-d H:i:s') : null,
-                            $basketId,
-                        ]);
-                    }
-                    self::insertItems($pdo, $basketId, $lines);
-                    $pdo->prepare(
-                        'UPDATE subscription_delivery_days SET basket_status = ?, updated_at = NOW() WHERE id = ?'
-                    )->execute([$confirm ? 'confirmed' : 'custom', $dayId]);
-
-                    SubscriptionAudit::log(
-                        $subId,
-                        (string) $day['delivery_date'],
-                        'customer',
-                        $customerId,
-                        $confirm ? 'basket_confirmed' : 'basket_customized',
-                        ['total_inr' => $total, 'allowance_inr' => $allowance, 'lines' => count($lines)]
-                    );
+        foreach ($requestedDays as $dayId => $payload) {
+            $dayId = (int) $dayId;
+            $linesIn = is_array($payload['lines'] ?? null) ? $payload['lines'] : [];
+            try {
+                $succeeded[] = self::saveOneCustomerDay($customerId, $subId, $snapshot, $dayId, $linesIn, $confirm);
+            } catch (Throwable $e) {
+                $date = '';
+                $day = SubscriptionBasketRepository::dayByIdForSubscription($dayId, $subId);
+                if ($day !== null) {
+                    $date = (string) $day['delivery_date'];
                 }
-            });
-
-            return ['ok' => true];
-        } catch (Throwable $e) {
-            return ['ok' => false, 'message' => $e->getMessage()];
+                $failed[] = [
+                    'day_id' => $dayId,
+                    'date' => $date,
+                    'date_label' => $date !== '' ? SubscriptionCustomerPresentation::formatDeliveryDate($date) : '',
+                    'message' => self::customerBasketMessage($e),
+                ];
+            }
         }
+
+        $message = self::summarizeCustomerSave($succeeded, $failed, $confirm);
+        if ($succeeded === []) {
+            return ['ok' => false, 'message' => $message, 'succeeded' => [], 'failed' => $failed];
+        }
+
+        return ['ok' => true, 'message' => $message, 'succeeded' => $succeeded, 'failed' => $failed];
+    }
+
+    /**
+     * @param list<array{variant_id: int, qty: float}> $linesIn
+     * @param array<string, mixed> $snapshot
+     * @return array{day_id: int, date: string, date_label: string, total: float}
+     */
+    private static function saveOneCustomerDay(
+        int $customerId,
+        int $subId,
+        array $snapshot,
+        int $dayId,
+        array $linesIn,
+        bool $confirm
+    ): array {
+        return Database::transaction(static function () use ($customerId, $subId, $snapshot, $dayId, $linesIn, $confirm): array {
+            $day = SubscriptionBasketRepository::dayByIdForSubscription($dayId, $subId);
+            if ($day === null || (string) ($day['status'] ?? '') !== 'scheduled') {
+                throw new RuntimeException('We could not find that delivery on your schedule.');
+            }
+            if (SubscriptionCutoff::isLocked($day)) {
+                throw new RuntimeException('The selection deadline for this delivery has passed.');
+            }
+            $normalized = self::normalizeCustomerLines($linesIn, $snapshot, $customerId);
+            if (!$normalized['ok']) {
+                throw new RuntimeException((string) ($normalized['message'] ?? 'Please update your basket.'));
+            }
+            $lines = $normalized['lines'];
+            $total = self::sumLines($lines);
+            $allowance = self::dailyAllowance($snapshot);
+            if ($total > $allowance + 0.01) {
+                $excess = round($total - $allowance, 2);
+                throw new RuntimeException(
+                    'Your basket exceeds your available allowance by ' . catalogue_format_price($excess) . '. Please update your selection.'
+                );
+            }
+
+            $basket = SubscriptionBasketRepository::basketByDayId($dayId);
+            $pdo = Database::pdo();
+            if ($basket === null || (string) ($basket['status'] ?? '') === 'cancelled') {
+                if ($basket !== null) {
+                    $pdo->prepare('DELETE FROM subscription_delivery_baskets WHERE id = ? AND status = \'cancelled\'')
+                        ->execute([(int) $basket['id']]);
+                }
+                $pdo->prepare(
+                    'INSERT INTO subscription_delivery_baskets
+                     (subscription_delivery_day_id, source_type, status, allowance_inr, total_inr, confirmed_at)
+                     VALUES (?, ?, ?, ?, ?, ?)'
+                )->execute([
+                    $dayId,
+                    'custom',
+                    $confirm ? 'confirmed' : 'draft',
+                    $allowance,
+                    $total,
+                    $confirm ? date('Y-m-d H:i:s') : null,
+                ]);
+                $basketId = (int) $pdo->lastInsertId();
+            } else {
+                if ((string) $basket['status'] === 'confirmed' && !$confirm) {
+                    throw new RuntimeException('This basket is already confirmed, so it cannot be saved as a draft.');
+                }
+                $basketId = (int) $basket['id'];
+                $pdo->prepare('DELETE FROM subscription_delivery_basket_items WHERE basket_id = ?')->execute([$basketId]);
+                $pdo->prepare(
+                    'UPDATE subscription_delivery_baskets SET source_type = ?, status = ?, allowance_inr = ?, total_inr = ?,
+                     confirmed_at = ?, updated_at = NOW() WHERE id = ?'
+                )->execute([
+                    'custom',
+                    $confirm ? 'confirmed' : 'draft',
+                    $allowance,
+                    $total,
+                    $confirm ? date('Y-m-d H:i:s') : null,
+                    $basketId,
+                ]);
+            }
+            self::insertItems($pdo, $basketId, $lines);
+            $pdo->prepare(
+                'UPDATE subscription_delivery_days SET basket_status = ?, updated_at = NOW() WHERE id = ?'
+            )->execute([$confirm ? 'confirmed' : 'custom', $dayId]);
+
+            SubscriptionAudit::log(
+                $subId,
+                (string) $day['delivery_date'],
+                'customer',
+                $customerId,
+                $confirm ? 'basket_confirmed' : 'basket_customized',
+                ['total_inr' => $total, 'allowance_inr' => $allowance, 'lines' => count($lines)]
+            );
+
+            $date = (string) $day['delivery_date'];
+
+            return [
+                'day_id' => $dayId,
+                'date' => $date,
+                'date_label' => SubscriptionCustomerPresentation::formatDeliveryDate($date),
+                'total' => $total,
+            ];
+        });
+    }
+
+    /**
+     * @param list<array<string, mixed>> $succeeded
+     * @param list<array<string, mixed>> $failed
+     */
+    private static function summarizeCustomerSave(array $succeeded, array $failed, bool $confirm): string
+    {
+        $parts = [];
+        $count = count($succeeded);
+        if ($count === 1) {
+            $label = (string) ($succeeded[0]['date_label'] ?? 'this delivery');
+            $parts[] = $confirm
+                ? 'Your basket for ' . $label . ' has been confirmed.'
+                : 'Your basket draft has been saved.';
+        } elseif ($count > 1) {
+            $parts[] = $confirm
+                ? 'Your baskets for ' . $count . ' deliveries have been confirmed.'
+                : 'Your basket drafts for ' . $count . ' deliveries have been saved.';
+        }
+        foreach ($failed as $fail) {
+            $label = (string) ($fail['date_label'] ?? '');
+            $why = (string) ($fail['message'] ?? 'Please update your selection.');
+            $parts[] = ($label !== '' ? $label . ': ' : '') . $why;
+        }
+        if ($parts === []) {
+            return 'Please choose a delivery and try again.';
+        }
+
+        return implode(' ', $parts);
+    }
+
+    private static function customerBasketMessage(Throwable $e): string
+    {
+        $message = $e->getMessage();
+        $sqlState = $e instanceof PDOException ? (string) $e->getCode() : '';
+        if ($sqlState === '40001' || str_contains($message, 'Deadlock') || str_contains($message, 'Lock wait timeout')
+            || str_contains($message, 'SQLSTATE') || str_contains($message, 'PDO')) {
+            return 'We couldn\'t complete your request. Please try again.';
+        }
+        if (str_contains($message, 'not available')
+            || str_contains($message, 'Insufficient stock')
+            || str_contains($message, 'exceeds available stock')
+            || str_contains($message, 'Out of stock')) {
+            return 'Some selected products are no longer available. Please update your basket.';
+        }
+        if (str_contains($message, 'Too many line items')) {
+            return 'This selection has more products than your plan allows. Please remove an item.';
+        }
+        if (str_contains($message, 'Duplicate items')) {
+            return 'Each product can only appear once in your basket.';
+        }
+        if ($message === '') {
+            return 'We couldn\'t complete your request. Please try again.';
+        }
+
+        return $message;
     }
 
     /** @return array{ok: bool, message?: string} */
@@ -228,21 +335,31 @@ final class SubscriptionBasketService
     {
         $sub = CustomerSubscriptionRepository::findByNumberForCustomer($subscriptionNumber, $customerId);
         if ($sub === null || (string) $sub['status'] !== 'active') {
-            return ['ok' => false, 'message' => 'Subscription not found.'];
+            return ['ok' => false, 'message' => 'This subscription is not active.'];
         }
         $day = SubscriptionBasketRepository::dayByIdForSubscription($dayId, (int) $sub['id']);
         if ($day === null) {
-            return ['ok' => false, 'message' => 'Delivery day not found.'];
+            return ['ok' => false, 'message' => 'We could not find that delivery on your schedule.'];
+        }
+        if ((string) ($day['status'] ?? '') !== 'scheduled') {
+            return ['ok' => false, 'message' => 'This delivery can no longer be changed.'];
         }
         if (SubscriptionCutoff::isLocked($day)) {
-            return ['ok' => false, 'message' => 'Cutoff has passed for this delivery day.'];
+            return ['ok' => false, 'message' => 'The selection deadline for this delivery has passed.'];
         }
         $snapshot = CustomerSubscriptionRepository::decodeSnapshot($sub);
         $gen = self::ensureSuggestedBasket($sub, $day, $snapshot);
         if (!$gen['ok']) {
-            return ['ok' => false, 'message' => $gen['message'] ?? 'Could not load suggestion.'];
+            return ['ok' => false, 'message' => 'There isn\'t a suggested basket to accept for this delivery. Choose vegetables yourself.'];
+        }
+        $basketStatus = (string) (($gen['basket']['status'] ?? '') ?: '');
+        if ($basketStatus === 'cancelled') {
+            return ['ok' => false, 'message' => 'There isn\'t a suggested basket to accept for this delivery. Choose vegetables yourself.'];
         }
         $items = $gen['items'] ?? [];
+        if ($items === [] || $basketStatus !== 'suggested') {
+            return ['ok' => false, 'message' => 'There isn\'t a suggested basket to accept for this delivery. Choose vegetables yourself.'];
+        }
         $lines = [];
         foreach ($items as $it) {
             $lines[] = [
@@ -380,11 +497,14 @@ final class SubscriptionBasketService
     {
         $deliveryDate = (string) $dayRow['delivery_date'];
         $dayIndex = (int) $dayRow['day_index'];
+        $subContext = CustomerSubscriptionRepository::rowForMenuResolution($subscriptionRow);
+        $planId = isset($subContext['subscription_plan_id']) ? (int) $subContext['subscription_plan_id'] : 0;
+        $createdAt = isset($subContext['created_at']) ? (string) $subContext['created_at'] : '';
         $menuLines = SubscriptionMenuRepository::resolveMenuLines(
             $deliveryDate,
             $dayIndex,
-            isset($subscriptionRow['subscription_plan_id']) ? (int) $subscriptionRow['subscription_plan_id'] : null,
-            isset($subscriptionRow['created_at']) ? (string) $subscriptionRow['created_at'] : null
+            $planId > 0 ? $planId : null,
+            $createdAt !== '' ? $createdAt : null
         );
         if ($menuLines === []) {
             return ['lines' => [], 'skipped' => []];
@@ -481,7 +601,7 @@ final class SubscriptionBasketService
     /** @param array<string, mixed> $snapshot */
     public static function dailyAllowance(array $snapshot): float
     {
-        return round((float) ($snapshot['basket_rules_json']['daily_allowance_inr'] ?? 0), 2);
+        return SubscriptionDeliveryPolicyService::netProductAllowance($snapshot);
     }
 
     /** @param list<array<string, mixed>> $lines */

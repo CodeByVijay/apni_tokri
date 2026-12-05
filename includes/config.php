@@ -22,6 +22,23 @@ if (!is_array($config)) {
     throw new RuntimeException('Configuration must return an array.');
 }
 
+// HTTP disposable DB pointer (localhost tests while run-in-disposable-db.php is active).
+if (PHP_SAPI !== 'cli') {
+    $pointerPath = dirname(__DIR__) . '/includes/test_db_pointer.php';
+    if (is_readable($pointerPath)) {
+        require_once $pointerPath;
+        $pointerMeta = ApniTokriTestDbPointer::readActive();
+        $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+        $localHttp = $remote === '127.0.0.1' || $remote === '::1';
+        $appEnv = strtolower((string) ($config['app']['env'] ?? 'local'));
+        $localApp = in_array($appEnv, ['local', 'development', 'dev', 'testing'], true);
+        if (is_array($pointerMeta) && $localHttp && $localApp) {
+            $db = &$config['database'];
+            $db['name'] = (string) $pointerMeta['name'];
+        }
+    }
+}
+
 // Disposable DB subprocesses (see scripts/run-in-disposable-db.php + test_cli_exec_script).
 if (getenv('APNI_TOKRI_DISPOSABLE_DB') === '1') {
     $db = &$config['database'];

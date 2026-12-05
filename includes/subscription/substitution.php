@@ -233,6 +233,35 @@ final class SubscriptionSubstitutionService
         }
         $substitutionId = (int) $row['id'];
         $dayId = (int) $row['day_id'];
+
+        if ($resolution === 'partial_delivery') {
+            $subRow = CustomerSubscriptionRepository::findById((int) $row['customer_subscription_id']);
+            $snapshot = $subRow !== null ? CustomerSubscriptionRepository::decodeSnapshot($subRow) : [];
+            $policy = is_array($snapshot['refund_policy_json'] ?? null) ? $snapshot['refund_policy_json'] : [];
+            if (empty($policy['allow_partial_on_substitution_reject'])) {
+                return ['ok' => false, 'message' => 'Partial delivery after rejection is not enabled on this plan.'];
+            }
+            $basket = SubscriptionBasketRepository::basketByDayId($dayId);
+            if ($basket === null) {
+                return ['ok' => false, 'message' => 'Basket missing.'];
+            }
+            $basketId = (int) $basket['id'];
+            $origVid = (int) $row['original_variant_id'];
+            $countStmt = $pdo->prepare('SELECT COUNT(*) FROM subscription_delivery_basket_items WHERE basket_id = ?');
+            $countStmt->execute([$basketId]);
+            $lineCount = (int) $countStmt->fetchColumn();
+            if ($lineCount <= 1) {
+                $only = $pdo->prepare(
+                    'SELECT variant_id FROM subscription_delivery_basket_items WHERE basket_id = ? LIMIT 1'
+                );
+                $only->execute([$basketId]);
+                $onlyVid = (int) ($only->fetchColumn() ?: 0);
+                if ($lineCount === 1 && $onlyVid === $origVid) {
+                    return ['ok' => false, 'message' => 'Cannot deliver an empty basket. Cancel the day instead.'];
+                }
+            }
+        }
+
         $pdo->prepare(
             "UPDATE subscription_basket_substitutions SET status = 'rejected', rejection_resolution = ?, customer_decision_at = NOW() WHERE id = ?"
         )->execute([$resolution, $substitutionId]);
@@ -246,12 +275,6 @@ final class SubscriptionSubstitutionService
             return ['ok' => true];
         }
 
-        $subRow = CustomerSubscriptionRepository::findById((int) $row['customer_subscription_id']);
-        $snapshot = $subRow !== null ? CustomerSubscriptionRepository::decodeSnapshot($subRow) : [];
-        $policy = is_array($snapshot['refund_policy_json'] ?? null) ? $snapshot['refund_policy_json'] : [];
-        if (empty($policy['allow_partial_on_substitution_reject'])) {
-            return ['ok' => false, 'message' => 'Partial delivery after rejection is not enabled on this plan.'];
-        }
         $basket = SubscriptionBasketRepository::basketByDayId($dayId);
         if ($basket === null) {
             return ['ok' => false, 'message' => 'Basket missing.'];

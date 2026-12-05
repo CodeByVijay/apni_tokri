@@ -16,19 +16,25 @@ if (!CustomerService::isLoggedIn()) {
 $planId = isset($_GET['plan']) ? (int) $_GET['plan'] : 0;
 $error = '';
 $base = url_base();
+$customerId = CustomerAuth::id();
+if ($customerId === null) {
+    header('Location: ' . $base . '/login', true, 302);
+    exit;
+}
+
+$selectedAddressId = isset($_GET['address_id']) ? (int) $_GET['address_id'] : 0;
+$selectedSlot = isset($_GET['delivery_slot']) && is_string($_GET['delivery_slot']) ? trim($_GET['delivery_slot']) : '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     Csrf::requireValid();
     $planId = isset($_POST['plan_id']) ? (int) $_POST['plan_id'] : 0;
     $slotSlug = isset($_POST['delivery_slot']) && is_string($_POST['delivery_slot']) ? trim($_POST['delivery_slot']) : '';
-    $customerId = CustomerAuth::id();
-    if ($customerId === null) {
-        header('Location: ' . $base . '/login', true, 302);
-        exit;
-    }
-    $result = SubscriptionCheckoutService::beginPurchase($planId, $customerId, $slotSlug);
+    $addressId = isset($_POST['customer_address_id']) ? (int) $_POST['customer_address_id'] : 0;
+    $result = SubscriptionCheckoutService::beginPurchase($planId, $customerId, $slotSlug, $addressId);
     if (!$result['ok']) {
         $error = $result['message'] ?? 'Could not start subscription.';
+        $selectedAddressId = $addressId;
+        $selectedSlot = $slotSlug;
     } else {
         header('Location: ' . ($result['redirect'] ?? $base . '/subscriptions'), true, 302);
         exit;
@@ -55,8 +61,33 @@ if ($card === null) {
     exit;
 }
 
+$addresses = CustomerService::addresses();
+if ($selectedAddressId <= 0 && $addresses !== []) {
+    foreach ($addresses as $a) {
+        if (!empty($a['is_default'])) {
+            $selectedAddressId = (int) $a['id'];
+            break;
+        }
+    }
+    if ($selectedAddressId <= 0) {
+        $selectedAddressId = (int) ($addresses[0]['id'] ?? 0);
+    }
+}
+
+$summary = null;
+$summaryError = '';
+if ($selectedAddressId > 0) {
+    $built = SubscriptionCheckoutService::subscribeCheckoutSummary($planId, $customerId, $selectedAddressId, $selectedSlot);
+    if ($built['ok']) {
+        $summary = (array) ($built['pricing'] ?? []);
+    } else {
+        $summaryError = (string) ($built['message'] ?? 'Could not calculate totals.');
+    }
+}
+
 $skipPolicy = json_decode((string) ($planRow['skip_pause_policy_json'] ?? '{}'), true) ?: [];
-$price = (float) $card['price'];
+$planPrice = (float) $card['price'];
+$totalPayable = $summary !== null ? (float) ($summary['total_payable_inr'] ?? $planPrice) : $planPrice;
 
 layout_public_start(['pageTitle' => 'Subscribe — ' . $card['name'] . ' — Veggie Tokri', 'activeNav' => 'home']);
 ?>
@@ -70,14 +101,72 @@ layout_public_start(['pageTitle' => 'Subscribe — ' . $card['name'] . ' — Veg
     <?php if ($error !== ''): ?>
         <div class="at-alert at-alert--error mt-4" role="alert"><?= Security::escape($error) ?></div>
     <?php endif; ?>
+    <?php if ($summaryError !== ''): ?>
+        <div class="at-alert at-alert--warning mt-4" role="alert"><?= Security::escape($summaryError) ?></div>
+    <?php endif; ?>
 
     <div class="at-card mt-6">
         <div class="at-card__body grid gap-4">
+            <form method="get" action="" class="grid gap-3">
+                <input type="hidden" name="plan" value="<?= (int) $planId ?>">
+                <div>
+                    <label class="at-label" for="customer_address_id">Delivery address</label>
+                    <?php if ($addresses === []): ?>
+                        <p class="text-sm at-muted mt-1">Add a delivery address in your account before subscribing.</p>
+                        <a href="<?= Security::escape($base) ?>/account#addresses" class="at-btn at-btn--secondary at-focusable mt-2 inline-flex">Manage addresses</a>
+                    <?php else: ?>
+                        <select id="customer_address_id" name="address_id" class="at-input at-focusable" required onchange="this.form.submit()">
+                            <?php foreach ($addresses as $addr): ?>
+                                <option value="<?= (int) $addr['id'] ?>" <?= $selectedAddressId === (int) $addr['id'] ? 'selected' : '' ?>>
+                                    <?= Security::escape((string) ($addr['label'] ?? 'Address') . ' — ' . ($addr['line1'] ?? '') . ', ' . ($addr['pincode'] ?? '')) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <p class="text-xs at-muted mt-1">Changing your address recalculates delivery charges on the server.</p>
+                    <?php endif; ?>
+                </div>
+                <?php if (DeliveryConfig::slotsEnabled()): ?>
+                    <?php $slots = DeliverySlotService::availableForCheckout(); ?>
+                    <div>
+                        <label class="at-label" for="delivery_slot">Preferred delivery slot</label>
+                        <select id="delivery_slot" name="delivery_slot" class="at-input at-focusable" onchange="this.form.submit()">
+                            <option value="">Choose a slot</option>
+                            <?php foreach ($slots as $s): ?>
+                                <option value="<?= Security::escape((string) $s['slug']) ?>" <?= $selectedSlot === (string) $s['slug'] ? 'selected' : '' ?>>
+                                    <?= Security::escape((string) $s['label'] . ' · ' . ($s['time_range'] ?? $s['window'] ?? '')) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                <?php endif; ?>
+            </form>
+
             <dl class="at-summary-list">
-                <div><dt>Plan price (INR)</dt><dd class="text-xl font-extrabold"><?= Security::escape(catalogue_format_price($price)) ?></dd></div>
-                <div><dt>Calendar duration</dt><dd><?= (int) $card['calendar_duration_days'] ?> days</dd></div>
-                <div><dt>Deliveries included</dt><dd><?= (int) $card['delivery_count'] ?> · <?= Security::escape($card['frequency_label']) ?></dd></div>
-                <div><dt>Daily basket allowance</dt><dd><?= Security::escape(catalogue_format_price((float) $card['daily_allowance_inr'])) ?></dd></div>
+                <div>
+                    <dt>Subscription plan price</dt>
+                    <dd>
+                        <?php if (!empty($card['compare_at_price'])): ?>
+                            <span class="line-through at-muted text-sm"><?= Security::escape(catalogue_format_price((float) $card['compare_at_price'])) ?></span>
+                            <span class="block font-extrabold"><?= Security::escape(catalogue_format_price($planPrice)) ?></span>
+                            <?php if (!empty($card['compare_savings_inr'])): ?>
+                                <span class="text-sm font-semibold" style="color: var(--at-green, #245c3a);">Save <?= Security::escape(catalogue_format_price((float) $card['compare_savings_inr'])) ?><?= !empty($card['compare_savings_pct']) ? ' (' . Security::escape((string) $card['compare_savings_pct']) . '%)' : '' ?></span>
+                            <?php endif; ?>
+                        <?php else: ?>
+                            <?= Security::escape(catalogue_format_price($planPrice)) ?>
+                        <?php endif; ?>
+                    </dd>
+                </div>
+                <div><dt>Total deliveries</dt><dd><?= (int) $card['delivery_count'] ?> · <?= Security::escape($card['frequency_label']) ?></dd></div>
+                <?php if ($summary !== null): ?>
+                    <div><dt>Delivery charge policy</dt><dd><?= Security::escape((string) ($summary['customer_policy_label'] ?? '')) ?></dd></div>
+                    <?php if ((float) ($summary['delivery_charges_total_inr'] ?? 0) > 0): ?>
+                        <div><dt>Additional delivery charges</dt><dd><?= Security::escape(catalogue_format_price((float) $summary['delivery_charges_total_inr'])) ?></dd></div>
+                    <?php endif; ?>
+                    <div><dt>Daily vegetable allowance</dt><dd><?= Security::escape(catalogue_format_price((float) ($summary['net_daily_product_allowance_inr'] ?? $card['daily_allowance_inr']))) ?></dd></div>
+                    <div><dt>Total payable today</dt><dd class="text-xl font-extrabold"><?= Security::escape(catalogue_format_price($totalPayable)) ?></dd></div>
+                <?php else: ?>
+                    <div><dt>Daily basket allowance</dt><dd><?= Security::escape(catalogue_format_price((float) $card['daily_allowance_inr'])) ?></dd></div>
+                <?php endif; ?>
                 <div><dt>Unused allowance</dt><dd><?= Security::escape($card['unused_allowance_policy'] === 'carry_forward' ? 'Carries forward within rules' : 'Expires each delivery day') ?></dd></div>
                 <?php if (!empty($skipPolicy['max_skips'])): ?>
                     <div><dt>Skips allowed</dt><dd>Up to <?= (int) $skipPolicy['max_skips'] ?> (cutoff <?= (int) ($skipPolicy['skip_cutoff_hours'] ?? 18) ?>h before delivery)</dd></div>
@@ -89,28 +178,22 @@ layout_public_start(['pageTitle' => 'Subscribe — ' . $card['name'] . ' — Veg
 
             <div class="at-alert at-alert--info text-sm">
                 <?= at_icon('info', 'w-5 h-5 flex-shrink-0') ?>
-                <span>100% prepaid. Amount is calculated on our server at checkout. Activation and your delivery calendar are created only after successful payment verification.</span>
+                <span>100% prepaid. Totals are calculated on our server. Activation happens only after successful payment verification.</span>
             </div>
 
             <form method="post" action="">
                 <?= Csrf::field() ?>
                 <input type="hidden" name="plan_id" value="<?= (int) $planId ?>">
-                <?php if (DeliveryConfig::slotsEnabled()): ?>
-                    <?php $slots = DeliverySlotService::availableForCheckout(); ?>
-                    <div class="mt-4">
-                        <label class="at-label" for="delivery_slot">Preferred delivery slot</label>
-                        <select id="delivery_slot" name="delivery_slot" class="at-input at-focusable" required>
-                            <option value="">Choose a slot</option>
-                            <?php foreach ($slots as $s): ?>
-                                <option value="<?= Security::escape((string) $s['slug']) ?>">
-                                    <?= Security::escape((string) $s['label'] . ' · ' . ($s['time_range'] ?? $s['window'] ?? '')) ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                        <p class="text-xs at-muted mt-1">Applied to your delivery calendar. You can change per day before cutoff unless a slot becomes full.</p>
-                    </div>
+                <input type="hidden" name="customer_address_id" value="<?= (int) $selectedAddressId ?>">
+                <?php if ($selectedSlot !== ''): ?>
+                    <input type="hidden" name="delivery_slot" value="<?= Security::escape($selectedSlot) ?>">
+                <?php elseif (DeliveryConfig::slotsEnabled()): ?>
+                    <input type="hidden" name="delivery_slot" value="">
                 <?php endif; ?>
-                <button type="submit" class="at-btn at-btn--primary at-btn--lg at-focusable at-btn--block mt-4"><?= at_icon('lock', 'w-5 h-5') ?> Continue to payment</button>
+                <button type="submit" class="at-btn at-btn--primary at-btn--lg at-focusable at-btn--block mt-2"
+                    <?= ($addresses === [] || $summary === null) ? 'disabled' : '' ?>>
+                    <?= at_icon('lock', 'w-5 h-5') ?> Continue to payment
+                </button>
             </form>
         </div>
     </div>
