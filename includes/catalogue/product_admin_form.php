@@ -360,8 +360,11 @@ final class ProductAdminForm
                 return ['tab' => 'pricing', 'tab_label' => 'Cost & pricing', 'anchor' => '[name="' . $key . '"]'];
             }
         }
+        if ($key === 'save_action') {
+            return ['tab' => 'general', 'tab_label' => 'Save', 'anchor' => '[data-at-product-tab-save-actions]'];
+        }
         if ($key === 'form') {
-            return ['tab' => 'general', 'tab_label' => 'General', '#name'];
+            return ['tab' => 'general', 'tab_label' => 'General', 'anchor' => '[data-at-product-tab-save-actions]'];
         }
 
         return ['tab' => 'general', 'tab_label' => 'General', 'anchor' => '#name'];

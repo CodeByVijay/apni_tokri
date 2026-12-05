@@ -113,7 +113,19 @@ $tOk(!empty($seo['ok']), 'save_seo');
 $tOk((string) $pdo->query('SELECT meta_title FROM products WHERE id = ' . $pid)->fetchColumn() === 'SEO only ' . $tok, 'SEO title updated');
 
 $badAction = ProductAdminSave::handlePost(['action' => 'save_hack', 'id' => (string) $pid]);
-$tOk(empty($badAction['ok']), 'Unknown save action rejected');
+$tOk(empty($badAction['ok']) && isset($badAction['errors']['save_action']), 'Unknown save action rejected');
+
+$emptyAction = ProductAdminSave::handlePost(['at_product_tab_form' => '1', 'id' => (string) $pid, 'name' => 'x']);
+$tOk(empty($emptyAction['ok']) && isset($emptyAction['errors']['save_action']), 'Empty action rejected (not silent save_general)');
+
+$scopeFallback = ProductAdminSave::handlePost([
+    'at_save_scope' => ProductAdminSave::ACTION_SEO,
+    'id' => (string) $pid,
+    'meta_title' => 'Scope fallback ' . $tok,
+    'meta_description' => 'via scope',
+    'robots_index' => '1',
+]);
+$tOk(!empty($scopeFallback['ok']), 'at_save_scope fallback when action field missing');
 
 $costBefore = (string) $pdo->query('SELECT price FROM product_variants WHERE product_id = ' . $pid . ' LIMIT 1')->fetchColumn();
 RawMaterialRepository::saveBulk([['name' => 'Mat ' . $tok, 'purchase_unit' => 'kg', 'purchase_rate' => '50']]);

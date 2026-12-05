@@ -48,6 +48,45 @@ final class ProductAdminSave
         return self::TAB_FOR_ACTION[$action] ?? 'general';
     }
 
+    /**
+     * Normalise action from a tab-save POST (handles duplicate fields, scope fallback).
+     */
+    public static function resolveActionFromPost(array $post): string
+    {
+        $raw = $post['action'] ?? '';
+        if (is_array($raw)) {
+            $parts = [];
+            foreach ($raw as $v) {
+                $s = trim((string) $v);
+                if ($s !== '') {
+                    $parts[] = $s;
+                }
+            }
+            $raw = $parts !== [] ? $parts[array_key_last($parts)] : '';
+        }
+        $action = trim((string) $raw);
+        if ($action === '') {
+            $action = trim((string) ($post['at_save_scope'] ?? ''));
+        }
+        if ($action === 'save' && (string) ($post['pricing_save_mode'] ?? '') === 'save_pricing_calc') {
+            return 'save_pricing_calc';
+        }
+
+        return $action;
+    }
+
+    public static function canonicalAction(string $action): string
+    {
+        if ($action === self::ACTION_COSTING) {
+            return 'save_pricing_calc';
+        }
+        if ($action === 'save') {
+            return self::ACTION_GENERAL;
+        }
+
+        return $action;
+    }
+
     public static function editUrl(?int $productId, string $tab): string
     {
         $base = url_base() . '/admin/products/edit.php';
@@ -71,24 +110,29 @@ final class ProductAdminSave
      */
     public static function handlePost(array $post): array
     {
-        $action = (string) ($post['action'] ?? '');
-        if ($action === self::ACTION_COSTING) {
-            $action = 'save_pricing_calc';
-        }
-        if ($action === 'save') {
-            $action = self::ACTION_GENERAL;
-        }
-        if (!self::isAllowedAction($action)) {
+        $rawAction = self::resolveActionFromPost($post);
+        if ($rawAction === '') {
             return [
                 'ok' => false,
-                'errors' => ['form' => 'Invalid save action.'],
-                'flash' => 'Could not save — unknown action.',
-                'flash_type' => 'error',
+                'errors' => [
+                    'save_action' => 'No save action was submitted. Click the tab save button again (do not use a stale or cached page).',
+                ],
+                'tab' => 'general',
+            ];
+        }
+        if (!self::isAllowedAction($rawAction)) {
+            return [
+                'ok' => false,
+                'errors' => [
+                    'save_action' => 'Invalid save action. Refresh the page and try again.',
+                ],
+                'tab' => self::tabForAction($rawAction),
             ];
         }
 
+        $action = self::canonicalAction($rawAction);
         $postId = isset($post['id']) && $post['id'] !== '' ? (int) $post['id'] : null;
-        $tab = self::tabForAction($action);
+        $tab = self::tabForAction($rawAction);
 
         try {
             return match ($action) {

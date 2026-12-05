@@ -13,11 +13,10 @@ $tabSaveDisabled = $tabSaveDisabled ?? false;
 <div class="at-tab-save-bar flex flex-wrap items-center gap-3 mt-4 pt-3 border-t border-neutral-200" data-at-tab-save-bar="<?= Security::escape($tabSaveId) ?>">
     <button
         type="submit"
-        name="action"
-        value="<?= Security::escape($tabSaveAction) ?>"
         form="<?= Security::escape($tabSaveForm) ?>"
         class="at-btn at-btn--primary at-focusable"
         data-at-tab-save="<?= Security::escape($tabSaveId) ?>"
+        data-at-save-action="<?= Security::escape($tabSaveAction) ?>"
         data-at-submit-once
         data-at-saving-label="Saving…"
         <?= $tabSaveDisabled ? ' disabled' : '' ?>

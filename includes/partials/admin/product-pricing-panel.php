@@ -490,7 +490,7 @@ $pricingDisplayNum = static function ($v): string {
     <?php if ($pricingProductId > 0): ?>
     <footer class="at-pricing-section__foot">
         <p>Saves <strong>costing only</strong> — not the product name or stock. Then calculates suggested prices for review below.</p>
-        <button type="submit" name="action" value="save_pricing_calc" class="at-btn at-btn--primary at-focusable" data-at-submit-once data-at-save-pricing-calc form="at-product-edit-form">
+        <button type="submit" class="at-btn at-btn--primary at-focusable" data-at-submit-once data-at-save-pricing-calc data-at-save-action="save_pricing_calc" form="at-product-edit-form">
             Save &amp; calculate prices
         </button>
     </footer>

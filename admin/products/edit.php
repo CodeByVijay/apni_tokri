@@ -19,10 +19,7 @@ $errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     Csrf::requireValid();
-    $action = (string) ($_POST['action'] ?? 'save');
-    if ($action === 'save' && (string) ($_POST['pricing_save_mode'] ?? '') === 'save_pricing_calc') {
-        $action = 'save_pricing_calc';
-    }
+    $action = ProductAdminSave::resolveActionFromPost($_POST);
 
     if (!$useDb) {
         admin_flash_persistence_blocked('Product saved (demo UI only).');
@@ -216,8 +213,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'save_pricing_calc',
         'save',
     ];
-    if (in_array($action, $tabSaveActions, true)) {
-        $saveResult = ProductAdminSave::handlePost($_POST);
+    if (!empty($_POST['at_product_tab_form']) && $action === '') {
+        $errors['save_action'] = 'No save action was submitted. Click the tab save button again.';
+        $_POST['_at_fail_tab'] = 'general';
+    } elseif (in_array($action, $tabSaveActions, true)) {
+        $savePayload = $_POST;
+        $savePayload['action'] = $action;
+        $saveResult = ProductAdminSave::handlePost($savePayload);
         if (!empty($saveResult['ok']) && !empty($saveResult['redirect'])) {
             admin_flash_set((string) ($saveResult['flash'] ?? 'Saved.'));
             header('Location: ' . (string) $saveResult['redirect'], true, 302);
@@ -364,7 +366,7 @@ foreach ($validationIssues as $vi) {
     $tabErrorCounts[$vi['tab']] = 1 + (int) ($tabErrorCounts[$vi['tab']] ?? 0);
 }
 ?>
-<div class="at-product-edit mt-4" data-at-product-edit>
+<div class="at-product-edit mt-4" data-at-product-edit data-at-product-tab-save-actions>
 <div class="at-admin-tabs" data-at-product-edit-tabs>
     <button type="button" class="is-active at-focusable" data-admin-tab="general">General<?php if (!empty($tabErrorCounts['general'])): ?> <span class="at-tab-error-badge" aria-label="<?= (int) $tabErrorCounts['general'] ?> issue(s)"><?= (int) $tabErrorCounts['general'] ?></span><?php endif; ?></button>
     <button type="button" class="at-focusable" data-admin-tab="variants">Variants &amp; stock<?php if (!empty($tabErrorCounts['variants'])): ?> <span class="at-tab-error-badge" aria-label="<?= (int) $tabErrorCounts['variants'] ?> issue(s)"><?= (int) $tabErrorCounts['variants'] ?></span><?php endif; ?></button>
@@ -424,6 +426,9 @@ foreach (array_keys($pricingLinkedMaterialIds) as $rateMid): ?>
 
 <form method="post" id="at-product-edit-form" class="mt-4" novalidate data-at-admin-slug data-at-admin-tabbed-form data-at-product-form data-slug-api="<?= Security::escape(url_base()) ?>/admin/ajax/slug-from-name.php"<?php if ($validationIssues !== []): ?> data-at-validation-issues="<?= Security::escape(json_encode($validationIssues, JSON_THROW_ON_ERROR)) ?>"<?php endif; ?><?php if ($failTabOnLoad !== ''): ?> data-at-fail-tab="<?= Security::escape($failTabOnLoad) ?>"<?php endif; ?>>
     <?= Csrf::field() ?>
+    <input type="hidden" name="at_product_tab_form" value="1">
+    <input type="hidden" name="action" id="at-product-post-action" value="">
+    <input type="hidden" name="at_save_scope" id="at-product-save-scope" value="">
     <?php if ($product): ?><input type="hidden" name="id" value="<?= (int) $product['id'] ?>"><?php endif; ?>
     <input type="hidden" name="image_order_from_gallery" id="at-image-order-from-gallery" value="">
 

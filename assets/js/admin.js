@@ -2962,11 +2962,13 @@
       if (!$form.length) return;
       var label = $btn.data('at-saving-label') || 'Saving…';
       $form.one('submit', function () {
-        $btn.prop('disabled', true).attr('aria-disabled', 'true').addClass('is-loading');
-        if ($btn.is('button') && label) {
-          $btn.data('at-label-restore', $btn.text());
-          $btn.text(label);
-        }
+        window.setTimeout(function () {
+          $btn.prop('disabled', true).attr('aria-disabled', 'true').addClass('is-loading');
+          if ($btn.is('button') && label) {
+            $btn.data('at-label-restore', $btn.text());
+            $btn.text(label);
+          }
+        }, 0);
       });
     });
   }
@@ -2982,6 +2984,20 @@
     var snapshots = {};
     var pendingTab = null;
     var $modal = $('[data-at-product-unsaved-modal]');
+    var $postAction = $('#at-product-post-action');
+    var $saveScope = $('#at-product-save-scope');
+
+    function applySaveAction($btn) {
+      if (!$btn || !$btn.length) {
+        return;
+      }
+      var act = ($btn.attr('data-at-save-action') || '').toString().trim();
+      if (!act) {
+        return;
+      }
+      $postAction.val(act);
+      $saveScope.val(act);
+    }
 
     function tabPanel(tabId) {
       return $root.find('[data-at-tab-panel="' + tabId + '"]').first();
@@ -3103,19 +3119,38 @@
       }, 400);
     });
 
-    $form.on('click', '[data-at-tab-save]', function () {
+    $root.on('mousedown', '[data-at-save-action]', function () {
+      applySaveAction($(this));
+    });
+    $root.on('keydown', '[data-at-save-action]', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        applySaveAction($(this));
+      }
+    });
+
+    $form.on('submit', function () {
+      var $focused = $(document.activeElement);
+      if ($focused.is('[data-at-save-action]')) {
+        applySaveAction($focused);
+      }
+      if (!$postAction.val()) {
+        var tab = activeTab();
+        var $tabBtn = $root.find('[data-at-tab-save="' + tab + '"]').filter('[data-at-save-action]').first();
+        applySaveAction($tabBtn);
+      }
+    });
+
+    $root.on('click', '[data-at-tab-save], [data-at-save-pricing-calc]', function () {
+      applySaveAction($(this));
       var tab = $(this).attr('data-at-tab-save');
       if (tab === 'images') {
         syncImageOrderHidden();
       }
-      if (tab === 'pricing') {
+      if (tab === 'pricing' || $(this).is('[data-at-save-pricing-calc]')) {
         $('[data-at-pricing-save-mode]').val('save_pricing_calc');
       } else {
         $('[data-at-pricing-save-mode]').val('');
       }
-    });
-    $form.on('click', '[data-at-save-pricing-calc]', function () {
-      $('[data-at-pricing-save-mode]').val('save_pricing_calc');
     });
 
     function closeUnsavedModal() {
