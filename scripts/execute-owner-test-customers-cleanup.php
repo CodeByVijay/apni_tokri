@@ -190,7 +190,8 @@ try {
                 $n = $pdo->exec("DELETE FROM coupon_usages WHERE order_id IN ({$phO})");
                 $log('coupon_usages (by deletable order) deleted: ' . (int) $n);
             }
-            $stmt = $pdo->prepare("DELETE FROM coupon_usages WHERE customer_id IN ({$phC}) AND order_id IS NULL");
+            $phCu = implode(',', array_fill(0, count($customerIds), '?'));
+            $stmt = $pdo->prepare("DELETE FROM coupon_usages WHERE customer_id IN ({$phCu}) AND order_id IS NULL");
             $stmt->execute($customerIds);
             $log('coupon_usages (customer orphan) deleted: ' . $stmt->rowCount());
         }
