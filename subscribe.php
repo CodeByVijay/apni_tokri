@@ -38,6 +38,7 @@ if ($isRenewFlow) {
 
 $selectedAddressId = isset($_GET['address_id']) ? (int) $_GET['address_id'] : 0;
 $selectedSlot = isset($_GET['delivery_slot']) && is_string($_GET['delivery_slot']) ? trim($_GET['delivery_slot']) : '';
+$selectedStart = isset($_GET['start_date']) && is_string($_GET['start_date']) ? trim($_GET['start_date']) : '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     Csrf::requireValid();
@@ -45,11 +46,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $slotSlug = isset($_POST['delivery_slot']) && is_string($_POST['delivery_slot']) ? trim($_POST['delivery_slot']) : '';
     $selectedAddressId = isset($_POST['customer_address_id']) ? (int) $_POST['customer_address_id'] : 0;
     $addressId = isset($_POST['customer_address_id']) ? (int) $_POST['customer_address_id'] : 0;
-    $result = SubscriptionCheckoutService::beginPurchase($planId, $customerId, $slotSlug, $addressId);
+    $startPost = isset($_POST['start_date']) && is_string($_POST['start_date']) ? trim($_POST['start_date']) : '';
+    $result = SubscriptionCheckoutService::beginPurchase($planId, $customerId, $slotSlug, $addressId, $startPost);
     if (!$result['ok']) {
         $error = $result['message'] ?? 'Could not start subscription.';
         $selectedAddressId = $addressId;
         $selectedSlot = $slotSlug;
+        $selectedStart = $startPost;
     } else {
         header('Location: ' . ($result['redirect'] ?? $base . '/subscriptions'), true, 302);
         exit;
@@ -99,45 +102,66 @@ if ($selectedAddress === null && $addresses !== []) {
 $selectedAddressId = $selectedAddress !== null ? (int) $selectedAddress['id'] : 0;
 
 $slotsOn = DeliveryConfig::slotsEnabled();
+$candidates = [];
 $slotOptions = [];
-$slotAttempted = $selectedSlot !== '';
+$startError = '';
 $slotError = '';
-$slotOk = !$slotsOn;
-$selectedOption = null;
 $addressError = '';
 $summary = null;
 $summaryError = '';
+$slotOk = !$slotsOn;
+$selectedOption = null;
+$effectiveStart = null;
+$scheduleDates = [];
 
 if ($selectedAddressId > 0) {
     $addrCheck = SubscriptionDeliveryPolicyService::validateCustomerAddress($customerId, $selectedAddressId);
     if (!$addrCheck['ok']) {
         $addressError = (string) ($addrCheck['message'] ?? 'This address cannot be used for delivery.');
-    } elseif ($slotsOn) {
-        $slotOptions = SubscriptionSlotService::optionsForPlan($planRow, (array) $addrCheck['address']);
-        if ($slotAttempted) {
-            $check = SubscriptionSlotService::validateSelection($planRow, (array) $addrCheck['address'], $selectedSlot);
-            if ($check['ok']) {
-                $slotOk = true;
-                $selectedOption = $check['option'] ?? null;
+    } else {
+        $addrRow = (array) $addrCheck['address'];
+        $candidates = SubscriptionStartDateService::candidates($planRow, $addrRow);
+        $earliest = SubscriptionStartDateService::earliest($candidates);
+        if ($selectedStart !== '') {
+            $chk = SubscriptionStartDateService::resolve($planRow, $addrRow, $selectedStart);
+            if ($chk['ok']) {
+                $effectiveStart = $selectedStart;
             } else {
-                $slotError = (string) ($check['message'] ?? 'This delivery time is not available.');
-                $selectedSlot = '';
+                $startError = (string) ($chk['message'] ?? 'Choose a valid start date.');
             }
         }
-    }
-    if ($addressError === '') {
-        $built = SubscriptionCheckoutService::subscribeCheckoutSummary($planId, $customerId, $selectedAddressId, $slotOk ? $selectedSlot : '');
-        if ($built['ok']) {
-            $summary = (array) ($built['pricing'] ?? []);
+        $effectiveStart = $effectiveStart ?? $earliest;
+        if ($effectiveStart !== null) {
+            $scheduleDates = SubscriptionSlotService::scheduleDates($planRow, $effectiveStart);
+            if ($slotsOn) {
+                $slotOptions = SubscriptionSlotService::optionsForPlan($planRow, $addrRow, $scheduleDates);
+                if ($selectedSlot !== '') {
+                    $check = SubscriptionSlotService::validateSelection($planRow, $addrRow, $selectedSlot, $scheduleDates);
+                    if ($check['ok']) {
+                        $slotOk = true;
+                        $selectedOption = $check['option'] ?? null;
+                        $selectedSlot = (string) ($selectedOption['slug'] ?? $selectedSlot);
+                    } else {
+                        $slotError = (string) ($check['message'] ?? 'This delivery time is not available.');
+                        $selectedSlot = '';
+                    }
+                }
+            }
+            $built = SubscriptionCheckoutService::subscribeCheckoutSummary($planId, $customerId, $selectedAddressId, $slotOk ? $selectedSlot : '', $effectiveStart);
+            if ($built['ok']) {
+                $summary = (array) ($built['pricing'] ?? []);
+            } else {
+                $summaryError = (string) ($built['message'] ?? 'Could not calculate totals.');
+            }
         } else {
-            $summaryError = (string) ($built['message'] ?? 'Could not calculate totals.');
+            $startError = $startError !== '' ? $startError : 'No start date is available in the next ' . SubscriptionStartDateService::windowDays() . ' days.';
         }
     }
 }
 
-$scheduleDates = SubscriptionSlotService::scheduleDates($planRow);
 $fmtDate = static fn (string $ymd, string $f = 'D, j M Y'): string => (new DateTimeImmutable($ymd, new DateTimeZone(SubscriptionScheduleGenerator::TZ)))->format($f);
-$canContinue = $summary !== null && $addressError === '' && $summaryError === '' && $slotOk && ($slotsOn ? $selectedSlot !== '' : true) && $scheduleDates !== [];
+$canContinue = $summary !== null && $addressError === '' && $summaryError === '' && $effectiveStart !== null && $scheduleDates !== []
+    && $slotOk && (!$slotsOn || $selectedSlot !== '');
 $planPrice = (float) $card['price'];
 $totalPayable = $summary !== null ? (float) ($summary['total_payable_inr'] ?? $planPrice) : $planPrice;
 $policyMode = (string) ($summary['delivery_policy_mode'] ?? $card['delivery_policy_mode'] ?? 'included_in_plan');
@@ -145,6 +169,7 @@ $freq = (string) ($plan['frequency_customer'] ?? $plan['frequency_label']);
 $fmtP = static fn (float $v): string => catalogue_format_price($v);
 $e = static fn (string $v): string => Security::escape($v);
 $csrfField = Csrf::field();
+$stepN = 0;
 
 layout_public_start(['pageTitle' => 'Subscribe — ' . $card['name'] . ' — Veggie Tokri', 'activeNav' => 'home']);
 ?>
@@ -159,7 +184,7 @@ layout_public_start(['pageTitle' => 'Subscribe — ' . $card['name'] . ' — Veg
     <p class="sc__sub">Choose where and when we deliver, then review your total. You pay on the next step.</p>
 
     <div id="sc-root" data-sc-root>
-        <?php if ($error !== '' && $slotError === ''): ?>
+        <?php if ($error !== '' && $slotError === '' && $startError === ''): ?>
             <div class="at-alert at-alert--error sc__alert" role="alert"><?= $e($error) ?></div>
         <?php endif; ?>
 
@@ -172,7 +197,7 @@ layout_public_start(['pageTitle' => 'Subscribe — ' . $card['name'] . ' — Veg
                 <?php endif; ?>
 
                 <section class="sc__step" aria-labelledby="sc-addr-h">
-                    <h2 class="sc__h2" id="sc-addr-h"><span class="sc__n">1</span> Delivery address</h2>
+                    <h2 class="sc__h2" id="sc-addr-h"><span class="sc__n"><?= ++$stepN ?></span> Delivery address</h2>
                     <?php if ($addresses === []): ?>
                         <p class="sc__muted">Add a delivery address in your account before subscribing.</p>
                         <a href="<?= $e($base) ?>/account#addresses" class="at-btn at-btn--secondary at-focusable">Manage addresses</a>
@@ -197,24 +222,49 @@ layout_public_start(['pageTitle' => 'Subscribe — ' . $card['name'] . ' — Veg
                     <?php endif; ?>
                 </section>
 
+                <section class="sc__step" aria-labelledby="sc-start-h">
+                    <h2 class="sc__h2" id="sc-start-h"><span class="sc__n"><?= ++$stepN ?></span> Subscription start date</h2>
+                    <?php if ($startError !== ''): ?>
+                        <div class="at-alert at-alert--warning sc__alert" role="alert"><?= $e($startError) ?></div>
+                    <?php endif; ?>
+                    <?php if ($candidates === []): ?>
+                        <p class="sc__muted"><?= $selectedAddressId > 0 && $addressError === '' ? 'No start dates are available right now.' : 'Select a serviceable delivery address to see start dates.' ?></p>
+                    <?php else: ?>
+                        <p class="sc__muted">Pick the day your first delivery should arrive. Your full schedule updates automatically.</p>
+                        <div class="sc__dates-pick" role="radiogroup" aria-labelledby="sc-start-h">
+                            <?php foreach ($candidates as $c):
+                                $isSel = $effectiveStart === $c['ymd']; ?>
+                                <label class="sc__date<?= $c['eligible'] ? '' : ' is-disabled' ?>">
+                                    <input type="radio" name="start_date" value="<?= $e((string) $c['ymd']) ?>" <?= $isSel ? 'checked' : '' ?> <?= $c['eligible'] ? '' : 'disabled' ?> data-sc-auto aria-describedby="sc-d-<?= $e((string) $c['ymd']) ?>">
+                                    <span class="sc__date-body">
+                                        <span class="sc__date-wd"><?= $e((string) $c['weekday']) ?></span>
+                                        <span class="sc__date-d"><?= $e((string) $c['day']) ?></span>
+                                        <span class="sc__date-note" id="sc-d-<?= $e((string) $c['ymd']) ?>"><?= $e($c['eligible'] ? ($isSel ? 'Selected' : 'Available') : (string) $c['reason']) ?></span>
+                                    </span>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </section>
+
                 <?php if ($slotsOn): ?>
                     <section class="sc__step" aria-labelledby="sc-slot-h">
-                        <h2 class="sc__h2" id="sc-slot-h"><span class="sc__n">2</span> Preferred delivery time</h2>
-                        <p class="sc__muted">We aim to deliver in this time window on every scheduled delivery day. It applies to all <?= (int) $card['delivery_count'] ?> deliveries.</p>
+                        <h2 class="sc__h2" id="sc-slot-h"><span class="sc__n"><?= ++$stepN ?></span> Preferred delivery time</h2>
+                        <p class="sc__muted">Choose your preferred delivery time once. We'll use this time for all your scheduled deliveries.</p>
                         <?php if ($slotError !== ''): ?>
                             <div class="at-alert at-alert--error sc__alert" role="alert"><?= $e($slotError) ?></div>
                         <?php endif; ?>
                         <?php if ($slotOptions === []): ?>
-                            <p class="sc__muted"><?= $selectedAddressId > 0 && $addressError === '' ? 'No delivery time windows are configured right now.' : 'Select a serviceable delivery address to see delivery times.' ?></p>
+                            <p class="sc__muted"><?= $effectiveStart !== null && $addressError === '' ? 'No delivery time windows are configured right now.' : 'Choose an address and start date to see delivery times.' ?></p>
                         <?php else: ?>
                             <div class="sc__cards sc__cards--slots" role="radiogroup" aria-labelledby="sc-slot-h">
                                 <?php foreach ($slotOptions as $o):
-                                    $isSel = $selectedSlot === $o['slug'] && $o['available']; ?>
+                                    $isSel = $selectedSlot !== '' && in_array($selectedSlot, (array) $o['members'], true) && $o['available']; ?>
                                     <label class="sc__card<?= $o['available'] ? '' : ' is-disabled' ?>">
                                         <input type="radio" name="delivery_slot" value="<?= $e((string) $o['slug']) ?>" <?= $isSel ? 'checked' : '' ?> <?= $o['available'] ? '' : 'disabled' ?> data-sc-auto aria-describedby="sc-slot-n-<?= (int) $o['id'] ?>">
                                         <span class="sc__card-body">
-                                            <span class="sc__card-title"><?= at_icon('clock', 'w-4 h-4') ?> <?= $e((string) $o['time_range']) ?></span>
-                                            <span class="sc__card-text"><?= $e((string) $o['name']) ?></span>
+                                            <span class="sc__card-title"><?= at_icon('clock', 'w-4 h-4') ?> <?= $e((string) $o['name']) ?></span>
+                                            <span class="sc__card-range"><?= $e((string) $o['time_range']) ?></span>
                                             <span class="sc__card-note<?= $o['available'] ? ($o['limited'] ? ' sc__card-note--warn' : ' sc__card-note--ok') : ' sc__card-note--bad' ?>" id="sc-slot-n-<?= (int) $o['id'] ?>"><?= $e($o['available'] ? ($o['limited'] ? 'Limited availability' : 'Available') : 'Unavailable — ' . (string) $o['reason']) ?></span>
                                         </span>
                                     </label>
@@ -225,15 +275,16 @@ layout_public_start(['pageTitle' => 'Subscribe — ' . $card['name'] . ' — Veg
                 <?php endif; ?>
 
                 <section class="sc__step" aria-labelledby="sc-sched-h">
-                    <h2 class="sc__h2" id="sc-sched-h"><span class="sc__n"><?= $slotsOn ? '3' : '2' ?></span> Your delivery schedule</h2>
+                    <h2 class="sc__h2" id="sc-sched-h"><span class="sc__n"><?= ++$stepN ?></span> Your delivery schedule</h2>
                     <?php if ($scheduleDates === []): ?>
-                        <p class="sc__muted">The schedule could not be calculated for this plan. Please contact support.</p>
+                        <p class="sc__muted">Choose an address and start date to see your schedule.</p>
                     <?php else: ?>
                         <dl class="sc__facts">
                             <div><dt>First delivery</dt><dd><?= $e($fmtDate($scheduleDates[0])) ?></dd></div>
-                            <div><dt>Preferred time (every delivery)</dt><dd><?= $selectedOption ? $e((string) $selectedOption['time_range']) . '<small>' . $e((string) $selectedOption['name']) . '</small>' : ($slotsOn ? '<span class="sc__muted">Choose a time above</span>' : 'Estimated on each delivery day') ?></dd></div>
+                            <div><dt>Final delivery</dt><dd><?= $e($fmtDate($scheduleDates[count($scheduleDates) - 1])) ?></dd></div>
+                            <div><dt>Total deliveries</dt><dd><?= count($scheduleDates) ?></dd></div>
                             <div><dt>Frequency</dt><dd><?= $e($freq) ?></dd></div>
-                            <div><dt>Deliveries</dt><dd><?= (int) $card['delivery_count'] ?>, last on <?= $e($fmtDate($scheduleDates[count($scheduleDates) - 1], 'D, j M')) ?></dd></div>
+                            <div class="sc__facts-wide"><dt>Preferred delivery time (every delivery)</dt><dd><?= $selectedOption ? $e((string) $selectedOption['name']) . ', ' . $e((string) $selectedOption['time_range']) : ($slotsOn ? '<span class="sc__muted">Choose a time above</span>' : 'Estimated on each delivery day') ?></dd></div>
                         </dl>
                         <details class="sc__more">
                             <summary>View all delivery dates</summary>
@@ -243,7 +294,7 @@ layout_public_start(['pageTitle' => 'Subscribe — ' . $card['name'] . ' — Veg
                                 <?php endforeach; ?>
                             </ol>
                         </details>
-                        <p class="sc__muted">Dates start tomorrow and are confirmed after payment and address verification.</p>
+                        <p class="sc__muted">Dates are generated from your start date and the plan's schedule, and confirmed after payment.</p>
                     <?php endif; ?>
                 </section>
                 <noscript><button type="submit" class="at-btn at-btn--secondary">Update</button></noscript>
@@ -289,9 +340,10 @@ layout_public_start(['pageTitle' => 'Subscribe — ' . $card['name'] . ' — Veg
                         <?= $csrfField ?>
                         <input type="hidden" name="plan_id" value="<?= (int) $planId ?>">
                         <input type="hidden" name="customer_address_id" value="<?= (int) $selectedAddressId ?>">
+                        <input type="hidden" name="start_date" value="<?= $e((string) ($effectiveStart ?? '')) ?>">
                         <input type="hidden" name="delivery_slot" value="<?= $e($slotsOn ? $selectedSlot : '') ?>">
                         <button type="submit" class="at-btn at-btn--primary at-btn--lg at-btn--block at-focusable" <?= $canContinue ? '' : 'disabled aria-disabled="true"' ?>><?= at_icon('lock', 'w-5 h-5') ?> Continue to payment</button>
-                        <?php if (!$canContinue && $addressError === '' && $slotsOn && $selectedSlot === '' && $slotError === ''): ?>
+                        <?php if (!$canContinue && $addressError === '' && $slotsOn && $selectedSlot === '' && $slotError === '' && $effectiveStart !== null): ?>
                             <p class="sc__hint">Choose your preferred delivery time to continue.</p>
                         <?php endif; ?>
                     </form>
@@ -304,34 +356,41 @@ layout_public_start(['pageTitle' => 'Subscribe — ' . $card['name'] . ' — Veg
 (function () {
   var root = document.getElementById('sc-root');
   if (!root || !window.fetch) { return; }
-  var busy = false;
-  function swap(url, push) {
-    busy = true;
-    root.classList.add('is-loading');
-    root.setAttribute('aria-busy', 'true');
-    fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) {
+  var seq = 0, ctrl = null;
+  function pending(on) {
+    root.classList.toggle('is-loading', on);
+    if (on) { root.setAttribute('aria-busy', 'true'); } else { root.removeAttribute('aria-busy'); }
+    var b = root.querySelector('[data-sc-pay] button[type=submit]');
+    if (b && on) { b.disabled = true; b.setAttribute('aria-disabled', 'true'); }
+  }
+  function swap(url) {
+    var mine = ++seq;
+    if (ctrl) { ctrl.abort(); }
+    ctrl = window.AbortController ? new AbortController() : null;
+    pending(true);
+    fetch(url, { credentials: 'same-origin', signal: ctrl ? ctrl.signal : undefined }).then(function (r) { return r.text(); }).then(function (html) {
+      if (mine !== seq) { return; }
       var doc = new DOMParser().parseFromString(html, 'text/html');
       var next = doc.getElementById('sc-root');
       if (!next) { window.location.href = url; return; }
       root.innerHTML = next.innerHTML;
-      if (push) { history.replaceState(null, '', url); }
-    }).catch(function () { window.location.href = url; }).then(function () {
-      busy = false;
-      root.classList.remove('is-loading');
-      root.removeAttribute('aria-busy');
+      history.replaceState(null, '', url);
+      pending(false);
+    }).catch(function (err) {
+      if (mine !== seq || (err && err.name === 'AbortError')) { return; }
+      window.location.href = url;
     });
   }
   root.addEventListener('change', function (ev) {
     var t = ev.target;
-    if (!t.matches || !t.matches('[data-sc-auto]') || busy) { return; }
+    if (!t.matches || !t.matches('[data-sc-auto]')) { return; }
     var form = t.form, p = new URLSearchParams(new FormData(form));
-    if (t.name === 'address_id') { p.delete('delivery_slot'); }
-    swap(form.getAttribute('action') + '?' + p.toString(), true);
+    swap(form.getAttribute('action') + '?' + p.toString());
   });
   root.addEventListener('submit', function (ev) {
     var f = ev.target;
     if (!f.matches || !f.matches('[data-sc-pay]')) { return; }
-    if (busy || f.getAttribute('data-submitting')) { ev.preventDefault(); return; }
+    if (root.classList.contains('is-loading') || f.getAttribute('data-submitting')) { ev.preventDefault(); return; }
     f.setAttribute('data-submitting', '1');
     var b = f.querySelector('button[type=submit]');
     if (b) { b.disabled = true; b.setAttribute('aria-busy', 'true'); b.textContent = 'Starting secure payment…'; }

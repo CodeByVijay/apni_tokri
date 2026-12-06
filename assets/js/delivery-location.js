@@ -265,6 +265,7 @@
     userEdited = {};
     autoFilled = {};
     origValues = {};
+    cancelGps();
     return ++locSeq;
   }
 
@@ -278,11 +279,6 @@
     $savedList.each(function () { this.scrollTop = 0; });
     if (name === 'map') {
       ensureMap();
-      window.requestAnimationFrame(function () {
-        if (map && window.google && window.google.maps) {
-          window.google.maps.event.trigger(map, 'resize');
-        }
-      });
     }
   }
 
@@ -451,12 +447,15 @@
       // the customer can fine-tune before confirming — the exact address text is
       // reverse-geocoded again on confirm.
       applyAddressToForm(s);
+      mapCoords = { lat: lat, lng: lng };
+      mapPickMode = 'pinned';
+      mapOpenSeq = seq;
       showMsg('', null);
       showStep('map');
       ensureGoogleMaps().then(function () {
         initMap();
         if (map && seq === locSeq) {
-          setMapPoint(lat, lng);
+          setMapPoint(lat, lng, false);
           map.setZoom(17);
         }
       }).catch(function (err) {
@@ -528,6 +527,14 @@
   var map = null;
   var marker = null;
   var mapCoords = null;
+  /** @type {'fresh'|'pinned'|'resume'} mapPickMode — how to centre when the map step opens */
+  var mapPickMode = 'resume';
+  var mapOpenSeq = 0;
+  var mapAutoGpsStarted = false;
+  var mapPointFromGps = false;
+  var mapRevSeq = 0;
+  var mapRevTimer = null;
+  var mapRevXhr = null;
   var $mapLoading = $modal.find('[data-at-dl-maploading]');
   var $mapPoint = $modal.find('[data-at-dl-mappoint]');
   var $mapConfirm = $modal.find('[data-at-dl-mapconfirm]');
@@ -599,8 +606,9 @@
     return gmapsPromise;
   }
 
-  function setMapPoint(lat, lng, fromGps) {
+  function setMapPoint(lat, lng, fromGps, accuracyM) {
     mapCoords = { lat: lat, lng: lng };
+    mapPointFromGps = !!fromGps;
     var pos = { lat: lat, lng: lng };
     if (!marker) {
       marker = new window.google.maps.Marker({
@@ -613,23 +621,154 @@
         var p = marker.getPosition();
         if (!p) return;
         mapCoords = { lat: p.lat(), lng: p.lng() };
-        describePoint();
+        mapPointFromGps = false;
+        scheduleMapPointDescribe(false);
       });
     } else {
       marker.setPosition(pos);
+      marker.setMap(map);
     }
     map.panTo(pos);
-    describePoint(fromGps);
+    scheduleMapPointDescribe(fromGps, accuracyM);
     $mapConfirm.prop('disabled', false);
+    mapPickMode = 'pinned';
   }
 
-  function describePoint(fromGps) {
+  function describePointCoords(fromGps, accuracyM) {
     if (!mapCoords) {
       $mapPoint.text('No location selected yet.');
       return;
     }
-    $mapPoint.text((fromGps ? 'Current location: ' : 'Pin: ') +
-      mapCoords.lat.toFixed(5) + ', ' + mapCoords.lng.toFixed(5) + ' — drag to adjust.');
+    var prefix = fromGps ? 'Current location: ' : 'Pin: ';
+    var suffix = ' — drag to adjust.';
+    if (typeof accuracyM === 'number' && isFinite(accuracyM) && accuracyM > 0) {
+      suffix = ' (accuracy about ' + Math.round(accuracyM) + ' m)' + suffix;
+    }
+    $mapPoint.text(prefix + mapCoords.lat.toFixed(5) + ', ' + mapCoords.lng.toFixed(5) + suffix);
+  }
+
+  function formatMapAddressLine(addr) {
+    addr = addr || {};
+    var parts = [];
+    ['house_number', 'building_name', 'street', 'area', 'city'].forEach(function (k) {
+      var v = addr[k];
+      if (v !== null && v !== undefined && String(v).trim() !== '') parts.push(String(v).trim());
+    });
+    return parts.join(', ');
+  }
+
+  function scheduleMapPointDescribe(fromGps, accuracyM) {
+    window.clearTimeout(mapRevTimer);
+    mapRevSeq += 1;
+    if (mapRevXhr && mapRevXhr.abort) {
+      try { mapRevXhr.abort(); } catch (eAbort) { /* ignore */ }
+      mapRevXhr = null;
+    }
+    describePointCoords(fromGps, accuracyM);
+    if (!mapCoords || !CFG.reverseGeocodeUrl) return;
+    var seq = mapRevSeq;
+    mapRevTimer = window.setTimeout(function () {
+      if (seq !== mapRevSeq || !mapCoords) return;
+      var lat = mapCoords.lat;
+      var lng = mapCoords.lng;
+      var gpsFlag = fromGps;
+      mapRevXhr = $.ajax({
+        url: CFG.reverseGeocodeUrl,
+        method: 'POST',
+        dataType: 'json',
+        timeout: 12000,
+        data: { _csrf_token: csrf(), latitude: String(lat), longitude: String(lng) }
+      }).done(function (res) {
+        if (seq !== mapRevSeq) return;
+        var line = res && res.success && res.data && res.data.address
+          ? formatMapAddressLine(res.data.address) : '';
+        if (line) {
+          var prefix = gpsFlag ? 'Near you: ' : 'Pin: ';
+          $mapPoint.text(prefix + line + ' — drag to adjust.');
+        }
+      }).fail(function () {
+        if (seq !== mapRevSeq) return;
+      }).always(function () {
+        mapRevXhr = null;
+      });
+    }, 450);
+  }
+
+  function clearMapPin() {
+    mapCoords = null;
+    mapPointFromGps = false;
+    mapRevSeq += 1;
+    window.clearTimeout(mapRevTimer);
+    if (mapRevXhr && mapRevXhr.abort) {
+      try { mapRevXhr.abort(); } catch (eAbort2) { /* ignore */ }
+      mapRevXhr = null;
+    }
+    if (marker) {
+      marker.setMap(null);
+    }
+    $mapConfirm.prop('disabled', true);
+    $mapPoint.text('No location selected yet.');
+  }
+
+  function fallbackMapCenter() {
+    var fb = MAP_CFG.center || [22.7196, 75.8577];
+    return { lat: fb[0], lng: fb[1] };
+  }
+
+  function prepareMapStep() {
+    if (!map || !window.google || !window.google.maps) return;
+    if (mapPickMode === 'fresh') {
+      mapAutoGpsStarted = false;
+      clearMapPin();
+      var center = fallbackMapCenter();
+      map.setCenter(center);
+      map.setZoom(MAP_CFG.zoom || 13);
+      $mapPoint.text('Finding your location…');
+      mapTryAutoGps();
+      return;
+    }
+    if (mapPickMode === 'pinned' && mapCoords && validCoord(mapCoords.lat, mapCoords.lng)) {
+      setMapPoint(mapCoords.lat, mapCoords.lng, mapPointFromGps);
+      map.setZoom(17);
+      return;
+    }
+    var startLat = parseFloat(field('latitude').val());
+    var startLng = parseFloat(field('longitude').val());
+    if (validCoord(startLat, startLng)) {
+      setMapPoint(startLat, startLng, false);
+      map.setZoom(17);
+      return;
+    }
+    clearMapPin();
+    map.setCenter(fallbackMapCenter());
+    map.setZoom(MAP_CFG.zoom || 13);
+    $mapPoint.text('Pan the map and tap your delivery spot, or use the button above to detect your location.');
+  }
+
+  function mapTryAutoGps() {
+    if (mapPickMode !== 'fresh' || mapAutoGpsStarted) return;
+    mapAutoGpsStarted = true;
+    var seq = mapOpenSeq;
+    geolocate(
+      function (lat, lng, meta) {
+        if (seq !== locSeq || mapPickMode !== 'fresh' || !$modal.find('[data-at-dl-step="map"]').hasClass('is-active')) {
+          return;
+        }
+        mapPickMode = 'pinned';
+        setMapPoint(lat, lng, true, meta && meta.accuracy);
+        map.setZoom(17);
+        if (meta && meta.lowAccuracy) {
+          showMsg('Location detected, but accuracy may be limited. Drag the pin to your building entrance before confirming.', 'warn');
+        } else {
+          showMsg('', null);
+        }
+      },
+      function (msg) {
+        if (seq !== locSeq || !$modal.find('[data-at-dl-step="map"]').hasClass('is-active')) return;
+        showMsg(msg, 'warn');
+        $mapPoint.text('Could not detect your location automatically. Pan the map, tap your delivery spot, or try the location button again.');
+      }
+    );
   }
 
   function initMap() {
@@ -642,9 +781,9 @@
     $mapLoading.prop('hidden', false);
     var startLat = parseFloat(field('latitude').val());
     var startLng = parseFloat(field('longitude').val());
-    var hasStart = validCoord(startLat, startLng);
-    var fallback = MAP_CFG.center || [22.7196, 75.8577];
-    var center = hasStart ? { lat: startLat, lng: startLng } : { lat: fallback[0], lng: fallback[1] };
+    var hasStart = mapPickMode !== 'fresh' && validCoord(startLat, startLng);
+    var fb = fallbackMapCenter();
+    var center = hasStart ? { lat: startLat, lng: startLng } : fb;
     map = new window.google.maps.Map($mapEl[0], {
       center: center,
       zoom: hasStart ? 17 : (MAP_CFG.zoom || 13),
@@ -665,10 +804,10 @@
     watchMapErrors($mapEl[0]);
     window.setTimeout(function () { $mapLoading.prop('hidden', true); }, 9000);
     map.addListener('click', function (e) {
-      if (e && e.latLng) setMapPoint(e.latLng.lat(), e.latLng.lng());
+      if (e && e.latLng) setMapPoint(e.latLng.lat(), e.latLng.lng(), false);
     });
     if (hasStart) {
-      setMapPoint(center.lat, center.lng);
+      setMapPoint(center.lat, center.lng, false);
       map.setZoom(17);
     }
     window.setTimeout(function () { window.google.maps.event.trigger(map, 'resize'); }, 60);
@@ -706,7 +845,15 @@
   }
 
   function ensureMap() {
-    ensureGoogleMaps().then(initMap).catch(function (err) {
+    ensureGoogleMaps().then(function () {
+      initMap();
+      window.setTimeout(function () {
+        if (map && window.google && window.google.maps) {
+          window.google.maps.event.trigger(map, 'resize');
+        }
+        prepareMapStep();
+      }, 80);
+    }).catch(function (err) {
       showMapUnavailable(err);
     });
   }
@@ -715,6 +862,19 @@
 
   var GPS_DENIED_MSG = 'Location access is turned off for this site. Allow it in your browser or app settings, or choose \u201cSelect location on map\u201d or \u201cEnter address manually\u201d instead.';
   var gpsKnownDenied = false;
+  var gpsActiveSeq = 0;
+  var gpsWatchId = null;
+  var GPS_ACC_GOOD_M = 80;
+  var GPS_ACC_MAX_M = 2000;
+  var GPS_BUDGET_MS = 12000;
+
+  function cancelGps() {
+    gpsActiveSeq += 1;
+    if (gpsWatchId !== null && navigator.geolocation && navigator.geolocation.clearWatch) {
+      try { navigator.geolocation.clearWatch(gpsWatchId); } catch (eCw) { /* ignore */ }
+    }
+    gpsWatchId = null;
+  }
 
   /* If the user later re-enables location in browser settings, clear the flag. */
   function probeGeoPermission() {
@@ -726,7 +886,12 @@
     } catch (e) { gpsKnownDenied = false; }
   }
 
-  function geolocate(onOk, onErr) {
+  /**
+   * Fresh device coordinates with enableHighAccuracy, maximumAge 0, and a short
+   * accuracy-improvement window (watchPosition). Calls onOk(lat, lng, meta).
+   */
+  function geolocate(onOk, onErr, opt) {
+    opt = opt || {};
     if (window.isSecureContext === false) {
       onErr('Location needs a secure (HTTPS) connection. Please search or pick on the map.');
       return;
@@ -735,34 +900,85 @@
       onErr('This browser does not support location. Please search or pick on the map.');
       return;
     }
-    var settled = false;
-    // Do not re-prompt: when the browser already blocks location, explain instead.
     if (gpsKnownDenied) {
       onErr(GPS_DENIED_MSG);
       probeGeoPermission();
       return;
     }
-    navigator.geolocation.getCurrentPosition(
-      function (pos) {
-        if (settled) return;
-        settled = true;
-        var lat = pos.coords.latitude, lng = pos.coords.longitude;
-        if (!validCoord(lat, lng)) {
-          onErr('Could not read your location. Please search or pick on the map.');
-          return;
-        }
-        onOk(lat, lng);
-      },
-      function (err) {
-        if (settled) return;
-        settled = true;
-        var msg = 'Location unavailable. Please search or pick on the map.';
-        if (err && err.code === 1) { msg = GPS_DENIED_MSG; gpsKnownDenied = true; probeGeoPermission(); }
-        else if (err && err.code === 3) msg = 'Location timed out. Please try again or pick on the map.';
-        onErr(msg);
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-    );
+
+    cancelGps();
+    var seq = gpsActiveSeq;
+    var budgetMs = typeof opt.budgetMs === 'number' ? opt.budgetMs : GPS_BUDGET_MS;
+    var accGood = typeof opt.accuracyGoodM === 'number' ? opt.accuracyGoodM : GPS_ACC_GOOD_M;
+    var accMax = typeof opt.accuracyMaxM === 'number' ? opt.accuracyMaxM : GPS_ACC_MAX_M;
+    var settled = false;
+    var best = null;
+
+    function stopWatch() {
+      if (gpsWatchId !== null && navigator.geolocation.clearWatch) {
+        try { navigator.geolocation.clearWatch(gpsWatchId); } catch (eSw) { /* ignore */ }
+      }
+      gpsWatchId = null;
+    }
+
+    function finishOk(lat, lng, accuracy, lowAccuracy) {
+      if (settled || seq !== gpsActiveSeq) return;
+      settled = true;
+      stopWatch();
+      onOk(lat, lng, { accuracy: accuracy, lowAccuracy: !!lowAccuracy });
+    }
+
+    function finishErr(msg) {
+      if (settled || seq !== gpsActiveSeq) return;
+      settled = true;
+      stopWatch();
+      onErr(msg);
+    }
+
+    function consider(pos) {
+      if (settled || seq !== gpsActiveSeq || !pos || !pos.coords) return;
+      var lat = pos.coords.latitude;
+      var lng = pos.coords.longitude;
+      var acc = typeof pos.coords.accuracy === 'number' ? pos.coords.accuracy : null;
+      if (!validCoord(lat, lng)) return;
+      if (!best || (acc !== null && (best.accuracy === null || acc < best.accuracy))) {
+        best = { lat: lat, lng: lng, accuracy: acc };
+      }
+      if (acc !== null && acc <= accGood) {
+        finishOk(lat, lng, acc, false);
+      }
+    }
+
+    function geoFail(err) {
+      if (settled || seq !== gpsActiveSeq) return;
+      if (best) return;
+      var msg = 'Location unavailable. Please search or pick on the map.';
+      if (err && err.code === 1) { msg = GPS_DENIED_MSG; gpsKnownDenied = true; probeGeoPermission(); }
+      else if (err && err.code === 3) msg = 'Location timed out. Please try again or pick on the map.';
+      finishErr(msg);
+    }
+
+    var geoOpts = { enableHighAccuracy: true, maximumAge: 0 };
+    navigator.geolocation.getCurrentPosition(consider, function () { /* watch may still succeed */ },
+      $.extend({}, geoOpts, { timeout: Math.min(8000, budgetMs) }));
+    if (navigator.geolocation.watchPosition) {
+      gpsWatchId = navigator.geolocation.watchPosition(consider, function () { /* ignore */ }, geoOpts);
+    }
+
+    window.setTimeout(function () {
+      if (settled || seq !== gpsActiveSeq) return;
+      if (!best) {
+        finishErr('Location unavailable. Please try again, or pick your spot on the map.');
+        return;
+      }
+      var acc = best.accuracy;
+      if (acc !== null && acc > accMax) {
+        finishErr('Could not get an accurate enough location (about ' + Math.round(acc) +
+          ' m uncertainty). Move to an open area, try again, or pick your spot on the map.');
+        return;
+      }
+      finishOk(best.lat, best.lng, acc, acc === null || acc > accGood);
+    }, budgetMs);
   }
 
   var $gpsSub = $modal.find('[data-at-dl-gps-sub]');
@@ -778,9 +994,22 @@
       $gpsSub.text('Detect your location using GPS');
     };
     geolocate(
-      function (lat, lng) {
+      function (lat, lng, meta) {
         if (seq !== locSeq) {
           reset();
+          return;
+        }
+        /* Coarse GPS is never saved as a confirmed delivery point — the customer
+           must place and confirm the pin on the map first. */
+        if (meta && meta.lowAccuracy) {
+          mapCoords = { lat: lat, lng: lng };
+          mapPickMode = 'pinned';
+          mapOpenSeq = seq;
+          mapPointFromGps = true;
+          setCoords(lat, lng, false, null, { showNote: false });
+          reset();
+          showMsg('Location found with limited accuracy. Drag the pin to your building entrance, then tap Confirm location.', 'warn');
+          showStep('map');
           return;
         }
         setCoords(lat, lng, true, null, { showNote: false });
@@ -809,16 +1038,31 @@
   $modal.on('click', '[data-at-dl-mapgps]', function () {
     var $btn = $(this);
     if ($btn.prop('disabled') || !map) return;
+    var seq = locSeq;
     $btn.prop('disabled', true);
+    $modal.find('[data-at-dl-mapgps-label]').text('Locating…');
+    $mapPoint.text('Finding your location…');
     geolocate(
-      function (lat, lng) {
+      function (lat, lng, meta) {
         $btn.prop('disabled', false);
-        setMapPoint(lat, lng, true);
+        $modal.find('[data-at-dl-mapgps-label]').text('Use my current location');
+        if (seq !== locSeq) return;
+        setMapPoint(lat, lng, true, meta && meta.accuracy);
         map.setZoom(17);
+        if (meta && meta.lowAccuracy) {
+          showMsg('Location detected, but accuracy may be limited. Drag the pin to your building entrance before confirming.', 'warn');
+        } else {
+          showMsg('', null);
+        }
       },
       function (msg) {
         $btn.prop('disabled', false);
+        $modal.find('[data-at-dl-mapgps-label]').text('Use my current location');
+        if (seq !== locSeq) return;
         showMsg(msg, 'warn');
+        if (!mapCoords) {
+          $mapPoint.text('Could not detect your location. Pan the map and tap your delivery spot.');
+        }
       }
     );
   });
@@ -1027,6 +1271,12 @@
   });
 
   $modal.on('click', '[data-at-dl-map]', function () {
+    var seq = beginSelection();
+    selectedPlaceId = null;
+    clearCoords();
+    mapPickMode = 'fresh';
+    mapAutoGpsStarted = false;
+    mapOpenSeq = seq;
     showMsg('', null);
     showStep('map');
   });
@@ -1363,6 +1613,9 @@
   }
 
   function closeSelector() {
+    cancelGps();
+    mapRevSeq += 1;
+    window.clearTimeout(mapRevTimer);
     var $backdrop = $('#at-delivery-modal');
     $backdrop.removeClass('is-open').attr('aria-hidden', 'true');
     $backdrop.find('.at-modal').off('keydown.atTrap');

@@ -1,4 +1,3 @@
-#!/usr/bin/env php
 <?php
 
 declare(strict_types=1);
@@ -11,10 +10,8 @@ declare(strict_types=1);
  *   5,20,35,50 * * * * /usr/bin/php /var/www/html/Apni\ Tokri/cron/subscription_generate_deliveries.php
  */
 
-if (PHP_SAPI !== 'cli') {
-    fwrite(STDERR, "This script must be run from the CLI.\n");
-    exit(1);
-}
+require_once dirname(__DIR__) . '/includes/cron/cli_only.php';
+CronCliOnly::rejectHttp();
 
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
 

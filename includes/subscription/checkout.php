@@ -5,67 +5,139 @@ declare(strict_types=1);
 final class SubscriptionCheckoutService
 {
     /**
+     * Validate the complete purchase server-side (address, start date, generated schedule, recurring time
+     * window, capacity, payable amount). Client-submitted dates are never trusted: the schedule is regenerated here.
+     *
+     * @return array{ok: bool, message?: string, plan?: array<string, mixed>, address?: array<string, mixed>, start?: string, dates?: list<string>, slot?: ?array<string, mixed>, slug?: string, pricing?: array<string, mixed>}
+     */
+    public static function validatePurchase(int $planId, int $customerId, int $customerAddressId, string $startDate, string $slotSlug): array
+    {
+        $plan = SubscriptionPlanRepository::find($planId);
+        if ($plan === null || empty($plan['is_active'])) {
+            return ['ok' => false, 'message' => 'This plan is not available.'];
+        }
+        $addrCheck = SubscriptionDeliveryPolicyService::validateCustomerAddress($customerId, $customerAddressId);
+        if (!$addrCheck['ok']) {
+            return ['ok' => false, 'message' => (string) ($addrCheck['message'] ?? 'Invalid delivery address.')];
+        }
+        $address = (array) ($addrCheck['address'] ?? []);
+        $startDate = trim($startDate);
+        if ($startDate === '') {
+            $startDate = (string) SubscriptionStartDateService::earliest(SubscriptionStartDateService::candidates($plan, $address));
+        }
+        $start = SubscriptionStartDateService::resolve($plan, $address, $startDate);
+        if (!$start['ok']) {
+            return ['ok' => false, 'message' => (string) ($start['message'] ?? 'Choose a valid start date.')];
+        }
+        $dates = (array) $start['dates'];
+        $slotSlug = trim($slotSlug);
+        $slotCheck = SubscriptionSlotService::validateSelection($plan, $address, $slotSlug, $dates);
+        if (!$slotCheck['ok']) {
+            return ['ok' => false, 'message' => (string) ($slotCheck['message'] ?? 'Choose your preferred delivery time.')];
+        }
+        $slug = DeliveryConfig::slotsEnabled() ? (string) ($slotCheck['option']['slug'] ?? $slotSlug) : '';
+        $plan['_start_date'] = $start['start'];
+        $pricingBuild = SubscriptionDeliveryPolicyService::buildCheckoutPricing($plan, $address, $slug);
+        if (!$pricingBuild['ok']) {
+            return ['ok' => false, 'message' => (string) ($pricingBuild['message'] ?? 'Could not price subscription delivery.')];
+        }
+
+        return [
+            'ok' => true,
+            'plan' => $plan,
+            'address' => $address,
+            'start' => (string) $start['start'],
+            'dates' => $dates,
+            'slot' => $slotCheck['option'] ?? null,
+            'slug' => $slug,
+            'pricing' => (array) ($pricingBuild['pricing'] ?? []),
+        ];
+    }
+
+    /**
      * @return array{ok: bool, message?: string, subscription_number?: string, redirect?: string}
      */
     public static function beginPurchase(
         int $planId,
         int $customerId,
         string $preferredSlotSlug = '',
-        int $customerAddressId = 0
+        int $customerAddressId = 0,
+        string $startDate = ''
     ): array {
         if (!Install::isSchemaReady() || !CommerceGateway::useDatabase()) {
             return ['ok' => false, 'message' => 'Subscriptions are not available yet.'];
         }
         Install::ensureConnection();
-        $plan = SubscriptionPlanRepository::find($planId);
-        if ($plan === null || empty($plan['is_active'])) {
-            return ['ok' => false, 'message' => 'This plan is not available.'];
+        $v = self::validatePurchase($planId, $customerId, $customerAddressId, $startDate, $preferredSlotSlug);
+        if (!$v['ok']) {
+            return ['ok' => false, 'message' => (string) $v['message']];
         }
-
-        $addrCheck = SubscriptionDeliveryPolicyService::validateCustomerAddress($customerId, $customerAddressId);
-        if (!$addrCheck['ok']) {
-            return ['ok' => false, 'message' => (string) ($addrCheck['message'] ?? 'Invalid delivery address.')];
-        }
-        $address = (array) ($addrCheck['address'] ?? []);
-
-        $preferredSlotSlug = trim($preferredSlotSlug);
-        $slotCheck = SubscriptionSlotService::validateSelection($plan, $address, $preferredSlotSlug);
-        if (!$slotCheck['ok']) {
-            return ['ok' => false, 'message' => (string) ($slotCheck['message'] ?? 'Choose your preferred delivery time.')];
-        }
-        $pricingBuild = SubscriptionDeliveryPolicyService::buildCheckoutPricing($plan, $address, $preferredSlotSlug);
-        if (!$pricingBuild['ok']) {
-            return ['ok' => false, 'message' => (string) ($pricingBuild['message'] ?? 'Could not price subscription delivery.')];
-        }
-        $checkoutPricing = (array) ($pricingBuild['pricing'] ?? []);
-        $price = round((float) ($checkoutPricing['total_payable_inr'] ?? $plan['price']), 2);
-        $policy = SubscriptionDeliveryPolicyService::policyFromPlanRow($plan);
-        $snapshot = SubscriptionPlanRepository::toSnapshotArray($plan, $price);
-        $snapshot = SubscriptionDeliveryPolicyService::enrichSnapshotAtPurchase(
-            $snapshot,
-            $policy,
-            $address,
-            $checkoutPricing,
-            $preferredSlotSlug
-        );
-        $valid = SubscriptionPlanValidator::validate(array_merge($plan, [
-            'frequency_config' => json_decode((string) ($plan['frequency_config'] ?? '{}'), true),
-            'basket_rules_json' => $snapshot['basket_rules_json'],
-        ]));
-        if (!$valid['ok']) {
-            return ['ok' => false, 'message' => 'Plan configuration is invalid. Please contact support.'];
-        }
-
         $payReady = SubscriptionPaymentService::assertCheckoutPaymentsAllowed();
         if (!$payReady['ok']) {
             return ['ok' => false, 'message' => (string) ($payReady['message'] ?? 'Payments are not available.')];
         }
 
-        $number = 'SUB-' . date('ymd') . '-' . strtoupper(substr(Security::randomToken(4), 0, 6));
-        $pdo = Database::pdo();
         $mobile = (string) (CustomerService::profile()['mobile'] ?? '');
+        $pdo = Database::pdo();
         try {
             $pdo->beginTransaction();
+            // Serialise per customer (duplicate clicks) and per time window (capacity), then validate again under the locks.
+            $pdo->prepare('SELECT id FROM customers WHERE id = ? FOR UPDATE')->execute([$customerId]);
+            if ($v['slug'] !== '') {
+                // Locking read first: a plain read before the lock would pin an older snapshot and hide a rival purchase.
+                $pdo->prepare('SELECT id FROM delivery_slots WHERE slug = ? AND is_active = 1 FOR UPDATE')->execute([(string) $v['slug']]);
+            }
+            $existing = $pdo->prepare(
+                "SELECT subscription_number, plan_snapshot_json FROM customer_subscriptions
+                 WHERE customer_id = ? AND subscription_plan_id = ? AND status = 'pending_payment'
+                 AND created_at > DATE_SUB(NOW(), INTERVAL 10 MINUTE) ORDER BY id DESC LIMIT 5"
+            );
+            $existing->execute([$customerId, $planId]);
+            foreach ($existing->fetchAll(PDO::FETCH_ASSOC) as $ex) {
+                $ctx = (array) (json_decode((string) $ex['plan_snapshot_json'], true)['checkout_context'] ?? []);
+                if ((int) ($ctx['customer_address_id'] ?? 0) === $customerAddressId
+                    && (string) ($ctx['start_date'] ?? '') === (string) $v['start']
+                    && (string) ($ctx['preferred_delivery_slot_slug'] ?? '') === (string) $v['slug']) {
+                    $pdo->commit();
+
+                    return [
+                        'ok' => true,
+                        'subscription_number' => (string) $ex['subscription_number'],
+                        'redirect' => url_base() . '/subscription-payment?sub=' . rawurlencode((string) $ex['subscription_number']),
+                    ];
+                }
+            }
+            $v = self::validatePurchase($planId, $customerId, $customerAddressId, (string) $v['start'], (string) $v['slug']);
+            if (!$v['ok']) {
+                $pdo->rollBack();
+
+                return ['ok' => false, 'message' => (string) $v['message']];
+            }
+            $plan = (array) $v['plan'];
+            unset($plan['_start_date']);
+            $address = (array) $v['address'];
+            $slug = (string) $v['slug'];
+            $dates = (array) $v['dates'];
+            $checkoutPricing = (array) $v['pricing'];
+            $price = round((float) ($checkoutPricing['total_payable_inr'] ?? $plan['price']), 2);
+
+            $policy = SubscriptionDeliveryPolicyService::policyFromPlanRow($plan);
+            $snapshot = SubscriptionPlanRepository::toSnapshotArray($plan, $price);
+            $snapshot = SubscriptionDeliveryPolicyService::enrichSnapshotAtPurchase($snapshot, $policy, $address, $checkoutPricing, $slug);
+            $snapshot['checkout_context']['start_date'] = (string) $v['start'];
+            $snapshot['checkout_context']['schedule_dates'] = $dates;
+            $snapshot['checkout_context']['final_delivery_date'] = $dates !== [] ? $dates[count($dates) - 1] : null;
+            $valid = SubscriptionPlanValidator::validate(array_merge($plan, [
+                'frequency_config' => json_decode((string) ($plan['frequency_config'] ?? '{}'), true),
+                'basket_rules_json' => $snapshot['basket_rules_json'],
+            ]));
+            if (!$valid['ok']) {
+                $pdo->rollBack();
+
+                return ['ok' => false, 'message' => 'Plan configuration is invalid. Please contact support.'];
+            }
+
+            $number = 'SUB-' . date('ymd') . '-' . strtoupper(substr(Security::randomToken(4), 0, 6));
             $pdo->prepare(
                 'INSERT INTO customer_subscriptions (subscription_number, customer_id, subscription_plan_id,
                  plan_snapshot_json, price_paid, status, deliveries_remaining, preferred_delivery_slot_slug)
@@ -78,7 +150,7 @@ final class SubscriptionCheckoutService
                 $price,
                 'pending_payment',
                 (int) $plan['delivery_count'],
-                $preferredSlotSlug !== '' ? $preferredSlotSlug : null,
+                $slug !== '' ? $slug : null,
             ]);
             $subId = (int) $pdo->lastInsertId();
 
@@ -137,7 +209,8 @@ final class SubscriptionCheckoutService
         int $planId,
         int $customerId,
         int $customerAddressId,
-        string $preferredSlotSlug = ''
+        string $preferredSlotSlug = '',
+        string $startDate = ''
     ): array {
         $plan = SubscriptionPlanRepository::find($planId);
         if ($plan === null || empty($plan['is_active'])) {
@@ -151,6 +224,9 @@ final class SubscriptionCheckoutService
             return ['ok' => false, 'message' => (string) ($addrCheck['message'] ?? 'Invalid address.')];
         }
         $address = (array) ($addrCheck['address'] ?? []);
+        if (trim($startDate) !== '') {
+            $plan['_start_date'] = trim($startDate);
+        }
         $build = SubscriptionDeliveryPolicyService::buildCheckoutPricing($plan, $address, trim($preferredSlotSlug));
         if (!$build['ok']) {
             return $build;

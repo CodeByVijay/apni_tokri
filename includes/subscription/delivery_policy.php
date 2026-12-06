@@ -169,7 +169,7 @@ final class SubscriptionDeliveryPolicyService
         if ($slotSlug === '' || $slotSlug === 'auto') {
             $quote = DeliveryQuoteService::quoteForCheckout($address, [], 'auto', null, $pdo);
         } else {
-            $firstDate = SubscriptionSlotService::scheduleDates($planRow)[0] ?? (new DateTimeImmutable('tomorrow', new DateTimeZone(SubscriptionScheduleGenerator::TZ)))->format('Y-m-d');
+            $firstDate = SubscriptionSlotService::scheduleDates($planRow, isset($planRow['_start_date']) ? (string) $planRow['_start_date'] : null)[0] ?? (new DateTimeImmutable('tomorrow', new DateTimeZone(SubscriptionScheduleGenerator::TZ)))->format('Y-m-d');
             $quote = DeliveryQuoteService::quoteForCheckout($address, [], $slotSlug, null, $pdo, null, $firstDate);
         }
         if (empty($quote['ok'])) {

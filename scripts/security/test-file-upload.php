@@ -30,6 +30,12 @@ $ht = $root . '/uploads/.htaccess';
 SecurityAuditLib::ok(is_file($ht), 'uploads/.htaccess exists');
 $htBody = is_file($ht) ? (string) file_get_contents($ht) : '';
 SecurityAuditLib::ok(str_contains($htBody, 'php') && str_contains($htBody, 'denied'), 'uploads blocks PHP execution (Apache)');
+SecurityAuditLib::ok(
+  preg_match('/phtml|php\[0-9\]/i', $htBody) === 1,
+  'uploads blocks alternate PHP extensions'
+);
+$invHt = $root . '/storage/invoices/.htaccess';
+SecurityAuditLib::ok(is_file($invHt), 'storage/invoices/.htaccess exists');
 
 SecurityAuditLib::section('Fixture: reject path traversal subdir');
 $fixture = [

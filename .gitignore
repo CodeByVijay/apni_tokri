@@ -29,6 +29,13 @@
 node_modules/
 **/node_modules/
 storage/acceptance-tools/node_modules/
+storage/acceptance-tools/.node/
+
+# Ephemeral CSS/layout verification screenshots (local only)
+storage/css-verify/
+
+# Owner test-customer cleanup dry-run output (sensitive; never commit)
+storage/owner-test-customers-cleanup-dry-run.json
 
 # Playwright reports, traces, and browser test output
 playwright-report/
@@ -41,8 +48,13 @@ storage/acceptance-tools/test-results/
 storage/acceptance-tools/blob-report/
 
 # Ephemeral acceptance screenshots / fixture JSON (if written under project tree)
+storage/acceptance-screenshots/
 storage/temporary/acceptance-*/
 **/at-order-status-shots/
+
+# Dev login bypass filename (never commit — see scripts/security/check-production-deploy.php)
+zzfx-login.php
+_dbg_probe.php
 
 # Chromium user-data profiles (dev browser automation — not application assets)
 **/.chrome-ud/

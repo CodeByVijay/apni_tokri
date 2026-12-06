@@ -1,4 +1,3 @@
-#!/usr/bin/env php
 <?php
 
 declare(strict_types=1);
@@ -10,10 +9,8 @@ declare(strict_types=1);
  * See docs/cpanel-notification-cron.md for cPanel setup.
  */
 
-if (PHP_SAPI !== 'cli') {
-    fwrite(STDERR, "CLI only.\n");
-    exit(1);
-}
+require_once dirname(__DIR__) . '/includes/cron/cli_only.php';
+CronCliOnly::rejectHttp();
 
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
 

@@ -1,4 +1,3 @@
-#!/usr/bin/env php
 <?php
 
 declare(strict_types=1);
@@ -8,10 +7,8 @@ declare(strict_types=1);
  * cPanel: php /home/USER/public_html/cron/generate_invoices.php
  */
 
-if (PHP_SAPI !== 'cli') {
-    fwrite(STDERR, "CLI only.\n");
-    exit(1);
-}
+require_once dirname(__DIR__) . '/includes/cron/cli_only.php';
+CronCliOnly::rejectHttp();
 
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
 

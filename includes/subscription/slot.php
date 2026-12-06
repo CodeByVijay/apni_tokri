@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 final class SubscriptionSlotService
 {
+    private static float $releasedAt = 0.0;
+
+    /** @var array<string, float|null> */
+    private static array $distanceCache = [];
+
     public static function validatePreferredSlug(string $slug): ?string
     {
         if (!DeliveryConfig::slotsEnabled()) {
@@ -33,14 +38,17 @@ final class SubscriptionSlotService
     }
 
     /**
-     * Actual delivery dates of a plan as the activation step will generate them (starts tomorrow, store timezone).
+     * Actual delivery dates of a plan as activation will generate them for a start date (default: tomorrow).
      *
      * @param array<string, mixed> $planRow
      * @return list<string> Y-m-d
      */
-    public static function scheduleDates(array $planRow): array
+    public static function scheduleDates(array $planRow, ?string $startYmd = null): array
     {
-        $start = (new DateTimeImmutable('now', new DateTimeZone(SubscriptionScheduleGenerator::TZ)))->modify('+1 day')->format('Y-m-d');
+        $tz = new DateTimeZone(SubscriptionScheduleGenerator::TZ);
+        $start = $startYmd !== null && $startYmd !== ''
+            ? $startYmd
+            : (new DateTimeImmutable('now', $tz))->modify('+1 day')->format('Y-m-d');
         $gen = SubscriptionScheduleGenerator::generateDeliveryDates($planRow, $start);
 
         return $gen['ok'] ? array_values($gen['dates'] ?? []) : [];
@@ -48,14 +56,16 @@ final class SubscriptionSlotService
 
     /**
      * Booked units per date for one slot in a single pass: paid orders + live checkout holds
-     * (same rules as DeliverySlotReservationService::usedUnits) + deliveries already planned by subscriptions.
+     * (same rules as DeliverySlotReservationService::usedUnits), deliveries already planned by active
+     * subscriptions, and recent unpaid subscription purchases (held while payment is pending).
      * Read-only; the caller releases expired holds once beforehand.
      *
      * @param list<string> $dates
      * @return array<string, int>
      */
-    private static function usedByDate(PDO $pdo, int $slotId, array $dates): array
+    private static function usedByDate(PDO $pdo, array $slotRow, array $dates): array
     {
+        $slotId = (int) $slotRow['id'];
         $used = array_fill_keys($dates, 0);
         if ($dates === []) {
             return $used;
@@ -78,6 +88,20 @@ final class SubscriptionSlotService
                 $used[(string) $r['d']] += (int) $r['c'];
             }
         }
+        $st = $pdo->prepare(
+            "SELECT plan_snapshot_json FROM customer_subscriptions
+             WHERE status = 'pending_payment' AND preferred_delivery_slot_slug = ?
+             AND created_at > DATE_SUB(NOW(), INTERVAL " . (int) DeliverySlotReservationService::DEFAULT_HOLD_MINUTES . ' MINUTE)'
+        );
+        $st->execute([(string) $slotRow['slug']]);
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $json) {
+            $snap = json_decode((string) $json, true);
+            foreach ((array) ($snap['checkout_context']['schedule_dates'] ?? []) as $d) {
+                if (isset($used[(string) $d])) {
+                    $used[(string) $d]++;
+                }
+            }
+        }
 
         return $used;
     }
@@ -86,13 +110,12 @@ final class SubscriptionSlotService
     public static function displayName(array $row): string
     {
         $label = trim((string) ($row['label'] ?? ''));
-        if ($label !== '' && !preg_match('/^(today|tomorrow|same[ -]?day|next[ -]?day)$/i', $label)) {
+        if ($label !== '' && !preg_match('/\b(today|tomorrow|same[ -]?day|next[ -]?day)\b/i', $label)) {
             return $label;
         }
         $h = (int) substr((string) ($row['start_time'] ?? '00'), 0, 2);
-        $part = $h < 12 ? 'Morning' : ($h < 17 ? 'Afternoon' : ($h < 21 ? 'Evening' : 'Night'));
 
-        return $part . ' delivery';
+        return $h < 12 ? 'Morning' : ($h < 17 ? 'Afternoon' : ($h < 21 ? 'Evening' : 'Night'));
     }
 
     /**
@@ -124,10 +147,10 @@ final class SubscriptionSlotService
 
             return ['reason' => 'Not offered on ' . implode(', ', $bad) . ', which are part of this plan.', 'min_remaining' => 0];
         }
-        if (!DeliverySlotService::isBeforeCutoff($row, DeliveryConfig::now(), $dates[0])) {
-            return ['reason' => 'Booking for your first delivery is closed for this window.', 'min_remaining' => 0];
+        if (!DeliverySlotService::isBeforeCutoff($row, $ctx['now'] ?? DeliveryConfig::now(), $dates[0])) {
+            return ['reason' => 'Too late to start with this time window on ' . (new DateTimeImmutable($dates[0]))->format('D, j M') . '.', 'min_remaining' => 0];
         }
-        $usedBy = self::usedByDate($pdo, (int) $row['id'], $dates);
+        $usedBy = self::usedByDate($pdo, $row, $dates);
         foreach ($dates as $d) {
             $remaining = (int) ($row['capacity'] ?? 0) - ($usedBy[$d] ?? 0);
             $min = min($min, $remaining);
@@ -153,28 +176,36 @@ final class SubscriptionSlotService
     }
 
     /**
-     * Every active admin-configured time window, with availability for this plan's real schedule and address.
+     * Recurring time windows for a plan schedule. Admin slot records that share the same start and end time are
+     * one window: the customer sees a single card, backed by the first applicable record.
      *
      * @param array<string, mixed> $planRow
      * @param array<string, mixed> $address
+     * @param list<string> $dates actual schedule dates (see scheduleDates())
      * @return list<array<string, mixed>>
      */
-    public static function optionsForPlan(array $planRow, array $address): array
+    public static function optionsForPlan(array $planRow, array $address, array $dates, ?DateTimeImmutable $now = null, bool $stopAtFirstAvailable = false): array
     {
         if (!DeliveryConfig::slotsEnabled() || !Install::isSchemaReady()) {
             return [];
         }
         Install::ensureConnection();
         $pdo = Database::pdo();
-        DeliverySlotReservationService::releaseExpiredHolds($pdo);
-        $dates = self::scheduleDates($planRow);
-        $zone = DeliveryQuoteService::quoteForCheckout($address, [], 'auto');
-        $distance = !empty($zone['ok']) && isset($zone['distance_km']) ? (float) $zone['distance_km'] : null;
-        $out = [];
+        if (microtime(true) - self::$releasedAt > 2.0) {
+            DeliverySlotReservationService::releaseExpiredHolds($pdo);
+            self::$releasedAt = microtime(true);
+        }
+        $zoneKey = (string) ($address['id'] ?? '') . '|' . (string) ($address['latitude'] ?? '') . '|' . (string) ($address['longitude'] ?? '') . '|' . (string) ($address['pincode'] ?? '');
+        if (!array_key_exists($zoneKey, self::$distanceCache)) {
+            $zone = DeliveryQuoteService::quoteForCheckout($address, [], 'auto');
+            self::$distanceCache[$zoneKey] = !empty($zone['ok']) && isset($zone['distance_km']) ? (float) $zone['distance_km'] : null;
+        }
+        $distance = self::$distanceCache[$zoneKey];
         $providerCache = [];
+        $groups = [];
         $rows = $pdo->query('SELECT * FROM delivery_slots WHERE is_active = 1 ORDER BY sort_order, id')->fetchAll(PDO::FETCH_ASSOC) ?: [];
         foreach ($rows as $row) {
-            $ctx = ['distance_km' => $distance];
+            $ctx = ['distance_km' => $distance, 'now' => $now];
             if ($dates !== [] && self::providerCheckNeeded($row)) {
                 $sig = (string) ($row['allowed_provider_slugs_json'] ?? '');
                 if (!array_key_exists($sig, $providerCache)) {
@@ -185,28 +216,44 @@ final class SubscriptionSlotService
                 $ctx['provider_error'] = $providerCache[$sig];
             }
             $ev = self::evaluate($pdo, $row, $dates, $ctx);
-            $out[] = [
+            $key = substr((string) $row['start_time'], 0, 5) . '-' . substr((string) $row['end_time'], 0, 5);
+            $opt = [
                 'id' => (int) $row['id'],
                 'slug' => (string) $row['slug'],
+                'members' => [(string) $row['slug']],
                 'name' => self::displayName($row),
                 'time_range' => DeliverySlotDisplay::formatWindowRange((string) ($row['start_time'] ?? ''), (string) ($row['end_time'] ?? '')) ?? (string) ($row['window_label'] ?? ''),
                 'available' => $ev['reason'] === null,
                 'reason' => $ev['reason'],
                 'limited' => $ev['reason'] === null && $ev['min_remaining'] <= 5,
             ];
+            if ($stopAtFirstAvailable && $opt['available']) {
+                return [$opt];
+            }
+            if (!isset($groups[$key])) {
+                $groups[$key] = $opt;
+            } else {
+                $groups[$key]['members'][] = $opt['slug'];
+                if (!$groups[$key]['available'] && $opt['available']) {
+                    $opt['members'] = $groups[$key]['members'];
+                    $groups[$key] = $opt;
+                }
+            }
         }
 
-        return $out;
+        return array_values($groups);
     }
 
     /**
-     * Server-side validation of the chosen recurring window against the real schedule. Never substitutes another slot.
+     * Server-side validation of the chosen recurring window against the real schedule. Never substitutes a
+     * different time window; only a duplicate record of the same window may back the choice.
      *
      * @param array<string, mixed> $planRow
      * @param array<string, mixed> $address
+     * @param list<string> $dates
      * @return array{ok: bool, message?: string, option?: array<string, mixed>}
      */
-    public static function validateSelection(array $planRow, array $address, string $slug): array
+    public static function validateSelection(array $planRow, array $address, string $slug, array $dates): array
     {
         if (!DeliveryConfig::slotsEnabled()) {
             return ['ok' => true];
@@ -215,8 +262,8 @@ final class SubscriptionSlotService
         if ($err !== null) {
             return ['ok' => false, 'message' => $slug === '' || $slug === 'auto' ? 'Choose your preferred delivery time.' : $err];
         }
-        foreach (self::optionsForPlan($planRow, $address) as $opt) {
-            if ($opt['slug'] === $slug) {
+        foreach (self::optionsForPlan($planRow, $address, $dates) as $opt) {
+            if (in_array($slug, $opt['members'], true)) {
                 return $opt['available']
                     ? ['ok' => true, 'option' => $opt]
                     : ['ok' => false, 'message' => $opt['name'] . ' (' . $opt['time_range'] . '): ' . $opt['reason']];
@@ -325,6 +372,16 @@ final class SubscriptionSlotService
         } catch (Throwable $e) {
             return ['ok' => false, 'message' => 'Could not save slot.'];
         }
+    }
+
+    /** Whether the recurring window can still serve a same-day first delivery (weekday, cutoff and prep time). */
+    public static function firstDayStillBookable(string $slug, string $dateYmd): bool
+    {
+        $row = self::activeRow($slug);
+
+        return $row !== null
+            && DeliverySlotService::isWeekdayAllowed($row, $dateYmd)
+            && DeliverySlotService::isBeforeCutoff($row, DeliveryConfig::now(), $dateYmd);
     }
 
     public static function stampDaysFromSubscription(int $subId, string $slug): void

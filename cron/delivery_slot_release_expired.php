@@ -7,12 +7,10 @@ declare(strict_types=1);
  * CLI only — Asia/Kolkata expiry timestamps on reservation rows.
  */
 
-require_once dirname(__DIR__) . '/includes/bootstrap.php';
+require_once dirname(__DIR__) . '/includes/cron/cli_only.php';
+CronCliOnly::rejectHttp();
 
-if (PHP_SAPI !== 'cli') {
-    http_response_code(403);
-    exit('CLI only');
-}
+require_once dirname(__DIR__) . '/includes/bootstrap.php';
 
 if (!Install::isSchemaReady() || !DeliverySlotReservationService::tableReady()) {
     fwrite(STDERR, "Schema not ready.\n");

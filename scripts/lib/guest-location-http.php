@@ -103,6 +103,9 @@ function glEnsureFixedTestOtp(string $otp): void
     if (!preg_match('/^\d{6}$/', $otp)) {
         throw new InvalidArgumentException('fixed OTP must be 6 digits');
     }
+    if (str_starts_with(basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')), 'test-')) {
+        require_once __DIR__ . '/restore-sms-settings.php';
+    }
     AppSettings::set('sms.operation_mode', OtpSmsService::MODE_TEST);
     AppSettings::set('sms.test.fixed_otp', $otp);
     AppSettings::resetCache();

@@ -9,6 +9,7 @@ declare(strict_types=1);
  */
 
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
+require_once __DIR__ . '/lib/restore-sms-settings.php';
 require_once __DIR__ . '/lib/test_script_safety.php';
 
 if (PHP_SAPI !== 'cli') {

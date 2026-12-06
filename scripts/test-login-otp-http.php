@@ -8,6 +8,7 @@ declare(strict_types=1);
  */
 
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
+require_once __DIR__ . '/lib/restore-sms-settings.php';
 require_once dirname(__DIR__) . '/scripts/lib/guest-location-http.php';
 
 AppSettings::set('sms.operation_mode', OtpSmsService::MODE_TEST);

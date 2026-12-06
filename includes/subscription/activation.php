@@ -266,6 +266,17 @@ final class SubscriptionActivationService
 
                 $tz = new DateTimeZone(SubscriptionScheduleGenerator::TZ);
                 $startDate = (new DateTimeImmutable('now', $tz))->modify('+1 day')->format('Y-m-d');
+                $todayYmd = (new DateTimeImmutable('now', $tz))->format('Y-m-d');
+                $chosenStart = (string) ($snapshot['checkout_context']['start_date'] ?? '');
+                $startAdjustedFrom = null;
+                if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $chosenStart)) {
+                    if ($chosenStart > $todayYmd
+                        || ($chosenStart === $todayYmd && SubscriptionSlotService::firstDayStillBookable((string) ($sub['preferred_delivery_slot_slug'] ?? ''), $chosenStart))) {
+                        $startDate = $chosenStart;
+                    } else {
+                        $startAdjustedFrom = $chosenStart;
+                    }
+                }
                 $gen = SubscriptionScheduleGenerator::generateDeliveryDates($snapshot, $startDate);
                 if (!$gen['ok'] || count($gen['dates'] ?? []) !== (int) ($snapshot['delivery_count'] ?? 0)) {
                     throw new RuntimeException('Calendar generation failed.');
@@ -295,6 +306,15 @@ final class SubscriptionActivationService
                     $dayIns->execute([$subId, $d, $idx, 'scheduled', $cutoffAt, 'none']);
                     $idx++;
                 }
+
+                if ($startAdjustedFrom !== null) {
+                    $snapshot['checkout_context']['start_date_adjusted_from'] = $startAdjustedFrom;
+                }
+                $snapshot['checkout_context']['start_date'] = $startDate;
+                $snapshot['checkout_context']['schedule_dates'] = array_values($dates);
+                $snapshot['checkout_context']['final_delivery_date'] = $windowEnd;
+                $pdo->prepare('UPDATE customer_subscriptions SET plan_snapshot_json = ? WHERE id = ?')
+                    ->execute([json_encode($snapshot, JSON_UNESCAPED_UNICODE), $subId]);
 
                 $prefSlot = (string) ($sub['preferred_delivery_slot_slug'] ?? '');
                 if ($prefSlot !== '') {

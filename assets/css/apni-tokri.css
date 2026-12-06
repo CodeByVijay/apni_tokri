@@ -12070,6 +12070,133 @@ body.at-map-viewer-open {
   }
 }
 
+/* Product detail — “Pairs well with” (desktop): 4 related slots, home card proportions */
+@media (min-width: 1024px) {
+  .at-pdp-related .at-rail.at-rail--5 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(0.95rem, 1.2vw, 1.25rem);
+  }
+  .at-pdp-related .at-rail > .at-product-card--home {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    flex: initial;
+    height: auto;
+    align-self: stretch;
+  }
+  .at-pdp-related .at-product-card--home {
+    border: 1px solid rgba(36, 92, 58, 0.1);
+    border-radius: 1.05rem;
+    box-shadow: 0 0.35rem 1.05rem rgba(19, 52, 33, 0.06);
+  }
+  .at-pdp-related .at-product-card--home:hover {
+    transform: none;
+    border-color: rgba(36, 92, 58, 0.1);
+    box-shadow: 0 0.35rem 1.05rem rgba(19, 52, 33, 0.06);
+  }
+  .at-pdp-related .at-product-card--home .at-product-card__media {
+    aspect-ratio: 1 / 1;
+    border-bottom: 1px solid rgba(36, 92, 58, 0.07);
+    background: linear-gradient(180deg, #fff 0%, var(--at-green-50) 100%);
+  }
+  .at-pdp-related .at-product-card--home .at-product-card__media img {
+    padding: 0.4rem;
+    object-fit: contain;
+  }
+  .at-pdp-related .at-product-card--home .at-product-card__flags {
+    top: 0.4rem;
+    left: 0.4rem;
+    right: 0.4rem;
+  }
+  .at-pdp-related .at-product-card--home .at-product-card__body {
+    padding: 0.65rem 0.75rem 0.8rem;
+  }
+  .at-pdp-related .at-product-card--home .at-product-card__main {
+    flex: 0 1 auto;
+  }
+  .at-pdp-related .at-product-card--home .at-product-card__title {
+    min-height: calc(2 * 1.3 * 0.92rem);
+    font-size: 0.92rem;
+    font-weight: 800;
+    line-height: 1.3;
+  }
+  .at-pdp-related .at-product-card--home .at-product-card__unit {
+    min-height: 1.05rem;
+    margin-top: 0.12rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  .at-pdp-related .at-product-card--home .at-product-card__extras {
+    min-height: 1.15rem;
+    margin-top: 0.15rem;
+    font-size: 0.66rem;
+  }
+  .at-pdp-related .at-product-card--home .at-product-card__foot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 0.45rem;
+    margin-top: 0.35rem;
+    padding-top: 0.35rem;
+  }
+  .at-pdp-related .at-product-card--home .at-price__now {
+    color: var(--at-green-deep);
+    font-size: 0.98rem;
+    font-weight: 900;
+    line-height: 1.12;
+  }
+  .at-pdp-related .at-product-card--home .at-price__was {
+    font-size: 0.64rem;
+    font-weight: 600;
+    line-height: 1.15;
+  }
+  .at-pdp-related .at-product-card--home .at-product-card__add {
+    min-width: 4.5rem;
+    min-height: 2.5rem;
+    padding: 0.45rem 0.75rem;
+    border: 1px solid var(--at-green);
+    border-radius: 0.85rem;
+    background: var(--at-green);
+    box-shadow: 0 0.3rem 0.8rem rgba(36, 92, 58, 0.18);
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+  }
+  .at-pdp-related .at-product-card--home .at-product-card__add:hover {
+    background: var(--at-green-dark);
+    border-color: var(--at-green-dark);
+    color: #fff;
+  }
+  .at-pdp-related .at-product-card--home .at-product-card__variant {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+    align-items: stretch;
+    margin-top: 0.5rem;
+  }
+  .at-pdp-related .at-product-card--home .at-product-card__variant .at-product-card__add {
+    width: 100%;
+  }
+  .at-pdp-related .at-product-card--home .at-product-card__variant-select {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.5rem;
+    padding: 0.25rem 1.65rem 0.25rem 0.55rem;
+    border: 1px solid var(--at-green-100);
+    border-radius: 0.85rem;
+    background-color: var(--at-green-50);
+    color: var(--at-green-deep);
+    font-size: 0.74rem;
+    font-weight: 800;
+  }
+}
+@media (min-width: 1280px) {
+  .at-pdp-related .at-rail.at-rail--5 {
+    gap: clamp(1rem, 1.15vw, 1.35rem);
+  }
+}
+
 /* ---------------------------------------------- Mobile Account Hub (<768px) */
 .at-hub { display: none; }
 @media (max-width: 767px) {
@@ -14302,16 +14429,27 @@ body.at-dl-scroll-lock .at-consent { visibility: hidden; }
 .at-oi__print { text-align: right; }
 .at-oi__print .at-btn { white-space: nowrap; }
 /* Admin label printer bar (below topbar, inside .at-admin-main) */
+/* body overflow-x:hidden creates a non-scrolling scroll container that breaks sticky on long
+   order/invoice views; clip on bar pages only (same pattern as subscription plan storefront). */
+@media (max-width: 1023.98px) {
+  body:has(.at-admin-layout .at-admin-printer-bar) {
+    overflow-x: clip;
+  }
+}
 .at-admin-printer-bar {
   --pb-brand: #14532d;
   container: at-printer-bar / inline-size;
+  position: sticky;
+  top: var(--at-admin-topbar-h);
+  z-index: 28;
   flex-shrink: 0;
   box-sizing: border-box;
   width: 100%;
   margin: 0;
-  padding: 0.75rem 1rem 0;
+  padding: 0.75rem 1rem 0.35rem;
   padding-left: max(1rem, env(safe-area-inset-left, 0px));
   padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  background: #f3f5f2;
 }
 .at-admin-printer-bar[hidden] { display: none !important; }
 .at-admin-printer-bar__card {

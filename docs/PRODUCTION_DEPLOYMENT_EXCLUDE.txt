@@ -2,8 +2,18 @@
 # Use with: rsync -av --exclude-from=docs/PRODUCTION_DEPLOYMENT_EXCLUDE.txt ./ user@host:/path/to/docroot/
 # ZIP/FTP: omit every pattern below (paths are relative to repository root).
 #
-# Generated: 2026-12-06 — pre-launch repository cleanup
+# Updated: 2026-12-06 — final pre-launch security remediation
 # .gitignore alone does NOT protect manual uploads; maintain this file for deploys.
+#
+# Pre-flight guard (local): bash scripts/security/check-production-deploy.sh
+
+# --- Confirmed dev backdoors & scratch (never deploy) ---
+zzfx-login.php
+_dbg_probe.php
+_dbg_*.php
+admin/*-ui-fixture.php
+admin/label-print-ui-fixture.php
+admin/printer-bar-ui-fixture.php
 
 # --- Secrets & local configuration ---
 /includes/config.local.php
@@ -30,15 +40,14 @@
 /storage/invoices/*.pdf
 
 # --- Development-only trees (full directory omit) ---
+/scripts/
+/docs/
+/database/
 /storage/image-gen/
 /storage/indore-audit-raw/
 /storage/live-config/
 storage/acceptance-tools/
-
-# Public docroot: omit CLI/tests (application cron lives in cron/, not scripts/)
-/scripts/
-# Optional: omit internal Markdown evidence from web-visible trees
-# /docs/
+storage/acceptance-screenshots/
 
 # --- Node / Playwright / browser automation ---
 node_modules/
@@ -63,6 +72,8 @@ storage/audit-demo-test-data.json
 storage/audit-pricing-overrides-*.json
 storage/phase3-*.json
 storage/security-audit-results.json
+storage/owner-test-customers-cleanup-dry-run.json
+docs/OWNER_TEST_CUSTOMERS_CLEANUP_DRY_RUN_*.md
 
 # --- Git metadata (never deploy) ---
 .git/

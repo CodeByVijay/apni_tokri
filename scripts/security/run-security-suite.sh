@@ -42,6 +42,7 @@ run_static "$ROOT/scripts/security/audit-sql-security.php"
 run_static "$ROOT/scripts/security/test-input-security.php"
 run_static "$ROOT/scripts/security/test-file-upload.php"
 run_static "$ROOT/scripts/security/audit-sensitive-files.php"
+run_static "$ROOT/scripts/security/check-production-deploy.php"
 run_static "$ROOT/scripts/security/test-cron-http-gate.php"
 
 if [[ -f "$RUNNER" ]]; then

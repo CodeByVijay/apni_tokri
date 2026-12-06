@@ -27,8 +27,9 @@ $ht = (string) file_get_contents($root . '/.htaccess');
 SecurityAuditLib::ok(str_contains($ht, 'database/'), '.htaccess denies database/');
 SecurityAuditLib::ok(str_contains($ht, 'sql') && str_contains($ht, 'FilesMatch'), 'FilesMatch denies .sql extensions');
 
-SecurityAuditLib::section('Debug probe');
+SecurityAuditLib::section('Debug probe & login bypass');
 SecurityAuditLib::ok(!is_file($root . '/_dbg_probe.php'), '_dbg_probe.php removed from repository root');
+SecurityAuditLib::ok(!is_file($root . '/zzfx-login.php'), 'zzfx-login.php removed from repository root');
 SecurityAuditLib::ok(str_contains($ht, '^_'), '.htaccess blocks root _* debug files');
 SecurityAuditLib::ok(is_file($root . '/includes/install/schema_paths.php'), 'InstallSchemaPaths supports off-docroot production SQL');
 

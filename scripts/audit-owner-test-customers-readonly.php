@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Read-only audit — owner test customers (ids 1 & 7 by mobile).
+ *
+ *   php8.3 scripts/audit-owner-test-customers-readonly.php
+ *   php8.3 scripts/audit-owner-test-customers-readonly.php --json
+ *
+ * Output: storage/owner-test-customers-cleanup-dry-run.json
+ */
+
+require_once dirname(__DIR__) . '/includes/bootstrap.php';
+require_once __DIR__ . '/includes/owner_test_customer_cleanup_lib.php';
+
+owner_test_assert_cli_only();
+
+$jsonStdout = in_array('--json', $argv ?? [], true);
+
+$pdo = Database::pdo();
+$resolved = owner_test_resolve_customers($pdo);
+if (!$resolved['ok']) {
+    fwrite(STDERR, "ABORT: customer resolution failed:\n");
+    foreach ($resolved['errors'] as $e) {
+        fwrite(STDERR, " - {$e}\n");
+    }
+    exit(1);
+}
+
+$customerIds = $resolved['customer_ids'];
+$plan = owner_test_build_cleanup_plan($pdo, $customerIds);
+
+$otherCustomerOrderTouch = 0;
+if (owner_test_table_exists($pdo, 'orders')) {
+    $ph = implode(',', array_map('intval', $customerIds));
+    $allTargetOrders = array_merge($plan['retain']['order_ids'], $plan['delete']['order_ids']);
+    if ($allTargetOrders !== []) {
+        $oin = implode(',', array_map('intval', $allTargetOrders));
+        $otherCustomerOrderTouch = (int) $pdo->query(
+            "SELECT COUNT(*) FROM orders WHERE id IN ({$oin}) AND customer_id NOT IN ({$ph})"
+        )->fetchColumn();
+    }
+}
+
+$report = [
+    'generated_at_ist' => (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format(DateTimeInterface::ATOM),
+    'database' => (string) $pdo->query('SELECT DATABASE()')->fetchColumn(),
+    'app_env' => App::env(),
+    'database_role' => (string) (App::config()['database']['role'] ?? ''),
+    'policy' => [
+        'preserve_accounts' => true,
+        'preserve_invoices' => true,
+        'preserve_live_payments_refunds_and_dependent_orders' => true,
+        'delete_simulated_non_financial_orders_only' => true,
+        'clear_addresses_carts_recovery_support_test_otp_sessions' => true,
+        'cancel_pending_notifications' => true,
+        'no_sequence_or_auto_increment_reset' => true,
+        'no_inventory_restock' => true,
+    ],
+    'customers' => $resolved['customers'],
+    'retention' => $plan['retain'],
+    'deletion' => $plan['delete'],
+    'customer_row_updates' => $plan['post_customer_row_updates'],
+    'safety' => [
+        'orders_outside_customer_scope' => $otherCustomerOrderTouch,
+        'other_customers_touched' => $otherCustomerOrderTouch > 0 ? 'STOP' : 'none_expected',
+    ],
+    'execution' => [
+        'backup_required' => true,
+        'execute_env' => 'APNI_TOKRI_OWNER_TEST_CLEANUP_EXECUTE=1',
+        'backup_ack_env' => 'APNI_TOKRI_OWNER_TEST_CLEANUP_BACKUP_ACK=1',
+        'dry_run_cmd' => 'php8.3 scripts/execute-owner-test-customers-cleanup.php --dry-run',
+        'execute_cmd' => 'APNI_TOKRI_OWNER_TEST_CLEANUP_BACKUP_ACK=1 APNI_TOKRI_OWNER_TEST_CLEANUP_EXECUTE=1 php8.3 scripts/execute-owner-test-customers-cleanup.php --execute',
+    ],
+];
+
+$encoded = json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+if ($encoded === false) {
+    fwrite(STDERR, "JSON encode failed.\n");
+    exit(1);
+}
+
+if ($jsonStdout) {
+    fwrite(STDOUT, $encoded . PHP_EOL);
+} else {
+    $outPath = dirname(__DIR__) . '/storage/owner-test-customers-cleanup-dry-run.json';
+    file_put_contents($outPath, $encoded . PHP_EOL);
+    fwrite(STDOUT, "Wrote {$outPath}\n");
+    fwrite(STDOUT, sprintf(
+        "Retention: %d financial orders, %d invoices, %d consents, %d marketing prefs\n",
+        (int) ($plan['retain']['counts']['orders_financial'] ?? 0),
+        (int) ($plan['retain']['counts']['invoices'] ?? 0),
+        (int) ($plan['retain']['counts']['customer_registration_consents'] ?? 0),
+        (int) ($plan['retain']['counts']['customer_marketing_preferences'] ?? 0)
+    ));
+    fwrite(STDOUT, sprintf(
+        "Deletion (estimated rows): %d (incl. %d simulated orders)\n",
+        (int) ($plan['delete']['estimated_total_rows'] ?? 0),
+        count($plan['delete']['order_ids'])
+    ));
+}
+
+exit(0);
