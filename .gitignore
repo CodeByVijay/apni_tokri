@@ -36,6 +36,7 @@ storage/css-verify/
 
 # Owner test-customer cleanup dry-run output (sensitive; never commit)
 storage/owner-test-customers-cleanup-dry-run.json
+storage/owner-test-customers-gateway-verify.json
 
 # Playwright reports, traces, and browser test output
 playwright-report/

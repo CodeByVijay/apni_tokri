@@ -5,8 +5,8 @@ declare(strict_types=1);
 /**
  * Remove temporary owner-test cleanup tooling from production docroot (CLI only).
  *
- *   php8.3 scripts/remove-owner-test-cleanup-artifacts.php --dry-run
- *   APNI_TOKRI_OWNER_TEST_CLEANUP_EXECUTE=1 php8.3 scripts/remove-owner-test-cleanup-artifacts.php --execute
+ *   php scripts/remove-owner-test-cleanup-artifacts.php --dry-run
+ *   APNI_TOKRI_OWNER_TEST_CLEANUP_EXECUTE=1 php scripts/remove-owner-test-cleanup-artifacts.php --execute
  */
 
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
@@ -23,8 +23,11 @@ $paths = [
     $root . '/scripts/audit-owner-test-customers-readonly.php',
     $root . '/scripts/execute-owner-test-customers-cleanup.php',
     $root . '/scripts/includes/owner_test_customer_cleanup_lib.php',
+    $root . '/scripts/includes/owner_test_gateway_verify_lib.php',
+    $root . '/scripts/verify-owner-test-customers-gateway-readonly.php',
     $root . '/scripts/remove-owner-test-cleanup-artifacts.php',
     $root . '/storage/owner-test-customers-cleanup-dry-run.json',
+    $root . '/storage/owner-test-customers-gateway-verify.json',
     $root . '/docs/OWNER_TEST_CUSTOMERS_CLEANUP_DRY_RUN_2026-12-06.md',
     $root . '/docs/OWNER_TEST_CUSTOMERS_CLEANUP_DEPLOYMENT_MANIFEST.md',
     $root . '/scripts/sql/owner-test-customers-audit-readonly.sql',

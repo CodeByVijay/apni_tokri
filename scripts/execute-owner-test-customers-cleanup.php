@@ -10,19 +10,21 @@ declare(strict_types=1);
  * Execute (after backup + explicit approval):
  *   APNI_TOKRI_OWNER_TEST_CLEANUP_BACKUP_ACK=1 \
  *   APNI_TOKRI_OWNER_TEST_CLEANUP_EXECUTE=1 \
- *   php8.3 scripts/execute-owner-test-customers-cleanup.php --execute
+ *   php scripts/execute-owner-test-customers-cleanup.php --execute --require-gateway-verify
  *
  * Post-run artifact removal (production docroot):
- *   php8.3 scripts/remove-owner-test-cleanup-artifacts.php --execute
+ *   php scripts/remove-owner-test-cleanup-artifacts.php --execute
  */
 
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
 require_once __DIR__ . '/includes/owner_test_customer_cleanup_lib.php';
+require_once __DIR__ . '/includes/owner_test_gateway_verify_lib.php';
 
 owner_test_assert_cli_only();
 
 $execute = in_array('--execute', $argv ?? [], true);
 $dryRun = !$execute || in_array('--dry-run', $argv ?? [], true);
+$requireGatewayVerify = in_array('--require-gateway-verify', $argv ?? [], true);
 
 $pdo = Database::pdo();
 $resolved = owner_test_resolve_customers($pdo);
@@ -34,7 +36,27 @@ if (!$resolved['ok']) {
     exit(1);
 }
 $customerIds = $resolved['customer_ids'];
-$plan = owner_test_build_cleanup_plan($pdo, $customerIds);
+$planBundle = owner_test_cleanup_plan_maybe_gateway_verified($pdo, $customerIds);
+$plan = $planBundle['plan'];
+$gatewayReport = $planBundle['report'];
+
+if ($requireGatewayVerify || $execute) {
+    if ($gatewayReport === null) {
+        fwrite(STDERR, "ABORT: missing gateway verification. Run:\n  php scripts/verify-owner-test-customers-gateway-readonly.php\n");
+        exit(1);
+    }
+    if (!($gatewayReport['execution_ready'] ?? false)) {
+        fwrite(STDERR, "ABORT: gateway verification blocking_issues present (execution_ready=false).\n");
+        foreach ($gatewayReport['blocking_issues'] ?? [] as $issue) {
+            fwrite(STDERR, " - {$issue}\n");
+        }
+        exit(1);
+    }
+    if (!$planBundle['gateway_verified']) {
+        fwrite(STDERR, "ABORT: gateway verification JSON invalid or incomplete.\n");
+        exit(1);
+    }
+}
 
 $subCount = owner_test_count_customer_column($pdo, 'customer_subscriptions', $customerIds);
 if ($subCount > 0) {
@@ -52,6 +74,9 @@ $log('Financial orders (retain): ' . (int) ($summary['financial'] ?? 0));
 $log('Ambiguous orders (retain): ' . (int) ($summary['ambiguous_retained'] ?? 0));
 $log('Unpaid test orders (delete): ' . (int) ($summary['unpaid_test_deletable'] ?? 0));
 $log('Estimated deletions: ' . (int) ($plan['delete']['estimated_total_rows'] ?? 0));
+if ($planBundle['gateway_verified']) {
+    $log('Plan source: gateway-verified merged plan');
+}
 
 if ($dryRun) {
     fwrite(STDOUT, json_encode($plan, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . PHP_EOL);

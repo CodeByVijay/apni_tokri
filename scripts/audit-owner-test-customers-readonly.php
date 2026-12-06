@@ -5,14 +5,15 @@ declare(strict_types=1);
 /**
  * Read-only audit — owner test customers (ids 1 & 7 by mobile).
  *
- *   php8.3 scripts/audit-owner-test-customers-readonly.php
- *   php8.3 scripts/audit-owner-test-customers-readonly.php --json
+ *   php scripts/audit-owner-test-customers-readonly.php
+ *   php scripts/audit-owner-test-customers-readonly.php --json
  *
  * Output: storage/owner-test-customers-cleanup-dry-run.json
  */
 
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
 require_once __DIR__ . '/includes/owner_test_customer_cleanup_lib.php';
+require_once __DIR__ . '/includes/owner_test_gateway_verify_lib.php';
 
 owner_test_assert_cli_only();
 
@@ -29,7 +30,9 @@ if (!$resolved['ok']) {
 }
 
 $customerIds = $resolved['customer_ids'];
-$plan = owner_test_build_cleanup_plan($pdo, $customerIds);
+$planBundle = owner_test_cleanup_plan_maybe_gateway_verified($pdo, $customerIds);
+$plan = $planBundle['plan'];
+$gatewayReport = $planBundle['report'];
 $privacyDiagnostics = owner_test_customer_privacy_retention_diagnostics($pdo, $customerIds, $resolved['customers']);
 
 $otherCustomerOrderTouch = 0;
@@ -65,6 +68,17 @@ $report = [
     'retention' => $plan['retain'],
     'deletion' => $plan['delete'],
     'customer_privacy_retention' => $privacyDiagnostics,
+    'gateway_verification' => $gatewayReport !== null ? [
+        'source' => owner_test_gateway_verify_json_path(),
+        'applied_to_plan' => $planBundle['gateway_verified'],
+        'execution_ready' => $gatewayReport['execution_ready'] ?? false,
+        'post_gateway_plan_summary' => $gatewayReport['post_gateway_plan_summary'] ?? null,
+        'retained_document_snapshots' => $gatewayReport['retained_document_snapshots'] ?? null,
+        'blocking_issues' => $gatewayReport['blocking_issues'] ?? [],
+    ] : [
+        'applied_to_plan' => false,
+        'note' => 'Run php scripts/verify-owner-test-customers-gateway-readonly.php before execute.',
+    ],
     'customer_row_updates' => $plan['post_customer_row_updates'],
     'safety' => [
         'orders_outside_customer_scope' => $otherCustomerOrderTouch,
@@ -74,8 +88,9 @@ $report = [
         'backup_required' => true,
         'execute_env' => 'APNI_TOKRI_OWNER_TEST_CLEANUP_EXECUTE=1',
         'backup_ack_env' => 'APNI_TOKRI_OWNER_TEST_CLEANUP_BACKUP_ACK=1',
-        'dry_run_cmd' => 'php8.3 scripts/execute-owner-test-customers-cleanup.php --dry-run',
-        'execute_cmd' => 'APNI_TOKRI_OWNER_TEST_CLEANUP_BACKUP_ACK=1 APNI_TOKRI_OWNER_TEST_CLEANUP_EXECUTE=1 php8.3 scripts/execute-owner-test-customers-cleanup.php --execute',
+        'gateway_verify_cmd' => 'php scripts/verify-owner-test-customers-gateway-readonly.php',
+        'dry_run_cmd' => 'php scripts/execute-owner-test-customers-cleanup.php --dry-run --require-gateway-verify',
+        'execute_cmd' => 'APNI_TOKRI_OWNER_TEST_CLEANUP_BACKUP_ACK=1 APNI_TOKRI_OWNER_TEST_CLEANUP_EXECUTE=1 php scripts/execute-owner-test-customers-cleanup.php --execute --require-gateway-verify',
     ],
 ];
 
@@ -109,6 +124,15 @@ if ($jsonStdout) {
         (int) ($plan['delete']['estimated_total_rows'] ?? 0),
         count($plan['delete']['order_ids'])
     ));
+    if ($planBundle['gateway_verified']) {
+        fwrite(STDOUT, "Gateway verification: applied to plan (see gateway_verification in JSON).\n");
+        fwrite(STDOUT, sprintf(
+            "execution_ready=%s\n",
+            ($gatewayReport['execution_ready'] ?? false) ? 'yes' : 'NO'
+        ));
+    } else {
+        fwrite(STDOUT, "Gateway verification: not loaded — run verify-owner-test-customers-gateway-readonly.php\n");
+    }
     if (($privacyDiagnostics['investigation_notes'] ?? []) !== []) {
         fwrite(STDOUT, "Privacy row notes:\n");
         foreach ($privacyDiagnostics['investigation_notes'] as $note) {

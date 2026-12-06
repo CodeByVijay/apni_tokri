@@ -1,7 +1,9 @@
 # Owner test customers cleanup — deployment manifest
 
-**Scope:** CLI-only tooling on production docroot for customers `id=1` (9407005023) and `id=7` (9999955555) only.  
+**Scope:** Temporary CLI tooling on production docroot for customers `id=1` (9407005023) and `id=7` (9999955555) only.  
 **Schema:** None. **No** sequence reset, stock restock, or shared coupon/product mutations.
+
+Remove all listed files from production after verification (`remove-owner-test-cleanup-artifacts.php`).
 
 ---
 
@@ -9,99 +11,106 @@
 
 | Path | Role |
 |------|------|
-| `scripts/includes/owner_test_customer_cleanup_lib.php` | Shared classifier + plan builder |
-| `scripts/audit-owner-test-customers-readonly.php` | Read-only audit → JSON |
+| `scripts/includes/owner_test_customer_cleanup_lib.php` | DB evidence classifier + plan builder |
+| `scripts/includes/owner_test_gateway_verify_lib.php` | Read-only gateway verification + merged plan |
+| `scripts/verify-owner-test-customers-gateway-readonly.php` | **Gateway verify** (GET APIs only) |
+| `scripts/audit-owner-test-customers-readonly.php` | Audit JSON (applies gateway verify when present) |
 | `scripts/execute-owner-test-customers-cleanup.php` | Dry-run / execute cleanup |
 | `scripts/remove-owner-test-cleanup-artifacts.php` | Remove tooling after verification |
 | `scripts/sql/owner-test-customers-audit-readonly.sql` | Optional phpMyAdmin SELECT audit |
 
-**Do not upload** to public web roots: `storage/owner-test-customers-cleanup-dry-run.json` (generated on server).  
-**Exclude from generic deploy bundles:** `docs/OWNER_TEST_CUSTOMERS_CLEANUP_*.md` (see `docs/PRODUCTION_DEPLOYMENT_EXCLUDE.txt`).
+**Generated on server (do not commit / keep off public URLs):**
+
+- `storage/owner-test-customers-cleanup-dry-run.json`
+- `storage/owner-test-customers-gateway-verify.json`
+
+**Exclude from generic deploy bundles:** `docs/OWNER_TEST_CUSTOMERS_CLEANUP_*.md`
 
 ---
 
-## Order classifier (v2 — payment evidence)
+## Verification workflow (production docroot)
 
-Dry-run and execute use **three buckets** (see `order_classification_summary` in audit JSON):
-
-| Bucket | Decision | Action |
-|--------|----------|--------|
-| **Financial** | `retain_financial` | Keep full order subgraph |
-| **Ambiguous** | `retain_ambiguous` | Keep — unresolved gateway/refund/exception |
-| **Unpaid test** | `deletable_unpaid_test` | Delete order subgraph only |
-
-**Retain financial** when any of:
-
-- `invoices` row for `order_id`
-- `refund_requests` row for `order_id`
-- Live-gateway payment (`razorpay` / `cashfree`) with `status` ∈ `captured`, `reconciliation_required`, `refunded`, or `captured_at` set, or `amount_refunded_inr > 0`
-- `payment_refunds` on a live-gateway payment with terminal success (`processed`, `completed`, `success`, `refunded`)
-
-**Retain ambiguous** when not already financial, but any of:
-
-- Open `payment_completion_exceptions` for the order
-- Live-gateway payment `created` / `pending` / `authorized` **with** `gateway_order_id` or `gateway_payment_id`
-- Non-failed, non-terminal `payment_refunds` on live-gateway payments
-- Other non-`failed` live-gateway payment statuses not covered above
-
-**Deletable unpaid test:** no financial or ambiguous signals — typical cancelled / failed checkout attempts with only `failed` or context-free `pending` rows.
-
-`orders.payment_status` is **not** used as the sole classifier.
-
----
-
-## Customer / privacy retention
-
-Always preserved (never deleted by this script):
-
-- `customers` rows 1 & 7
-- `customer_registration_consents`, `customer_marketing_preferences` (counts may be **zero** for legacy registrations — audit JSON includes `customer_privacy_retention.investigation_notes`)
-
----
-
-## Commands (production docroot)
-
-**Read-only audit (run first after upload):**
+### 1) DB-only audit (baseline)
 
 ```bash
-php8.3 scripts/audit-owner-test-customers-readonly.php
+php scripts/audit-owner-test-customers-readonly.php
 ```
 
-Stdout reports: financial / ambiguous / unpaid-test order counts, deletion estimate, privacy notes.
+Expect three buckets: financial / ambiguous / unpaid test deletable.
 
-**Dry-run execute (no mutations):**
+### 2) Gateway verification (required before execute)
+
+Read-only calls via configured `RazorpayGateway` / `CashfreeGateway`. Verifies:
+
+- All **ambiguous** orders (e.g. 30 on current production dry-run)
+- **Deletable** orders that still have `gateway_order_id` / `gateway_payment_id`
 
 ```bash
-php8.3 scripts/execute-owner-test-customers-cleanup.php --dry-run
+php scripts/verify-owner-test-customers-gateway-readonly.php
 ```
 
-**Live execute (backup ack required):**
+**Output:** `storage/owner-test-customers-gateway-verify.json`
+
+- `post_gateway_plan_summary` — merged counts after gateway evidence
+- `order_verifications[]` — sanitized gateway payloads (no secrets)
+- `retained_document_snapshots` — invoice `snapshot_json` + order `delivery_snapshot_json` checks
+- `execution_ready` — `true` only when no blocking API/snapshot issues
+
+Exit code `0` = ready; `2` = blocking issues (do not execute).
+
+### 3) Re-audit with gateway plan applied
+
+```bash
+php scripts/audit-owner-test-customers-readonly.php
+```
+
+Audit JSON includes `gateway_verification` and uses the merged plan when the verify file exists.
+
+### 4) Dry-run execute (no mutations)
+
+```bash
+php scripts/execute-owner-test-customers-cleanup.php --dry-run --require-gateway-verify
+```
+
+Uses gateway-merged deletion set; refuses without `execution_ready` verify JSON.
+
+### 5) Live execute (after backup ack)
 
 ```bash
 APNI_TOKRI_OWNER_TEST_CLEANUP_BACKUP_ACK=1 \
 APNI_TOKRI_OWNER_TEST_CLEANUP_EXECUTE=1 \
-php8.3 scripts/execute-owner-test-customers-cleanup.php --execute
+php scripts/execute-owner-test-customers-cleanup.php --execute --require-gateway-verify
 ```
 
-**Remove tooling when done:**
+`--execute` always requires gateway verification (`execution_ready=true`).
+
+### 6) Remove tooling
 
 ```bash
 APNI_TOKRI_OWNER_TEST_CLEANUP_EXECUTE=1 \
-php8.3 scripts/remove-owner-test-cleanup-artifacts.php --execute
+php scripts/remove-owner-test-cleanup-artifacts.php --execute
 ```
+
+---
+
+## Classifier summary
+
+| Stage | Source |
+|-------|--------|
+| DB v2 | `owner_test_classify_order()` — invoices, captures, exceptions, not `payment_status` alone |
+| Gateway | `verify-owner-test-customers-gateway-readonly.php` — live Razorpay/Cashfree GET status |
+| Final | DB financial rows always retained; gateway can upgrade deletable→retain or confirm terminal unpaid |
+
+**Never deleted:** customers 1 & 7, `customer_registration_consents`, `customer_marketing_preferences`, all invoices, financial order subgraphs.
+
+**Address cleanup:** deletes `customer_addresses` only; retained invoices use immutable `invoices.snapshot_json`; invoiced orders keep `orders.delivery_snapshot_json` (checked in gateway verify step).
 
 ---
 
 ## Safety
 
-- `/scripts/` denied over HTTP; scripts exit unless `PHP_SAPI === cli`
-- Customer IDs resolved from mobile must equal `[1, 7]` or abort
-- Deletes scoped to deletable unpaid-test `order_ids` for those customers only
-- `customer_subscriptions` present → abort (manual resolution)
-- Transaction-wrapped execute path unchanged
-
----
-
-## Policy reference
-
-Operational notes: `docs/OWNER_TEST_CUSTOMERS_CLEANUP_DRY_RUN_2026-12-06.md` (update classifier section when revising policy).
+- `/scripts/` denied over HTTP; CLI-only guards
+- Customer IDs must resolve to `[1, 7]`
+- No gateway mutations (GET-only via existing gateway classes)
+- No credentials in verify JSON (masked gateway IDs only)
+- `customer_subscriptions` present → execute aborts

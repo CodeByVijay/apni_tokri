@@ -73,6 +73,7 @@ storage/audit-pricing-overrides-*.json
 storage/phase3-*.json
 storage/security-audit-results.json
 storage/owner-test-customers-cleanup-dry-run.json
+storage/owner-test-customers-gateway-verify.json
 docs/OWNER_TEST_CUSTOMERS_CLEANUP_DRY_RUN_*.md
 docs/OWNER_TEST_CUSTOMERS_CLEANUP_DEPLOYMENT_MANIFEST.md
 
