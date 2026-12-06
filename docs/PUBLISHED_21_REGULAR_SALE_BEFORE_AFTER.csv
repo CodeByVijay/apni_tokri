@@ -1,0 +1,72 @@
+product_name,sku,pack_size,regular_before,sale_before,effective_before,regular_after,sale_after,effective_after,discount_pct,margin_pct,workflow,verification
+"Cut Lauki (Bottle Gourd)",VT-FC-LK-500,"500 g",55,,55,64,55,55,14.06,32.73,save_variants_legacy,pass
+"Cut Lauki (Bottle Gourd)",VT-FC-LK-1000,"1 kg",99,,99,114,99,99,13.16,30.3,save_variants_legacy,pass
+"Cut Lauki (Bottle Gourd)",,"250 g",41,35,35,41,35,35,14.63,,save_variants_legacy,pass
+"Peeled Garlic",VT-FC-PG-100,100g,55,,55,64,55,55,14.06,40.96,save_variants_legacy,pass
+"Peeled Garlic",VT-FC-PG-250,250g,115,,115,133,115,115,13.53,35.07,save_variants_legacy,pass
+"Peeled Garlic",VT-FC-PG-500,500g,225,,225,259,225,225,13.13,35.41,save_variants_legacy,pass
+"Chopped Onion",VT-FC-CO-500,500g,65,,65,75,65,65,13.33,29.09,save_variants_legacy,pass
+"Chopped Onion",VT-FC-CO-1000,"1 kg",119,,119,137,119,119,13.14,26.74,save_variants_legacy,pass
+"Chopped Onion",VT-FC-CO-100,100g,19,,19,22,19,19,13.64,33.58,save_variants_legacy,pass
+"Chopped Onion",VT-FC-CO-250,250g,36,,36,42,36,36,14.29,30.42,save_variants_legacy,pass
+"Peeled Ginger",VT-FC-PGNG-100,100g,39,,39,45,39,39,13.33,38.36,save_variants_legacy,pass
+"Peeled Ginger",VT-FC-PGNG-250,250g,85,,85,98,85,85,13.27,36.95,save_variants_legacy,pass
+"Peeled Ginger",VT-FC-PGNG-500,500g,159,,159,183,159,159,13.11,35.11,save_variants_legacy,pass
+"Peeled & Diced Potato",VT-FC-PDP-500,500g,51,,51,59,51,51,13.56,41.86,save_variants_legacy,pass
+"Peeled & Diced Potato",VT-FC-PDP-1000,1kg,82,,82,95,82,82,13.68,33.79,save_variants_legacy,pass
+"Peeled & Diced Potato",VT-FC-PDP-200,200g,28,,28,33,28,28,15.15,40.5,save_variants_legacy,pass
+"Veg Pulao Mix",VT-RC-VPM-500,500g,75,,75,87,75,75,13.79,37.41,smart_pricing_publish,pass
+"Veg Pulao Mix",VT-RC-VPM-200,200g,39,,39,45,39,39,13.33,39.54,smart_pricing_publish,pass
+"Veg Pulao Mix",VT-RC-VPM-400,400g,65,,65,75,65,65,13.33,39.75,smart_pricing_publish,pass
+"Fried Rice & Noodles Veg Mix",VT-RC-FRN-100,100g,19,,19,22,19,19,13.64,37.95,smart_pricing_publish,pass
+"Fried Rice & Noodles Veg Mix",VT-RC-FRN-200,200g,35,,35,41,35,35,14.63,38.31,smart_pricing_publish,pass
+"Fried Rice & Noodles Veg Mix",VT-RC-FRN-400,400g,55,,55,64,55,55,14.06,36.05,smart_pricing_publish,pass
+"Pav Bhaji Mix",VT-RC-PBM-500,500g,59,,59,68,59,59,13.24,35.46,smart_pricing_publish,pass
+"Pav Bhaji Mix",VT-RC-PBM-1000,1kg,115,,115,133,115,115,13.53,38.14,smart_pricing_publish,pass
+"Pav Bhaji Mix",VT-RC-PBM-250,250g,36,,36,42,36,36,14.29,41.56,smart_pricing_publish,pass
+"Daily Sabzi Mix",VT-RC-DSM-250,250g,37,,37,43,37,37,13.95,40.05,smart_pricing_publish,pass
+"Daily Sabzi Mix",VT-RC-DSM-500,500g,65,,65,75,65,65,13.33,37.94,smart_pricing_publish,pass
+"Daily Sabzi Mix",VT-RC-DSM-1000,1kg,119,,119,137,119,119,13.14,36.4,smart_pricing_publish,pass
+"Chopped Tomato",VT-FC-CT-500,500g,45,,45,52,45,45,13.46,31.07,save_variants_legacy,pass
+"Chopped Tomato",VT-FC-CT-1000,1kg,79,,79,91,79,79,13.19,27.8,save_variants_legacy,pass
+"Chopped Tomato",VT-FC-CT-250,250g,25,,25,29,25,25,13.79,29.96,save_variants_legacy,pass
+"Chopped Tomato",,2kg,167,145,145,167,145,145,13.17,,save_variants_legacy,pass
+"Chopped Tomato",,5kg,397,345,345,397,345,345,13.1,,save_variants_legacy,pass
+"Chopped Capsicum",VT-FC-CC-250,250g,39,,39,45,39,39,13.33,31.41,save_variants_legacy,pass
+"Chopped Capsicum",VT-FC-CC-500,500g,75,,75,87,75,75,13.79,34,save_variants_legacy,pass
+"Chopped Capsicum",VT-FC-CC-100,100g,19,,19,22,19,19,13.64,30,save_variants_legacy,pass
+"Chopped Capsicum",VT-FC-CC-1000,1kg,135,,135,156,135,135,13.46,30.37,save_variants_legacy,pass
+"Grated Carrot",VT-FC-GC-500,500g,55,,55,64,55,55,14.06,35.4,save_variants_legacy,pass
+"Grated Carrot",VT-FC-GC-1000,1kg,95,,95,110,95,95,13.64,30.46,save_variants_legacy,pass
+"Grated Carrot",VT-FC-GC-100,100g,19,,19,22,19,19,13.64,44.68,save_variants_legacy,pass
+"Grated Carrot",VT-FC-GC-250,250g,29,,29,34,29,29,14.71,31.86,save_variants_legacy,pass
+"Shredded Cabbage",VT-FC-SC-500,500g,39,,39,45,39,39,13.33,31.51,save_variants_legacy,pass
+"Shredded Cabbage",VT-FC-SC-1000,1kg,75,,75,87,75,75,13.79,35.45,save_variants_legacy,pass
+"Shredded Cabbage",VT-FC-SC-250,250g,25,,25,29,25,25,13.79,38.6,save_variants_legacy,pass
+"Shredded Cabbage",VT-FC-SC-2000,2kg,135,,135,156,135,135,13.46,32.73,save_variants_legacy,pass
+"Fresh Shelled Green Peas",VT-FC-SGP-250,250g,55,,55,64,55,55,14.06,34.95,smart_pricing_publish,pass
+"Fresh Shelled Green Peas",VT-FC-SGP-500,500g,99,,99,114,99,99,13.16,31.76,smart_pricing_publish,pass
+"Fresh Shelled Green Peas",VT-FC-SGP-1000,1kg,189,,189,218,189,189,13.3,31.16,smart_pricing_publish,pass
+"Fresh Shelled Green Peas",VT-FC-SGP-2000,2kg,365,,365,420,365,365,13.1,30.35,smart_pricing_publish,pass
+"Fresh Salad Mix",VT-RC-FSM-200,200g,25,,25,29,25,25,13.79,30.48,smart_pricing_publish,pass
+"Fresh Salad Mix",VT-RC-FSM-400,400g,39,,39,45,39,39,13.33,31.41,smart_pricing_publish,pass
+"Fresh Salad Mix",VT-RC-FSM-500,500g,45,,45,52,45,45,13.46,30.13,smart_pricing_publish,pass
+"Sambhar Vegetable Mix",VT-RC-SVM-250,250g,35,,35,41,35,35,14.63,45.06,smart_pricing_publish,pass
+"Sambhar Vegetable Mix",VT-RC-SVM-500,500g,55,,55,64,55,55,14.06,37.36,smart_pricing_publish,pass
+"Sambhar Vegetable Mix",VT-RC-SVM-1000,1kg,99,,99,114,99,99,13.16,35.44,smart_pricing_publish,pass
+"Chole Preparation Kit",VT-RC-CPK-150,150g,35,,35,41,35,35,14.63,42.63,smart_pricing_publish,pass
+"Chole Preparation Kit",VT-RC-CPK-300,300g,55,,55,64,55,55,14.06,41.55,smart_pricing_publish,pass
+"Chole Preparation Kit",VT-RC-CPK-500,500g,79,,79,91,79,79,13.19,38.92,smart_pricing_publish,pass
+"Dal Tadka Preparation Kit",VT-RC-DTK-200,200g,39,,39,45,39,39,13.33,38.26,smart_pricing_publish,pass
+"Dal Tadka Preparation Kit",VT-RC-DTK-500,500g,79,,79,91,79,79,13.19,39,smart_pricing_publish,pass
+"Dal Tadka Preparation Kit",VT-RC-DTK-100,100g,25,,25,29,25,25,13.79,47.84,smart_pricing_publish,pass
+"Dal Tadka Preparation Kit",VT-RC-DTK-400,400g,65,,65,75,65,65,13.33,38.22,smart_pricing_publish,pass
+"Paneer Bhurji Vegetable Mix",VT-RC-PBV-150,150g,29,,29,34,29,29,14.71,36.83,smart_pricing_publish,pass
+"Paneer Bhurji Vegetable Mix",VT-RC-PBV-300,300g,45,,45,52,45,45,13.46,36.36,smart_pricing_publish,pass
+"Paneer Bhurji Vegetable Mix",VT-RC-PBV-500,500g,73,,73,84,73,73,13.1,41.9,smart_pricing_publish,pass
+"Bhindi Masala Kit",VT-RC-BMK-2S,"2-serving pack",49,,49,57,49,49,14.04,40.51,smart_pricing_publish,pass
+"Bhindi Masala Kit",VT-RC-BMK-4S,"4-serving pack",85,,85,98,85,85,13.27,40.82,smart_pricing_publish,pass
+"Bhindi Masala Kit",VT-RC-BMK-6S,"6-serving family pack",115,,115,133,115,115,13.53,37.87,smart_pricing_publish,pass
+"Bharwa Shimla Mirch Kit",VT-RC-BSK-2S,"2-serving pack",45,,45,52,45,45,13.46,35.29,smart_pricing_publish,pass
+"Bharwa Shimla Mirch Kit",VT-RC-BSK-4S,"4-serving pack",79,,79,91,79,79,13.19,36.41,smart_pricing_publish,pass
+"Bharwa Shimla Mirch Kit",VT-RC-BSK-6S,"6-serving family pack",115,,115,133,115,115,13.53,37.94,smart_pricing_publish,pass

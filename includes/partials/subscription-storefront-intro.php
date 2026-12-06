@@ -3,19 +3,25 @@
 declare(strict_types=1);
 
 /**
- * Compact subscription storefront header.
+ * Subscription storefront header and benefits strip.
  *
- * @var string $subIntroTitleTag  'h1' or 'h2'
- * @var int    $subIntroPlanCount number of published plans
+ * @var string $subIntroTitleTag 'h1' or 'h2'
  */
 $subIntroTitleTag = ($subIntroTitleTag ?? 'h2') === 'h1' ? 'h1' : 'h2';
-$subIntroPlanCount = $subIntroPlanCount ?? 1;
-$heading = $subIntroPlanCount === 1
-    ? 'Fresh vegetables, delivered on a schedule.'
-    : 'Choose a plan that fits your kitchen.';
+$subBenefits = [
+    ['leaf', 'Freshly prepared vegetables'],
+    ['truck', 'Scheduled doorstep delivery'],
+    ['refresh', 'Less daily ordering'],
+    ['calendar', 'Convenient kitchen planning'],
+];
 ?>
 <div class="at-sub-header">
     <p class="at-sub-header__eyebrow">Subscriptions</p>
-    <<?= $subIntroTitleTag ?> class="at-sub-header__title at-h2"><?= Security::escape($heading) ?></<?= $subIntroTitleTag ?>>
-    <p class="at-sub-header__lead">Subscribe once. We deliver fresh vegetables to your door — no daily ordering required.</p>
+    <<?= $subIntroTitleTag ?> class="at-sub-header__title" id="at-sub-title">Fresh sabzi. Sorted for days.</<?= $subIntroTitleTag ?>>
+    <p class="at-sub-header__lead">Choose your plan and enjoy freshly prepared vegetables delivered on your schedule. Less daily planning, more time for your family.</p>
 </div>
+<ul class="at-sub-benefits" aria-label="Subscription benefits">
+    <?php foreach ($subBenefits as [$icon, $label]): ?>
+        <li><?= at_icon($icon, 'at-sub-benefits__icon') ?><span><?= Security::escape($label) ?></span></li>
+    <?php endforeach; ?>
+</ul>

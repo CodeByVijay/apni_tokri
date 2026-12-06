@@ -1,8 +1,0 @@
-{"product_id":11,"step":"save_variants","http":200,"ok":true,"new_variants":0,"ts":"2026-12-05T14:27:35+00:00"}
-{"product_id":11,"step":"save_pricing_calc","http":200,"ok":true,"review_rows":3,"ts":"2026-12-05T14:27:38+00:00"}
-{"product_id":33,"step":"save_variants","http":200,"ok":true,"new_variants":0,"ts":"2026-12-05T14:27:39+00:00"}
-{"product_id":33,"step":"save_pricing_calc","http":200,"ok":true,"review_rows":4,"ts":"2026-12-05T14:27:42+00:00"}
-{"product_id":55,"step":"save_variants","http":200,"ok":true,"new_variants":0,"ts":"2026-12-05T14:27:43+00:00"}
-{"product_id":55,"step":"save_pricing_calc","http":200,"ok":true,"review_rows":3,"ts":"2026-12-05T14:27:46+00:00"}
-{"product_id":56,"step":"save_variants","http":200,"ok":true,"new_variants":0,"ts":"2026-12-05T14:27:47+00:00"}
-{"product_id":56,"step":"save_pricing_calc","http":200,"ok":true,"review_rows":3,"ts":"2026-12-05T14:27:50+00:00"}

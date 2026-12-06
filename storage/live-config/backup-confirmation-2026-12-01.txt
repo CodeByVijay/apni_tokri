@@ -1,6 +1,0 @@
-Production backup confirmation (owner attestation)
-Date: 2026-12-01 (IST)
-Confirmed by: Vijay (admin)
-Scope: raw_materials, raw_material_rates, pricing settings, category/product pricing overrides
-Method: Hosting backup (owner-verified; agent could not mysqldump production from workspace)
-Proceed authorized: yes

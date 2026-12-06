@@ -21,6 +21,10 @@
 !/storage/secrets/.gitkeep
 /storage/image-gen/*
 
+# Local catalogue / pricing audit tooling (archive outside deploy tree; see docs/PRODUCTION_DEPLOYMENT_EXCLUDE.txt)
+/storage/indore-audit-raw/
+/storage/live-config/
+
 # Node / Playwright (local acceptance testing — run npm ci in storage/acceptance-tools/)
 node_modules/
 **/node_modules/

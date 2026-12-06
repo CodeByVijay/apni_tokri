@@ -29,6 +29,10 @@ final class SubscriptionCheckoutService
         $address = (array) ($addrCheck['address'] ?? []);
 
         $preferredSlotSlug = trim($preferredSlotSlug);
+        $slotCheck = SubscriptionSlotService::validateSelection($plan, $address, $preferredSlotSlug);
+        if (!$slotCheck['ok']) {
+            return ['ok' => false, 'message' => (string) ($slotCheck['message'] ?? 'Choose your preferred delivery time.')];
+        }
         $pricingBuild = SubscriptionDeliveryPolicyService::buildCheckoutPricing($plan, $address, $preferredSlotSlug);
         if (!$pricingBuild['ok']) {
             return ['ok' => false, 'message' => (string) ($pricingBuild['message'] ?? 'Could not price subscription delivery.')];
@@ -50,13 +54,6 @@ final class SubscriptionCheckoutService
         ]));
         if (!$valid['ok']) {
             return ['ok' => false, 'message' => 'Plan configuration is invalid. Please contact support.'];
-        }
-
-        if ($preferredSlotSlug !== '') {
-            $slotErr = SubscriptionSlotService::validatePreferredSlug($preferredSlotSlug);
-            if ($slotErr !== null) {
-                return ['ok' => false, 'message' => $slotErr];
-            }
         }
 
         $payReady = SubscriptionPaymentService::assertCheckoutPaymentsAllowed();

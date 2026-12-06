@@ -263,6 +263,13 @@ function catalogue_shop_collections(): array
             'empty_title' => 'No new arrivals available right now.',
             'empty_message' => 'Browse the full catalogue while new items are on the way.',
         ],
+        'featured' => [
+            'heading' => 'Featured products',
+            'description' => 'Hand-picked highlights from across the store.',
+            'meta_description' => 'Shop featured products — hand-picked favourites from ' . $site . '.',
+            'empty_title' => 'No featured products available right now.',
+            'empty_message' => 'Browse the full catalogue while this shelf is being updated.',
+        ],
     ];
 }
 
@@ -270,7 +277,7 @@ function catalogue_shop_collections(): array
 function catalogue_shop_url(string $collection): string
 {
     $base = url_base() . '/shop';
-    if ($collection === 'bestsellers' || $collection === 'new') {
+    if ($collection === 'bestsellers' || $collection === 'new' || $collection === 'featured') {
         return $base . '?collection=' . $collection;
     }
 
@@ -294,8 +301,12 @@ function catalogue_shop_products(string $collection): array
  */
 function catalogue_shop_products_from(object $catalogue, string $collection): array
 {
-    if ($collection === 'bestsellers' || $collection === 'new') {
-        $flag = $collection === 'bestsellers' ? 'bestseller' : 'new';
+    if ($collection === 'bestsellers' || $collection === 'new' || $collection === 'featured') {
+        $flag = match ($collection) {
+            'bestsellers' => 'bestseller',
+            'new' => 'new',
+            default => 'featured',
+        };
         if ($catalogue instanceof DbCatalogue) {
             return ProductRepository::publishedProductsWithFlag($flag, $flag === 'new');
         }

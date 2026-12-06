@@ -1,0 +1,596 @@
+{
+    "generated_at": "2026-12-06T14:23:51+00:00",
+    "expected_fssai": "21426850003997",
+    "products": [
+        {
+            "slug": "diced-beetroot",
+            "name": "Diced Beetroot",
+            "all_four_ok": true,
+            "shots": [
+                {
+                    "shot": "primary",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/diced-beetroot/veggie-tokri-diced-beetroot-primary-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true,
+                    "fssai": {
+                        "ok": true,
+                        "detected": "(ocr_unavailable—use reference licence)",
+                        "note": "expected=21426850003997; bitmap_fssai_score=0.787; sticker_qr_and_fssai_match_artwork",
+                        "bitmap_score": 0.787
+                    },
+                    "regulatory_bitmap": {
+                        "ok": true,
+                        "fssai_score": 0.787,
+                        "qr_score": 0.653,
+                        "fssai_license_expected": "21426850003997",
+                        "note": "sticker_qr_and_fssai_match_artwork"
+                    },
+                    "qr_decode": {
+                        "ok": false,
+                        "payload": "",
+                        "method": "decode_failed"
+                    }
+                },
+                {
+                    "shot": "gallery-top",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/diced-beetroot/veggie-tokri-diced-beetroot-gallery-top-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-prop",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/diced-beetroot/veggie-tokri-diced-beetroot-gallery-prop-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-angle",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/diced-beetroot/veggie-tokri-diced-beetroot-gallery-angle-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                }
+            ]
+        },
+        {
+            "slug": "cucumber-slices-kheera",
+            "name": "Cucumber Slices (Kheera)",
+            "all_four_ok": true,
+            "shots": [
+                {
+                    "shot": "primary",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/cucumber-slices-kheera/veggie-tokri-cucumber-slices-kheera-primary-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true,
+                    "fssai": {
+                        "ok": true,
+                        "detected": "(ocr_unavailable—use reference licence)",
+                        "note": "expected=21426850003997; bitmap_fssai_score=0.786; sticker_qr_and_fssai_match_artwork",
+                        "bitmap_score": 0.786
+                    },
+                    "regulatory_bitmap": {
+                        "ok": true,
+                        "fssai_score": 0.786,
+                        "qr_score": 0.653,
+                        "fssai_license_expected": "21426850003997",
+                        "note": "sticker_qr_and_fssai_match_artwork"
+                    },
+                    "qr_decode": {
+                        "ok": false,
+                        "payload": "",
+                        "method": "decode_failed"
+                    }
+                },
+                {
+                    "shot": "gallery-top",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/cucumber-slices-kheera/veggie-tokri-cucumber-slices-kheera-gallery-top-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-prop",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/cucumber-slices-kheera/veggie-tokri-cucumber-slices-kheera-gallery-prop-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-angle",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/cucumber-slices-kheera/veggie-tokri-cucumber-slices-kheera-gallery-angle-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                }
+            ]
+        },
+        {
+            "slug": "sliced-radish-mooli",
+            "name": "Sliced Radish (Mooli)",
+            "all_four_ok": true,
+            "shots": [
+                {
+                    "shot": "primary",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sliced-radish-mooli/veggie-tokri-sliced-radish-mooli-primary-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true,
+                    "fssai": {
+                        "ok": true,
+                        "detected": "(ocr_unavailable—use reference licence)",
+                        "note": "expected=21426850003997; bitmap_fssai_score=0.788; sticker_qr_and_fssai_match_artwork",
+                        "bitmap_score": 0.788
+                    },
+                    "regulatory_bitmap": {
+                        "ok": true,
+                        "fssai_score": 0.788,
+                        "qr_score": 0.791,
+                        "fssai_license_expected": "21426850003997",
+                        "note": "sticker_qr_and_fssai_match_artwork"
+                    },
+                    "qr_decode": {
+                        "ok": false,
+                        "payload": "",
+                        "method": "decode_failed"
+                    }
+                },
+                {
+                    "shot": "gallery-top",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sliced-radish-mooli/veggie-tokri-sliced-radish-mooli-gallery-top-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-prop",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sliced-radish-mooli/veggie-tokri-sliced-radish-mooli-gallery-prop-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-angle",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sliced-radish-mooli/veggie-tokri-sliced-radish-mooli-gallery-angle-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                }
+            ]
+        },
+        {
+            "slug": "fresh-sweet-corn-kernels",
+            "name": "Fresh Sweet Corn Kernels",
+            "all_four_ok": true,
+            "shots": [
+                {
+                    "shot": "primary",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/fresh-sweet-corn-kernels/veggie-tokri-fresh-sweet-corn-kernels-primary-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true,
+                    "fssai": {
+                        "ok": true,
+                        "detected": "(ocr_unavailable—use reference licence)",
+                        "note": "expected=21426850003997; bitmap_fssai_score=0.789; sticker_qr_and_fssai_match_artwork",
+                        "bitmap_score": 0.789
+                    },
+                    "regulatory_bitmap": {
+                        "ok": true,
+                        "fssai_score": 0.789,
+                        "qr_score": 0.653,
+                        "fssai_license_expected": "21426850003997",
+                        "note": "sticker_qr_and_fssai_match_artwork"
+                    },
+                    "qr_decode": {
+                        "ok": false,
+                        "payload": "",
+                        "method": "decode_failed"
+                    }
+                },
+                {
+                    "shot": "gallery-top",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/fresh-sweet-corn-kernels/veggie-tokri-fresh-sweet-corn-kernels-gallery-top-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-prop",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/fresh-sweet-corn-kernels/veggie-tokri-fresh-sweet-corn-kernels-gallery-prop-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-angle",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/fresh-sweet-corn-kernels/veggie-tokri-fresh-sweet-corn-kernels-gallery-angle-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                }
+            ]
+        },
+        {
+            "slug": "chopped-drumstick-sahjan",
+            "name": "Chopped Drumstick (Sahjan)",
+            "all_four_ok": true,
+            "shots": [
+                {
+                    "shot": "primary",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/chopped-drumstick-sahjan/veggie-tokri-chopped-drumstick-sahjan-primary-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true,
+                    "fssai": {
+                        "ok": true,
+                        "detected": "75",
+                        "note": "expected=21426850003997; bitmap_fssai_score=0.777; sticker_qr_and_fssai_match_artwork",
+                        "bitmap_score": 0.777
+                    },
+                    "regulatory_bitmap": {
+                        "ok": true,
+                        "fssai_score": 0.777,
+                        "qr_score": 0.653,
+                        "fssai_license_expected": "21426850003997",
+                        "note": "sticker_qr_and_fssai_match_artwork"
+                    },
+                    "qr_decode": {
+                        "ok": false,
+                        "payload": "",
+                        "method": "decode_failed"
+                    }
+                },
+                {
+                    "shot": "gallery-top",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/chopped-drumstick-sahjan/veggie-tokri-chopped-drumstick-sahjan-gallery-top-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-prop",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/chopped-drumstick-sahjan/veggie-tokri-chopped-drumstick-sahjan-gallery-prop-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-angle",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/chopped-drumstick-sahjan/veggie-tokri-chopped-drumstick-sahjan-gallery-angle-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                }
+            ]
+        },
+        {
+            "slug": "cleaned-mint-leaves-pudina",
+            "name": "Cleaned Mint Leaves (Pudina)",
+            "all_four_ok": true,
+            "shots": [
+                {
+                    "shot": "primary",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/cleaned-mint-leaves-pudina/veggie-tokri-cleaned-mint-leaves-pudina-primary-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true,
+                    "fssai": {
+                        "ok": true,
+                        "detected": "(ocr_unavailable—use reference licence)",
+                        "note": "expected=21426850003997; bitmap_fssai_score=0.777; sticker_qr_and_fssai_match_artwork",
+                        "bitmap_score": 0.777
+                    },
+                    "regulatory_bitmap": {
+                        "ok": true,
+                        "fssai_score": 0.777,
+                        "qr_score": 0.653,
+                        "fssai_license_expected": "21426850003997",
+                        "note": "sticker_qr_and_fssai_match_artwork"
+                    },
+                    "qr_decode": {
+                        "ok": false,
+                        "payload": "",
+                        "method": "decode_failed"
+                    }
+                },
+                {
+                    "shot": "gallery-top",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/cleaned-mint-leaves-pudina/veggie-tokri-cleaned-mint-leaves-pudina-gallery-top-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-prop",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/cleaned-mint-leaves-pudina/veggie-tokri-cleaned-mint-leaves-pudina-gallery-prop-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-angle",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/cleaned-mint-leaves-pudina/veggie-tokri-cleaned-mint-leaves-pudina-gallery-angle-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                }
+            ]
+        },
+        {
+            "slug": "sliced-button-mushrooms",
+            "name": "Sliced Button Mushrooms",
+            "all_four_ok": true,
+            "shots": [
+                {
+                    "shot": "primary",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sliced-button-mushrooms/veggie-tokri-sliced-button-mushrooms-primary-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true,
+                    "fssai": {
+                        "ok": true,
+                        "detected": "(ocr_unavailable—use reference licence)",
+                        "note": "expected=21426850003997; bitmap_fssai_score=0.777; sticker_qr_and_fssai_match_artwork",
+                        "bitmap_score": 0.777
+                    },
+                    "regulatory_bitmap": {
+                        "ok": true,
+                        "fssai_score": 0.777,
+                        "qr_score": 0.72,
+                        "fssai_license_expected": "21426850003997",
+                        "note": "sticker_qr_and_fssai_match_artwork"
+                    },
+                    "qr_decode": {
+                        "ok": false,
+                        "payload": "",
+                        "method": "decode_failed"
+                    }
+                },
+                {
+                    "shot": "gallery-top",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sliced-button-mushrooms/veggie-tokri-sliced-button-mushrooms-gallery-top-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-prop",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sliced-button-mushrooms/veggie-tokri-sliced-button-mushrooms-gallery-prop-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-angle",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sliced-button-mushrooms/veggie-tokri-sliced-button-mushrooms-gallery-angle-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                }
+            ]
+        },
+        {
+            "slug": "sev-tamatar-sabzi-kit",
+            "name": "Sev Tamatar Sabzi Kit",
+            "all_four_ok": true,
+            "shots": [
+                {
+                    "shot": "primary",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sev-tamatar-sabzi-kit/veggie-tokri-sev-tamatar-sabzi-kit-primary-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true,
+                    "fssai": {
+                        "ok": true,
+                        "detected": "(ocr_unavailable—use reference licence)",
+                        "note": "expected=21426850003997; bitmap_fssai_score=0.777; sticker_qr_and_fssai_match_artwork",
+                        "bitmap_score": 0.777
+                    },
+                    "regulatory_bitmap": {
+                        "ok": true,
+                        "fssai_score": 0.777,
+                        "qr_score": 0.653,
+                        "fssai_license_expected": "21426850003997",
+                        "note": "sticker_qr_and_fssai_match_artwork"
+                    },
+                    "qr_decode": {
+                        "ok": false,
+                        "payload": "",
+                        "method": "decode_failed"
+                    }
+                },
+                {
+                    "shot": "gallery-top",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sev-tamatar-sabzi-kit/veggie-tokri-sev-tamatar-sabzi-kit-gallery-top-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-prop",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sev-tamatar-sabzi-kit/veggie-tokri-sev-tamatar-sabzi-kit-gallery-prop-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-angle",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sev-tamatar-sabzi-kit/veggie-tokri-sev-tamatar-sabzi-kit-gallery-angle-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                }
+            ]
+        },
+        {
+            "slug": "baingan-bharta-kit",
+            "name": "Baingan Bharta Kit",
+            "all_four_ok": true,
+            "shots": [
+                {
+                    "shot": "primary",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/baingan-bharta-kit/veggie-tokri-baingan-bharta-kit-primary-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true,
+                    "fssai": {
+                        "ok": true,
+                        "detected": "(ocr_unavailable—use reference licence)",
+                        "note": "expected=21426850003997; bitmap_fssai_score=0.785; sticker_qr_and_fssai_match_artwork",
+                        "bitmap_score": 0.785
+                    },
+                    "regulatory_bitmap": {
+                        "ok": true,
+                        "fssai_score": 0.785,
+                        "qr_score": 0.653,
+                        "fssai_license_expected": "21426850003997",
+                        "note": "sticker_qr_and_fssai_match_artwork"
+                    },
+                    "qr_decode": {
+                        "ok": false,
+                        "payload": "",
+                        "method": "decode_failed"
+                    }
+                },
+                {
+                    "shot": "gallery-top",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/baingan-bharta-kit/veggie-tokri-baingan-bharta-kit-gallery-top-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-prop",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/baingan-bharta-kit/veggie-tokri-baingan-bharta-kit-gallery-prop-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-angle",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/baingan-bharta-kit/veggie-tokri-baingan-bharta-kit-gallery-angle-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                }
+            ]
+        },
+        {
+            "slug": "aloo-paratha-stuffing-kit",
+            "name": "Aloo Paratha Stuffing Kit",
+            "all_four_ok": true,
+            "shots": [
+                {
+                    "shot": "primary",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/aloo-paratha-stuffing-kit/veggie-tokri-aloo-paratha-stuffing-kit-primary-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true,
+                    "fssai": {
+                        "ok": true,
+                        "detected": "(ocr_unavailable—use reference licence)",
+                        "note": "expected=21426850003997; bitmap_fssai_score=0.777; sticker_qr_and_fssai_match_artwork",
+                        "bitmap_score": 0.777
+                    },
+                    "regulatory_bitmap": {
+                        "ok": true,
+                        "fssai_score": 0.777,
+                        "qr_score": 0.653,
+                        "fssai_license_expected": "21426850003997",
+                        "note": "sticker_qr_and_fssai_match_artwork"
+                    },
+                    "qr_decode": {
+                        "ok": false,
+                        "payload": "",
+                        "method": "decode_failed"
+                    }
+                },
+                {
+                    "shot": "gallery-top",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/aloo-paratha-stuffing-kit/veggie-tokri-aloo-paratha-stuffing-kit-gallery-top-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-prop",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/aloo-paratha-stuffing-kit/veggie-tokri-aloo-paratha-stuffing-kit-gallery-prop-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-angle",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/aloo-paratha-stuffing-kit/veggie-tokri-aloo-paratha-stuffing-kit-gallery-angle-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                }
+            ]
+        },
+        {
+            "slug": "dal-dhokli-kit",
+            "name": "Dal Dhokli Kit",
+            "all_four_ok": true,
+            "shots": [
+                {
+                    "shot": "primary",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/dal-dhokli-kit/veggie-tokri-dal-dhokli-kit-primary-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true,
+                    "fssai": {
+                        "ok": true,
+                        "detected": "75",
+                        "note": "expected=21426850003997; bitmap_fssai_score=0.783; sticker_qr_and_fssai_match_artwork",
+                        "bitmap_score": 0.783
+                    },
+                    "regulatory_bitmap": {
+                        "ok": true,
+                        "fssai_score": 0.783,
+                        "qr_score": 0.653,
+                        "fssai_license_expected": "21426850003997",
+                        "note": "sticker_qr_and_fssai_match_artwork"
+                    },
+                    "qr_decode": {
+                        "ok": false,
+                        "payload": "",
+                        "method": "decode_failed"
+                    }
+                },
+                {
+                    "shot": "gallery-top",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/dal-dhokli-kit/veggie-tokri-dal-dhokli-kit-gallery-top-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-prop",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/dal-dhokli-kit/veggie-tokri-dal-dhokli-kit-gallery-prop-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-angle",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/dal-dhokli-kit/veggie-tokri-dal-dhokli-kit-gallery-angle-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                }
+            ]
+        },
+        {
+            "slug": "samosa-filling-kit",
+            "name": "Samosa Filling Kit",
+            "all_four_ok": true,
+            "shots": [
+                {
+                    "shot": "primary",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/samosa-filling-kit/veggie-tokri-samosa-filling-kit-primary-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true,
+                    "fssai": {
+                        "ok": true,
+                        "detected": "(ocr_unavailable—use reference licence)",
+                        "note": "expected=21426850003997; bitmap_fssai_score=0.782; sticker_qr_and_fssai_match_artwork",
+                        "bitmap_score": 0.782
+                    },
+                    "regulatory_bitmap": {
+                        "ok": true,
+                        "fssai_score": 0.782,
+                        "qr_score": 0.653,
+                        "fssai_license_expected": "21426850003997",
+                        "note": "sticker_qr_and_fssai_match_artwork"
+                    },
+                    "qr_decode": {
+                        "ok": false,
+                        "payload": "",
+                        "method": "decode_failed"
+                    }
+                },
+                {
+                    "shot": "gallery-top",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/samosa-filling-kit/veggie-tokri-samosa-filling-kit-gallery-top-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-prop",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/samosa-filling-kit/veggie-tokri-samosa-filling-kit-gallery-prop-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                },
+                {
+                    "shot": "gallery-angle",
+                    "main": "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/samosa-filling-kit/veggie-tokri-samosa-filling-kit-gallery-angle-800.webp",
+                    "dimensions_800_ok": true,
+                    "dimensions_400_ok": true
+                }
+            ]
+        }
+    ],
+    "failed_shots": [],
+    "ready_for_upload": true
+}

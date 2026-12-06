@@ -306,7 +306,7 @@ final class SeoResolver
         $def = $collections[$collection];
         $site = SeoUrl::siteName();
         $heading = (string) $def['heading'];
-        $path = $collection === 'bestsellers' || $collection === 'new'
+        $path = $collection === 'bestsellers' || $collection === 'new' || $collection === 'featured'
             ? '/shop?collection=' . $collection
             : '/shop';
 

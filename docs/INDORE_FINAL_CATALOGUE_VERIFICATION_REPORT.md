@@ -1,6 +1,6 @@
 # Final production catalogue verification
 
-Generated: 2026-12-05 16:48:58 UTC
+Generated: 2026-12-05 18:28:56 UTC
 
 ## Scope
 
@@ -57,4 +57,4 @@ No open discrepancies after audit.
 ## Artifacts
 
 - `docs/INDORE_FINAL_CATALOGUE_VERIFICATION.csv`
-- `storage/indore-audit-raw/final-catalogue-audit-issues-2026-12-05-164815.json`
+- `storage/indore-audit-raw/final-catalogue-audit-issues-2026-12-05-182811.json`

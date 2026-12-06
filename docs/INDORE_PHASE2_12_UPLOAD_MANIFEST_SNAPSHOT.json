@@ -1,0 +1,2471 @@
+{
+    "started_at": "2026-12-05T18:03:06+00:00",
+    "products": {
+        "cut-lauki": {
+            "product_id": 1,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cut-lauki/veggie-tokri-cut-lauki-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cut-lauki/veggie-tokri-cut-lauki-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cut-lauki/veggie-tokri-cut-lauki-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cut-lauki/veggie-tokri-cut-lauki-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                437,
+                438,
+                439,
+                440
+            ],
+            "legacy_image_ids": [
+                189,
+                190,
+                191,
+                192,
+                185,
+                186,
+                187,
+                188
+            ],
+            "gallery_order": [
+                437,
+                438,
+                439,
+                440
+            ],
+            "primary_image_id": 437,
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/pilot-2026-12-05-180306/cut-lauki",
+            "status": "complete",
+            "deleted_legacy_ids": [
+                189,
+                190,
+                191,
+                192
+            ],
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 1,
+                "qr_score": 1,
+                "note": "approved_reference_primary"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "completed_at": "2026-12-06T14:09:20+00:00"
+        },
+        "daily-sabzi-mix": {
+            "product_id": 11,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/daily-sabzi-mix/veggie-tokri-daily-sabzi-mix-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/daily-sabzi-mix/veggie-tokri-daily-sabzi-mix-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/daily-sabzi-mix/veggie-tokri-daily-sabzi-mix-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/daily-sabzi-mix/veggie-tokri-daily-sabzi-mix-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                429,
+                430,
+                431,
+                432
+            ],
+            "legacy_image_ids": [
+                193,
+                194,
+                195,
+                196,
+                129,
+                130,
+                131
+            ],
+            "gallery_order": [
+                429,
+                430,
+                431,
+                432
+            ],
+            "primary_image_id": 429,
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/pilot-2026-12-05-180306/daily-sabzi-mix",
+            "status": "complete",
+            "deleted_legacy_ids": [
+                193,
+                194,
+                195,
+                196
+            ],
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "completed_at": "2026-12-06T13:47:00+00:00",
+            "verified_at": "2026-12-06T13:47:41+00:00"
+        },
+        "peeled-garlic": {
+            "product_id": 2,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-garlic/veggie-tokri-peeled-garlic-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-garlic/veggie-tokri-peeled-garlic-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-garlic/veggie-tokri-peeled-garlic-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-garlic/veggie-tokri-peeled-garlic-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                413,
+                414,
+                415,
+                416
+            ],
+            "legacy_image_ids": [
+                197,
+                198,
+                199,
+                200,
+                181,
+                182,
+                183,
+                184
+            ],
+            "deleted_legacy_ids": [
+                197,
+                198,
+                199,
+                200
+            ],
+            "primary_image_id": 413,
+            "gallery_order": [
+                413,
+                414,
+                415,
+                416
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/peeled-garlic",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.709,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T13:45:42+00:00",
+            "verified_at": "2026-12-06T13:47:30+00:00"
+        },
+        "chopped-onion": {
+            "product_id": 3,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-onion/veggie-tokri-chopped-onion-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-onion/veggie-tokri-chopped-onion-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-onion/veggie-tokri-chopped-onion-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-onion/veggie-tokri-chopped-onion-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                417,
+                418,
+                419,
+                420
+            ],
+            "legacy_image_ids": [
+                201,
+                202,
+                203,
+                204,
+                177,
+                178,
+                179,
+                180
+            ],
+            "deleted_legacy_ids": [
+                201,
+                202,
+                203,
+                204
+            ],
+            "primary_image_id": 417,
+            "gallery_order": [
+                417,
+                418,
+                419,
+                420
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/chopped-onion",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.683,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T13:46:07+00:00",
+            "verified_at": "2026-12-06T13:47:31+00:00"
+        },
+        "peeled-ginger": {
+            "product_id": 4,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-ginger/veggie-tokri-peeled-ginger-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-ginger/veggie-tokri-peeled-ginger-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-ginger/veggie-tokri-peeled-ginger-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-ginger/veggie-tokri-peeled-ginger-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                549,
+                550,
+                551,
+                552
+            ],
+            "legacy_image_ids": [
+                377,
+                378,
+                379,
+                380,
+                205,
+                206,
+                207,
+                208,
+                173,
+                174,
+                175,
+                176
+            ],
+            "deleted_legacy_ids": [
+                377,
+                378,
+                379,
+                380
+            ],
+            "primary_image_id": 549,
+            "gallery_order": [
+                549,
+                550,
+                551,
+                552
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/peeled-ginger",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.781,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T14:28:23+00:00"
+        },
+        "peeled-diced-potato": {
+            "product_id": 5,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-diced-potato/veggie-tokri-peeled-diced-potato-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-diced-potato/veggie-tokri-peeled-diced-potato-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-diced-potato/veggie-tokri-peeled-diced-potato-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-diced-potato/veggie-tokri-peeled-diced-potato-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                381,
+                382,
+                383,
+                384
+            ],
+            "legacy_image_ids": [
+                209,
+                210,
+                211,
+                212,
+                169,
+                170,
+                171,
+                172
+            ],
+            "deleted_legacy_ids": [
+                209,
+                210,
+                211,
+                212
+            ],
+            "primary_image_id": 381,
+            "gallery_order": [
+                381,
+                382,
+                383,
+                384
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/peeled-diced-potato",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T13:42:00+00:00",
+            "verified_at": "2026-12-06T13:47:33+00:00"
+        },
+        "veg-pulao-mix": {
+            "product_id": 6,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/veg-pulao-mix/veggie-tokri-veg-pulao-mix-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/veg-pulao-mix/veggie-tokri-veg-pulao-mix-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/veg-pulao-mix/veggie-tokri-veg-pulao-mix-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/veg-pulao-mix/veggie-tokri-veg-pulao-mix-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                213,
+                214,
+                215,
+                216
+            ],
+            "legacy_image_ids": [
+                102,
+                103,
+                104,
+                105
+            ],
+            "deleted_legacy_ids": [
+                102,
+                103,
+                104,
+                105
+            ],
+            "primary_image_id": 213,
+            "gallery_order": [
+                213,
+                214,
+                215,
+                216
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/veg-pulao-mix",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:08:51+00:00",
+            "verified_at": "2026-12-06T13:47:35+00:00"
+        },
+        "fried-rice-noodles-veg-mix": {
+            "product_id": 7,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/fried-rice-noodles-veg-mix/veggie-tokri-fried-rice-noodles-veg-mix-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/fried-rice-noodles-veg-mix/veggie-tokri-fried-rice-noodles-veg-mix-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/fried-rice-noodles-veg-mix/veggie-tokri-fried-rice-noodles-veg-mix-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/fried-rice-noodles-veg-mix/veggie-tokri-fried-rice-noodles-veg-mix-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                217,
+                218,
+                219,
+                220
+            ],
+            "legacy_image_ids": [
+                165,
+                166,
+                167,
+                168
+            ],
+            "deleted_legacy_ids": [
+                165,
+                166,
+                167,
+                168
+            ],
+            "primary_image_id": 217,
+            "gallery_order": [
+                217,
+                218,
+                219,
+                220
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/fried-rice-noodles-veg-mix",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:09:11+00:00",
+            "verified_at": "2026-12-06T13:47:36+00:00"
+        },
+        "pav-bhaji-mix": {
+            "product_id": 8,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/pav-bhaji-mix/veggie-tokri-pav-bhaji-mix-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/pav-bhaji-mix/veggie-tokri-pav-bhaji-mix-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/pav-bhaji-mix/veggie-tokri-pav-bhaji-mix-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/pav-bhaji-mix/veggie-tokri-pav-bhaji-mix-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                221,
+                222,
+                223,
+                224
+            ],
+            "legacy_image_ids": [
+                162,
+                163,
+                164
+            ],
+            "deleted_legacy_ids": [
+                162,
+                163,
+                164
+            ],
+            "primary_image_id": 221,
+            "gallery_order": [
+                221,
+                222,
+                223,
+                224
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/pav-bhaji-mix",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:09:25+00:00",
+            "verified_at": "2026-12-06T13:47:37+00:00"
+        },
+        "indori-poha-topping-kit": {
+            "product_id": 9,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/indori-poha-topping-kit/veggie-tokri-indori-poha-topping-kit-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/indori-poha-topping-kit/veggie-tokri-indori-poha-topping-kit-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/indori-poha-topping-kit/veggie-tokri-indori-poha-topping-kit-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/indori-poha-topping-kit/veggie-tokri-indori-poha-topping-kit-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                225,
+                226,
+                227,
+                228
+            ],
+            "legacy_image_ids": [
+                120,
+                121,
+                122
+            ],
+            "deleted_legacy_ids": [
+                120,
+                121,
+                122
+            ],
+            "primary_image_id": 225,
+            "gallery_order": [
+                225,
+                226,
+                227,
+                228
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/indori-poha-topping-kit",
+            "regulatory": {
+                "ok": true,
+                "note": "resume_cleanup"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:16:27+00:00",
+            "verified_at": "2026-12-06T13:47:38+00:00"
+        },
+        "upma-vegetable-mix": {
+            "product_id": 10,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/upma-vegetable-mix/veggie-tokri-upma-vegetable-mix-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/upma-vegetable-mix/veggie-tokri-upma-vegetable-mix-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/upma-vegetable-mix/veggie-tokri-upma-vegetable-mix-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/upma-vegetable-mix/veggie-tokri-upma-vegetable-mix-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                229,
+                230,
+                231,
+                232
+            ],
+            "legacy_image_ids": [
+                123,
+                124,
+                125
+            ],
+            "deleted_legacy_ids": [
+                123,
+                124,
+                125
+            ],
+            "primary_image_id": 229,
+            "gallery_order": [
+                229,
+                230,
+                231,
+                232
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/upma-vegetable-mix",
+            "regulatory": {
+                "ok": true,
+                "note": "resume_cleanup"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:16:42+00:00",
+            "verified_at": "2026-12-06T13:47:40+00:00"
+        },
+        "chopped-tomato": {
+            "product_id": 12,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-tomato/veggie-tokri-chopped-tomato-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-tomato/veggie-tokri-chopped-tomato-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-tomato/veggie-tokri-chopped-tomato-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-tomato/veggie-tokri-chopped-tomato-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                421,
+                422,
+                423,
+                424
+            ],
+            "legacy_image_ids": [
+                233,
+                234,
+                235,
+                236,
+                132,
+                133,
+                134
+            ],
+            "deleted_legacy_ids": [
+                233,
+                234,
+                235,
+                236
+            ],
+            "primary_image_id": 421,
+            "gallery_order": [
+                421,
+                422,
+                423,
+                424
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/chopped-tomato",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T13:46:25+00:00",
+            "verified_at": "2026-12-06T13:47:42+00:00"
+        },
+        "chopped-capsicum": {
+            "product_id": 13,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-capsicum/veggie-tokri-chopped-capsicum-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-capsicum/veggie-tokri-chopped-capsicum-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-capsicum/veggie-tokri-chopped-capsicum-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-capsicum/veggie-tokri-chopped-capsicum-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                237,
+                238,
+                239,
+                240
+            ],
+            "legacy_image_ids": [
+                126,
+                127,
+                128
+            ],
+            "deleted_legacy_ids": [
+                126,
+                127,
+                128
+            ],
+            "primary_image_id": 237,
+            "gallery_order": [
+                237,
+                238,
+                239,
+                240
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/chopped-capsicum",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:10:25+00:00",
+            "verified_at": "2026-12-06T13:47:44+00:00"
+        },
+        "grated-carrot": {
+            "product_id": 14,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/grated-carrot/veggie-tokri-grated-carrot-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/grated-carrot/veggie-tokri-grated-carrot-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/grated-carrot/veggie-tokri-grated-carrot-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/grated-carrot/veggie-tokri-grated-carrot-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                241,
+                242,
+                243,
+                244
+            ],
+            "legacy_image_ids": [
+                135,
+                136,
+                137
+            ],
+            "deleted_legacy_ids": [
+                135,
+                136,
+                137
+            ],
+            "primary_image_id": 241,
+            "gallery_order": [
+                241,
+                242,
+                243,
+                244
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/grated-carrot",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:10:39+00:00",
+            "verified_at": "2026-12-06T13:47:45+00:00"
+        },
+        "shredded-cabbage": {
+            "product_id": 15,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/shredded-cabbage/veggie-tokri-shredded-cabbage-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/shredded-cabbage/veggie-tokri-shredded-cabbage-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/shredded-cabbage/veggie-tokri-shredded-cabbage-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/shredded-cabbage/veggie-tokri-shredded-cabbage-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                245,
+                246,
+                247,
+                248
+            ],
+            "legacy_image_ids": [
+                138,
+                139,
+                140
+            ],
+            "deleted_legacy_ids": [
+                138,
+                139,
+                140
+            ],
+            "primary_image_id": 245,
+            "gallery_order": [
+                245,
+                246,
+                247,
+                248
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/shredded-cabbage",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:10:53+00:00",
+            "verified_at": "2026-12-06T13:47:46+00:00"
+        },
+        "fresh-shelled-green-peas": {
+            "product_id": 16,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/fresh-shelled-green-peas/veggie-tokri-fresh-shelled-green-peas-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/fresh-shelled-green-peas/veggie-tokri-fresh-shelled-green-peas-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/fresh-shelled-green-peas/veggie-tokri-fresh-shelled-green-peas-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/fresh-shelled-green-peas/veggie-tokri-fresh-shelled-green-peas-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                425,
+                426,
+                427,
+                428
+            ],
+            "legacy_image_ids": [
+                249,
+                250,
+                251,
+                252,
+                141,
+                142,
+                143
+            ],
+            "deleted_legacy_ids": [
+                249,
+                250,
+                251,
+                252
+            ],
+            "primary_image_id": 425,
+            "gallery_order": [
+                425,
+                426,
+                427,
+                428
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/fresh-shelled-green-peas",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T13:46:43+00:00",
+            "verified_at": "2026-12-06T13:47:47+00:00"
+        },
+        "fresh-salad-mix": {
+            "product_id": 17,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/fresh-salad-mix/veggie-tokri-fresh-salad-mix-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/fresh-salad-mix/veggie-tokri-fresh-salad-mix-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/fresh-salad-mix/veggie-tokri-fresh-salad-mix-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/fresh-salad-mix/veggie-tokri-fresh-salad-mix-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                253,
+                254,
+                255,
+                256
+            ],
+            "legacy_image_ids": [
+                144,
+                145,
+                146,
+                147
+            ],
+            "deleted_legacy_ids": [
+                144,
+                145,
+                146,
+                147
+            ],
+            "primary_image_id": 253,
+            "gallery_order": [
+                253,
+                254,
+                255,
+                256
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/fresh-salad-mix",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:11:24+00:00",
+            "verified_at": "2026-12-06T13:47:49+00:00"
+        },
+        "sambhar-vegetable-mix": {
+            "product_id": 18,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/sambhar-vegetable-mix/veggie-tokri-sambhar-vegetable-mix-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/sambhar-vegetable-mix/veggie-tokri-sambhar-vegetable-mix-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/sambhar-vegetable-mix/veggie-tokri-sambhar-vegetable-mix-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/sambhar-vegetable-mix/veggie-tokri-sambhar-vegetable-mix-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                257,
+                258,
+                259,
+                260
+            ],
+            "legacy_image_ids": [
+                148,
+                149,
+                150
+            ],
+            "deleted_legacy_ids": [
+                148,
+                149,
+                150
+            ],
+            "primary_image_id": 257,
+            "gallery_order": [
+                257,
+                258,
+                259,
+                260
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/sambhar-vegetable-mix",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:11:40+00:00",
+            "verified_at": "2026-12-06T13:47:50+00:00"
+        },
+        "chole-preparation-kit": {
+            "product_id": 19,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chole-preparation-kit/veggie-tokri-chole-preparation-kit-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chole-preparation-kit/veggie-tokri-chole-preparation-kit-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chole-preparation-kit/veggie-tokri-chole-preparation-kit-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chole-preparation-kit/veggie-tokri-chole-preparation-kit-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                393,
+                394,
+                395,
+                396
+            ],
+            "legacy_image_ids": [
+                261,
+                262,
+                263,
+                264,
+                151,
+                152,
+                153,
+                154
+            ],
+            "deleted_legacy_ids": [
+                261,
+                262,
+                263,
+                264
+            ],
+            "primary_image_id": 393,
+            "gallery_order": [
+                393,
+                394,
+                395,
+                396
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/chole-preparation-kit",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T13:42:59+00:00",
+            "verified_at": "2026-12-06T13:47:51+00:00"
+        },
+        "dal-tadka-preparation-kit": {
+            "product_id": 20,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/dal-tadka-preparation-kit/veggie-tokri-dal-tadka-preparation-kit-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/dal-tadka-preparation-kit/veggie-tokri-dal-tadka-preparation-kit-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/dal-tadka-preparation-kit/veggie-tokri-dal-tadka-preparation-kit-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/dal-tadka-preparation-kit/veggie-tokri-dal-tadka-preparation-kit-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                265,
+                266,
+                267,
+                268
+            ],
+            "legacy_image_ids": [
+                155,
+                156,
+                157,
+                158
+            ],
+            "deleted_legacy_ids": [
+                155,
+                156,
+                157,
+                158
+            ],
+            "primary_image_id": 265,
+            "gallery_order": [
+                265,
+                266,
+                267,
+                268
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/dal-tadka-preparation-kit",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:12:14+00:00",
+            "verified_at": "2026-12-06T13:47:52+00:00"
+        },
+        "paneer-bhurji-vegetable-mix": {
+            "product_id": 21,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/paneer-bhurji-vegetable-mix/veggie-tokri-paneer-bhurji-vegetable-mix-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/paneer-bhurji-vegetable-mix/veggie-tokri-paneer-bhurji-vegetable-mix-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/paneer-bhurji-vegetable-mix/veggie-tokri-paneer-bhurji-vegetable-mix-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/paneer-bhurji-vegetable-mix/veggie-tokri-paneer-bhurji-vegetable-mix-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                401,
+                402,
+                403,
+                404
+            ],
+            "legacy_image_ids": [
+                269,
+                270,
+                271,
+                272,
+                159,
+                160,
+                161
+            ],
+            "deleted_legacy_ids": [
+                269,
+                270,
+                271,
+                272
+            ],
+            "primary_image_id": 401,
+            "gallery_order": [
+                401,
+                402,
+                403,
+                404
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/paneer-bhurji-vegetable-mix",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T13:43:37+00:00",
+            "verified_at": "2026-12-06T13:47:54+00:00"
+        },
+        "chopped-bitter-gourd-karela": {
+            "product_id": 22,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-bitter-gourd-karela/veggie-tokri-chopped-bitter-gourd-karela-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-bitter-gourd-karela/veggie-tokri-chopped-bitter-gourd-karela-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-bitter-gourd-karela/veggie-tokri-chopped-bitter-gourd-karela-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-bitter-gourd-karela/veggie-tokri-chopped-bitter-gourd-karela-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                273,
+                274,
+                275,
+                276
+            ],
+            "legacy_image_ids": [],
+            "deleted_legacy_ids": [],
+            "primary_image_id": 273,
+            "gallery_order": [
+                273,
+                274,
+                275,
+                276
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/chopped-bitter-gourd-karela",
+            "regulatory": {
+                "ok": true,
+                "note": "resume_cleanup"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:16:51+00:00",
+            "verified_at": "2026-12-06T13:47:55+00:00"
+        },
+        "chopped-okra-bhindi": {
+            "product_id": 23,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-okra-bhindi/veggie-tokri-chopped-okra-bhindi-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-okra-bhindi/veggie-tokri-chopped-okra-bhindi-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-okra-bhindi/veggie-tokri-chopped-okra-bhindi-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-okra-bhindi/veggie-tokri-chopped-okra-bhindi-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                277,
+                278,
+                279,
+                280
+            ],
+            "legacy_image_ids": [],
+            "deleted_legacy_ids": [],
+            "primary_image_id": 277,
+            "gallery_order": [
+                277,
+                278,
+                279,
+                280
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/chopped-okra-bhindi",
+            "regulatory": {
+                "ok": true,
+                "note": "resume_cleanup"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:17:00+00:00",
+            "verified_at": "2026-12-06T13:47:56+00:00"
+        },
+        "diced-brinjal-baingan": {
+            "product_id": 24,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/diced-brinjal-baingan/veggie-tokri-diced-brinjal-baingan-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/diced-brinjal-baingan/veggie-tokri-diced-brinjal-baingan-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/diced-brinjal-baingan/veggie-tokri-diced-brinjal-baingan-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/diced-brinjal-baingan/veggie-tokri-diced-brinjal-baingan-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                281,
+                282,
+                283,
+                284
+            ],
+            "legacy_image_ids": [],
+            "deleted_legacy_ids": [],
+            "primary_image_id": 281,
+            "gallery_order": [
+                281,
+                282,
+                283,
+                284
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/diced-brinjal-baingan",
+            "regulatory": {
+                "ok": true,
+                "note": "resume_cleanup"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:17:08+00:00",
+            "verified_at": "2026-12-06T13:47:57+00:00"
+        },
+        "chopped-ridge-gourd-turai": {
+            "product_id": 25,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-ridge-gourd-turai/veggie-tokri-chopped-ridge-gourd-turai-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-ridge-gourd-turai/veggie-tokri-chopped-ridge-gourd-turai-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-ridge-gourd-turai/veggie-tokri-chopped-ridge-gourd-turai-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-ridge-gourd-turai/veggie-tokri-chopped-ridge-gourd-turai-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                285,
+                286,
+                287,
+                288
+            ],
+            "legacy_image_ids": [],
+            "deleted_legacy_ids": [],
+            "primary_image_id": 285,
+            "gallery_order": [
+                285,
+                286,
+                287,
+                288
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/chopped-ridge-gourd-turai",
+            "regulatory": {
+                "ok": true,
+                "note": "resume_cleanup"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:17:16+00:00",
+            "verified_at": "2026-12-06T13:47:59+00:00"
+        },
+        "chopped-tinda": {
+            "product_id": 27,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-tinda/veggie-tokri-chopped-tinda-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-tinda/veggie-tokri-chopped-tinda-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-tinda/veggie-tokri-chopped-tinda-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-tinda/veggie-tokri-chopped-tinda-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                289,
+                290,
+                291,
+                292
+            ],
+            "legacy_image_ids": [],
+            "deleted_legacy_ids": [],
+            "primary_image_id": 289,
+            "gallery_order": [
+                289,
+                290,
+                291,
+                292
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/chopped-tinda",
+            "regulatory": {
+                "ok": true,
+                "note": "resume_cleanup"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:17:25+00:00",
+            "verified_at": "2026-12-06T13:48:00+00:00"
+        },
+        "chopped-french-beans": {
+            "product_id": 29,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-french-beans/veggie-tokri-chopped-french-beans-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-french-beans/veggie-tokri-chopped-french-beans-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-french-beans/veggie-tokri-chopped-french-beans-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-french-beans/veggie-tokri-chopped-french-beans-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                385,
+                386,
+                387,
+                388
+            ],
+            "legacy_image_ids": [
+                293,
+                294,
+                295,
+                296
+            ],
+            "deleted_legacy_ids": [
+                293,
+                294,
+                295,
+                296
+            ],
+            "primary_image_id": 385,
+            "gallery_order": [
+                385,
+                386,
+                387,
+                388
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/chopped-french-beans",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T13:42:18+00:00",
+            "verified_at": "2026-12-06T13:48:02+00:00"
+        },
+        "diced-pumpkin-kaddu": {
+            "product_id": 33,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/diced-pumpkin-kaddu/veggie-tokri-diced-pumpkin-kaddu-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/diced-pumpkin-kaddu/veggie-tokri-diced-pumpkin-kaddu-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/diced-pumpkin-kaddu/veggie-tokri-diced-pumpkin-kaddu-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/diced-pumpkin-kaddu/veggie-tokri-diced-pumpkin-kaddu-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                441,
+                442,
+                443,
+                444
+            ],
+            "legacy_image_ids": [
+                301,
+                302,
+                303,
+                304
+            ],
+            "deleted_legacy_ids": [
+                301,
+                302,
+                303,
+                304
+            ],
+            "primary_image_id": 441,
+            "gallery_order": [
+                441,
+                442,
+                443,
+                444
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/diced-pumpkin-kaddu",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.66,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T14:09:37+00:00"
+        },
+        "cleaned-spinach-palak": {
+            "product_id": 36,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-spinach-palak/veggie-tokri-cleaned-spinach-palak-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-spinach-palak/veggie-tokri-cleaned-spinach-palak-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-spinach-palak/veggie-tokri-cleaned-spinach-palak-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-spinach-palak/veggie-tokri-cleaned-spinach-palak-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                305,
+                306,
+                307,
+                308
+            ],
+            "legacy_image_ids": [],
+            "deleted_legacy_ids": [],
+            "primary_image_id": 305,
+            "gallery_order": [
+                305,
+                306,
+                307,
+                308
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/cleaned-spinach-palak",
+            "regulatory": {
+                "ok": true,
+                "note": "resume_cleanup"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:17:57+00:00",
+            "verified_at": "2026-12-06T13:48:06+00:00"
+        },
+        "cleaned-fenugreek-leaves-methi": {
+            "product_id": 37,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-fenugreek-leaves-methi/veggie-tokri-cleaned-fenugreek-leaves-methi-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-fenugreek-leaves-methi/veggie-tokri-cleaned-fenugreek-leaves-methi-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-fenugreek-leaves-methi/veggie-tokri-cleaned-fenugreek-leaves-methi-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-fenugreek-leaves-methi/veggie-tokri-cleaned-fenugreek-leaves-methi-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                309,
+                310,
+                311,
+                312
+            ],
+            "legacy_image_ids": [],
+            "deleted_legacy_ids": [],
+            "primary_image_id": 309,
+            "gallery_order": [
+                309,
+                310,
+                311,
+                312
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/cleaned-fenugreek-leaves-methi",
+            "regulatory": {
+                "ok": true,
+                "note": "resume_cleanup"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:18:06+00:00",
+            "verified_at": "2026-12-06T13:48:07+00:00"
+        },
+        "chopped-coriander-dhaniya": {
+            "product_id": 38,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-coriander-dhaniya/veggie-tokri-chopped-coriander-dhaniya-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-coriander-dhaniya/veggie-tokri-chopped-coriander-dhaniya-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-coriander-dhaniya/veggie-tokri-chopped-coriander-dhaniya-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-coriander-dhaniya/veggie-tokri-chopped-coriander-dhaniya-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                313,
+                314,
+                315,
+                316
+            ],
+            "legacy_image_ids": [],
+            "deleted_legacy_ids": [],
+            "primary_image_id": 313,
+            "gallery_order": [
+                313,
+                314,
+                315,
+                316
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/chopped-coriander-dhaniya",
+            "regulatory": {
+                "ok": true,
+                "note": "resume_cleanup"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:18:14+00:00",
+            "verified_at": "2026-12-06T13:48:08+00:00"
+        },
+        "chopped-spring-onion": {
+            "product_id": 45,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-spring-onion/veggie-tokri-chopped-spring-onion-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-spring-onion/veggie-tokri-chopped-spring-onion-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-spring-onion/veggie-tokri-chopped-spring-onion-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/chopped-spring-onion/veggie-tokri-chopped-spring-onion-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                317,
+                318,
+                319,
+                320
+            ],
+            "legacy_image_ids": [],
+            "deleted_legacy_ids": [],
+            "primary_image_id": 317,
+            "gallery_order": [
+                317,
+                318,
+                319,
+                320
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/chopped-spring-onion",
+            "regulatory": {
+                "ok": true,
+                "note": "resume_cleanup"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:18:22+00:00",
+            "verified_at": "2026-12-06T13:48:10+00:00"
+        },
+        "fresh-curry-leaves-kadi-patta": {
+            "product_id": 47,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/fresh-curry-leaves-kadi-patta/veggie-tokri-fresh-curry-leaves-kadi-patta-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/fresh-curry-leaves-kadi-patta/veggie-tokri-fresh-curry-leaves-kadi-patta-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/fresh-curry-leaves-kadi-patta/veggie-tokri-fresh-curry-leaves-kadi-patta-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/fresh-curry-leaves-kadi-patta/veggie-tokri-fresh-curry-leaves-kadi-patta-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                321,
+                322,
+                323,
+                324
+            ],
+            "legacy_image_ids": [],
+            "deleted_legacy_ids": [],
+            "primary_image_id": 321,
+            "gallery_order": [
+                321,
+                322,
+                323,
+                324
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/fresh-curry-leaves-kadi-patta",
+            "regulatory": {
+                "ok": true,
+                "note": "resume_cleanup"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:18:31+00:00",
+            "verified_at": "2026-12-06T13:48:12+00:00"
+        },
+        "masala-khichdi-kit": {
+            "product_id": 54,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/masala-khichdi-kit/veggie-tokri-masala-khichdi-kit-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/masala-khichdi-kit/veggie-tokri-masala-khichdi-kit-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/masala-khichdi-kit/veggie-tokri-masala-khichdi-kit-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/masala-khichdi-kit/veggie-tokri-masala-khichdi-kit-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                325,
+                326,
+                327,
+                328
+            ],
+            "legacy_image_ids": [],
+            "deleted_legacy_ids": [],
+            "primary_image_id": 325,
+            "gallery_order": [
+                325,
+                326,
+                327,
+                328
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/masala-khichdi-kit",
+            "regulatory": {
+                "ok": true,
+                "note": "resume_cleanup"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:18:40+00:00",
+            "verified_at": "2026-12-06T13:48:13+00:00"
+        },
+        "aloo-gobi-masala-kit": {
+            "product_id": 55,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/aloo-gobi-masala-kit/veggie-tokri-aloo-gobi-masala-kit-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/aloo-gobi-masala-kit/veggie-tokri-aloo-gobi-masala-kit-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/aloo-gobi-masala-kit/veggie-tokri-aloo-gobi-masala-kit-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/aloo-gobi-masala-kit/veggie-tokri-aloo-gobi-masala-kit-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                405,
+                406,
+                407,
+                408
+            ],
+            "legacy_image_ids": [
+                329,
+                330,
+                331,
+                332
+            ],
+            "deleted_legacy_ids": [
+                329,
+                330,
+                331,
+                332
+            ],
+            "primary_image_id": 405,
+            "gallery_order": [
+                405,
+                406,
+                407,
+                408
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/aloo-gobi-masala-kit",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T13:43:54+00:00",
+            "verified_at": "2026-12-06T13:48:15+00:00"
+        },
+        "bhindi-masala-kit": {
+            "product_id": 56,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/bhindi-masala-kit/veggie-tokri-bhindi-masala-kit-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/bhindi-masala-kit/veggie-tokri-bhindi-masala-kit-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/bhindi-masala-kit/veggie-tokri-bhindi-masala-kit-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/bhindi-masala-kit/veggie-tokri-bhindi-masala-kit-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                445,
+                446,
+                447,
+                448
+            ],
+            "legacy_image_ids": [
+                333,
+                334,
+                335,
+                336,
+                106,
+                107,
+                108
+            ],
+            "deleted_legacy_ids": [
+                333,
+                334,
+                335,
+                336
+            ],
+            "primary_image_id": 445,
+            "gallery_order": [
+                445,
+                446,
+                447,
+                448
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/bhindi-masala-kit",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T14:17:46+00:00"
+        },
+        "bharwa-shimla-mirch-kit": {
+            "product_id": 57,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/bharwa-shimla-mirch-kit/veggie-tokri-bharwa-shimla-mirch-kit-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/bharwa-shimla-mirch-kit/veggie-tokri-bharwa-shimla-mirch-kit-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/bharwa-shimla-mirch-kit/veggie-tokri-bharwa-shimla-mirch-kit-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/bharwa-shimla-mirch-kit/veggie-tokri-bharwa-shimla-mirch-kit-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                433,
+                434,
+                435,
+                436
+            ],
+            "legacy_image_ids": [
+                409,
+                410,
+                411,
+                412,
+                337,
+                338,
+                339,
+                340,
+                109,
+                110,
+                111
+            ],
+            "deleted_legacy_ids": [
+                409,
+                410,
+                411,
+                412
+            ],
+            "primary_image_id": 433,
+            "gallery_order": [
+                433,
+                434,
+                435,
+                436
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/bharwa-shimla-mirch-kit",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T14:02:31+00:00"
+        },
+        "peeled-onion": {
+            "product_id": 60,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-onion/veggie-tokri-peeled-onion-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-onion/veggie-tokri-peeled-onion-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-onion/veggie-tokri-peeled-onion-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-onion/veggie-tokri-peeled-onion-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                389,
+                390,
+                391,
+                392
+            ],
+            "legacy_image_ids": [
+                341,
+                342,
+                343,
+                344
+            ],
+            "deleted_legacy_ids": [
+                341,
+                342,
+                343,
+                344
+            ],
+            "primary_image_id": 389,
+            "gallery_order": [
+                389,
+                390,
+                391,
+                392
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/peeled-onion",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T13:42:38+00:00",
+            "verified_at": "2026-12-06T13:48:18+00:00"
+        },
+        "sliced-onion": {
+            "product_id": 61,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/sliced-onion/veggie-tokri-sliced-onion-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/sliced-onion/veggie-tokri-sliced-onion-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/sliced-onion/veggie-tokri-sliced-onion-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/sliced-onion/veggie-tokri-sliced-onion-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                345,
+                346,
+                347,
+                348
+            ],
+            "legacy_image_ids": [],
+            "deleted_legacy_ids": [],
+            "primary_image_id": 345,
+            "gallery_order": [
+                345,
+                346,
+                347,
+                348
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/sliced-onion",
+            "regulatory": {
+                "ok": true,
+                "note": "resume_cleanup"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:19:08+00:00",
+            "verified_at": "2026-12-06T13:48:21+00:00"
+        },
+        "cleaned-lemon-wedges": {
+            "product_id": 62,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-lemon-wedges/veggie-tokri-cleaned-lemon-wedges-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-lemon-wedges/veggie-tokri-cleaned-lemon-wedges-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-lemon-wedges/veggie-tokri-cleaned-lemon-wedges-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-lemon-wedges/veggie-tokri-cleaned-lemon-wedges-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                349,
+                350,
+                351,
+                352
+            ],
+            "legacy_image_ids": [],
+            "deleted_legacy_ids": [],
+            "primary_image_id": 349,
+            "gallery_order": [
+                349,
+                350,
+                351,
+                352
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/cleaned-lemon-wedges",
+            "regulatory": {
+                "ok": true,
+                "note": "resume_cleanup"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:19:15+00:00",
+            "verified_at": "2026-12-06T13:48:22+00:00"
+        },
+        "cleaned-mustard-greens-sarson": {
+            "product_id": 63,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-mustard-greens-sarson/veggie-tokri-cleaned-mustard-greens-sarson-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-mustard-greens-sarson/veggie-tokri-cleaned-mustard-greens-sarson-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-mustard-greens-sarson/veggie-tokri-cleaned-mustard-greens-sarson-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-mustard-greens-sarson/veggie-tokri-cleaned-mustard-greens-sarson-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                353,
+                354,
+                355,
+                356
+            ],
+            "legacy_image_ids": [],
+            "deleted_legacy_ids": [],
+            "primary_image_id": 353,
+            "gallery_order": [
+                353,
+                354,
+                355,
+                356
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/cleaned-mustard-greens-sarson",
+            "regulatory": {
+                "ok": true,
+                "note": "resume_cleanup"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:19:23+00:00",
+            "verified_at": "2026-12-06T13:48:23+00:00"
+        },
+        "cleaned-bathua": {
+            "product_id": 64,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-bathua/veggie-tokri-cleaned-bathua-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-bathua/veggie-tokri-cleaned-bathua-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-bathua/veggie-tokri-cleaned-bathua-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cleaned-bathua/veggie-tokri-cleaned-bathua-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                357,
+                358,
+                359,
+                360
+            ],
+            "legacy_image_ids": [],
+            "deleted_legacy_ids": [],
+            "primary_image_id": 357,
+            "gallery_order": [
+                357,
+                358,
+                359,
+                360
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/cleaned-bathua",
+            "regulatory": {
+                "ok": true,
+                "note": "resume_cleanup"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:19:32+00:00",
+            "verified_at": "2026-12-06T13:48:24+00:00"
+        },
+        "aloo-matar-preparation-kit": {
+            "product_id": 65,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/aloo-matar-preparation-kit/veggie-tokri-aloo-matar-preparation-kit-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/aloo-matar-preparation-kit/veggie-tokri-aloo-matar-preparation-kit-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/aloo-matar-preparation-kit/veggie-tokri-aloo-matar-preparation-kit-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/aloo-matar-preparation-kit/veggie-tokri-aloo-matar-preparation-kit-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                361,
+                362,
+                363,
+                364
+            ],
+            "legacy_image_ids": [],
+            "deleted_legacy_ids": [],
+            "primary_image_id": 361,
+            "gallery_order": [
+                361,
+                362,
+                363,
+                364
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/aloo-matar-preparation-kit",
+            "regulatory": {
+                "ok": true,
+                "note": "resume_cleanup"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:19:41+00:00",
+            "verified_at": "2026-12-06T13:48:25+00:00"
+        },
+        "gajar-matar-preparation-kit": {
+            "product_id": 66,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/gajar-matar-preparation-kit/veggie-tokri-gajar-matar-preparation-kit-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/gajar-matar-preparation-kit/veggie-tokri-gajar-matar-preparation-kit-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/gajar-matar-preparation-kit/veggie-tokri-gajar-matar-preparation-kit-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/gajar-matar-preparation-kit/veggie-tokri-gajar-matar-preparation-kit-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                397,
+                398,
+                399,
+                400
+            ],
+            "legacy_image_ids": [
+                365,
+                366,
+                367,
+                368
+            ],
+            "deleted_legacy_ids": [
+                365,
+                366,
+                367,
+                368
+            ],
+            "primary_image_id": 397,
+            "gallery_order": [
+                397,
+                398,
+                399,
+                400
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/gajar-matar-preparation-kit",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T13:43:19+00:00",
+            "verified_at": "2026-12-06T13:48:26+00:00"
+        },
+        "peeled-chopped-green-chilli": {
+            "product_id": 67,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-chopped-green-chilli/veggie-tokri-peeled-chopped-green-chilli-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-chopped-green-chilli/veggie-tokri-peeled-chopped-green-chilli-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-chopped-green-chilli/veggie-tokri-peeled-chopped-green-chilli-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/peeled-chopped-green-chilli/veggie-tokri-peeled-chopped-green-chilli-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                369,
+                370,
+                371,
+                372
+            ],
+            "legacy_image_ids": [],
+            "deleted_legacy_ids": [],
+            "primary_image_id": 369,
+            "gallery_order": [
+                369,
+                370,
+                371,
+                372
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-180715/peeled-chopped-green-chilli",
+            "regulatory": {
+                "ok": true,
+                "note": "resume_cleanup"
+            },
+            "status": "complete",
+            "completed_at": "2026-12-05T18:19:57+00:00",
+            "verified_at": "2026-12-06T13:48:27+00:00"
+        },
+        "cauliflower-florets": {
+            "product_id": 30,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cauliflower-florets/veggie-tokri-cauliflower-florets-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cauliflower-florets/veggie-tokri-cauliflower-florets-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cauliflower-florets/veggie-tokri-cauliflower-florets-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/output/cauliflower-florets/veggie-tokri-cauliflower-florets-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                373,
+                374,
+                375,
+                376
+            ],
+            "legacy_image_ids": [
+                297,
+                298,
+                299,
+                300
+            ],
+            "deleted_legacy_ids": [
+                297,
+                298,
+                299,
+                300
+            ],
+            "primary_image_id": 373,
+            "gallery_order": [
+                373,
+                374,
+                375,
+                376
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-05-191117/cauliflower-florets",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-05T19:11:36+00:00",
+            "verified_at": "2026-12-06T13:48:03+00:00"
+        },
+        "diced-beetroot": {
+            "product_id": 28,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/diced-beetroot/veggie-tokri-diced-beetroot-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/diced-beetroot/veggie-tokri-diced-beetroot-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/diced-beetroot/veggie-tokri-diced-beetroot-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/diced-beetroot/veggie-tokri-diced-beetroot-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                485,
+                486,
+                487,
+                488
+            ],
+            "legacy_image_ids": [
+                449,
+                450,
+                451,
+                452
+            ],
+            "deleted_legacy_ids": [
+                449,
+                450,
+                451,
+                452
+            ],
+            "primary_image_id": 485,
+            "gallery_order": [
+                485,
+                486,
+                487,
+                488
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-06-142236/diced-beetroot",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.787,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T14:24:25+00:00"
+        },
+        "cucumber-slices-kheera": {
+            "product_id": 31,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/cucumber-slices-kheera/veggie-tokri-cucumber-slices-kheera-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/cucumber-slices-kheera/veggie-tokri-cucumber-slices-kheera-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/cucumber-slices-kheera/veggie-tokri-cucumber-slices-kheera-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/cucumber-slices-kheera/veggie-tokri-cucumber-slices-kheera-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                493,
+                494,
+                495,
+                496
+            ],
+            "legacy_image_ids": [
+                453,
+                454,
+                455,
+                456
+            ],
+            "deleted_legacy_ids": [
+                453,
+                454,
+                455,
+                456
+            ],
+            "primary_image_id": 493,
+            "gallery_order": [
+                493,
+                494,
+                495,
+                496
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-06-142249/cucumber-slices-kheera",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.786,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T14:24:44+00:00"
+        },
+        "sliced-radish-mooli": {
+            "product_id": 32,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sliced-radish-mooli/veggie-tokri-sliced-radish-mooli-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sliced-radish-mooli/veggie-tokri-sliced-radish-mooli-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sliced-radish-mooli/veggie-tokri-sliced-radish-mooli-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sliced-radish-mooli/veggie-tokri-sliced-radish-mooli-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                505,
+                506,
+                507,
+                508
+            ],
+            "legacy_image_ids": [
+                457,
+                458,
+                459,
+                460
+            ],
+            "deleted_legacy_ids": [
+                457,
+                458,
+                459,
+                460
+            ],
+            "primary_image_id": 505,
+            "gallery_order": [
+                505,
+                506,
+                507,
+                508
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-06-142300/sliced-radish-mooli",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.788,
+                "qr_score": 0.791,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T14:25:03+00:00"
+        },
+        "fresh-sweet-corn-kernels": {
+            "product_id": 34,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/fresh-sweet-corn-kernels/veggie-tokri-fresh-sweet-corn-kernels-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/fresh-sweet-corn-kernels/veggie-tokri-fresh-sweet-corn-kernels-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/fresh-sweet-corn-kernels/veggie-tokri-fresh-sweet-corn-kernels-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/fresh-sweet-corn-kernels/veggie-tokri-fresh-sweet-corn-kernels-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                513,
+                514,
+                515,
+                516
+            ],
+            "legacy_image_ids": [
+                461,
+                462,
+                463,
+                464
+            ],
+            "deleted_legacy_ids": [
+                461,
+                462,
+                463,
+                464
+            ],
+            "primary_image_id": 513,
+            "gallery_order": [
+                513,
+                514,
+                515,
+                516
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-06-142311/fresh-sweet-corn-kernels",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.789,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T14:25:22+00:00"
+        },
+        "chopped-drumstick-sahjan": {
+            "product_id": 40,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/chopped-drumstick-sahjan/veggie-tokri-chopped-drumstick-sahjan-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/chopped-drumstick-sahjan/veggie-tokri-chopped-drumstick-sahjan-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/chopped-drumstick-sahjan/veggie-tokri-chopped-drumstick-sahjan-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/chopped-drumstick-sahjan/veggie-tokri-chopped-drumstick-sahjan-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                517,
+                518,
+                519,
+                520
+            ],
+            "legacy_image_ids": [
+                465,
+                466,
+                467,
+                468
+            ],
+            "deleted_legacy_ids": [
+                465,
+                466,
+                467,
+                468
+            ],
+            "primary_image_id": 517,
+            "gallery_order": [
+                517,
+                518,
+                519,
+                520
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-06-142322/chopped-drumstick-sahjan",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T14:25:40+00:00"
+        },
+        "cleaned-mint-leaves-pudina": {
+            "product_id": 46,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/cleaned-mint-leaves-pudina/veggie-tokri-cleaned-mint-leaves-pudina-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/cleaned-mint-leaves-pudina/veggie-tokri-cleaned-mint-leaves-pudina-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/cleaned-mint-leaves-pudina/veggie-tokri-cleaned-mint-leaves-pudina-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/cleaned-mint-leaves-pudina/veggie-tokri-cleaned-mint-leaves-pudina-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                521,
+                522,
+                523,
+                524
+            ],
+            "legacy_image_ids": [
+                469,
+                470,
+                471,
+                472
+            ],
+            "deleted_legacy_ids": [
+                469,
+                470,
+                471,
+                472
+            ],
+            "primary_image_id": 521,
+            "gallery_order": [
+                521,
+                522,
+                523,
+                524
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-06-142333/cleaned-mint-leaves-pudina",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T14:25:59+00:00"
+        },
+        "sliced-button-mushrooms": {
+            "product_id": 49,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sliced-button-mushrooms/veggie-tokri-sliced-button-mushrooms-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sliced-button-mushrooms/veggie-tokri-sliced-button-mushrooms-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sliced-button-mushrooms/veggie-tokri-sliced-button-mushrooms-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sliced-button-mushrooms/veggie-tokri-sliced-button-mushrooms-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                553,
+                554,
+                555,
+                556
+            ],
+            "legacy_image_ids": [
+                525,
+                526,
+                527,
+                528,
+                473,
+                474,
+                475,
+                476
+            ],
+            "deleted_legacy_ids": [
+                525,
+                526,
+                527,
+                528
+            ],
+            "primary_image_id": 553,
+            "gallery_order": [
+                553,
+                554,
+                555,
+                556
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-06-142343/sliced-button-mushrooms",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.72,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T14:29:48+00:00"
+        },
+        "sev-tamatar-sabzi-kit": {
+            "product_id": 50,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sev-tamatar-sabzi-kit/veggie-tokri-sev-tamatar-sabzi-kit-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sev-tamatar-sabzi-kit/veggie-tokri-sev-tamatar-sabzi-kit-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sev-tamatar-sabzi-kit/veggie-tokri-sev-tamatar-sabzi-kit-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/sev-tamatar-sabzi-kit/veggie-tokri-sev-tamatar-sabzi-kit-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                529,
+                530,
+                531,
+                532
+            ],
+            "legacy_image_ids": [
+                477,
+                478,
+                479,
+                480
+            ],
+            "deleted_legacy_ids": [
+                477,
+                478,
+                479,
+                480
+            ],
+            "primary_image_id": 529,
+            "gallery_order": [
+                529,
+                530,
+                531,
+                532
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-06-142618/sev-tamatar-sabzi-kit",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T14:26:36+00:00"
+        },
+        "baingan-bharta-kit": {
+            "product_id": 51,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/baingan-bharta-kit/veggie-tokri-baingan-bharta-kit-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/baingan-bharta-kit/veggie-tokri-baingan-bharta-kit-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/baingan-bharta-kit/veggie-tokri-baingan-bharta-kit-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/baingan-bharta-kit/veggie-tokri-baingan-bharta-kit-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                533,
+                534,
+                535,
+                536
+            ],
+            "legacy_image_ids": [
+                481,
+                482,
+                483,
+                484
+            ],
+            "deleted_legacy_ids": [
+                481,
+                482,
+                483,
+                484
+            ],
+            "primary_image_id": 533,
+            "gallery_order": [
+                533,
+                534,
+                535,
+                536
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-06-142636/baingan-bharta-kit",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.785,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T14:26:54+00:00"
+        },
+        "aloo-paratha-stuffing-kit": {
+            "product_id": 52,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/aloo-paratha-stuffing-kit/veggie-tokri-aloo-paratha-stuffing-kit-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/aloo-paratha-stuffing-kit/veggie-tokri-aloo-paratha-stuffing-kit-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/aloo-paratha-stuffing-kit/veggie-tokri-aloo-paratha-stuffing-kit-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/aloo-paratha-stuffing-kit/veggie-tokri-aloo-paratha-stuffing-kit-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                537,
+                538,
+                539,
+                540
+            ],
+            "legacy_image_ids": [
+                489,
+                490,
+                491,
+                492
+            ],
+            "deleted_legacy_ids": [
+                489,
+                490,
+                491,
+                492
+            ],
+            "primary_image_id": 537,
+            "gallery_order": [
+                537,
+                538,
+                539,
+                540
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-06-142654/aloo-paratha-stuffing-kit",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.777,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T14:27:12+00:00"
+        },
+        "dal-dhokli-kit": {
+            "product_id": 53,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/dal-dhokli-kit/veggie-tokri-dal-dhokli-kit-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/dal-dhokli-kit/veggie-tokri-dal-dhokli-kit-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/dal-dhokli-kit/veggie-tokri-dal-dhokli-kit-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/dal-dhokli-kit/veggie-tokri-dal-dhokli-kit-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                541,
+                542,
+                543,
+                544
+            ],
+            "legacy_image_ids": [
+                497,
+                498,
+                499,
+                500
+            ],
+            "deleted_legacy_ids": [
+                497,
+                498,
+                499,
+                500
+            ],
+            "primary_image_id": 541,
+            "gallery_order": [
+                541,
+                542,
+                543,
+                544
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-06-142712/dal-dhokli-kit",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.783,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T14:27:30+00:00"
+        },
+        "samosa-filling-kit": {
+            "product_id": 59,
+            "uploaded_webp_paths": [
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/samosa-filling-kit/veggie-tokri-samosa-filling-kit-primary-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/samosa-filling-kit/veggie-tokri-samosa-filling-kit-gallery-top-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/samosa-filling-kit/veggie-tokri-samosa-filling-kit-gallery-prop-800.webp",
+                "/var/www/html/veggie_tokri/storage/image-gen/phase-2-12-products/output/samosa-filling-kit/veggie-tokri-samosa-filling-kit-gallery-angle-800.webp"
+            ],
+            "new_image_ids": [
+                545,
+                546,
+                547,
+                548
+            ],
+            "legacy_image_ids": [
+                501,
+                502,
+                503,
+                504
+            ],
+            "deleted_legacy_ids": [
+                501,
+                502,
+                503,
+                504
+            ],
+            "primary_image_id": 545,
+            "gallery_order": [
+                545,
+                546,
+                547,
+                548
+            ],
+            "backup_dir": "/var/www/html/veggie_tokri/storage/image-gen/backups/bulk-2026-12-06-142730/samosa-filling-kit",
+            "regulatory": {
+                "ok": true,
+                "fssai_score": 0.782,
+                "qr_score": 0.653,
+                "fssai_license_expected": "21426850003997",
+                "note": "sticker_qr_and_fssai_match_artwork"
+            },
+            "product_status": "published",
+            "admin_image_count": 4,
+            "status": "complete",
+            "completed_at": "2026-12-06T14:27:48+00:00"
+        }
+    },
+    "failed": []
+}

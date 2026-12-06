@@ -88,6 +88,7 @@
     RewriteRule ^product/([A-Za-z0-9_-]+)/?$ product.php?slug=$1 [QSA,END]
     RewriteRule ^category/([A-Za-z0-9_-]+)/?$ category.php?slug=$1 [QSA,END]
     RewriteRule ^page/([A-Za-z0-9_-]+)/?$ page.php?slug=$1 [QSA,END]
+    RewriteRule ^subscriptions/([A-Za-z0-9_-]+)/?$ subscription-plan.php?slug=$1 [QSA,END]
 
     # Internally rewrite extensionless URLs to existing PHP files
     RewriteCond %{REQUEST_FILENAME} !-d

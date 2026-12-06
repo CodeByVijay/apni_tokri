@@ -1,0 +1,44 @@
+product_id,product_name,variant_id,sku,pack_size,total_product_cost,previous_regular_price,previous_sale_price,new_regular_price,new_sale_price,target_margin,actual_gross_margin,gross_profit_per_pack,price_update_status,production_verification_status
+28,"Diced Beetroot",93,VT-FC-DR-250G,250g,19.76,37,29,37,29,30,31.86,9.24,publish_uncertain,export_match
+28,"Diced Beetroot",94,VT-FC-DR-500G,500g,35.53,69,55,69,55,30,35.4,19.47,publish_uncertain,export_match
+28,"Diced Beetroot",95,VT-FC-DR-1KG,1kg,66.06,119,95,119,95,30,30.46,28.94,publish_uncertain,export_match
+28,"Diced Beetroot",96,VT-FC-DR-2KG,2kg,126.12,232,185,232,185,30,31.83,58.88,publish_uncertain,export_match
+31,"Cucumber Slices (Kheera)",105,VT-FC-KH-250G,250g,15.78,37,29,37,29,30,45.59,13.22,publish_uncertain,export_match
+31,"Cucumber Slices (Kheera)",106,VT-FC-KH-500G,500g,27.56,62,49,62,49,30,43.76,21.44,publish_uncertain,export_match
+31,"Cucumber Slices (Kheera)",107,VT-FC-KH-1KG,1kg,50.11,112,89,112,89,30,43.7,38.89,publish_uncertain,export_match
+31,"Cucumber Slices (Kheera)",108,VT-FC-KH-2KG,2kg,94.22,212,169,212,169,30,44.25,74.78,publish_uncertain,export_match
+32,"Sliced Radish (Mooli)",109,VT-FC-MO-250G,250g,14.25,37,29,37,29,30,50.86,14.75,publish_uncertain,export_match
+32,"Sliced Radish (Mooli)",110,VT-FC-MO-500G,500g,24.5,62,49,62,49,30,50,24.5,publish_uncertain,export_match
+32,"Sliced Radish (Mooli)",111,VT-FC-MO-1KG,1kg,44,112,89,112,89,30,50.56,45,publish_uncertain,export_match
+32,"Sliced Radish (Mooli)",112,VT-FC-MO-2KG,2kg,82,212,169,212,169,30,51.48,87,publish_uncertain,export_match
+34,"Fresh Sweet Corn Kernels",117,VT-FC-SCK-250G,250g,17.21,49,39,49,39,30,55.87,21.79,publish_uncertain,export_match
+34,"Fresh Sweet Corn Kernels",118,VT-FC-SCK-500G,500g,30.42,87,69,87,69,30,55.91,38.58,publish_uncertain,export_match
+34,"Fresh Sweet Corn Kernels",119,VT-FC-SCK-1KG,1kg,55.84,162,129,162,129,30,56.71,73.16,publish_uncertain,export_match
+34,"Fresh Sweet Corn Kernels",120,VT-FC-SCK-2KG,2kg,105.68,299,239,299,239,30,55.78,133.32,publish_uncertain,export_match
+40,"Chopped Drumstick (Sahjan)",141,VT-FC-SD-250G,250g,23.28,44,35,44,35,30,33.49,11.72,publish_uncertain,export_match
+40,"Chopped Drumstick (Sahjan)",142,VT-FC-SD-500G,500g,42.56,82,65,82,65,30,34.52,22.44,publish_uncertain,export_match
+40,"Chopped Drumstick (Sahjan)",143,VT-FC-SD-1KG,1kg,80.11,144,115,144,115,30,30.34,34.89,publish_uncertain,export_match
+40,"Chopped Drumstick (Sahjan)",144,VT-FC-SD-2KG,2kg,154.22,282,225,282,225,30,31.46,70.78,publish_uncertain,export_match
+46,"Cleaned Mint Leaves (Pudina)",165,VT-FC-MI-250G,250g,54.15,107,85,107,85,35,36.29,30.85,publish_uncertain,export_match
+46,"Cleaned Mint Leaves (Pudina)",166,VT-FC-MI-500G,500g,104.31,207,165,207,165,35,36.78,60.69,publish_uncertain,export_match
+46,"Cleaned Mint Leaves (Pudina)",167,VT-FC-MI-1KG,1kg,203.62,394,315,394,315,35,35.36,111.38,publish_uncertain,export_match
+46,"Cleaned Mint Leaves (Pudina)",168,VT-FC-MI-2KG,2kg,401.23,774,619,774,619,35,35.18,217.77,publish_uncertain,export_match
+49,"Sliced Button Mushrooms",177,VT-FC-MU-250G,250g,47.77,87,69,87,69,30,30.77,21.23,publish_uncertain,export_match
+49,"Sliced Button Mushrooms",178,VT-FC-MU-500G,500g,91.55,169,135,169,135,30,32.19,43.45,publish_uncertain,export_match
+49,"Sliced Button Mushrooms",179,VT-FC-MU-1KG,1kg,178.09,319,255,319,255,30,30.16,76.91,publish_uncertain,export_match
+49,"Sliced Button Mushrooms",180,VT-FC-MU-2KG,2kg,350.18,632,505,632,505,30,30.66,154.82,publish_uncertain,export_match
+50,"Sev Tamatar Sabzi Kit",181,VT-RC-STK-2S,"2-serving pack",21.19,57,45,57,45,35,52.91,23.81,publish_uncertain,export_match
+50,"Sev Tamatar Sabzi Kit",182,VT-RC-STK-4S,"4-serving pack",34.37,69,55,69,55,35,37.51,20.63,publish_uncertain,export_match
+50,"Sev Tamatar Sabzi Kit",183,VT-RC-STK-6S,"6-serving family pack",47.56,162,129,162,129,35,63.13,81.44,publish_uncertain,export_match
+51,"Baingan Bharta Kit",184,VT-RC-BBK-2S,"2-serving pack",29.57,74,59,74,59,35,49.88,29.43,publish_uncertain,export_match
+51,"Baingan Bharta Kit",185,VT-RC-BBK-4S,"4-serving pack",51.14,99,79,99,79,35,35.27,27.86,publish_uncertain,export_match
+51,"Baingan Bharta Kit",186,VT-RC-BBK-6S,"6-serving family pack",72.71,224,179,224,179,35,59.38,106.29,publish_uncertain,export_match
+52,"Aloo Paratha Stuffing Kit",187,VT-RC-APS-2S,"2-serving pack",19.71,57,45,57,45,35,56.2,25.29,publish_uncertain,export_match
+52,"Aloo Paratha Stuffing Kit",188,VT-RC-APS-4S,"4-serving pack",31.42,62,49,62,49,35,35.88,17.58,publish_uncertain,export_match
+52,"Aloo Paratha Stuffing Kit",189,VT-RC-APS-6S,"6-serving family pack",43.13,162,129,162,129,35,66.57,85.87,publish_uncertain,export_match
+53,"Dal Dhokli Kit",190,VT-RC-DDK-2S,"2-serving pack",34.58,87,69,87,69,35,49.88,34.42,publish_uncertain,export_match
+53,"Dal Dhokli Kit",191,VT-RC-DDK-4S,"4-serving pack",61.16,149,119,149,119,35,48.61,57.84,publish_uncertain,export_match
+53,"Dal Dhokli Kit",192,VT-RC-DDK-6S,"6-serving family pack",87.74,249,199,249,199,35,55.91,111.26,publish_uncertain,export_match
+59,"Samosa Filling Kit",208,VT-RC-SFK-2S,"2-serving pack",22.62,44,35,44,35,35,35.37,12.38,publish_uncertain,export_match
+59,"Samosa Filling Kit",209,VT-RC-SFK-4S,"4-serving pack",37.25,74,59,74,59,35,36.86,21.75,publish_uncertain,export_match
+59,"Samosa Filling Kit",210,VT-RC-SFK-6S,"6-serving family pack",51.87,107,85,107,85,35,38.98,33.13,publish_uncertain,export_match

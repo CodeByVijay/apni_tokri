@@ -1,0 +1,69 @@
+# Veggie Tokri — production deployment exclusion list
+# Use with: rsync -av --exclude-from=docs/PRODUCTION_DEPLOYMENT_EXCLUDE.txt ./ user@host:/path/to/docroot/
+# ZIP/FTP: omit every pattern below (paths are relative to repository root).
+#
+# Generated: 2026-12-06 — pre-launch repository cleanup
+# .gitignore alone does NOT protect manual uploads; maintain this file for deploys.
+
+# --- Secrets & local configuration ---
+/includes/config.local.php
+.env
+.runtime/
+
+# --- User-generated content & runtime storage (sync only with deliberate process) ---
+/uploads/*
+!/uploads/.gitkeep
+!/uploads/products/.gitkeep
+!/uploads/categories/.gitkeep
+!/uploads/reviews/.gitkeep
+!/uploads/testimonials/.gitkeep
+!/uploads/cms/.gitkeep
+/storage/logs/*
+!/storage/logs/.gitkeep
+/storage/backups/*
+!/storage/backups/.gitkeep
+/storage/temporary/*
+!/storage/temporary/.gitkeep
+/storage/secrets/
+/storage/firebase/*
+!/storage/firebase/.gitkeep
+/storage/invoices/*.pdf
+
+# --- Development-only trees (full directory omit) ---
+/storage/image-gen/
+/storage/indore-audit-raw/
+/storage/live-config/
+storage/acceptance-tools/
+
+# Public docroot: omit CLI/tests (application cron lives in cron/, not scripts/)
+/scripts/
+# Optional: omit internal Markdown evidence from web-visible trees
+# /docs/
+
+# --- Node / Playwright / browser automation ---
+node_modules/
+**/node_modules/
+storage/acceptance-tools/node_modules/
+playwright-report/
+test-results/
+blob-report/
+**/.playwright/
+**/.chrome-ud/
+**/trace.zip
+storage/temporary/acceptance-*/
+**/at-order-status-shots/
+
+# --- Disposable local artifacts ---
+uploads/media.zip
+assets/js/.chrome-ud/
+*.log
+
+# --- Optional dev evidence (recommended exclude from production docroot) ---
+storage/audit-demo-test-data.json
+storage/audit-pricing-overrides-*.json
+storage/phase3-*.json
+storage/security-audit-results.json
+
+# --- Git metadata (never deploy) ---
+.git/
+.gitignore

@@ -113,7 +113,7 @@ final class SeoSitemap
                 ], $redirectSources);
             }
 
-            foreach (['all', 'bestsellers', 'new'] as $shopCollection) {
+            foreach (['all', 'bestsellers', 'featured', 'new'] as $shopCollection) {
                 $shopMeta = SeoResolver::forShopListing($shopCollection, false);
                 if (!$shopMeta->isIndexableForSitemap() || $shopMeta->canonicalUrl === null || $shopMeta->canonicalUrl === '') {
                     continue;

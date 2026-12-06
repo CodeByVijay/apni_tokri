@@ -303,6 +303,7 @@ require_once APNI_TOKRI_ROOT . '/includes/subscription/activation.php';
 require_once APNI_TOKRI_ROOT . '/includes/subscription/admin_lists.php';
 require_once APNI_TOKRI_ROOT . '/includes/subscription/operations.php';
 require_once APNI_TOKRI_ROOT . '/includes/subscription/checkout.php';
+require_once APNI_TOKRI_ROOT . '/includes/subscription/storefront.php';
 require_once APNI_TOKRI_ROOT . '/includes/subscription/phase3_schema.php';
 require_once APNI_TOKRI_ROOT . '/includes/subscription/allowance_policy.php';
 require_once APNI_TOKRI_ROOT . '/includes/subscription/termination_refund.php';

@@ -48,6 +48,7 @@ $addProduct = static function (
     string $name,
     int $categoryId,
     string $status,
+    int $featured,
     int $best,
     int $new,
     array $variants
@@ -61,7 +62,7 @@ $addProduct = static function (
         'SHOP-' . $tok . '-' . $seq,
         'fresh',
         $status,
-        0,
+        $featured,
         $best,
         $new,
     ]);
@@ -94,18 +95,23 @@ for ($i = 1; $i <= 8; $i++) {
     if ($i === 8) {
         $variants[] = $variant('1 kg', 100 + ($i * 10) + 5, 12);
     }
-    $addProduct(sprintf('ShopBest %02d %s', $i, $tok), $cat, 'published', 1, 0, $variants);
+    $addProduct(sprintf('ShopBest %02d %s', $i, $tok), $cat, 'published', 0, 1, 0, $variants);
 }
-$addProduct('ShopBest OOS ' . $tok, $catA, 'published', 1, 0, [$variant('500 g', 50, 0)]);
-$addProduct('ShopBest Inactive ' . $tok, $catB, 'published', 1, 0, [$variant('500 g', 60, 15, 0)]);
-$addProduct('ShopBest Draft ' . $tok, $catA, 'draft', 1, 0, [$variant('500 g', 70, 20)]);
-$addProduct('ShopBest Sale ' . $tok, $catB, 'published', 1, 0, [$variant('500 g', 400, 20, 1, 200)]);
+$addProduct('ShopBest OOS ' . $tok, $catA, 'published', 0, 1, 0, [$variant('500 g', 50, 0)]);
+$addProduct('ShopBest Inactive ' . $tok, $catB, 'published', 0, 1, 0, [$variant('500 g', 60, 15, 0)]);
+$addProduct('ShopBest Draft ' . $tok, $catA, 'draft', 0, 1, 0, [$variant('500 g', 70, 20)]);
+$addProduct('ShopBest Sale ' . $tok, $catB, 'published', 0, 1, 0, [$variant('500 g', 400, 20, 1, 200)]);
 for ($i = 1; $i <= 8; $i++) {
     $cat = $i % 2 === 0 ? $catA : $catB;
-    $addProduct(sprintf('ShopNew %02d %s', $i, $tok), $cat, 'published', 0, 1, [$variant('500 g', 30 + $i, 18)]);
+    $addProduct(sprintf('ShopNew %02d %s', $i, $tok), $cat, 'published', 0, 0, 1, [$variant('500 g', 30 + $i, 18)]);
 }
-$addProduct('ShopNew Archived ' . $tok, $catA, 'archived', 0, 1, [$variant('500 g', 33, 10)]);
-$addProduct('ShopPlain ' . $tok, $catB, 'published', 0, 0, [$variant('500 g', 45, 9)]);
+$addProduct('ShopNew Archived ' . $tok, $catA, 'archived', 0, 0, 1, [$variant('500 g', 33, 10)]);
+$addProduct('ShopPlain ' . $tok, $catB, 'published', 0, 0, 0, [$variant('500 g', 45, 9)]);
+for ($i = 1; $i <= 7; $i++) {
+    $cat = $i % 2 === 0 ? $catB : $catA;
+    $addProduct(sprintf('ShopFeat %02d %s', $i, $tok), $cat, 'published', 1, 0, 0, [$variant('500 g', 50 + $i, 14)]);
+}
+$addProduct('ShopFeat OOS ' . $tok, $catA, 'published', 1, 0, 0, [$variant('500 g', 40, 0)]);
 
 CatalogueGateway::reset();
 
@@ -116,6 +122,8 @@ shopOk(!in_array('ShopBest Draft ' . $tok, $bestNames, true), 'draft bestseller 
 $newNames = array_column(catalogue_shop_products('new'), 'name');
 shopOk(count(array_filter($newNames, static fn (string $n): bool => str_starts_with($n, 'ShopNew '))) === 8, 'eight published new arrivals');
 shopOk(!in_array('ShopNew Archived ' . $tok, $newNames, true), 'archived new arrival excluded');
+$featNames = array_column(catalogue_shop_products('featured'), 'name');
+shopOk(count(array_filter($featNames, static fn (string $n): bool => str_starts_with($n, 'ShopFeat '))) === 8, 'eight published featured products');
 $homeBest = catalogue_home_eligible_products(app_catalogue()->productsWithFlag('bestseller', PHP_INT_MAX), 5);
 shopOk(count($homeBest) === 5, 'homepage bestseller shelf stays capped at five eligible products');
 shopOk(count(catalogue_home_eligible_products(app_catalogue()->productsWithFlag('new', PHP_INT_MAX), 5)) === 5, 'homepage new-arrival shelf stays capped at five');
@@ -134,6 +142,8 @@ shopOk(!in_array('ShopBest Inactive ' . $tok, array_column($sorted, 'name'), tru
 $meta = SeoResolver::forShopListing('bestsellers', false);
 shopOk(str_contains((string) $meta->robots, 'index, follow'), 'clean bestseller listing is indexable');
 shopOk(str_contains((string) $meta->canonicalUrl, '/shop?collection=bestsellers'), 'bestseller canonical keeps the collection');
+$featMeta = SeoResolver::forShopListing('featured', false);
+shopOk(str_contains((string) $featMeta->canonicalUrl, '/shop?collection=featured'), 'featured canonical keeps the collection');
 $filteredMeta = SeoResolver::forShopListing('bestsellers', true);
 shopOk(str_contains((string) $filteredMeta->robots, 'noindex, follow'), 'filtered listing is noindex');
 shopOk($filteredMeta->canonicalUrl === $meta->canonicalUrl, 'filtered listing canonical stays on the clean collection URL');
@@ -146,6 +156,7 @@ $locs = array_column(SeoSitemap::collectIndexableUrls(), 'loc');
 shopOk(in_array(SeoResolver::forShopListing('all', false)->canonicalUrl, $locs, true), 'sitemap lists /shop');
 shopOk(in_array(SeoResolver::forShopListing('bestsellers', false)->canonicalUrl, $locs, true), 'sitemap lists bestsellers');
 shopOk(in_array(SeoResolver::forShopListing('new', false)->canonicalUrl, $locs, true), 'sitemap lists new arrivals');
+shopOk(in_array(SeoResolver::forShopListing('featured', false)->canonicalUrl, $locs, true), 'sitemap lists featured products');
 shopOk(!in_array(SeoUrl::absolute('/shop?collection=bestsellers&sort=price_asc'), $locs, true), 'sitemap omits sorted shop URLs');
 
 $basePath = url_base();
@@ -250,13 +261,20 @@ if ($ready) {
     shopOk(str_contains($home['body'], $basePath . '/shop?collection=bestsellers'), 'homepage bestseller Browse all points at the collection');
     shopOk(str_contains($home['body'], $basePath . '/shop?collection=new'), 'homepage new-arrival Browse all points at the collection');
     shopOk(!preg_match('#href="[^"]*/search\?q=#', $home['body']), 'homepage browse links do not target empty search');
+    $homeFeatTitles = $sectionTitles($home['body'], 'Featured products');
+    shopOk(count($homeFeatTitles) === 5, 'homepage renders five featured cards');
+    shopOk(
+        str_contains($home['body'], $basePath . '/shop?collection=featured'),
+        'homepage featured Browse all points at the collection when more featured products exist'
+    );
     $featuredPos = strpos($home['body'], '>Featured products<');
-    if ($featuredPos === false) {
-        shopOk(true, 'featured shelf stays hidden when no featured products exist');
-    } else {
+    if ($featuredPos !== false) {
         $featuredNext = strpos($home['body'], '<h2', $featuredPos + 10);
         $featuredSlice = $featuredNext === false ? substr($home['body'], $featuredPos) : substr($home['body'], $featuredPos, $featuredNext - $featuredPos);
-        shopOk(!str_contains($featuredSlice, 'at-link-arrow'), 'featured shelf has no Browse all link');
+        shopOk(
+            substr_count($featuredSlice, 'at-link-arrow') === 1,
+            'featured shelf shows a single Browse all link matching other showcase shelves'
+        );
     }
 
     $all = $http('/shop');
@@ -297,6 +315,13 @@ if ($ready) {
     shopOk(count(array_filter($titles($newPage['body']), static fn (string $n): bool => str_starts_with($n, 'ShopNew '))) === 8, 'new arrivals page lists all eight');
     shopOk(!str_contains($newPage['body'], 'ShopNew Archived'), 'new arrivals page hides the archived product');
 
+    $featPage = $http('/shop?collection=featured');
+    $featPageTitles = $titles($featPage['body']);
+    shopOk(count(array_filter($featPageTitles, static fn (string $n): bool => str_starts_with($n, 'ShopFeat '))) === 8, 'featured page lists all eight');
+    shopOk(in_array('ShopFeat OOS ' . $tok, $featPageTitles, true), 'out-of-stock featured stays on the unfiltered collection');
+    shopOk(str_contains($featPage['body'], 'Featured products'), 'featured heading');
+    shopOk(str_contains($featPage['body'], 'name="collection" value="featured"'), 'filter form keeps the featured collection');
+
     $bad = $http('/shop?collection=nope');
     shopOk($bad['status'] === 404, 'invalid collection returns 404');
     shopOk(str_contains($bad['body'], 'Collection not found'), 'invalid collection explains the miss');
@@ -316,6 +341,31 @@ if ($ready) {
     shopOk(!str_contains($homeAfter['body'], '>Best sellers<'), 'zero bestsellers hides the homepage shelf');
     shopOk(str_contains($homeAfter['body'], $basePath . '/shop?collection=new'), 'new arrivals Browse all remains');
     $pdo->exec("UPDATE products SET is_bestseller = 1 WHERE slug LIKE " . $pdo->quote('shop-item-' . $tok . '-%') . " AND name LIKE 'ShopBest %' AND status = 'published'");
+
+    $pdo->exec(
+        "UPDATE products SET is_featured = 0 WHERE slug LIKE "
+        . $pdo->quote('shop-item-' . $tok . '-%')
+        . " AND name LIKE " . $pdo->quote('ShopFeat %')
+    );
+    $fewFeatSlugs = array_filter([
+        $created['ShopFeat 01 ' . $tok] ?? null,
+        $created['ShopFeat 02 ' . $tok] ?? null,
+        $created['ShopFeat 03 ' . $tok] ?? null,
+    ]);
+    $pdo->exec(
+        'UPDATE products SET is_featured = 1 WHERE slug IN ('
+        . implode(',', array_map(static fn (string $s): string => $pdo->quote($s), $fewFeatSlugs))
+        . ')'
+    );
+    CatalogueGateway::reset();
+    $homeFewFeat = $http('/');
+    $fewPos = strpos($homeFewFeat['body'], '>Featured products<');
+    shopOk($fewPos !== false, 'featured shelf remains when three or fewer products fit the homepage cap');
+    if ($fewPos !== false) {
+        $fewNext = strpos($homeFewFeat['body'], '<h2', $fewPos + 10);
+        $fewSlice = $fewNext === false ? substr($homeFewFeat['body'], $fewPos) : substr($homeFewFeat['body'], $fewPos, $fewNext - $fewPos);
+        shopOk(!str_contains($fewSlice, 'at-link-arrow'), 'featured shelf hides Browse all when the collection fits the homepage cap');
+    }
 
     $filteredEmpty = $http('/shop?collection=new&availability=in_stock');
     shopOk(!str_contains($filteredEmpty['body'], 'No new arrivals available right now.'), 'in-stock new arrivals are not an empty collection');

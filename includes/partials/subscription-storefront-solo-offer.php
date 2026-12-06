@@ -3,34 +3,31 @@
 declare(strict_types=1);
 
 /**
- * Single-plan homepage offer: benefits column + pricing card.
+ * Single-plan feature layout: story column + plan card.
  *
- * @var array<string, mixed> $plan from SubscriptionCheckoutService::storefrontPlanDetail()
- * @var string $base
+ * @var array<string, mixed> $plan
  */
-$price = (float) ($plan['price'] ?? 0);
 $count = (int) ($plan['delivery_count'] ?? 0);
-$net = (float) ($plan['daily_allowance_inr'] ?? 0);
-$potential = (float) ($plan['potential_product_allowance_inr'] ?? 0);
-$freq = Security::escape((string) ($plan['frequency_customer'] ?? $plan['frequency_label'] ?? 'Daily'));
+$freq = (string) ($plan['frequency_customer'] ?? $plan['frequency_label'] ?? 'Daily');
+$points = [
+    ['basket', 'Baskets prepared for you', 'We put together a fresh basket for every delivery, so there is no daily ordering.'],
+    ['truck', 'Delivered on your schedule', $count . ' ' . ($count === 1 ? 'delivery' : 'deliveries') . ', ' . strtolower($freq) . ', to your doorstep.'],
+    ['refresh', 'Customize when you wish', 'Happy with the standard basket? Do nothing. Want a change? Edit it before the cutoff.'],
+    ['calendar', 'Easier kitchen planning', 'Know your vegetables are sorted for the next ' . (int) $plan['calendar_duration_days'] . ' days.'],
+];
 ?>
 <div class="at-sub-offer">
     <div class="at-sub-offer__story">
-        <p class="at-sub-offer__kicker">What you get</p>
-        <ul class="at-sub-offer__benefits">
-            <li>
-                <strong>One payment of <?= Security::escape(catalogue_format_price($price)) ?></strong>
-                for <?= $count ?> prepaid deliveries — not a recurring card charge.
-            </li>
-            <li>
-                <strong><?= $count ?> deliveries</strong> on your schedule (<?= $freq ?>).
-            </li>
-            <li>
-                <strong><?= Security::escape(catalogue_format_price($net)) ?> vegetable budget</strong> per basket
-                (up to <?= Security::escape(catalogue_format_price($potential)) ?> across the plan).
-            </li>
-            <li>We prepare each basket automatically — customization is optional, not required.</li>
-            <li>Delivery charges and skip or pause rules are shown in full plan details before you pay.</li>
+        <p class="at-sub-offer__kicker"><?= at_icon('sparkle', 'w-4 h-4') ?> <?= Security::escape((string) ($plan['badge'] ?? 'Subscription plan')) ?></p>
+        <h3 class="at-sub-offer__title"><?= Security::escape((string) $plan['name']) ?></h3>
+        <p class="at-sub-offer__lead">Cook without the daily ordering. Pick your plan once and we prepare your vegetable baskets for every delivery.</p>
+        <ul class="at-sub-offer__points">
+            <?php foreach ($points as [$icon, $title, $text]): ?>
+                <li>
+                    <span class="at-sub-offer__tile"><?= at_icon($icon, 'w-5 h-5') ?></span>
+                    <span><strong><?= Security::escape($title) ?></strong><small><?= Security::escape($text) ?></small></span>
+                </li>
+            <?php endforeach; ?>
         </ul>
     </div>
     <div class="at-sub-offer__card">

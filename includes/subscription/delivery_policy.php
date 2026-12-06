@@ -165,9 +165,13 @@ final class SubscriptionDeliveryPolicyService
             ];
         }
 
-        $tomorrow = (new DateTimeImmutable('tomorrow', new DateTimeZone(SubscriptionScheduleGenerator::TZ)))->format('Y-m-d');
         $slotSlug = trim($slotSlug);
-        $quote = DeliveryQuoteService::quoteForCheckout($address, [], $slotSlug !== '' ? $slotSlug : 'auto', null, $pdo, null, $tomorrow);
+        if ($slotSlug === '' || $slotSlug === 'auto') {
+            $quote = DeliveryQuoteService::quoteForCheckout($address, [], 'auto', null, $pdo);
+        } else {
+            $firstDate = SubscriptionSlotService::scheduleDates($planRow)[0] ?? (new DateTimeImmutable('tomorrow', new DateTimeZone(SubscriptionScheduleGenerator::TZ)))->format('Y-m-d');
+            $quote = DeliveryQuoteService::quoteForCheckout($address, [], $slotSlug, null, $pdo, null, $firstDate);
+        }
         if (empty($quote['ok'])) {
             $code = (string) ($quote['failure_code'] ?? 'quote_failed');
             if ($code === 'weight_exceeded') {
@@ -314,6 +318,7 @@ final class SubscriptionDeliveryPolicyService
             'customer_address_id' => $addrId,
             'delivery_address_snapshot' => $addrSnap,
             'preferred_delivery_slot_slug' => $slotSlug !== '' ? $slotSlug : null,
+            'preferred_delivery_slot' => self::slotSnapshot($slotSlug),
             'quoted_at' => (new DateTimeImmutable('now', new DateTimeZone(SubscriptionScheduleGenerator::TZ)))->format('c'),
         ];
         if (isset($checkoutPricing['net_daily_product_allowance_inr'])) {
@@ -322,6 +327,24 @@ final class SubscriptionDeliveryPolicyService
         }
 
         return $snapshot;
+    }
+
+    /** @return array<string, mixed>|null */
+    private static function slotSnapshot(string $slotSlug): ?array
+    {
+        $row = SubscriptionSlotService::activeRow($slotSlug);
+        if ($row === null) {
+            return null;
+        }
+
+        return [
+            'slug' => (string) $row['slug'],
+            'slot_id' => (int) $row['id'],
+            'name' => SubscriptionSlotService::displayName($row),
+            'start_time' => (string) $row['start_time'],
+            'end_time' => (string) $row['end_time'],
+            'time_range' => DeliverySlotDisplay::formatWindowRange((string) $row['start_time'], (string) $row['end_time']),
+        ];
     }
 
     /**
@@ -361,8 +384,7 @@ final class SubscriptionDeliveryPolicyService
         if ($pin === '' || trim((string) ($addr['line1'] ?? '')) === '' || trim((string) ($addr['city'] ?? '')) === '') {
             return ['ok' => false, 'message' => 'Your delivery address is incomplete. Please update it before subscribing.'];
         }
-        $tomorrow = (new DateTimeImmutable('tomorrow', new DateTimeZone(SubscriptionScheduleGenerator::TZ)))->format('Y-m-d');
-        $quote = DeliveryQuoteService::quoteForCheckout($addr, [], 'auto', null, null, null, $tomorrow);
+        $quote = DeliveryQuoteService::quoteForCheckout($addr, [], 'auto');
         if (empty($quote['ok'])) {
             return ['ok' => false, 'message' => (string) ($quote['message'] ?? 'This address is not serviceable for delivery.')];
         }

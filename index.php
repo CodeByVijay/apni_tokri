@@ -120,15 +120,21 @@ if ($products !== []) {
     require APNI_TOKRI_ROOT . '/includes/partials/home-section.php';
 }
 
-// Featured products (existing is_featured flag). No browse link until a featured collection is requested.
+// Featured products (existing is_featured flag).
 $sectionShowcase = true;
 $sectionModifier = 'featured';
 $sectionTitle = 'Featured products';
 $sectionSubtitle = 'Hand-picked for your tokri';
-$sectionHref = null;
-$sectionLinkLabel = null;
 $products = catalogue_home_eligible_products($catalogue->productsWithFlag('featured', PHP_INT_MAX), 5);
 if ($products !== []) {
+    $featuredShopCount = count(catalogue_shop_products('featured'));
+    if ($featuredShopCount > count($products)) {
+        $sectionHref = catalogue_shop_url('featured');
+        $sectionLinkLabel = 'Browse all';
+    } else {
+        $sectionHref = null;
+        $sectionLinkLabel = null;
+    }
     require APNI_TOKRI_ROOT . '/includes/partials/home-section.php';
 }
 
@@ -174,69 +180,20 @@ foreach ($rails as $rail) {
 <?php endif; ?>
 
 <!-- Subscriptions -->
-<?php $homePlans = SubscriptionCheckoutService::activeStorefrontPlanDetails(); ?>
+<?php $homePlans = SubscriptionStorefrontService::publishedPlans(); ?>
 <?php if ($homePlans !== []): ?>
 <link rel="stylesheet" href="<?= Security::escape(asset_url('assets/css/subscription-storefront.css')) ?>">
-<section class="at-section at-sub-home at-section--cream" id="subscriptions">
+<section class="at-section at-sub-home at-section--cream" id="subscriptions" aria-labelledby="at-sub-title">
     <div class="at-container">
         <?php
         $subIntroTitleTag = 'h2';
-        $subIntroPlanCount = count($homePlans);
+        $plans = $homePlans;
+        $subIsListing = false;
         require APNI_TOKRI_ROOT . '/includes/partials/subscription-storefront-intro.php';
+        require APNI_TOKRI_ROOT . '/includes/partials/subscription-storefront-collection.php';
         ?>
-        <?php if (count($homePlans) === 1): ?>
-            <?php $plan = $homePlans[0];
-            require APNI_TOKRI_ROOT . '/includes/partials/subscription-storefront-solo-offer.php'; ?>
-        <?php else: ?>
-            <?php
-            $homePlanCount = count($homePlans);
-            $homeGridClass = 'at-sub-grid at-sub-grid--swipe';
-            if ($homePlanCount === 2) {
-                $homeGridClass .= ' at-sub-grid--count-2';
-            } elseif ($homePlanCount === 3) {
-                $homeGridClass .= ' at-sub-grid--count-3';
-            } else {
-                $homeGridClass .= ' at-sub-grid--count-many';
-            }
-            ?>
-            <div class="<?= Security::escape($homeGridClass) ?>">
-                <?php foreach ($homePlans as $plan):
-                    require APNI_TOKRI_ROOT . '/includes/partials/subscription-storefront-plan-card.php';
-                endforeach; ?>
-            </div>
-        <?php endif; ?>
     </div>
 </section>
-<?php foreach ($homePlans as $plan):
-    require APNI_TOKRI_ROOT . '/includes/partials/subscription-storefront-plan-detail.php';
-endforeach; ?>
-<script>
-(function(){
-  document.querySelectorAll('[data-at-plan-modal]').forEach(function(btn){
-    btn.addEventListener('click', function(){
-      var id = btn.getAttribute('data-at-plan-modal');
-      var $b = $(id);
-      if ($b.length) {
-        $b.addClass('is-open').attr('aria-hidden','false');
-        $('body').addClass('at-modal-open');
-        $b.find('[data-at-modal-close]').first().focus();
-      }
-    });
-  });
-  $(document).on('click','[data-at-modal-close]', function(){
-    var $b = $(this).closest('.at-modal-backdrop');
-    $b.removeClass('is-open').attr('aria-hidden','true');
-    if (!$('.at-modal-backdrop.is-open').length) $('body').removeClass('at-modal-open');
-  });
-  $(document).on('click','.at-modal-backdrop', function(e){
-    if (e.target === this) {
-      var $b = $(this);
-      $b.removeClass('is-open').attr('aria-hidden','true');
-      if (!$('.at-modal-backdrop.is-open').length) $('body').removeClass('at-modal-open');
-    }
-  });
-})();
-</script>
 <?php endif; ?>
 
 <?php HomepageTrustRenderer::renderSections($base, $catalogue, 'after_subscriptions'); ?>
