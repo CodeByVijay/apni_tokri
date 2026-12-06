@@ -30,6 +30,7 @@ if (!$resolved['ok']) {
 
 $customerIds = $resolved['customer_ids'];
 $plan = owner_test_build_cleanup_plan($pdo, $customerIds);
+$privacyDiagnostics = owner_test_customer_privacy_retention_diagnostics($pdo, $customerIds, $resolved['customers']);
 
 $otherCustomerOrderTouch = 0;
 if (owner_test_table_exists($pdo, 'orders')) {
@@ -51,16 +52,19 @@ $report = [
     'policy' => [
         'preserve_accounts' => true,
         'preserve_invoices' => true,
-        'preserve_live_payments_refunds_and_dependent_orders' => true,
-        'delete_simulated_non_financial_orders_only' => true,
+        'preserve_captured_payments_invoices_refunds_and_financial_records' => true,
+        'retain_ambiguous_or_unresolved_gateway_activity' => true,
+        'delete_unpaid_test_orders_only_after_payment_evidence_review' => true,
         'clear_addresses_carts_recovery_support_test_otp_sessions' => true,
         'cancel_pending_notifications' => true,
         'no_sequence_or_auto_increment_reset' => true,
         'no_inventory_restock' => true,
     ],
     'customers' => $resolved['customers'],
+    'order_classification_summary' => $plan['order_classification_summary'],
     'retention' => $plan['retain'],
     'deletion' => $plan['delete'],
+    'customer_privacy_retention' => $privacyDiagnostics,
     'customer_row_updates' => $plan['post_customer_row_updates'],
     'safety' => [
         'orders_outside_customer_scope' => $otherCustomerOrderTouch,
@@ -87,18 +91,30 @@ if ($jsonStdout) {
     $outPath = dirname(__DIR__) . '/storage/owner-test-customers-cleanup-dry-run.json';
     file_put_contents($outPath, $encoded . PHP_EOL);
     fwrite(STDOUT, "Wrote {$outPath}\n");
+    $summary = $plan['order_classification_summary'] ?? [];
     fwrite(STDOUT, sprintf(
-        "Retention: %d financial orders, %d invoices, %d consents, %d marketing prefs\n",
-        (int) ($plan['retain']['counts']['orders_financial'] ?? 0),
+        "Orders: %d financial (retain), %d ambiguous (retain), %d unpaid test (deletable)\n",
+        (int) ($summary['financial'] ?? 0),
+        (int) ($summary['ambiguous_retained'] ?? 0),
+        (int) ($summary['unpaid_test_deletable'] ?? 0)
+    ));
+    fwrite(STDOUT, sprintf(
+        "Retention: %d invoices, %d consents, %d marketing prefs (customer rows preserved)\n",
         (int) ($plan['retain']['counts']['invoices'] ?? 0),
         (int) ($plan['retain']['counts']['customer_registration_consents'] ?? 0),
         (int) ($plan['retain']['counts']['customer_marketing_preferences'] ?? 0)
     ));
     fwrite(STDOUT, sprintf(
-        "Deletion (estimated rows): %d (incl. %d simulated orders)\n",
+        "Deletion (estimated rows): %d (incl. %d unpaid test orders)\n",
         (int) ($plan['delete']['estimated_total_rows'] ?? 0),
         count($plan['delete']['order_ids'])
     ));
+    if (($privacyDiagnostics['investigation_notes'] ?? []) !== []) {
+        fwrite(STDOUT, "Privacy row notes:\n");
+        foreach ($privacyDiagnostics['investigation_notes'] as $note) {
+            fwrite(STDOUT, " - {$note}\n");
+        }
+    }
 }
 
 exit(0);

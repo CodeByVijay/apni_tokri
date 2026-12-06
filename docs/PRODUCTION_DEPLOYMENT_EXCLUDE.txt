@@ -74,6 +74,7 @@ storage/phase3-*.json
 storage/security-audit-results.json
 storage/owner-test-customers-cleanup-dry-run.json
 docs/OWNER_TEST_CUSTOMERS_CLEANUP_DRY_RUN_*.md
+docs/OWNER_TEST_CUSTOMERS_CLEANUP_DEPLOYMENT_MANIFEST.md
 
 # --- Git metadata (never deploy) ---
 .git/

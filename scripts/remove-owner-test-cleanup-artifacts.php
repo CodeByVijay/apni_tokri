@@ -26,6 +26,8 @@ $paths = [
     $root . '/scripts/remove-owner-test-cleanup-artifacts.php',
     $root . '/storage/owner-test-customers-cleanup-dry-run.json',
     $root . '/docs/OWNER_TEST_CUSTOMERS_CLEANUP_DRY_RUN_2026-12-06.md',
+    $root . '/docs/OWNER_TEST_CUSTOMERS_CLEANUP_DEPLOYMENT_MANIFEST.md',
+    $root . '/scripts/sql/owner-test-customers-audit-readonly.sql',
 ];
 
 foreach ($paths as $path) {

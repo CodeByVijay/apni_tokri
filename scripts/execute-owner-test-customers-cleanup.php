@@ -46,9 +46,11 @@ $log = static function (string $line) use ($dryRun): void {
     fwrite(STDOUT, ($dryRun ? '[dry-run] ' : '[live] ') . $line . PHP_EOL);
 };
 
+$summary = $plan['order_classification_summary'] ?? [];
 $log('Customers: ' . implode(',', $customerIds));
-$log('Retain financial orders: ' . count($plan['retain']['order_ids']));
-$log('Delete simulated orders: ' . count($plan['delete']['order_ids']));
+$log('Financial orders (retain): ' . (int) ($summary['financial'] ?? 0));
+$log('Ambiguous orders (retain): ' . (int) ($summary['ambiguous_retained'] ?? 0));
+$log('Unpaid test orders (delete): ' . (int) ($summary['unpaid_test_deletable'] ?? 0));
 $log('Estimated deletions: ' . (int) ($plan['delete']['estimated_total_rows'] ?? 0));
 
 if ($dryRun) {
@@ -173,7 +175,7 @@ try {
             $n = $pdo->exec(
                 "DELETE FROM orders WHERE id IN ({$phO}) AND customer_id IN ({$phC})"
             );
-            $log('orders (simulated only) deleted: ' . (int) $n);
+            $log('orders (unpaid test only) deleted: ' . (int) $n);
         }
     });
 } catch (Throwable $e) {
@@ -182,6 +184,11 @@ try {
 }
 
 $after = owner_test_build_cleanup_plan($pdo, $customerIds);
-$log('After — retain orders: ' . count($after['retain']['order_ids']) . ', deletable left: ' . count($after['delete']['order_ids']));
+$afterSummary = $after['order_classification_summary'] ?? [];
+$log(
+    'After — financial: ' . (int) ($afterSummary['financial'] ?? 0)
+    . ', ambiguous: ' . (int) ($afterSummary['ambiguous_retained'] ?? 0)
+    . ', unpaid test left: ' . (int) ($afterSummary['unpaid_test_deletable'] ?? 0)
+);
 fwrite(STDOUT, "OK cleanup complete. Run remove-owner-test-cleanup-artifacts.php on production when verified.\n");
 exit(0);

@@ -22,16 +22,23 @@
 
 ---
 
-## Order classifier (`retain_financial` vs `deletable_simulated`)
+## Order classifier (three buckets)
 
-An order is **retained** if any of:
+See **`docs/OWNER_TEST_CUSTOMERS_CLEANUP_DEPLOYMENT_MANIFEST.md`** for the canonical v2 rules.
 
-1. Row in `invoices` for `order_id`
-2. Row in `refund_requests` for `order_id`
-3. Payment with `gateway IN ('razorpay','cashfree')`
-4. `payment_refunds` on a razorpay/cashfree payment for that order
+Dry-run JSON includes `order_classification_summary`:
 
-Otherwise **deletable** (typical pending/failed VT checkout attempts without fiscal documents).
+| Bucket | Meaning |
+|--------|---------|
+| `financial` | Captured/settled payments, invoices, refund workflow, completed gateway refunds |
+| `ambiguous_retained` | Open completion exceptions, in-flight gateway refs, pending refunds |
+| `unpaid_test_deletable` | Failed/abandoned attempts with no money collected |
+
+**Not** classified from `orders.payment_status` alone. A live-gateway `payments` row with only `failed` or context-free `pending` does **not** force retention.
+
+## Registration consent / marketing prefs (zero counts)
+
+Audit JSON field `customer_privacy_retention` explains per-customer counts. Zero rows usually means the account predates consent/marketing migrations or was not created via OTP registration — not a script bug. Cleanup **never deletes** those tables for customers 1 & 7.
 
 ---
 
@@ -59,6 +66,7 @@ php8.3 scripts/audit-owner-test-customers-readonly.php
 - `scripts/remove-owner-test-cleanup-artifacts.php`
 - `scripts/includes/owner_test_customer_cleanup_lib.php`
 - `scripts/sql/owner-test-customers-audit-readonly.sql` (optional)
+- `docs/OWNER_TEST_CUSTOMERS_CLEANUP_DEPLOYMENT_MANIFEST.md` (policy; exclude from docroot)
 
 ### HTTP safety
 
