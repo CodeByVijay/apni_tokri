@@ -435,6 +435,9 @@ final class AdminRbacService
                     }
                     $pdo->prepare('UPDATE admin_users SET email = ?, name = ?, is_active = ?, updated_at = NOW() WHERE id = ?')
                         ->execute([$email, $name, $isActive ? 1 : 0, $userId]);
+                    if (!$isActive) {
+                        PushTokenService::revokeAllAdminDevicesForUser($userId);
+                    }
                     if ($newPassword !== null && trim($newPassword) !== '') {
                         if (strlen($newPassword) < 10) {
                             return ['ok' => false, 'message' => 'Password must be at least 10 characters.', 'errors' => ['password' => 'Too short.']];

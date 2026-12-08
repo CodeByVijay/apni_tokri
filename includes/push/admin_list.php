@@ -59,7 +59,7 @@ final class PushAdminList
     /**
      * @return array{rows: list<array<string, mixed>>, total: int, page: int, per_page: int, total_pages: int}
      */
-    public static function devices(string $q, string $platform, string $status, int $page, int $perPage): array
+    public static function devices(string $q, string $platform, string $status, int $page, int $perPage, string $owner = ''): array
     {
         if (!PushSchema::tableReady('device_push_registrations')) {
             return self::emptyPage($page, $perPage);
@@ -68,6 +68,14 @@ final class PushAdminList
         $pdo = Database::pdo();
         $where = '1=1';
         $params = [];
+        $hasAdminCol = PushSchema::columnReady('device_push_registrations', 'admin_user_id');
+        if ($owner === 'admin' && $hasAdminCol) {
+            $where .= ' AND d.admin_user_id IS NOT NULL';
+        } elseif ($owner === 'customer') {
+            $where .= ' AND d.customer_id IS NOT NULL';
+        } elseif ($owner === 'guest') {
+            $where .= ' AND d.customer_id IS NULL' . ($hasAdminCol ? ' AND d.admin_user_id IS NULL' : '');
+        }
         if ($platform !== '' && in_array($platform, ['web', 'android'], true)) {
             $where .= ' AND d.platform = ?';
             $params[] = $platform;
@@ -79,11 +87,20 @@ final class PushAdminList
         if ($q !== '') {
             $like = '%' . AdminServerList::escapeLike($q) . '%';
             if (ctype_digit($q)) {
-                $where .= ' AND (d.customer_id = ? OR d.id = ? OR p.name LIKE ? OR d.fcm_token LIKE ?)';
-                $params[] = (int) $q;
-                $params[] = (int) $q;
-                $params[] = $like;
-                $params[] = $like;
+                if ($hasAdminCol) {
+                    $where .= ' AND (d.customer_id = ? OR d.admin_user_id = ? OR d.id = ? OR p.name LIKE ? OR d.fcm_token LIKE ?)';
+                    $params[] = (int) $q;
+                    $params[] = (int) $q;
+                    $params[] = (int) $q;
+                    $params[] = $like;
+                    $params[] = $like;
+                } else {
+                    $where .= ' AND (d.customer_id = ? OR d.id = ? OR p.name LIKE ? OR d.fcm_token LIKE ?)';
+                    $params[] = (int) $q;
+                    $params[] = (int) $q;
+                    $params[] = $like;
+                    $params[] = $like;
+                }
             } else {
                 $where .= ' AND (p.name LIKE ? OR d.fcm_token LIKE ?)';
                 $params[] = $like;
@@ -98,7 +115,8 @@ final class PushAdminList
         $total = (int) $countStmt->fetchColumn();
         $page = self::clampPage($page, $total, $perPage);
         $offset = ($page - 1) * $perPage;
-        $sql = "SELECT d.id, d.customer_id, d.platform, d.target_type, d.status, d.permission_status,
+        $adminSelect = $hasAdminCol ? ', d.admin_user_id' : ', NULL AS admin_user_id';
+        $sql = "SELECT d.id, d.customer_id{$adminSelect}, d.platform, d.target_type, d.status, d.permission_status,
                        d.last_refresh_at, d.created_at, LEFT(d.fcm_token, 12) AS token_prefix,
                        p.name AS project_name, p.is_active_global
                 FROM device_push_registrations d
@@ -139,7 +157,9 @@ final class PushAdminList
         $total = (int) $countStmt->fetchColumn();
         $page = self::clampPage($page, $total, $perPage);
         $offset = ($page - 1) * $perPage;
-        $sql = "SELECT id, event_id, platform, customer_id, notification_type, status, http_status,
+        $adminCol = PushSchema::columnReady('push_notification_logs', 'admin_user_id')
+            ? ', admin_user_id, device_registration_id, attempt_number' : '';
+        $sql = "SELECT id, event_id, platform, customer_id{$adminCol}, notification_type, status, http_status,
                        failure_category, idempotency_key, title_redacted, created_at
                 FROM push_notification_logs WHERE {$where}
                 ORDER BY id DESC
@@ -230,7 +250,7 @@ final class PushAdminList
     /** Build redirect query preserving list filters (exclude page for post-action clamp). */
     public static function listRedirectQuery(array $get, ?int $pageOverride = null): string
     {
-        $keep = ['q', 'platform', 'status', 'active', 'per_page', 'page', 'edit', 'create'];
+        $keep = ['q', 'platform', 'status', 'owner', 'active', 'per_page', 'page', 'edit', 'create'];
         $out = [];
         foreach ($keep as $k) {
             if (!isset($get[$k]) || (string) $get[$k] === '') {

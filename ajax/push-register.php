@@ -15,6 +15,10 @@ if (!is_array($body)) {
     $body = [];
 }
 
+if (AdminAuth::check() && !CustomerAuth::id()) {
+    Ajax::error('Use the admin Firebase module to register admin devices.', 403, 'admin_use_admin_endpoint');
+}
+
 $platform = strtolower(trim((string) ($body['platform'] ?? 'web')));
 $permission = (string) ($body['permission'] ?? 'unknown');
 $customerId = CustomerAuth::id();

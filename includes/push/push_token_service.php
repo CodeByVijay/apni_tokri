@@ -22,7 +22,8 @@ final class PushTokenService
         string $permissionStatus,
         ?int $customerId = null,
         ?string $appVersion = null,
-        string $targetType = 'fcm_token'
+        string $targetType = 'fcm_token',
+        ?int $adminUserId = null
     ): array {
         if (!PushSchema::ready()) {
             return ['ok' => false, 'message' => 'Push not available.'];
@@ -50,6 +51,14 @@ final class PushTokenService
         if ($platform === 'web' && !FirebaseProjectForm::platformsFromRow($active)['web']) {
             return ['ok' => false, 'message' => 'Website push is not enabled for the active Firebase project.'];
         }
+        if ($adminUserId !== null && $adminUserId > 0) {
+            $customerId = null;
+        } elseif ($customerId !== null && $customerId > 0) {
+            $adminUserId = null;
+        }
+        if ($adminUserId !== null && $adminUserId > 0 && ($customerId !== null && $customerId > 0)) {
+            return ['ok' => false, 'message' => 'Invalid registration scope.'];
+        }
         $projectId = (int) $active['id'];
         $deviceKey = self::deviceKeyFromRequest();
         $perm = in_array($permissionStatus, ['granted', 'denied', 'default'], true) ? $permissionStatus : 'unknown';
@@ -65,32 +74,72 @@ final class PushTokenService
             $stmt->execute([$projectId, $platform, $fcmToken]);
             $existing = $stmt->fetch(PDO::FETCH_ASSOC);
             if ($existing) {
-                $pdo->prepare(
-                    'UPDATE device_push_registrations
-                     SET customer_id = ?, device_key = ?, user_agent = ?, app_version = ?,
-                         permission_status = ?, status = ?, target_type = ?, last_refresh_at = NOW(), updated_at = NOW()
-                     WHERE id = ?'
-                )->execute([$customerId, $deviceKey, $ua, $appVersion, $perm, 'active', $targetType, (int) $existing['id']]);
+                if (PushSchema::columnReady('device_push_registrations', 'admin_user_id')) {
+                    $pdo->prepare(
+                        'UPDATE device_push_registrations
+                         SET customer_id = ?, admin_user_id = ?, device_key = ?, user_agent = ?, app_version = ?,
+                             permission_status = ?, status = ?, target_type = ?, last_refresh_at = NOW(), updated_at = NOW()
+                         WHERE id = ?'
+                    )->execute([
+                        $customerId,
+                        $adminUserId,
+                        $deviceKey,
+                        $ua,
+                        $appVersion,
+                        $perm,
+                        'active',
+                        $targetType,
+                        (int) $existing['id'],
+                    ]);
+                } else {
+                    $pdo->prepare(
+                        'UPDATE device_push_registrations
+                         SET customer_id = ?, device_key = ?, user_agent = ?, app_version = ?,
+                             permission_status = ?, status = ?, target_type = ?, last_refresh_at = NOW(), updated_at = NOW()
+                         WHERE id = ?'
+                    )->execute([$customerId, $deviceKey, $ua, $appVersion, $perm, 'active', $targetType, (int) $existing['id']]);
+                }
 
                 return ['ok' => true, 'registration_id' => (int) $existing['id']];
             }
-            $pdo->prepare(
-                'INSERT INTO device_push_registrations
-                 (customer_id, firebase_project_id, platform, target_type, fcm_token, device_key,
-                  user_agent, app_version, permission_status, status, last_refresh_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())'
-            )->execute([
-                $customerId,
-                $projectId,
-                $platform,
-                $targetType,
-                $fcmToken,
-                $deviceKey,
-                $ua,
-                $appVersion,
-                $perm,
-                'active',
-            ]);
+            if (PushSchema::columnReady('device_push_registrations', 'admin_user_id')) {
+                $pdo->prepare(
+                    'INSERT INTO device_push_registrations
+                     (customer_id, admin_user_id, firebase_project_id, platform, target_type, fcm_token, device_key,
+                      user_agent, app_version, permission_status, status, last_refresh_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())'
+                )->execute([
+                    $customerId,
+                    $adminUserId,
+                    $projectId,
+                    $platform,
+                    $targetType,
+                    $fcmToken,
+                    $deviceKey,
+                    $ua,
+                    $appVersion,
+                    $perm,
+                    'active',
+                ]);
+            } else {
+                $pdo->prepare(
+                    'INSERT INTO device_push_registrations
+                     (customer_id, firebase_project_id, platform, target_type, fcm_token, device_key,
+                      user_agent, app_version, permission_status, status, last_refresh_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())'
+                )->execute([
+                    $customerId,
+                    $projectId,
+                    $platform,
+                    $targetType,
+                    $fcmToken,
+                    $deviceKey,
+                    $ua,
+                    $appVersion,
+                    $perm,
+                    'active',
+                ]);
+            }
 
             return ['ok' => true, 'registration_id' => (int) $pdo->lastInsertId()];
         } catch (Throwable $e) {
@@ -183,6 +232,68 @@ final class PushTokenService
             return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
         } catch (Throwable $e) {
             return [];
+        }
+    }
+
+    /**
+     * @return array{ok: bool, registration_id?: int, message?: string}
+     */
+    public static function registerAdmin(
+        string $platform,
+        string $fcmToken,
+        string $permissionStatus,
+        int $adminUserId,
+        ?string $appVersion = null,
+        string $targetType = 'fcm_token'
+    ): array {
+        if ($adminUserId <= 0 || !AdminAuth::check() || (int) AdminAuth::id() !== $adminUserId) {
+            return ['ok' => false, 'message' => 'Unauthorized admin registration.'];
+        }
+        if (!Permission::can('push.admin.receive')) {
+            return ['ok' => false, 'message' => 'You do not have permission to receive admin push notifications.'];
+        }
+
+        return self::register($platform, $fcmToken, $permissionStatus, null, $appVersion, $targetType, $adminUserId);
+    }
+
+    public static function revokeAdminDevicesForUser(int $adminUserId, ?string $fcmToken = null): void
+    {
+        if ($adminUserId <= 0 || !PushSchema::tableReady('device_push_registrations')) {
+            return;
+        }
+        if (!PushSchema::columnReady('device_push_registrations', 'admin_user_id')) {
+            return;
+        }
+        try {
+            Install::ensureConnection();
+            if ($fcmToken !== null && $fcmToken !== '') {
+                Database::pdo()->prepare(
+                    'UPDATE device_push_registrations SET status = ?, updated_at = NOW()
+                     WHERE admin_user_id = ? AND fcm_token = ?'
+                )->execute(['revoked', $adminUserId, $fcmToken]);
+            } else {
+                Database::pdo()->prepare(
+                    'UPDATE device_push_registrations SET status = ?, updated_at = NOW()
+                     WHERE admin_user_id = ? AND device_key = ?'
+                )->execute(['revoked', $adminUserId, self::deviceKeyFromRequest()]);
+            }
+        } catch (Throwable $e) {
+            error_log('PushTokenService::revokeAdminDevicesForUser');
+        }
+    }
+
+    public static function revokeAllAdminDevicesForUser(int $adminUserId): void
+    {
+        if ($adminUserId <= 0 || !PushSchema::columnReady('device_push_registrations', 'admin_user_id')) {
+            return;
+        }
+        try {
+            Install::ensureConnection();
+            Database::pdo()->prepare(
+                'UPDATE device_push_registrations SET status = ?, updated_at = NOW() WHERE admin_user_id = ?'
+            )->execute(['revoked', $adminUserId]);
+        } catch (Throwable $e) {
+            error_log('PushTokenService::revokeAllAdminDevicesForUser');
         }
     }
 

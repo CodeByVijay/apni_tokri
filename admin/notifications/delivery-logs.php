@@ -66,7 +66,7 @@ $counts = NotificationQueueService::countsByStatus();
     $statuses = ['pending', 'processing', 'sent', 'failed', 'cancelled'];
     foreach ($statuses as $st):
         $total = 0;
-        foreach (['email', 'sms', 'in_app'] as $ch) {
+        foreach (['email', 'sms', 'in_app', 'push_admin'] as $ch) {
             $total += (int) ($counts[$st . ':' . $ch] ?? 0);
         }
         ?>
@@ -90,7 +90,7 @@ $counts = NotificationQueueService::countsByStatus();
         <label class="text-sm">Channel
             <select name="channel" class="at-select at-focusable">
                 <option value="">All</option>
-                <?php foreach (['email', 'sms', 'in_app'] as $ch): ?>
+                <?php foreach (['email', 'sms', 'in_app', 'push_admin'] as $ch): ?>
                     <option value="<?= Security::escape($ch) ?>" <?= $channelFilter === $ch ? 'selected' : '' ?>><?= Security::escape($ch) ?></option>
                 <?php endforeach; ?>
             </select>

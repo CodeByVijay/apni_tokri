@@ -9,6 +9,14 @@ final class PushTemplateCatalog
 {
     /** @var list<string> */
     public const SYSTEM_TEMPLATE_KEYS = [
+        'admin.order.new.push',
+        'admin.order.cancelled.push',
+        'admin.support.ticket_new.push',
+        'admin.support.reply.push',
+        'admin.refund.required.push',
+        'admin.delivery.upcoming.push',
+        'admin.order.pending_reminder.push',
+        'admin.test.push',
         'order.confirmed.push',
         'order.processing.push',
         'order.dispatched.push',
@@ -45,6 +53,14 @@ final class PushTemplateCatalog
                 'expiry_date',
                 'click_url',
             ],
+            'admin.order.confirmed' => ['order_number', 'order_total', 'item_count', 'payment_label', 'order_id'],
+            'admin.order.cancelled' => ['order_number', 'order_total', 'item_count', 'order_id'],
+            'admin.support.ticket_created' => ['ticket_number', 'ticket_id', 'category_label'],
+            'admin.support.customer_reply' => ['ticket_number', 'ticket_id'],
+            'admin.refund.approval_required' => ['request_number', 'order_number', 'order_id', 'refund_request_id', 'refund_amount'],
+            'admin.delivery.upcoming' => ['delivery_date', 'delivery_day_id'],
+            'admin.order.pending_processing' => ['order_number', 'order_id', 'item_count'],
+            'admin.test' => ['body'],
         ];
     }
 

@@ -207,5 +207,13 @@ function layout_admin_end(): void
     echo '<script src="' . Security::escape(asset_url('assets/js/apni-tokri.js')) . '"></script>';
     echo '<script src="' . Security::escape(asset_url('assets/js/admin-searchable-select.js')) . '"></script>';
     echo '<script src="' . Security::escape(asset_url('assets/js/admin.js')) . '"></script>';
+    if (
+        AdminAuth::check()
+        && Permission::can('push.admin.receive')
+        && PushSchema::ready()
+        && FirebaseProjectManager::publicWebConfig() !== null
+    ) {
+        echo '<script type="module" src="' . Security::escape(asset_url('assets/js/admin-push-notifications.mjs')) . '"></script>';
+    }
     echo '</body></html>';
 }

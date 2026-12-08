@@ -203,5 +203,6 @@ function disposable_firebase_push_migration_paths(): array
         $root . '1.39.2_push_subscription_templates.sql',
         $root . '1.39.3_push_coupon_template.sql',
         $root . '1.39.4_firebase_project_platform_flags.sql',
+        $root . '1.62.0_admin_push_notifications.sql',
     ];
 }

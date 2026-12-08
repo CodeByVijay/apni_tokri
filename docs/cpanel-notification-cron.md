@@ -1,6 +1,6 @@
 # cPanel — notification queue cron
 
-Veggie Tokri processes the notification queue via a **PHP CLI** script. This document is for typical **shared cPanel** hosting (5-minute cron, limited CPU/memory). It has **not** been verified on every host; run the checks below on **your** account before relying on production cron.
+Veggie Tokri processes the notification queue via a **PHP CLI** script. This worker delivers **email**, **SMS**, **in-app**, and **admin push** (`push_admin`) jobs. This document is for typical **shared cPanel** hosting (limited CPU/memory). It has **not** been verified on every host; run the checks below on **your** account before relying on production cron.
 
 ## PHP CLI requirement
 
@@ -80,7 +80,7 @@ Optional environment (same shell line or cPanel “Environment” if supported):
 
 **cPanel → Advanced → Cron Jobs**
 
-- **Schedule (recommended):** every 5 minutes — `*/5 * * * *`
+- **Schedule (recommended):** every minute when supported — `* * * * *` (cPanel **Common Settings → Once Per Minute**). If the host only allows five-minute cron, use `*/5 * * * *` (higher queue latency).
 - **Command:** use your discovered PHP binary and **full path** to the project:
 
 ```bash
@@ -115,7 +115,7 @@ Avoid unbounded multi‑MB logs on shared accounts.
 
 1. Trigger an integrated event (e.g. complete a test payment with SMTP enabled, or create a support ticket).
 2. **Admin → Notifications** — filter by status `sent` / `failed` / `pending`.
-3. Re-run the worker manually or wait for the next 5‑minute cron tick.
+3. Re-run the worker manually or wait for the next cron tick.
 4. Confirm the row moves to **`sent`** (or **`failed`** with a sanitized error code).
 
 Pending rows with a future `next_retry_at` are waiting for backoff; disabled SMTP/SMS stays **`pending`** / retry — not **`sent`**.
@@ -123,10 +123,15 @@ Pending rows with a future `next_retry_at` are waiting for backoff; disabled SMT
 ## 9. Hosting limits
 
 - Worker **batch default 10**, max **20**; **~45s** max runtime per invocation — suited to shared CPU/time limits.
-- Worst-case delay with a 5‑minute cron: **up to ~5 minutes** after enqueue (plus retries).
+- Worst-case delay with a 1‑minute cron: **up to ~1 minute** after enqueue (plus retries). With `*/5`, up to ~5 minutes.
 - Long SMTP timeouts (admin setting up to 120s) can exceed one cron slice; keep **`smtp.timeout_seconds`** modest on shared hosting (e.g. 15–25) so jobs fit the worker budget.
 
-## 10. What we do not use
+## 10. Admin push reminders (separate cron line)
+
+Admin **order processing** and **upcoming delivery** reminders are enqueued by `cron/process_admin_push_reminders.php`. That script does **not** send FCM; keep the notification queue worker above. See [firebase-push/ADMIN-PUSH-CRON.md](firebase-push/ADMIN-PUSH-CRON.md).
+
+## 11. What we do not use
 
 - Redis, Supervisor, persistent workers, `pcntl`, or VPS-only services.
 - Public HTTP cron endpoints.
+- A duplicate worker for `notification_queue`.

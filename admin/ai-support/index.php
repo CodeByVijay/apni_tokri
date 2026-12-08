@@ -234,7 +234,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
                 <h2>Limits and retention</h2>
                 <div class="at-admin-ai__fields">
                     <?php foreach ([
-                        'max_tokens' => 'Maximum response tokens', 'history' => 'Product selections kept in context',
+                        'max_tokens' => 'Maximum response tokens', 'history' => 'Conversation turns kept in AI context',
                         'timeout' => 'Request timeout (seconds)', 'daily_limit' => 'Daily API request limit', 'daily_tokens' => 'Daily token budget',
                         'retention' => 'Conversation retention (days)',
                         'message_length' => 'Maximum message characters', 'session_rate' => 'Messages per session per minute',
@@ -345,7 +345,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
                             <tr>
                                 <td data-label="Date &amp; thread"><?= $e($row['created_at']) ?><small><?= $e(substr($row['conversation'], 0, 8)) ?></small></td>
                                 <td data-label="Question &amp; response"><strong><?= $e($row['question']) ?></strong><p class="at-admin-ai__answer"><?= $e($row['answer']) ?></p></td>
-                                <td data-label="Model &amp; tokens"><?= $e($row['model'] ?: 'Local response') ?><small><?= $row['api_request'] ? '1 API request' : '0 API requests' ?></small>
+                                <td data-label="Model &amp; tokens"><?= $e($row['model'] ?: 'Local response') ?><small><?= (int) $row['api_request'] ?> API request<?= (int) $row['api_request'] === 1 ? '' : 's' ?></small>
                                     <small><?= (int) $row['input_tokens'] ?> in · <?= (int) $row['output_tokens'] ?> out</small>
                                     <small><?= (int) $row['cache_read_tokens'] ?> cache read · <?= (int) $row['cache_write_tokens'] ?> cache write</small></td>
                                 <td data-label="Status &amp; time"><?= $row['status'] === 'success' ? 'Success' : 'Failed' ?><small><?= (int) $row['elapsed_ms'] ?> ms</small></td>

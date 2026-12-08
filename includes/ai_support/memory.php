@@ -86,8 +86,9 @@ final class AiSupportMemory
         if ($language !== null) {
             $summary['language'] = $language;
         }
-        $summary['context'] = $history > 0 ? ($result['context'] ?? []) : [];
+        $summary['context'] = $history > 0 ? ($result['context'] ?? $summary['context'] ?? []) : [];
         if ($retention === 0) {
+            unset($summary['context']['ai']['recent']);
             if (($_SESSION['ai_support_memory'][$owner]['revision'] ?? '') !== $state['revision']) {
                 return false;
             }
@@ -128,8 +129,9 @@ final class AiSupportMemory
             'products' => array_column($result['products'], 'slug'),
             'links' => $result['links'], 'suggestions' => $result['suggestions'] ?? [], 'at' => $customer['at'],
             'bundle' => !empty($result['bundle']), 'quantities' => $result['context']['quantities'] ?? [],
+            'variants' => $result['variants'] ?? [], 'exclusions' => $result['exclusions'] ?? [],
             'displayed_packs' => $displayedPacks, 'panel' => $result['panel'] ?? null,
-            'notice' => $result['notice'] ?? null, 'language' => $language,
+            'notice' => $result['notice'] ?? null, 'language' => $language, 'intent' => $result['intent'] ?? null,
             'confirmation_token' => $result['confirmation']['token'] ?? null, 'retry' => !empty($result['retry']),
         ];
         $id = $customer['id'];
@@ -221,6 +223,14 @@ final class AiSupportMemory
                     continue;
                 }
                 $card = $products[$slug];
+                $card['packs'] = array_values(array_filter($card['packs'], static fn ($pack) => AiSupportTools::eligible($card, $pack, $turn['exclusions'] ?? [])));
+                if ($card['packs'] === []) {
+                    continue;
+                }
+                $variant = $turn['variants'][$slug] ?? null;
+                if ($variant !== null) {
+                    usort($card['packs'], static fn ($a, $b) => ($b['variant'] === $variant) <=> ($a['variant'] === $variant));
+                }
                 $pack = $card['packs'][0];
                 $card['suggested'] = max($pack['minimum'], min($pack['maximum'], (int) ($turn['quantities'][$slug] ?? 1)));
                 $displayedPacks[$slug] = self::displayedPack($pack);
@@ -246,7 +256,8 @@ final class AiSupportMemory
             if ($settings['cart_actions'] === '1' && !empty($turn['confirmation_token'])) {
                 $turn['confirmation'] = AiSupportShopping::preview($owner, $turn['confirmation_token']);
             }
-            unset($turn['reply'], $turn['quantities'], $turn['language'], $turn['displayed_packs'], $turn['confirmation_token']);
+            unset($turn['reply'], $turn['quantities'], $turn['language'], $turn['displayed_packs'], $turn['confirmation_token'],
+                $turn['variants'], $turn['exclusions']);
         }
         unset($turn);
 

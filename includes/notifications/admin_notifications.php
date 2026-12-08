@@ -192,6 +192,7 @@ final class AdminNotificationService
                 'INSERT INTO admin_notifications (event_type, ticket_id, title, body, context_json, idempotency_key)
                  VALUES (?, ?, ?, ?, ?, ?)'
             )->execute([$eventType, $ticketId, $title, $body, $json, $idempotencyKey]);
+            self::enqueueAdminPushForEvent($eventType, $context);
         } catch (PDOException $e) {
             if ((int) ($e->errorInfo[1] ?? 0) !== 1062) {
                 throw $e;
@@ -453,6 +454,38 @@ final class AdminNotificationService
         }
 
         return 'generic';
+    }
+
+    /** @param array<string, mixed> $context */
+    private static function enqueueAdminPushForEvent(string $eventType, array $context): void
+    {
+        try {
+            if ($eventType === self::EVENT_SUPPORT_TICKET_CREATED) {
+                $ticketId = (int) ($context['ticket_id'] ?? 0);
+                if ($ticketId > 0) {
+                    PushAdminNotificationService::enqueueSupportTicket($ticketId);
+                }
+
+                return;
+            }
+            if ($eventType === self::EVENT_SUPPORT_CUSTOMER_REPLY) {
+                $ticketId = (int) ($context['ticket_id'] ?? 0);
+                $messageId = (int) ($context['message_id'] ?? 0);
+                if ($ticketId > 0 && $messageId > 0) {
+                    PushAdminNotificationService::enqueueSupportReply($ticketId, $messageId);
+                }
+
+                return;
+            }
+            if ($eventType === self::EVENT_ORDER_CANCEL_REFUND) {
+                $refundId = (int) ($context['refund_request_id'] ?? 0);
+                if ($refundId > 0) {
+                    PushAdminNotificationService::enqueueRefundRequired($refundId);
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('AdminNotificationService::enqueueAdminPushForEvent');
+        }
     }
 
     /** @param array<string, mixed> $ctx */

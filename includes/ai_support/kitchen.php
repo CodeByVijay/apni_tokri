@@ -106,7 +106,7 @@ final class AiSupportKitchen
 
     public static function safety(string $message, int $lang): ?string
     {
-        if (preg_match('/\b(allerg\w*|intoleran\w*|anaphylax\w*|celiac|coeliac|diabet\w*|kidney\s+(?:disease|condition|problems?)|renal|medical|therapeutic|pregnan\w*|hypertension|pcos)\b|एलर्जी|मधुमेह|गर्भावस्था|किडनी/iu', $message)) {
+        if (preg_match('/\b(allerg\w*|intoleran\w*|anaphylax\w*|celiac|coeliac|diabet\w*|kidney\s+(?:disease|condition|problems?)|renal|medical|therapeutic|pregnan\w*|hypertension|pcos|blood\s+(?:sugar|glucose)|insulin)\b|एलर्जी|मधुमेह|गर्भावस्था|किडनी/iu', $message)) {
             return [
                 'For an allergy or a medical diet, check the current ingredient label and ask support about cross-contact. A qualified clinician or dietitian can advise on a meal plan for your condition.',
                 'एलर्जी या चिकित्सकीय आहार के लिए पैक की सामग्री पढ़ें और साझा उपकरणों के बारे में सहायता टीम से पूछें। अपने लिए उपयुक्त आहार पर चिकित्सक या आहार विशेषज्ञ से सलाह लें।',
@@ -115,6 +115,35 @@ final class AiSupportKitchen
         }
 
         return null;
+    }
+
+    public static function excludes(string $text, array $exclusions): bool
+    {
+        $normalize = static function (string $value): string {
+            $words = preg_split('/[^\p{L}\p{M}\p{N}]+/u', mb_strtolower($value), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $aliases = self::WORDS + [
+                'brinjal' => 'eggplant', 'baingan' => 'eggplant', 'बैंगन' => 'eggplant', 'gobhi' => 'cauliflower',
+                'onions' => 'onion', 'peas' => 'pea', 'matar' => 'pea', 'भिण्डी' => 'okra',
+                'dahi' => 'curd', 'दही' => 'curd', 'दूध' => 'milk', 'घी' => 'ghee',
+            ];
+
+            return ' ' . implode(' ', array_map(static fn ($word) => $aliases[$word] ?? $word, $words)) . ' ';
+        };
+        $groups = [
+            'alliums' => ['onion', 'garlic', 'leek', 'chives', 'shallot'],
+            'dairy' => ['milk', 'paneer', 'curd', 'yogurt', 'yoghurt', 'butter', 'ghee', 'cream', 'cheese', 'whey'],
+            'root vegetables' => ['potato', 'carrot', 'beetroot', 'radish', 'turnip', 'yam', 'onion', 'garlic'],
+        ];
+        $text = $normalize($text);
+        foreach ($exclusions as $word) {
+            foreach ($groups[$word] ?? [$word] as $term) {
+                if (str_contains($text, $normalize($term))) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     public static function rank(array $cards, array $intent, bool $lookup): array

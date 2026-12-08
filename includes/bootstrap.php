@@ -148,6 +148,10 @@ require_once APNI_TOKRI_ROOT . '/includes/push/push_coupon_notification.php';
 require_once APNI_TOKRI_ROOT . '/includes/push/push_event_bridge.php';
 require_once APNI_TOKRI_ROOT . '/includes/push/firebase_admin_service.php';
 require_once APNI_TOKRI_ROOT . '/includes/push/push_settings.php';
+require_once APNI_TOKRI_ROOT . '/includes/push/push_admin_settings.php';
+require_once APNI_TOKRI_ROOT . '/includes/push/push_admin_recipients.php';
+require_once APNI_TOKRI_ROOT . '/includes/push/push_admin_notification_service.php';
+require_once APNI_TOKRI_ROOT . '/includes/push/push_admin_queue_processor.php';
 require_once APNI_TOKRI_ROOT . '/includes/push/admin_list.php';
 require_once APNI_TOKRI_ROOT . '/includes/reports/date_range.php';
 require_once APNI_TOKRI_ROOT . '/includes/reports/csv_export.php';
@@ -344,7 +348,11 @@ require_once APNI_TOKRI_ROOT . '/includes/ai_support/store.php';
 require_once APNI_TOKRI_ROOT . '/includes/ai_support/public_data.php';
 require_once APNI_TOKRI_ROOT . '/includes/ai_support/memory.php';
 require_once APNI_TOKRI_ROOT . '/includes/ai_support/kitchen.php';
+require_once APNI_TOKRI_ROOT . '/includes/ai_support/moderation.php';
 require_once APNI_TOKRI_ROOT . '/includes/ai_support/shopping.php';
+require_once APNI_TOKRI_ROOT . '/includes/ai_support/context.php';
+require_once APNI_TOKRI_ROOT . '/includes/ai_support/tools.php';
+require_once APNI_TOKRI_ROOT . '/includes/ai_support/conversation.php';
 require_once APNI_TOKRI_ROOT . '/includes/ai_support/service.php';
 
 /** @var array<string, mixed> $config */

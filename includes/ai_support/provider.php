@@ -32,7 +32,7 @@ final class AiSupportProvider
         'models_shape' => 'The response did not include a model list.',
         'empty_text' => 'The provider response did not contain a text answer.',
         'unexpected_tool' => 'The provider returned an unexpected tool response.',
-        'selection_shape' => 'The text did not contain a valid selection from the supplied catalogue.',
+        'conversation_shape' => 'The assistant returned an invalid conversation or tool response.',
     ];
 
     private const GATEWAY_CODES = [
@@ -184,6 +184,108 @@ final class AiSupportProvider
             'output' => self::tokens($usage[$anthropic ? 'output_tokens' : 'completion_tokens'] ?? null),
             'cache_read' => self::tokens($anthropic ? ($usage['cache_read_input_tokens'] ?? null) : ($details['cached_tokens'] ?? null)),
             'cache_write' => self::tokens($anthropic ? ($usage['cache_creation_input_tokens'] ?? null) : ($details['cache_write_tokens'] ?? null)),
+        ];
+    }
+
+    public static function conversationBody(array $settings, string $system, array $messages, array $tools, bool $allowTools = true): array
+    {
+        $anthropic = $settings['provider'] === 'anthropic';
+        $body = [
+            'model' => $settings['model'],
+            $anthropic ? 'max_tokens' : 'max_completion_tokens' => (int) $settings['max_tokens'],
+            'messages' => $anthropic ? $messages : [['role' => 'system', 'content' => $system], ...$messages],
+        ];
+        if ($anthropic) {
+            $body['system'] = $system;
+        }
+        if ($tools !== []) {
+            $body['tools'] = $anthropic ? $tools : array_map(static fn ($tool) => [
+                'type' => 'function', 'function' => [
+                    'name' => $tool['name'], 'description' => $tool['description'], 'parameters' => $tool['input_schema'],
+                ],
+            ], $tools);
+            if (!$allowTools) {
+                $body['tool_choice'] = $anthropic ? ['type' => 'none'] : 'none';
+            }
+        }
+
+        return $body;
+    }
+
+    public static function conversationTurn(array $settings, string $key, array $body): array
+    {
+        $response = self::request($settings, $key, 'messages', $body);
+        try {
+            return self::conversationResult($settings['provider'], $response['data']);
+        } catch (AiSupportProviderFailure $e) {
+            self::rejectResponse($settings, 'messages', $e->reason, $response['diagnostics']);
+        }
+    }
+
+    public static function conversationResult(string $provider, array $data): array
+    {
+        $anthropic = $provider === 'anthropic';
+        $choice = $data['choices'][0] ?? [];
+        $stop = $anthropic ? ($data['stop_reason'] ?? '') : ($choice['finish_reason'] ?? '');
+        $blocks = $anthropic ? ($data['content'] ?? null) : ($choice['message']['tool_calls'] ?? []);
+        $text = $anthropic ? '' : ($choice['message']['content'] ?? '');
+        if (!is_array($blocks) || !is_string($text) || !in_array($stop, ['end_turn', 'tool_use', 'stop', 'tool_calls'], true)) {
+            throw new AiSupportProviderFailure('conversation_shape');
+        }
+        $calls = [];
+        foreach ($blocks as $block) {
+            if ($anthropic && ($block['type'] ?? null) === 'text' && is_string($block['text'] ?? null)) {
+                $text .= $block['text'];
+                continue;
+            }
+            $name = $anthropic ? ($block['name'] ?? null) : ($block['function']['name'] ?? null);
+            $id = $block['id'] ?? null;
+            if (($block['type'] ?? null) !== ($anthropic ? 'tool_use' : 'function')
+                || !is_string($name) || !preg_match('/^[a-z_]{1,40}$/D', $name)
+                || !is_string($id) || !preg_match('/^[a-z0-9_-]{1,100}$/iD', $id) || isset($calls[$id])) {
+                throw new AiSupportProviderFailure('conversation_shape');
+            }
+            $args = $anthropic ? ($block['input'] ?? null) : ($block['function']['arguments'] ?? null);
+            if (!$anthropic) {
+                $args = is_string($args) ? json_decode($args, true, 12) : null;
+            }
+            $calls[$id] = ['id' => $id, 'name' => $name, 'input' => $args];
+        }
+        if (($calls !== []) !== in_array($stop, ['tool_use', 'tool_calls'], true) || ($calls === [] && trim($text) === '')) {
+            throw new AiSupportProviderFailure('conversation_shape');
+        }
+        $usage = $data['usage'] ?? [];
+        $details = $usage['prompt_tokens_details'] ?? [];
+
+        return [
+            'calls' => array_values($calls), 'text' => trim($text),
+            'input' => self::tokens($usage[$anthropic ? 'input_tokens' : 'prompt_tokens'] ?? null),
+            'output' => self::tokens($usage[$anthropic ? 'output_tokens' : 'completion_tokens'] ?? null),
+            'cache_read' => self::tokens($anthropic ? ($usage['cache_read_input_tokens'] ?? null) : ($details['cached_tokens'] ?? null)),
+            'cache_write' => self::tokens($usage['cache_creation_input_tokens'] ?? null),
+        ];
+    }
+
+    public static function toolMessages(string $provider, array $calls): array
+    {
+        if ($provider === 'anthropic') {
+            return [
+                ['role' => 'assistant', 'content' => array_map(static fn ($call) => [
+                    'type' => 'tool_use', 'id' => $call['id'], 'name' => $call['name'], 'input' => (object) $call['input'],
+                ], $calls)],
+                ['role' => 'user', 'content' => array_map(static fn ($call) => [
+                    'type' => 'tool_result', 'tool_use_id' => $call['id'], 'content' => $call['result'], 'is_error' => $call['error'],
+                ], $calls)],
+            ];
+        }
+
+        return [
+            ['role' => 'assistant', 'tool_calls' => array_map(static fn ($call) => [
+                'id' => $call['id'], 'type' => 'function', 'function' => [
+                    'name' => $call['name'], 'arguments' => json_encode((object) $call['input'], JSON_THROW_ON_ERROR),
+                ],
+            ], $calls)],
+            ...array_map(static fn ($call) => ['role' => 'tool', 'tool_call_id' => $call['id'], 'content' => $call['result']], $calls),
         ];
     }
 

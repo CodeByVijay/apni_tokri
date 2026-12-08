@@ -9,7 +9,7 @@ if (PHP_SAPI !== 'cli') {
 
 $root = dirname(__DIR__);
 require_once $root . '/includes/helpers.php';
-foreach (['store', 'service', 'kitchen', 'moderation', 'provider'] as $file) {
+foreach (['store', 'settings', 'service', 'kitchen', 'moderation', 'provider', 'context'] as $file) {
     require_once $root . '/includes/ai_support/' . $file . '.php';
 }
 
@@ -112,41 +112,24 @@ foreach ([
     aiSupportCheck(AiSupportStore::transcriptText($message) === $expected, 'transcript applies sensitive-data redaction');
 }
 
-$public = [
-    'slug' => 'farm-tomatoes',
-    'name' => 'Farm Tomatoes',
-    'description' => 'Public fixture description',
-    'supplier' => 'private fixture sentinel',
-    'packs' => array_fill(0, 6, [
-        'label' => '500 g',
-        'price' => 49,
-        'available' => true,
-        'stock_qty' => 4000,
-    ]),
-];
-$payload = AiSupportService::modelPayload(
-    ['farm-tomatoes' => $public],
-    [['products' => ['farm-tomatoes', 'unknown-product'], 'question' => 'private transcript question', 'answer' => 'private transcript answer']],
-    'product recommendation',
-    0
-);
-$outbound = json_decode($payload[0]['content'], true, 8, JSON_THROW_ON_ERROR);
-aiSupportCheck($outbound['previous_public_product_slugs'] === ['farm-tomatoes'], 'prior context is restricted to current public selections');
-aiSupportCheck(count($outbound['products'][0]['variants']) === 4, 'outbound packs are bounded');
-aiSupportCheck(!str_contains($payload[0]['content'], 'private fixture sentinel') && !str_contains($payload[0]['content'], 'stock_qty'),
-    'outbound context excludes private product fields');
-aiSupportCheck(!str_contains($payload[0]['content'], 'private transcript'), 'outbound context excludes transcript messages');
-$select = new ReflectionMethod(AiSupportService::class, 'validateSelection');
-$valid = ['style' => 'recommend', 'products' => ['farm-tomatoes']];
-aiSupportCheck($select->invoke(null, json_encode($valid), ['farm-tomatoes' => $public])['products']['farm-tomatoes'] === $public,
-    'provider selection is resolved to a verified catalogue row');
-$fenced = "```json\n" . json_encode($valid) . "\n```";
-aiSupportCheck($select->invoke(null, $fenced, ['farm-tomatoes' => $public])['products']['farm-tomatoes'] === $public,
-    'a single JSON fence preserves the verified product selection');
-aiSupportCheck($select->invoke(null, "Results:\n" . $fenced, ['farm-tomatoes' => $public]) === null,
-    'provider prose outside the JSON fence is rejected');
-aiSupportCheck($select->invoke(null, "```json\n" . json_encode($valid + ['action' => 'update_price']) . "\n```", ['farm-tomatoes' => $public]) === null,
-    'fenced unsupported fields are rejected');
+$canary = 'sample@example.invalid';
+[$screened, $pin] = AiSupportContext::input('Do you deliver to postal code 452001?', []);
+aiSupportCheck($pin === '452001' && !str_contains($screened, $pin), 'postal code stays local');
+[$blocked] = AiSupportContext::input('Order VT-14403 is missing. Reach me at ' . $canary, []);
+aiSupportCheck($blocked === null, 'private record references and contact details are withheld');
+$memory = AiSupportContext::forModel([
+    'unsanitized' => 'standalone transcript canary', 'slugs' => ['bhindi-masala-kit'],
+    'ai' => ['recent' => [
+        ['question' => 'What should I cook?', 'answer' => 'Try a kit with roti.', 'at' => time()],
+        ['question' => 'Email ' . $canary, 'answer' => 'Private reply', 'at' => time()],
+    ], 'state' => ['budget' => 150, 'exclude' => ['bhindi']]],
+], ['retention' => 30, 'history' => 4]);
+aiSupportCheck($memory['recent'] === [['question' => 'What should I cook?', 'answer' => 'Try a kit with roti.']],
+    'bounded context uses screened natural-language turns');
+aiSupportCheck($memory['state']['budget'] === 150 && $memory['state']['exclude'] === ['bhindi']
+    && !str_contains(json_encode($memory), $canary), 'shopping requirements remain available without private data');
+aiSupportCheck(AiSupportKitchen::excludes('Okra, cumin and masala', ['bhindi']), 'Hinglish exclusions match catalogue ingredient synonyms');
+aiSupportCheck(AiSupportKitchen::excludes('पीसे मसाले, दही', ['dairy']), 'Dietary groups match labelled ingredients across languages');
 foreach (['Show ready-to-cook options', 'रेडी-टू-कुक विकल्प', 'Ready-to-cook kya hai?'] as $text) {
     $intent = AiSupportKitchen::understand($text, []);
     aiSupportCheck($intent['ready'] && $intent['terms'] === [], 'generic ready-to-cook wording allows full catalogue search');
@@ -163,12 +146,26 @@ aiSupportCheck($intent['follow'] && $intent['detail'] === 'servings' && $intent[
     'a serving-size follow-up checks the previous selection');
 aiSupportCheck(AiSupportKitchen::focusedTerms(['okra', 'bhindi', 'masala', 'kit']) === ['okra', 'bhindi'],
     'a generic kit label does not qualify an unrelated product');
-foreach ([
-    $valid + ['action' => ['type' => 'update_price']],
-    $valid + ['price' => 1],
-    ['style' => 'update_price', 'products' => ['farm-tomatoes']],
-    ['style' => 'recommend', 'products' => ['unknown-product']],
-    ['style' => 'recommend', 'products' => ['farm-tomatoes', 'farm-tomatoes']],
-] as $invalid) {
-    aiSupportCheck($select->invoke(null, json_encode($invalid), ['farm-tomatoes' => $public]) === null, 'invalid provider response structure rejected');
+$claude = AiSupportProvider::conversationResult('anthropic', [
+    'stop_reason' => 'tool_use',
+    'content' => [['type' => 'tool_use', 'id' => 'toolu_localcase', 'name' => 'product_details', 'input' => ['slugs' => ['aloo-gobi-kit']]]],
+    'usage' => ['input_tokens' => 43, 'output_tokens' => 21],
+]);
+$call = $claude['calls'][0] + ['result' => '{"products":[]}', 'error' => false];
+$messages = AiSupportProvider::toolMessages('anthropic', [$call]);
+aiSupportCheck($messages[1]['content'][0]['tool_use_id'] === $call['id'] && $claude['input'] === 43, 'Anthropic tool results match the request ID');
+$openai = AiSupportProvider::conversationResult('openai', [
+    'choices' => [['finish_reason' => 'tool_calls', 'message' => ['tool_calls' => [
+        ['id' => 'call_localcase', 'type' => 'function', 'function' => ['name' => 'product_categories', 'arguments' => '{}']],
+    ]]]],
+]);
+$messages = AiSupportProvider::toolMessages('openai', [$openai['calls'][0] + ['result' => '{"categories":[]}', 'error' => false]]);
+aiSupportCheck($messages[1]['role'] === 'tool' && $messages[1]['tool_call_id'] === 'call_localcase', 'OpenAI tool results match the request ID');
+foreach (['max_tokens', 'refusal'] as $stop) {
+    try {
+        AiSupportProvider::conversationResult('anthropic', ['stop_reason' => $stop, 'content' => [['type' => 'text', 'text' => 'Incomplete']]]);
+        aiSupportCheck(false, 'reject incomplete provider output');
+    } catch (AiSupportProviderFailure $exception) {
+        aiSupportCheck($exception->reason === 'conversation_shape', 'reject incomplete provider output');
+    }
 }

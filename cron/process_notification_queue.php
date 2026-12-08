@@ -25,6 +25,10 @@ $started = microtime(true);
 
 $result = NotificationQueueService::runWorker($batch, $maxRuntime, $started);
 
+if (PushSchema::ready()) {
+    PushAdminSettings::recordCronRun($result);
+}
+
 echo sprintf(
     "[%s] recovered=%d claimed=%d sent=%d failed=%d retry_scheduled=%d stop=%s batch=%d max_runtime=%d\n",
     date('c'),

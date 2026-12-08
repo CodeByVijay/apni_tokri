@@ -107,6 +107,57 @@ final class AiSupportShopping
         if ($changes === [] || count($changes) > 12) {
             return null;
         }
+
+        return self::stageChanges($owner, $changes);
+    }
+
+    public static function stageProposal(string $owner, array $proposal): ?array
+    {
+        $action = $proposal['action'];
+        if ($action === 'add') {
+            $items = $proposal['items'];
+            $cards = AiSupportPublicData::bySlugs(array_column($items, 'slug'));
+            $lines = array_column(self::lines(), null, 'variant_id');
+            $changes = [];
+            foreach ($items as $item) {
+                $card = $cards[$item['slug']] ?? null;
+                $pack = $card ? current(array_filter($card['packs'], static fn ($p) => $p['variant'] === $item['variant'])) : false;
+                $existing = (int) ($lines[$item['variant']]['qty'] ?? 0);
+                if (!$pack || !$pack['available'] || $item['qty'] < $pack['minimum'] || $existing + $item['qty'] > $pack['maximum']
+                    || InventoryService::availableQty((int) $pack['variant']) < $existing + $item['qty']) {
+                    return null;
+                }
+                $changes[] = self::addRow($card, $pack, $item['qty']);
+            }
+        } else {
+            $selected = $proposal['selected'];
+            $lines = self::lines();
+            if ($selected !== null) {
+                $lines = array_values(array_filter($lines, static fn ($line) => $line['product_slug'] === $selected));
+            }
+            if (($action !== 'double' || $selected !== null) && count($lines) !== 1) {
+                return null;
+            }
+            $changes = [];
+            foreach ($lines as $line) {
+                $qty = match ($action) {
+                    'remove' => 0, 'double' => $line['qty'] * 2, 'update' => $proposal['qty'],
+                    default => null,
+                };
+                if ($qty === null || $qty > 99 || ($qty > $line['qty']
+                    && empty(CartQuantityRules::validateForVariantId((int) $line['variant_id'], $qty)['ok']))) {
+                    return null;
+                }
+                $changes[] = ['kind' => $qty === 0 ? 'remove' : 'update', 'label' => $line['name'] . ' · ' . $line['label'],
+                    'line' => $line['line_key'], 'before' => $line['qty'], 'qty' => $qty, 'price' => $line['unit_price']];
+            }
+        }
+
+        return $changes === [] || count($changes) > 12 ? null : self::stageChanges($owner, $changes);
+    }
+
+    private static function stageChanges(string $owner, array $changes): ?array
+    {
         $token = bin2hex(random_bytes(16));
         $actions = $_SESSION['ai_support_actions'] ?? [];
         $actions[$token] = ['owner' => $owner, 'expires' => time() + 240, 'changes' => $changes];

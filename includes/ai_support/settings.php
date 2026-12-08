@@ -35,7 +35,7 @@ final class AiSupportSettings
         'provider' => 'anthropic',
         'base_url' => 'https://auvryn.online',
         'model' => 'claude-haiku-4-5',
-        'max_tokens' => '450',
+        'max_tokens' => '900',
         'history' => '4',
         'timeout' => '15',
         'daily_limit' => '150',

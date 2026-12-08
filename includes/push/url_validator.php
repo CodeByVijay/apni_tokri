@@ -25,6 +25,11 @@ final class PushUrlValidator
             if (!self::isSafeRelativePath($path)) {
                 return null;
             }
+            if (str_starts_with($path, '/admin/')) {
+                $base = rtrim(url_base(), '/');
+
+                return $base !== '' ? $base . $path : $path;
+            }
 
             return SeoUrl::absolute($path);
         }

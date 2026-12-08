@@ -62,6 +62,11 @@ final class NotificationDispatcher
         } catch (Throwable $e) {
             error_log('NotificationDispatcher::orderPaymentSuccess push');
         }
+        try {
+            PushAdminNotificationService::enqueueOrderConfirmed($orderId);
+        } catch (Throwable $e) {
+            error_log('NotificationDispatcher::orderPaymentSuccess admin push');
+        }
         NotificationQueueService::cancelPendingByIdempotencyKey(
             'order.placed:order:' . $orderId . ':email',
             'payment_captured'
@@ -192,6 +197,13 @@ final class NotificationDispatcher
             PushEventBridge::orderStatusChanged($orderId, $fromStatus, $toStatus);
         } catch (Throwable $e) {
             error_log('NotificationDispatcher::orderStatusChanged push');
+        }
+        if ($toStatus === 'cancelled') {
+            try {
+                PushAdminNotificationService::enqueueOrderCancelled($orderId);
+            } catch (Throwable $e) {
+                error_log('NotificationDispatcher::orderStatusChanged admin push cancel');
+            }
         }
         $templateKey = 'order.status.email';
         if (!NotificationTemplateRepository::ensureActiveEmailTemplate($templateKey)) {

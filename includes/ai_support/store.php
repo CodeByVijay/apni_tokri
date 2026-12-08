@@ -135,24 +135,25 @@ final class AiSupportStore
     public static function record(string $conversation, string $date, string $question, array $result, int $elapsed, bool $storeConversation): void
     {
         $failed = !empty($result['provider_failed']) || $result['error'];
+        $calls = (int) ($result['api_calls'] ?? (int) !empty($result['attempted']));
         if (!empty($result['attempted'])) {
             Database::pdo()->prepare(
                 'INSERT INTO ai_support_usage
                  (usage_date, requests, failures, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens)
-                 VALUES (?, 1, ?, ?, ?, ?, ?)
-                 ON DUPLICATE KEY UPDATE requests = requests + 1, failures = failures + VALUES(failures),
+                 VALUES (?, ?, ?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE requests = requests + VALUES(requests), failures = failures + VALUES(failures),
                  input_tokens = input_tokens + VALUES(input_tokens), output_tokens = output_tokens + VALUES(output_tokens),
                  cache_read_tokens = cache_read_tokens + VALUES(cache_read_tokens),
                  cache_write_tokens = cache_write_tokens + VALUES(cache_write_tokens)'
             )->execute([
-                $date, (int) $failed, max(0, $result['input'] ?? 0), max(0, $result['output'] ?? 0),
+                $date, $calls, (int) $failed, max(0, $result['input'] ?? 0), max(0, $result['output'] ?? 0),
                 max(0, $result['cache_read'] ?? 0), max(0, $result['cache_write'] ?? 0),
             ]);
         }
         if (!$storeConversation) {
             return;
         }
-        Database::transaction(static function () use ($conversation, $date, $question, $result, $elapsed, $failed): void {
+        Database::transaction(static function () use ($conversation, $date, $question, $result, $elapsed, $failed, $calls): void {
             // A retention change must also apply to requests already waiting on a provider.
             $db = Database::pdo();
             if (self::lockRetention($db) === 0) {
@@ -172,7 +173,7 @@ final class AiSupportStore
                 $conversation, $date,
                 self::containsPrivateData($question) ? '[Redacted]' : $question,
                 self::containsPrivateData($answer) ? '[Redacted]' : self::transcriptText($answer),
-                $result['model'] ?? '', $failed ? 'failed' : 'success', (int) ($result['attempted'] ?? false),
+                $result['model'] ?? '', $failed ? 'failed' : 'success', $calls,
                 max(0, $result['input'] ?? 0), max(0, $result['output'] ?? 0),
                 max(0, $result['cache_read'] ?? 0), max(0, $result['cache_write'] ?? 0), $elapsed,
             ]);

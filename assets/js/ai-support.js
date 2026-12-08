@@ -656,6 +656,15 @@
       return { title: 'Assistant update', icon: 'alert-circle', organized: true };
     }
     if (message.panel && shopPanels[message.panel]) return { title: shopPanels[message.panel].title, icon: shopPanels[message.panel].icon };
+    var types = {
+      meal_plan: { title: 'Meal plan', icon: 'calendar', organized: true },
+      budget: { title: 'Budget picks', icon: 'wallet', organized: true },
+      nutrition: { title: 'Food guidance', icon: 'heart', organized: true },
+      recipe: { title: 'Kitchen ideas', icon: 'leaf', organized: true },
+      ingredients: { title: 'Ingredients', icon: 'leaf', organized: true },
+      compare: { title: 'Product comparison', icon: 'basket', organized: true }
+    };
+    if (message.intent) return types[message.intent] || { title: 'Veggie Tokri', icon: 'leaf' };
     if (/seven-day|day plan|meal plan|भोजन प्लान|भोजन योजना|एक दिन का|ek din ka/i.test(text)) {
       return { title: 'Meal plan', icon: 'calendar', organized: true };
     }

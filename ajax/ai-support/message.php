@@ -98,11 +98,16 @@ try {
     }
     if ($settings['moderation'] === '1' && !AiSupportService::denied($message) && !AiSupportService::unauthorizedShopping($message)) {
         $category = AiSupportModeration::classify($message);
+        if ($category === 'complaint') {
+            // Log the category, then let the privacy gate and assistant handle the conversation.
+            AiSupportModeration::incident($owner, $category, (int) $settings['abuse_threshold'], (int) $settings['cooldown_minutes']);
+            $category = null;
+        }
         if ($category !== null) {
             $incident = AiSupportModeration::incident($owner, $category, (int) $settings['abuse_threshold'], (int) $settings['cooldown_minutes']);
             $response = AiSupportModeration::reply($category, $incident['outcome'], $incident['seconds'], $language);
             $customer['at'] = time();
-            if (in_array($category, ['complaint', 'unrelated'], true) && $incident['seconds'] === 0) {
+            if ($category === 'unrelated' && $incident['seconds'] === 0) {
                 try {
                     $state = AiSupportMemory::begin($owner, $retention);
                     AiSupportMemory::save($owner, $state, $retention, $history, $language, $response, $customer);
@@ -144,6 +149,7 @@ session_write_close();
 $date = DeliveryConfig::now()->format('Y-m-d');
 try {
     $result = AiSupportService::answer($message, $settings, $context, $language, $date);
+    $language = $result['language'] ?? $language;
 } catch (Throwable $e) {
     $result = AiSupportService::fallback($settings, $language, true) + ['retry' => true];
 }
@@ -153,7 +159,13 @@ $current = AiSupportMemory::owner(false) === $owner
     && ($_SESSION['ai_support_busy'][$owner]['ticket'] ?? '') === $state['revision'];
 if ($current) {
     unset($_SESSION['ai_support_busy'][$owner]);
-    if (in_array($result['action'] ?? '', ['add', 'remove', 'update', 'double'], true)) {
+    if (isset($result['cart_proposal'])) {
+        try {
+            $result['confirmation'] = AiSupportShopping::stageProposal($owner, $result['cart_proposal']);
+        } catch (Throwable $e) {
+            $result['error'] = true;
+        }
+    } elseif (in_array($result['action'] ?? '', ['add', 'remove', 'update', 'double'], true)) {
         try {
             if ($result['action'] === 'add') {
                 $details = AiSupportKitchen::understand($message, []);
@@ -182,7 +194,7 @@ if ($current) {
         $current = false;
     }
 }
-$public = array_intersect_key($result, array_flip(['answer', 'products', 'links', 'error', 'retry', 'panel', 'confirmation', 'suggestions', 'bundle', 'notice']))
+$public = array_intersect_key($result, array_flip(['answer', 'products', 'links', 'error', 'retry', 'panel', 'confirmation', 'suggestions', 'bundle', 'notice', 'intent']))
     + array_intersect_key($customer, array_flip(['question', 'asked_at', 'at']));
 if ($current && $nonce !== '') {
     $_SESSION['ai_support_last_message'] = [

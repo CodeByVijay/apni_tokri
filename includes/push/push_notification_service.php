@@ -9,6 +9,9 @@ final class PushNotificationService
         if (!PushSchema::ready()) {
             return false;
         }
+        if (!PushAdminSettings::customerPushEnabled()) {
+            return false;
+        }
         if (AppEnvironment::isProduction()) {
             return trim((string) AppSettings::get('push.enabled', '0')) === '1';
         }
@@ -192,6 +195,57 @@ final class PushNotificationService
         );
 
         return ['ok' => $sent > 0, 'sent' => $sent];
+    }
+
+    /**
+     * @return array{ok: bool, message?: string}
+     */
+    /**
+     * Low-level device send (admin queue worker).
+     *
+     * @param array<string, mixed> $deviceRow
+     * @param array<string, string> $dataPayload
+     * @return array{ok: bool, retryable?: bool, http_status?: int, failure_category?: string, platform?: string, firebase_project_id?: int}
+     */
+    public static function sendRawToDevice(
+        array $deviceRow,
+        string $title,
+        string $body,
+        ?string $clickUrl,
+        array $dataPayload,
+        string $accessToken,
+        string $firebaseProjectId,
+        int $firebaseProjectRowId
+    ): array {
+        $platform = (string) ($deviceRow['platform'] ?? 'web');
+        $targetType = (string) ($deviceRow['target_type'] ?? 'fcm_token');
+        if ($platform === 'web') {
+            $targetType = 'fid';
+        }
+        $message = self::buildMessage(
+            (string) $deviceRow['fcm_token'],
+            $platform,
+            $targetType,
+            $title,
+            $body,
+            $clickUrl,
+            $dataPayload
+        );
+        $result = FirebaseFcmClient::send($firebaseProjectId, $accessToken, $message);
+        if (!empty($result['token_invalid'])) {
+            PushTokenService::markInvalid((int) $deviceRow['id']);
+        }
+        $ok = !empty($result['ok']);
+        $retryable = !$ok && empty($result['token_invalid']);
+
+        return [
+            'ok' => $ok,
+            'retryable' => $retryable,
+            'http_status' => (int) ($result['status'] ?? 0),
+            'failure_category' => $ok ? null : (string) ($result['error_code'] ?? 'fcm_send_failed'),
+            'platform' => $platform,
+            'firebase_project_id' => $firebaseProjectRowId,
+        ];
     }
 
     /**

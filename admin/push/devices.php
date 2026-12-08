@@ -26,12 +26,17 @@ $listPage = AdminServerList::pageFromRequest(isset($_GET['page']) ? (int) $_GET[
 $listPerPage = AdminServerList::perPageFromRequest(isset($_GET['per_page']) ? (int) $_GET['per_page'] : null);
 $filterPlatform = isset($_GET['platform']) ? (string) $_GET['platform'] : '';
 $filterStatus = isset($_GET['status']) ? (string) $_GET['status'] : '';
+$filterOwner = isset($_GET['owner']) ? (string) $_GET['owner'] : '';
+if (!in_array($filterOwner, ['', 'admin', 'customer', 'guest'], true)) {
+    $filterOwner = '';
+}
 $queryBase = array_filter([
     'q' => $listQ !== '' ? $listQ : null,
     'platform' => $filterPlatform !== '' ? $filterPlatform : null,
     'status' => $filterStatus !== '' ? $filterStatus : null,
+    'owner' => $filterOwner !== '' ? $filterOwner : null,
 ]);
-$list = PushAdminList::devices($listQ, $filterPlatform, $filterStatus, $listPage, $listPerPage);
+$list = PushAdminList::devices($listQ, $filterPlatform, $filterStatus, $listPage, $listPerPage, $filterOwner);
 
 admin_layout_start(['pageTitle' => 'Push devices', 'activeAdminNav' => 'firebase']);
 $pageHeading = 'Device push registrations';
@@ -46,6 +51,12 @@ firebase_admin_subnav('devices');
 
 <?php
 firebase_admin_list_toolbar($listSelf, $listQ, $queryBase, $listPerPage, [
+    [
+        'name' => 'owner',
+        'label' => 'Owner',
+        'value' => $filterOwner,
+        'options' => ['' => 'All owners', 'admin' => 'Admin', 'customer' => 'Customer', 'guest' => 'Guest'],
+    ],
     [
         'name' => 'platform',
         'label' => 'Platform',
@@ -77,7 +88,9 @@ foreach ($list['rows'] as $r) {
         'project' => $projectLabel,
         'platform' => firebase_platform_badge((string) $r['platform']),
         'target' => firebase_target_badge((string) ($r['target_type'] ?? 'fcm_token'), (string) ($r['token_prefix'] ?? '')),
-        'customer' => $r['customer_id'] !== null ? (string) (int) $r['customer_id'] : 'Guest',
+        'owner' => !empty($r['admin_user_id'])
+            ? 'Admin #' . (int) $r['admin_user_id']
+            : ($r['customer_id'] !== null ? 'Customer #' . (int) $r['customer_id'] : 'Guest'),
         'status' => (string) $r['status'],
         'permission' => firebase_permission_badge((string) $r['permission_status']),
         'last_refresh' => trim((string) ($r['last_refresh_at'] ?? '')) !== ''
@@ -91,7 +104,7 @@ $columns = [
     ['label' => 'Project', 'key' => 'project', 'raw' => true],
     ['label' => 'Platform', 'key' => 'platform', 'raw' => true],
     ['label' => 'Target', 'key' => 'target', 'raw' => true],
-    ['label' => 'Customer', 'key' => 'customer', 'align' => 'num'],
+    ['label' => 'Owner', 'key' => 'owner'],
     ['label' => 'Status', 'key' => 'status'],
     ['label' => 'Permission', 'key' => 'permission', 'raw' => true],
     ['label' => 'Last refresh', 'key' => 'last_refresh'],

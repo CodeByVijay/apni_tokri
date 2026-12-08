@@ -267,6 +267,13 @@ final class AdminAuth
                 // ignore audit failures on logout
             }
         }
+        if ($userId > 0) {
+            try {
+                PushTokenService::revokeAdminDevicesForUser($userId);
+            } catch (Throwable $e) {
+                error_log('AdminAuth::logout push revoke');
+            }
+        }
         self::clearSessionState();
         AppSession::regenerate();
     }

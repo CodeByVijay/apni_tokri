@@ -60,7 +60,9 @@ foreach ($list['rows'] as $r) {
         'when' => Security::escape((string) $r['created_at']),
         'type' => Security::escape((string) $r['notification_type']),
         'status' => $statusCell,
-        'customer' => $r['customer_id'] !== null ? (string) (int) $r['customer_id'] : '—',
+        'recipient' => !empty($r['admin_user_id'])
+            ? 'Admin #' . (int) $r['admin_user_id']
+            : ($r['customer_id'] !== null ? 'Customer #' . (int) $r['customer_id'] : '—'),
         'title' => Security::escape((string) ($r['title_redacted'] ?? '')),
         'idempotency' => '<code class="text-xs" title="' . Security::escape((string) $r['idempotency_key']) . '">' . Security::escape($idem) . '</code>',
     ];
@@ -69,7 +71,7 @@ $columns = [
     ['label' => 'When', 'key' => 'when'],
     ['label' => 'Type', 'key' => 'type'],
     ['label' => 'Status', 'key' => 'status', 'raw' => true],
-    ['label' => 'Customer', 'key' => 'customer', 'align' => 'num'],
+    ['label' => 'Recipient', 'key' => 'recipient', 'align' => 'num'],
     ['label' => 'Title', 'key' => 'title', 'class' => 'max-w-[12rem] truncate'],
     ['label' => 'Idempotency', 'key' => 'idempotency', 'raw' => true],
 ];

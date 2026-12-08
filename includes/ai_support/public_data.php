@@ -97,7 +97,7 @@ final class AiSupportPublicData
         return null;
     }
 
-    public static function products(array $terms, bool $browse, ?float $budget, bool $readyOnly = false): array
+    public static function products(array $terms, bool $browse, ?float $budget, bool $readyOnly = false, string $category = ''): array
     {
         if ($terms === [] && !$browse) {
             return [];
@@ -116,6 +116,10 @@ final class AiSupportPublicData
             }
         }
         $where = $matches === [] ? '1 = 1' : '(' . implode(' OR ', $matches) . ')';
+        if ($category !== '') {
+            $where .= ' AND p.category_slug = ?';
+            $params[] = $category;
+        }
         if ($readyOnly) {
             $where .= " AND (LOWER(CONCAT_WS(' ', p.name, p.slug, p.category_name, p.category_slug, p.product_type, p.short_description,
                                           p.public_description, p.search_tags)) REGEXP ?
@@ -135,6 +139,37 @@ final class AiSupportPublicData
         $rows = self::productRows($where, $params, 48);
 
         return self::hydrate($rows, $budget);
+    }
+
+    public static function categories(): array
+    {
+        $stmt = self::prepare(
+            'SELECT DISTINCT category_slug AS slug, category_name AS name FROM ai_support_public_products ORDER BY name LIMIT 16',
+            ['categories', 'products']
+        );
+        $stmt->execute();
+
+        return array_values(array_filter(array_map(static fn ($row) => [
+            'slug' => AiSupportContext::slug($row['slug']) ? $row['slug'] : '',
+            'name' => self::plain($row['name'], 80),
+        ], $stmt->fetchAll()), static fn ($row) => $row['slug'] !== '' && $row['name'] !== ''));
+    }
+
+    public static function searchKnowledge(array $terms): array
+    {
+        if ($terms === []) {
+            return [];
+        }
+        $matches = implode(' + ', array_fill(0, count($terms), "(LOWER(CONCAT_WS(' ', question, keywords)) LIKE ? ESCAPE '!')"));
+        $stmt = self::prepare(
+            'SELECT question, answer, (' . $matches . ') AS relevance FROM ai_support_public_knowledge
+             HAVING relevance > 0 ORDER BY relevance DESC, source_priority, id DESC LIMIT 4', ['knowledge']
+        );
+        $stmt->execute(array_map(static fn ($term) => '%' . strtr($term, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%', $terms));
+
+        return array_values(array_filter(array_map(static fn ($row) => [
+            'question' => self::plain($row['question'], 150), 'answer' => self::plain($row['answer'], 600),
+        ], $stmt->fetchAll()), static fn ($row) => $row['answer'] !== ''));
     }
 
     public static function bySlugs(array $slugs): array

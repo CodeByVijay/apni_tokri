@@ -45,6 +45,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $errors[] = (string) ($result['message'] ?? 'Could not send.');
         }
+    } elseif ($mode === 'admin_broadcast_test') {
+        $body = trim((string) ($_POST['admin_test_body'] ?? 'Test admin notification'));
+        PushAdminNotificationService::enqueue(
+            'admin.test',
+            'admin.test.push',
+            ['body' => $body !== '' ? $body : 'Test'],
+            'push_admin:admin.test:' . (int) AdminAuth::id() . ':' . time(),
+            ['admin_user_id' => (int) AdminAuth::id()]
+        );
+        $message = 'Admin test notification queued for eligible devices (processed by cron within ~1–5 minutes).';
     } elseif ($mode === 'customer_coupon') {
         $customerId = (int) ($_POST['coupon_customer_id'] ?? 0);
         $couponId = (int) ($_POST['coupon_id'] ?? 0);
@@ -118,6 +128,20 @@ firebase_admin_subnav('send');
             <button class="at-btn at-btn--primary" type="submit">Send test</button>
         </div>
     </form>
+    <form method="post" class="at-admin-card">
+        <div class="at-card__body space-y-3">
+            <?= Csrf::field() ?>
+            <input type="hidden" name="mode" value="admin_broadcast_test">
+            <h3 class="font-bold">Test registered admin devices</h3>
+            <p class="text-xs at-muted">Queues <code>admin.test.push</code> for all eligible admin devices (respects recipient settings). Processed by the notification queue cron.</p>
+            <div>
+                <label class="at-label" for="admin_test_body">Message</label>
+                <input class="at-input at-focusable" id="admin_test_body" name="admin_test_body" placeholder="Test from Veggie Tokri Admin">
+            </div>
+            <button class="at-btn at-btn--primary" type="submit">Queue admin test</button>
+        </div>
+    </form>
+    <?php if (PushAdminSettings::customerPushEnabled()): ?>
     <form method="post" class="at-admin-card" onsubmit="return confirm('Send to all active devices for this customer?');">
         <div class="at-card__body space-y-3">
             <?= Csrf::field() ?>
@@ -181,6 +205,13 @@ firebase_admin_subnav('send');
             <button class="at-btn at-btn--primary" type="submit">Send coupon push</button>
         </div>
     </form>
+    <?php else: ?>
+    <div class="at-admin-card">
+        <div class="at-card__body text-sm at-muted">
+            Customer push sends are disabled (<code>push.customer.enabled</code>). Enable in Settings when launching customer notifications.
+        </div>
+    </div>
+    <?php endif; ?>
 </div>
 
 <?php admin_layout_end(); ?>

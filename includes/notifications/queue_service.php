@@ -54,12 +54,13 @@ final class NotificationQueueService
         string $templateKey,
         array $payload,
         string $idempotencyKey,
-        ?string $scheduledAt = null
+        ?string $scheduledAt = null,
+        ?int $maxAttempts = null
     ): array {
         if (!self::tableReady()) {
             return ['ok' => false];
         }
-        if (!in_array($channel, ['email', 'sms', 'in_app'], true)) {
+        if (!in_array($channel, ['email', 'sms', 'in_app', 'push_admin'], true)) {
             return ['ok' => false];
         }
         if ($recipient === '' || $templateKey === '' || $idempotencyKey === '') {
@@ -88,7 +89,7 @@ final class NotificationQueueService
                 $json,
                 self::STATUS_PENDING,
                 $idempotencyKey,
-                self::DEFAULT_MAX_ATTEMPTS,
+                $maxAttempts ?? self::DEFAULT_MAX_ATTEMPTS,
                 $scheduledAt,
                 $scheduledAt,
             ]);
@@ -136,7 +137,7 @@ final class NotificationQueueService
                  WHERE status = ?
                    AND (scheduled_at IS NULL OR scheduled_at <= NOW())
                    AND (next_retry_at IS NULL OR next_retry_at <= NOW())
-                 ORDER BY id ASC
+                 ORDER BY CASE channel WHEN 'push_admin' THEN 0 ELSE 1 END, id ASC
                  LIMIT " . (int) $limit . ' FOR UPDATE'
             );
             $stmt->execute([self::STATUS_PENDING]);
@@ -380,6 +381,33 @@ final class NotificationQueueService
 
                 return ['ok' => true, 'skipped' => true];
             }
+        }
+
+        $channelEarly = (string) ($job['channel'] ?? '');
+        if ($channelEarly === 'push_admin') {
+            $pushResult = PushAdminQueueProcessor::processJob($job);
+            if (!empty($pushResult['ok'])) {
+                return $pushResult;
+            }
+            if (empty($pushResult['permanent']) && !empty($pushResult['retryable'])) {
+                self::markFailed(
+                    $jobId,
+                    $leaseToken,
+                    (string) ($pushResult['error'] ?? 'push_failed'),
+                    self::publicErrorMessage((string) ($pushResult['error'] ?? '')),
+                    false
+                );
+            } elseif (!empty($pushResult['permanent'])) {
+                self::markFailed(
+                    $jobId,
+                    $leaseToken,
+                    (string) ($pushResult['error'] ?? 'push_failed'),
+                    self::publicErrorMessage((string) ($pushResult['error'] ?? '')),
+                    true
+                );
+            }
+
+            return $pushResult;
         }
 
         $payload = [];
