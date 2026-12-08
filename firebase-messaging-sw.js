@@ -223,12 +223,20 @@ function showBackgroundNotification(payload) {
         tag: notificationTag(payload),
         renotify: true,
     };
-    postServerAck(payload, 'device_received');
-    pushSwDiag('show_attempt', { source: 'fcm_background', tag: options.tag, jobKey, title });
-    return self.registration.showNotification(title, options).then(
+    // Must call showNotification synchronously; return its promise for Firebase push event.waitUntil.
+    const showPromise = self.registration.showNotification(title, options);
+    showPromise.then(
         () => {
-            pushSwDiag('show_ok', { tag: options.tag, jobKey });
+            postServerAck(payload, 'device_received');
             postServerAck(payload, 'display_ok');
+            pushSwDiag('show_ok', {
+                source: 'fcm_background',
+                tag: options.tag,
+                jobKey,
+                title,
+                dataKeys: payload && payload.data ? Object.keys(payload.data) : [],
+            });
+            notifyClientsDelivery('bg_received', payload, {});
             notifyClientsDelivery('sw_show_ok', payload, { tag: options.tag });
         },
         (err) => {
@@ -236,6 +244,7 @@ function showBackgroundNotification(payload) {
             notifyClientsDelivery('sw_show_failed', payload, { error: String(err) });
         }
     );
+    return showPromise;
 }
 
 function attachBackgroundHandler() {
@@ -244,13 +253,6 @@ function attachBackgroundHandler() {
     }
     backgroundHandlerAttached = true;
     messaging.onBackgroundMessage((payload) => {
-        const jobKey = payloadDeliveryKey(payload);
-        pushSwDiag('background_onMessage', {
-            hasNotification: !!(payload && payload.notification),
-            jobKey,
-            dataKeys: payload && payload.data ? Object.keys(payload.data) : [],
-        });
-        notifyClientsDelivery('bg_received', payload, {});
         return showBackgroundNotification(payload);
     });
 }
@@ -390,17 +392,6 @@ self.addEventListener('activate', (event) => {
             ? Promise.resolve(true)
             : ensureMessagingReady();
     event.waitUntil(Promise.all([self.clients.claim(), ready]).then(() => undefined));
-});
-
-self.addEventListener('push', (event) => {
-    if (backgroundHandlerAttached) {
-        return;
-    }
-    event.waitUntil(
-        ensureMessagingReady().then((ok) => {
-            pushSwDiag('push_wait_init', { ok: !!ok, handler: backgroundHandlerAttached });
-        })
-    );
 });
 
 self.addEventListener('message', (event) => {
