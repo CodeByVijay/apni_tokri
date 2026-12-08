@@ -5,6 +5,17 @@
  */
 importScripts('https://www.gstatic.com/firebasejs/13.2.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/13.2.0/firebase-messaging-compat.js');
+/** Official pattern: load project config synchronously before any push can arrive. */
+try {
+    importScripts(new URL('ajax/push-sw-bootstrap.php', self.location.href).href);
+} catch (bootstrapErr) {
+    self.__AT_PUSH_BOOTSTRAP = null;
+    try {
+        console.warn('[AT_PUSH_SW] bootstrap importScripts failed', bootstrapErr);
+    } catch (_e) {
+        // ignore
+    }
+}
 
 let messaging = null;
 let currentConfigVersion = '';
@@ -244,6 +255,50 @@ function attachBackgroundHandler() {
     });
 }
 
+function firebaseOptionsMatch(data) {
+    if (!data || !data.firebase || !firebase.apps.length) {
+        return false;
+    }
+    const opts = firebase.apps[0].options || {};
+    const incoming = data.firebase;
+    return (
+        String(opts.projectId || '') === String(incoming.projectId || '') &&
+        String(opts.appId || '') === String(incoming.appId || '')
+    );
+}
+
+function initMessagingFromConfigData(data, source) {
+    if (!data || !data.firebase) {
+        return false;
+    }
+    defaultNotificationIcon = data.notificationIcon || defaultNotificationIcon;
+    currentConfigVersion = data.configVersion || currentConfigVersion;
+    if (!firebase.apps.length) {
+        firebase.initializeApp(data.firebase);
+    }
+    if (!messaging) {
+        messaging = firebase.messaging();
+    }
+    if (!backgroundHandlerAttached) {
+        attachBackgroundHandler();
+    }
+    pushSwDiag('firebase_ready', { configVersion: currentConfigVersion, source: source || 'unknown' });
+    return backgroundHandlerAttached;
+}
+
+function bootstrapFirebaseSynchronously() {
+    const data = self.__AT_PUSH_BOOTSTRAP;
+    if (!data || !data.enabled || !data.firebase) {
+        pushSwDiag('bootstrap_skipped', { reason: 'missing_or_disabled' });
+        return false;
+    }
+    const ok = initMessagingFromConfigData(data, 'importScripts');
+    if (ok) {
+        messagingReadyPromise = Promise.resolve(true);
+    }
+    return ok;
+}
+
 function applyPushConfig(data) {
     if (!data || !data.firebase || !data.vapidKey) {
         pushSwDiag('config_invalid', {});
@@ -252,12 +307,15 @@ function applyPushConfig(data) {
     const nextVersion = data.configVersion || '';
     defaultNotificationIcon = data.notificationIcon || defaultNotificationIcon;
 
-    // Config unchanged and Firebase handler already live — no app().delete() (that breaks later pushes).
-    if (nextVersion !== '' && nextVersion === currentConfigVersion && firebase.apps.length && messaging) {
-        if (!backgroundHandlerAttached) {
-            attachBackgroundHandler();
-            pushSwDiag('handler_reattach', { configVersion: currentConfigVersion });
-        }
+    if (nextVersion !== '' && nextVersion === currentConfigVersion && messaging && backgroundHandlerAttached) {
+        return Promise.resolve(true);
+    }
+    if (firebaseOptionsMatch(data) && messaging) {
+        currentConfigVersion = nextVersion;
+        backgroundHandlerAttached = false;
+        attachBackgroundHandler();
+        pushSwDiag('handler_reattach', { configVersion: currentConfigVersion, source: 'push_init' });
+        messagingReadyPromise = Promise.resolve(true);
         return Promise.resolve(true);
     }
 
@@ -275,15 +333,11 @@ function applyPushConfig(data) {
                 firebase.initializeApp(data.firebase);
                 messaging = firebase.messaging();
                 attachBackgroundHandler();
-                pushSwDiag('firebase_ready', { configVersion: currentConfigVersion });
+                pushSwDiag('firebase_ready', { configVersion: currentConfigVersion, source: 'push_init_reinit' });
                 return true;
             });
     }
-    firebase.initializeApp(data.firebase);
-    messaging = firebase.messaging();
-    attachBackgroundHandler();
-    pushSwDiag('firebase_ready', { configVersion: currentConfigVersion });
-    return Promise.resolve(true);
+    return Promise.resolve(initMessagingFromConfigData(data, 'push_init'));
 }
 
 function ensureMessagingReady() {
@@ -331,7 +385,22 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-    event.waitUntil(Promise.all([self.clients.claim(), ensureMessagingReady()]).then(() => undefined));
+    const ready =
+        messaging && backgroundHandlerAttached
+            ? Promise.resolve(true)
+            : ensureMessagingReady();
+    event.waitUntil(Promise.all([self.clients.claim(), ready]).then(() => undefined));
+});
+
+self.addEventListener('push', (event) => {
+    if (backgroundHandlerAttached) {
+        return;
+    }
+    event.waitUntil(
+        ensureMessagingReady().then((ok) => {
+            pushSwDiag('push_wait_init', { ok: !!ok, handler: backgroundHandlerAttached });
+        })
+    );
 });
 
 self.addEventListener('message', (event) => {
@@ -392,4 +461,6 @@ self.addEventListener('notificationclick', (event) => {
     );
 });
 
-ensureMessagingReady();
+if (!bootstrapFirebaseSynchronously()) {
+    ensureMessagingReady();
+}
