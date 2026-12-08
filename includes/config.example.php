@@ -11,6 +11,14 @@ declare(strict_types=1);
  */
 
 return [
+    'ai_support' => [
+        // Use 'queries' only on hosts that cannot create the public views.
+        'public_data_source' => 'views',
+        // Optional separate account. If supplied, it needs SELECT on the six public views only.
+        'reader' => ['user' => '', 'password' => ''],
+        // Deployment-controlled origins. Only add HTTPS endpoints you have approved.
+        'approved_endpoints' => ['anthropic' => [], 'openai' => []],
+    ],
     'app' => [
         'name' => 'Veggie Tokri',
         'tagline' => 'Freshness, Ready for Your Kitchen.',

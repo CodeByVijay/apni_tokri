@@ -1764,7 +1764,8 @@
   }
 
   function isOtherModalOpen() {
-    return $('.at-modal-backdrop.is-open').not('#at-delivery-modal').length > 0;
+    return $('.at-ai-panel.is-modal').length > 0
+      || $('.at-modal-backdrop.is-open').not('#at-delivery-modal').length > 0;
   }
 
   function markAutoPromptDismissed() {

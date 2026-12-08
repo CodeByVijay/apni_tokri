@@ -40,6 +40,7 @@ function admin_nav_items(): array
         ['slug' => 'notifications', 'module' => 'notifications', 'href' => $base . '/notifications/delivery-logs.php', 'label' => 'Notification delivery logs'],
         ['slug' => 'firebase', 'module' => 'firebase', 'href' => $base . '/firebase/index.php', 'label' => 'Firebase push'],
         ['slug' => 'settings', 'module' => 'settings', 'href' => $base . '/settings/index.php', 'label' => 'Settings'],
+        ['slug' => 'ai_support', 'module' => 'settings', 'href' => $base . '/ai-support/index.php', 'label' => 'AI Customer Support'],
         ['slug' => 'users', 'module' => 'users', 'href' => $base . '/users/index.php', 'label' => 'Admin users'],
         ['slug' => 'roles', 'module' => 'roles', 'href' => $base . '/roles/index.php', 'label' => 'Roles & permissions'],
     ];
@@ -87,6 +88,7 @@ function admin_nav_meta(): array
         'notifications' => ['group' => 'System', 'icon' => 'bell'],
         'firebase' => ['group' => 'System', 'icon' => 'bell'],
         'settings' => ['group' => 'System', 'icon' => 'settings'],
+        'ai_support' => ['group' => 'System', 'icon' => 'chat'],
         'users' => ['group' => 'System', 'icon' => 'user'],
         'roles' => ['group' => 'System', 'icon' => 'lock'],
     ];

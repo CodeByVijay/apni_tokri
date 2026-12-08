@@ -338,6 +338,14 @@ require_once APNI_TOKRI_ROOT . '/includes/invoice/query.php';
 require_once APNI_TOKRI_ROOT . '/includes/demo/cart.php';
 require_once APNI_TOKRI_ROOT . '/includes/demo/customer.php';
 require_once APNI_TOKRI_ROOT . '/includes/error_handler.php';
+require_once APNI_TOKRI_ROOT . '/includes/ai_support/settings.php';
+require_once APNI_TOKRI_ROOT . '/includes/ai_support/provider.php';
+require_once APNI_TOKRI_ROOT . '/includes/ai_support/store.php';
+require_once APNI_TOKRI_ROOT . '/includes/ai_support/public_data.php';
+require_once APNI_TOKRI_ROOT . '/includes/ai_support/memory.php';
+require_once APNI_TOKRI_ROOT . '/includes/ai_support/kitchen.php';
+require_once APNI_TOKRI_ROOT . '/includes/ai_support/shopping.php';
+require_once APNI_TOKRI_ROOT . '/includes/ai_support/service.php';
 
 /** @var array<string, mixed> $config */
 $config = require APNI_TOKRI_ROOT . '/includes/config.php';

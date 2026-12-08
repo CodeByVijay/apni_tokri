@@ -21,6 +21,9 @@ function layout_public_start(array $vars): void
     $GLOBALS['atHomeMobileChrome'] = !empty($vars['homeMobileChrome']);
     $GLOBALS['atBottomNavActive'] = (string) ($vars['activeNav'] ?? '');
     $GLOBALS['atShowBottomNav'] = !isset($vars['showBottomNav']) || (bool) $vars['showBottomNav'];
+    $GLOBALS['atAiChatProduct'] = $vars['aiSupportProduct'] ?? '';
+    $GLOBALS['atAiChatFloating'] = AiSupportSettings::available('floating');
+    $GLOBALS['atAiChatContact'] = !empty($vars['aiSupportContact']) && AiSupportSettings::available('contact');
     if (!isset($seo) || !$seo instanceof SeoMetadata) {
         $seo = SeoMetadata::fromLegacy(
             (string) ($pageTitle ?? 'Veggie Tokri'),

@@ -48,6 +48,9 @@ declare(strict_types=1);
         })();
     </script>
     <link rel="stylesheet" href="<?= Security::escape(asset_url('assets/css/apni-tokri.css')) ?>">
+    <?php if (($activeAdminNav ?? '') === 'ai_support'): ?>
+    <link rel="stylesheet" href="<?= Security::escape(asset_url('assets/css/admin-ai-support.css')) ?>">
+    <?php endif; ?>
     <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
 </head>
 <body class="at-body  text-brand-charcoal min-h-screen">

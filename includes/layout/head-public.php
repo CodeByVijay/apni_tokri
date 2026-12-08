@@ -76,6 +76,9 @@ $locale = Lang::locale();
     </script>
     <link rel="stylesheet" href="<?= Security::escape(asset_url('assets/css/apni-tokri.css')) ?>">
     <link rel="stylesheet" href="<?= Security::escape(asset_url('assets/css/consent.css')) ?>">
+    <?php if (!empty($GLOBALS['atAiChatFloating']) || !empty($GLOBALS['atAiChatContact'])): ?>
+    <link rel="preload" as="style" data-ai-style href="<?= Security::escape(asset_url('assets/css/ai-support.css')) ?>">
+    <?php endif; ?>
     <?php if (!empty($loadHomeMobileCss)): ?>
     <link rel="stylesheet" href="<?= Security::escape(asset_url('assets/css/home-mobile.css')) ?>">
     <?php endif; ?>

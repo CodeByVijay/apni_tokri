@@ -88,7 +88,20 @@ final class Install
 
     public static function isSchemaReady(): bool
     {
-        return self::missingTables() === [];
+        if (!defined('APNI_TOKRI_CACHE_SCHEMA_READINESS')) {
+            return self::missingTables() === [];
+        }
+        // Read-only storefront requests can reuse a successful probe on the same connection.
+        static $readyConnection;
+        if ($readyConnection !== null && $readyConnection === Database::connectedPdo()) {
+            return true;
+        }
+        if (self::missingTables() !== []) {
+            return false;
+        }
+        $readyConnection = Database::pdo();
+
+        return true;
     }
 
     /** @return list<string> */

@@ -1,0 +1,70 @@
+.at-admin-ai {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  max-width: 78rem;
+  container-type: inline-size;
+}
+.at-admin-ai__nav, .at-admin-ai__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.at-admin-ai .at-btn {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.at-admin-ai__grid, .at-admin-ai__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: .875rem;
+  min-width: 0;
+  align-items: start;
+}
+.at-admin-ai__grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); }
+.at-admin-ai__wide { grid-column: 1 / -1; }
+.at-admin-ai__card {
+  display: grid;
+  gap: .875rem;
+  min-width: 0;
+  padding: clamp(.75rem, 2vw, 1.25rem);
+}
+.at-admin-ai__card h2 { font-size: 1.125rem; font-weight: 750; }
+.at-admin-ai__card .at-label { min-width: 0; margin: 0; }
+.at-admin-ai__card .at-input { display: block; width: 100%; min-height: 44px; margin-top: .25rem; font-size: 16px; }
+.at-admin-ai__card textarea { resize: vertical; }
+.at-admin-ai__check { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; }
+.at-admin-ai__table-wrap { min-width: 0; overflow-x: auto; }
+.at-admin-ai__table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.at-admin-ai__table th, .at-admin-ai__table td {
+  padding: .65rem .5rem;
+  border-bottom: 1px solid var(--at-line);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.at-admin-ai__table th { background: var(--at-green-50); }
+.at-admin-ai__table td small { display: block; margin-top: .25rem; }
+.at-admin-ai__answer { margin-top: .25rem; white-space: pre-wrap; }
+.at-admin-ai__table[aria-label="Conversation history"] th:nth-child(2) { width: 34%; }
+@media (max-width: 767px) {
+  .at-admin-ai__nav .at-btn { flex: 1 1 120px; }
+}
+@container (max-width: 42rem) {
+  .at-admin-ai__table, .at-admin-ai__table tbody, .at-admin-ai__table tr { display: block; }
+  .at-admin-ai__table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .at-admin-ai__table tr { border: 1px solid var(--at-line); border-radius: 10px; margin-bottom: .5rem; padding: .25rem .5rem; }
+  .at-admin-ai__table td { display: block; padding: .375rem 0; }
+  .at-admin-ai__table td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: .75rem;
+    font-weight: 750;
+    color: var(--at-green-dark);
+  }
+  .at-admin-ai__table td:last-child { border: 0; }
+}

@@ -7,7 +7,7 @@ require_once __DIR__ . '/includes/bootstrap.php';
 Security::sendSecurityHeaders(Security::isHttps());
 
 $seo = SeoMetadata::fromLegacy('Contact — ' . BrandingSettings::siteName(), 'Get in touch with ' . BusinessSettings::legalName() . ' for orders and support.');
-layout_public_start(['seo' => $seo, 'activeNav' => '']);
+layout_public_start(['seo' => $seo, 'activeNav' => '', 'aiSupportContact' => true]);
 ?>
 <div class="at-container py-10 md:py-14 max-w-2xl">
     <h1 class="at-h2">Contact <?= Security::escape(BusinessSettings::legalName()) ?></h1>
@@ -43,5 +43,9 @@ layout_public_start(['seo' => $seo, 'activeNav' => '']);
             <p class="pt-2 border-t border-[var(--at-line)]"><a class="at-btn at-btn--secondary at-focusable" href="<?= Security::escape(url_base()) ?>/support">Raise a support ticket</a></p>
         </div>
     </div>
+    <?php if (!empty($GLOBALS['atAiChatContact'])): ?>
+        <?php require_once APNI_TOKRI_ROOT . '/includes/ai_support/widget.php'; ?>
+        <div class="at-ai-contact mt-8" data-ai-contact-shell hidden><?php ai_support_panel('contact'); ?></div>
+    <?php endif; ?>
 </div>
 <?php layout_public_end(); ?>

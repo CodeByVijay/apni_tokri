@@ -71,6 +71,11 @@ final class Database
         return (string) $pdo->query('SELECT @@session.time_zone')->fetchColumn();
     }
 
+    public static function connectedPdo(): ?PDO
+    {
+        return self::$connection;
+    }
+
     public static function pdo(): PDO
     {
         if (!self::$connection instanceof PDO) {

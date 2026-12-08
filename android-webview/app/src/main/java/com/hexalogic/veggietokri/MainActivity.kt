@@ -7,6 +7,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.hexalogic.veggietokri.ble.BlePermissionHelper
@@ -26,6 +29,14 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            val handledTypes = WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
+            val padding = insets.getInsets(handledTypes)
+            view.setPadding(padding.left, padding.top, padding.right, padding.bottom)
+            WindowInsetsCompat.Builder(insets).setInsets(handledTypes, Insets.NONE).build()
+        }
+        ViewCompat.requestApplyInsets(binding.root)
 
         bleManager = BlePrintManager(applicationContext)
         setupWebView(binding.webView, binding.swipeRefresh)

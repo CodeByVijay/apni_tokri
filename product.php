@@ -47,6 +47,7 @@ layout_public_start([
     'seo' => $seoProduct,
     'jsonLd' => SeoStructuredData::forProductPage($product, $cat ?: null, $rating, $reviews, $seoProduct),
     'activeNav' => 'categories',
+    'aiSupportProduct' => $slug,
     // Homepage product-card chrome (--home) lives in home-mobile.css; required for “Pairs well with”.
     'loadHomeMobileCss' => $related !== [],
 ]);
