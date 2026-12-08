@@ -1,12 +1,7 @@
 /**
  * Admin web push — FID registration (server session identifies admin).
+ * Foreground display: registration.showNotification() (mobile + desktop); desktop fallback new Notification().
  */
-import {
-    capabilitySummary,
-    detectPushCapabilities,
-    displayPushViaServiceWorker,
-} from './push-display-utils.mjs';
-
 const SDK = '13.2.0';
 const LS_FID = 'at_admin_push_fid';
 const LS_CFG = 'at_admin_push_cfg_version';
@@ -40,16 +35,31 @@ function pushDiag(event, detail) {
     }
 }
 
+function detectPushCapabilities() {
+    const issues = [];
+    if (!window.isSecureContext) {
+        issues.push('Push requires HTTPS (or localhost).');
+    }
+    if (!('serviceWorker' in navigator)) {
+        issues.push('Service workers are not supported in this browser.');
+    }
+    if (!('Notification' in window)) {
+        issues.push('Notifications are not supported in this browser.');
+    }
+    if (!('PushManager' in window)) {
+        issues.push('Web Push is not available in this browser context.');
+    }
+    return { supported: issues.length === 0, issues };
+}
+
 function applyCapabilityUi() {
     const cap = detectPushCapabilities();
     const capEl = document.getElementById('at-admin-push-capability');
     const enableBtn = document.getElementById('at-admin-push-enable');
     const statusEl = document.getElementById('at-admin-push-status');
-    const summary = capabilitySummary(cap);
-
     if (capEl) {
-        if (summary) {
-            capEl.textContent = summary;
+        if (!cap.supported) {
+            capEl.textContent = cap.issues.join(' ');
             capEl.hidden = false;
         } else {
             capEl.hidden = true;
@@ -58,12 +68,78 @@ function applyCapabilityUi() {
     }
     if (!cap.supported && enableBtn) {
         enableBtn.disabled = true;
-        if (statusEl && summary) {
+        if (statusEl) {
             statusEl.textContent = 'Push is not available in this browser.';
         }
     }
-    pushDiag('capabilities', { supported: cap.supported, issues: cap.issues.map((i) => i.code) });
+    pushDiag('capabilities', { supported: cap.supported });
     return cap;
+}
+
+function notificationTag(payload) {
+    const data = payload?.data || {};
+    if (data.job_id) {
+        return 'at-push-job-' + String(data.job_id);
+    }
+    if (data.event_id) {
+        return 'at-push-ev-' + String(data.event_id);
+    }
+    const title = (payload?.notification && payload.notification.title) || '';
+    const body = (payload?.notification && payload.notification.body) || '';
+    return 'at-push-' + title + '|' + body;
+}
+
+function buildShowOptions(payload, defaultIcon) {
+    const title = (payload?.notification && payload.notification.title) || 'Veggie Tokri';
+    const body = (payload?.notification && payload.notification.body) || '';
+    const icon =
+        (payload?.notification && payload.notification.icon) ||
+        (payload?.data && payload.data.icon) ||
+        defaultIcon ||
+        undefined;
+    const data = payload?.data && typeof payload.data === 'object' ? { ...payload.data } : {};
+    const options = {
+        body,
+        data,
+        tag: notificationTag(payload),
+        renotify: true,
+    };
+    if (icon) {
+        options.icon = icon;
+    }
+    return { title, options };
+}
+
+async function showForegroundNotification(payload) {
+    pushDiag('foreground_onMessage', {
+        hasNotification: !!(payload && payload.notification),
+        jobId: payload?.data?.job_id ?? null,
+        visible: document.visibilityState,
+    });
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
+        pushDiag('display_skip', 'permission_not_granted');
+        return;
+    }
+    const defaultIcon = window.__atAdminPushDefaultIcon || '';
+    const { title, options } = buildShowOptions(payload, defaultIcon);
+
+    if ('serviceWorker' in navigator) {
+        try {
+            const reg = await navigator.serviceWorker.ready;
+            await reg.showNotification(title, options);
+            pushDiag('display_ok', { path: 'registration' });
+            return;
+        } catch (e) {
+            pushDiag('display_registration_failed', String(e));
+        }
+    }
+
+    try {
+        new Notification(title, options);
+        pushDiag('display_ok', { path: 'notification_api' });
+    } catch (e) {
+        pushDiag('display_failed', String(e));
+    }
 }
 
 async function fetchConfig() {
@@ -151,16 +227,6 @@ async function removeFidFromServer(fid) {
 let messagingApi = null;
 let messagingInstance = null;
 
-async function showForegroundNotification(payload) {
-    pushDiag('foreground_onMessage', {
-        hasNotification: !!(payload && payload.notification),
-        jobId: payload?.data?.job_id ?? null,
-        visible: typeof document !== 'undefined' ? document.visibilityState : null,
-    });
-    const defaultIcon = window.__atAdminPushDefaultIcon || '';
-    await displayPushViaServiceWorker(payload, defaultIcon, pushDiag);
-}
-
 async function ensureMessaging(cfg) {
     if (!messagingApi) {
         messagingApi = await loadMessagingApi();
@@ -204,8 +270,7 @@ async function syncRegistrationIfNeeded(cfg, messaging) {
     const storedFid = localStorage.getItem(LS_FID);
     const storedCfg = localStorage.getItem(LS_CFG);
     const cfgVer = cfg.configVersion || '';
-    const needsRegister = !storedFid || storedCfg !== cfgVer;
-    if (!needsRegister) {
+    if (storedFid && storedCfg === cfgVer) {
         return;
     }
     const { register } = messagingApi;
@@ -218,7 +283,7 @@ async function syncRegistrationIfNeeded(cfg, messaging) {
 export async function enableAdminPush() {
     const cap = detectPushCapabilities();
     if (!cap.supported) {
-        throw new Error(capabilitySummary(cap) || 'This browser cannot receive web push notifications.');
+        throw new Error(cap.issues.join(' ') || 'This browser cannot receive web push notifications.');
     }
     const cfg = await fetchConfig();
     if (!cfg || !cfg.enabled) {
@@ -247,10 +312,10 @@ export async function disableAdminPush() {
 }
 
 async function passiveAdminPushInit() {
-    const cap = applyCapabilityUi();
-    if (!cap.supported) {
+    if (!('Notification' in window) || !('serviceWorker' in navigator)) {
         return;
     }
+    applyCapabilityUi();
     if (Notification.permission !== 'granted') {
         return;
     }
@@ -318,5 +383,4 @@ if (typeof window !== 'undefined') {
             return [];
         }
     };
-    window.ATAdminPushCapabilities = detectPushCapabilities;
 }

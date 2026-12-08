@@ -7,8 +7,8 @@ Apply **only** these changes (no AI Customer Support files).
 1. `admin/push/logs.php`
 2. `admin/push/settings.php`
 3. `ajax/push-config.php`
-4. `assets/js/admin-push-notifications.mjs`
-5. `assets/js/push-display-utils.mjs` (new)
+4. `assets/js/admin-push-notifications.mjs` (single module — no separate utils file)
+5. `includes/helpers.php` (`asset_url` cache-bust for `.mjs` — optional but recommended)
 6. `assets/js/push-notifications.mjs` (customer UI; keep `push.customer.enabled = 0`)
 7. `firebase-messaging-sw.js`
 8. `includes/partials/admin/data-table.php`

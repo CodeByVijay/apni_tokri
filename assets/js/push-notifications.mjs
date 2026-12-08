@@ -2,8 +2,6 @@
  * Web push — Firebase Installation ID (FID) registration.
  * @see https://firebase.google.com/docs/cloud-messaging/js/client
  */
-import { capabilitySummary, detectPushCapabilities, displayPushViaServiceWorker } from './push-display-utils.mjs';
-
 const SDK = '13.2.0';
 const LS_DENIED = 'at_push_denied_v2';
 const LS_FID = 'at_push_fid_v2';
@@ -98,8 +96,31 @@ async function ensureMessaging(cfg) {
                 localStorage.removeItem(LS_FID);
             }
         });
-        onMessage(messagingInstance, (payload) => {
-            displayPushViaServiceWorker(payload, window.__atPushDefaultIcon || '').catch(() => {});
+        onMessage(messagingInstance, async (payload) => {
+            const title = (payload.notification && payload.notification.title) || 'Veggie Tokri';
+            const body = (payload.notification && payload.notification.body) || '';
+            const icon =
+                (payload.notification && payload.notification.icon) ||
+                (payload.data && payload.data.icon) ||
+                window.__atPushDefaultIcon ||
+                undefined;
+            const options = { body, data: payload.data || {} };
+            if (icon) {
+                options.icon = icon;
+            }
+            if (Notification.permission !== 'granted') {
+                return;
+            }
+            try {
+                const reg = await navigator.serviceWorker.ready;
+                await reg.showNotification(title, options);
+            } catch (_e) {
+                try {
+                    new Notification(title, options);
+                } catch (_e2) {
+                    // ignore
+                }
+            }
         });
         fidHandlersReady = true;
     }
@@ -108,9 +129,8 @@ async function ensureMessaging(cfg) {
 }
 
 async function enablePush(btn) {
-    const cap = detectPushCapabilities();
-    if (!cap.supported) {
-        alert(capabilitySummary(cap) || 'This browser does not support push notifications.');
+    if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+        alert('This browser does not support push notifications.');
         return;
     }
     if (Notification.permission === 'denied' || localStorage.getItem(LS_DENIED) === '1') {
