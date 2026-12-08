@@ -41,7 +41,6 @@
   }
 
   var iconTemplate = document.getElementById('at-ai-icons');
-  var savedScroll = new WeakMap();
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   var moneyFormat = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
   var timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -196,6 +195,7 @@
   function request(endpoint, values) {
     var data = new URLSearchParams(values);
     data.set('_csrf_token', csrf);
+    data.set('scope', config.scope);
     return fetch(endpoint, {
       method: 'POST',
       credentials: 'same-origin',
@@ -208,6 +208,12 @@
         if (!result.success) {
           var error = new Error(result.error && result.error.message || config.fallback);
           error.retry = response.status >= 500;
+          error.status = response.status;
+          error.code = result.error && result.error.code;
+          if (error.code === 'chat_scope') {
+            reset();
+            window.location.reload();
+          }
           throw error;
         }
         return result.data;
@@ -218,6 +224,16 @@
   var shoppingBusy = false;
   var refreshCartPage = false;
   var resumed = null;
+
+  function chatRequest(values) {
+    return request(config.endpoint, values).catch(function (error) {
+      if (error.status === 403) {
+        reset();
+        window.location.reload();
+      }
+      throw error;
+    });
+  }
 
   function updateCart(cart) {
     document.querySelectorAll('[data-at-cart-count]').forEach(function (badge) {
@@ -619,8 +635,15 @@
     cancel.addEventListener('click', function () {
       if (used) return;
       used = true;
-      accept.hidden = cancel.hidden = true;
-      setFeedback(notice, 'Cart changes cancelled.');
+      accept.disabled = cancel.disabled = true;
+      request(config.shopEndpoint, { action: 'cancel', token: message.confirmation.token }).then(function () {
+        accept.hidden = cancel.hidden = true;
+        setFeedback(notice, 'Cart changes cancelled.');
+      }).catch(function (error) {
+        used = false;
+        accept.disabled = cancel.disabled = false;
+        setFeedback(notice, error.message, 'error');
+      });
     });
     return area;
   }
@@ -646,19 +669,23 @@
     return { title: 'Veggie Tokri', icon: 'leaf' };
   }
 
+  function setTimestamp(article, seconds) {
+    var time = article.querySelector('time');
+    var date = new Date(seconds * 1000);
+    time.textContent = timeFormat.format(date);
+    time.dateTime = date.toISOString();
+  }
+
   function append(panel, message, customer, historic, group, onRetry) {
     var turn = el('article', 'at-ai-turn' + (customer ? ' is-customer' : ''));
     var actionArea = null;
     if (customer) {
       turn.append(el('span', 'sr-only', 'You'), el('p', 'at-ai-bubble', message.answer));
-      if (!historic) {
-        var now = new Date();
-        var timestamp = el('time', 'at-ai-time', timeFormat.format(now));
-        timestamp.dateTime = now.toISOString();
-        turn.appendChild(timestamp);
-      }
+      turn.appendChild(el('time', 'at-ai-time'));
+      setTimestamp(turn, message.asked_at);
     } else {
       var type = replyType(message);
+      if (message.at) turn.dataset.repliedAt = new Date(message.at * 1000).toISOString();
       if (message.notice === 'cooldown' || message.notice === 'moderation') turn.classList.add('is-error');
       if (message.answer) {
         var head = el('div', 'at-ai-reply-head');
@@ -745,10 +772,10 @@
     });
   }
 
-  function startExchange(panel, text, historic) {
+  function startExchange(panel, text, timestamp) {
     var group = el('div', 'at-ai-exchange');
     panel.querySelector('[data-ai-messages]').appendChild(group);
-    append(panel, { answer: text }, true, historic, group);
+    if (typeof text === 'string') append(panel, { answer: text, asked_at: timestamp }, true, false, group);
     return group;
   }
 
@@ -766,14 +793,13 @@
       panel.querySelector('[data-ai-welcome]').hidden = false;
       panel.querySelector('[data-ai-scroll]').scrollTop = 0;
       quickStarts(panel, config.questions, true);
-      savedScroll.delete(panel);
       refreshJump(panel);
     });
   }
 
   function resume() {
     if (!resumed) {
-      resumed = request(config.endpoint, { action: 'resume' }).then(function (result) {
+      resumed = chatRequest({ action: 'resume' }).then(function (result) {
         if (!result.turns.length) return;
         panels.forEach(function (panel) {
           updateThread(panel, function () {
@@ -781,7 +807,18 @@
             panel.querySelector('[data-ai-messages]').appendChild(el('p', 'at-ai-history-label', 'Earlier conversation'));
             quickStarts(panel, []);
             result.turns.forEach(function (turn) {
-              finishExchange(panel, startExchange(panel, turn.question, true), turn, true);
+              var group = startExchange(panel, turn.question, turn.asked_at);
+              var retry;
+              if (turn.retry && turn.question && !turn.question.includes('[Redacted]')) {
+                retry = function () {
+                  var groups = new Map(panels.map(function (surface) {
+                    return [surface, surface.querySelector('[data-ai-message-id="' + CSS.escape(turn.id) + '"]')];
+                  }));
+                  send(turn.question, groups, turn.id);
+                };
+                group.dataset.aiMessageId = turn.id;
+              }
+              finishExchange(panel, group, turn, true, retry);
             });
           }, true);
         });
@@ -806,10 +843,11 @@
     });
   }
 
-  function send(value, retryGroups) {
+  function send(value, retryGroups, retryOf, replayId) {
     var text = value.trim();
     if (!text || busy) return;
-    var id = nonce();
+    var id = replayId || nonce();
+    var timestamp = Date.now() / 1000;
     var groups = retryGroups || new Map();
     setBusy(true);
     resume().then(function () {
@@ -821,11 +859,11 @@
             var group = groups.get(panel);
             group.replaceChildren(group.firstElementChild);
           } else {
-            groups.set(panel, startExchange(panel, text, false));
+            groups.set(panel, startExchange(panel, text, timestamp));
           }
         }, !retryGroups);
       });
-      return request(config.endpoint, { message: text, nonce: id, product: config.product });
+      return chatRequest({ message: text, nonce: id, retry_of: retryOf || '', product: config.product });
     }).catch(function (error) {
       var canRetry = error.retry !== false;
       var answer = 'I couldn’t check that right now. Please try again or contact our team.';
@@ -833,14 +871,21 @@
       else if (/\b(kya|hai|batao|mujhe|chahiye|kaise|dikhao|banayein|iski|isme)\b/i.test(text)) {
         answer = 'Abhi main yeh check nahi kar pa raha hoon. Dobara try karein ya hamari team se baat karein.';
       }
-      return { answer: canRetry ? answer : error.message || answer, links: config.links, error: true, retry: canRetry };
+      return { answer: canRetry ? answer : error.message || answer, links: config.links, error: true, retry: canRetry, replay: canRetry };
     }).then(function (message) {
       // Keep the previous scroll offset untouched while someone is reading older turns.
       busy = false;
       panels.forEach(function (panel) {
         updateThread(panel, function () {
           panel.querySelector('[data-ai-typing]').hidden = true;
-          finishExchange(panel, groups.get(panel), message, false, function () { send(text, groups); });
+          var group = groups.get(panel);
+          if (typeof message.question === 'string') {
+            group.firstElementChild.querySelector('.at-ai-bubble').textContent = message.question;
+            setTimestamp(group.firstElementChild, message.asked_at);
+          }
+          finishExchange(panel, group, message, false, function () {
+            send(text, groups, message.replay ? retryOf : id, message.replay ? id : undefined);
+          });
         });
       });
       setBusy(false);
@@ -850,7 +895,7 @@
   function clear(panel, action) {
     if (busy) return;
     setBusy(true, 'Updating conversation…');
-    resume().then(function () { return request(config.endpoint, { action: action }); }).then(function () {
+    resume().then(function () { return chatRequest({ action: action }); }).then(function () {
       reset();
       panel.querySelector('h2').focus({ preventScroll: true });
     }).catch(function () {
@@ -949,7 +994,6 @@
 
   function close(panel, minimized) {
     var focus = panel === floating ? launcher : panel.querySelector('h2');
-    savedScroll.set(panel, panel.querySelector('[data-ai-scroll]').scrollTop);
     if (panel === modal) releaseModal();
     if (panel === floating) {
       if (!minimized) panel.querySelector('[data-ai-form] input').value = '';
@@ -962,18 +1006,37 @@
     if (refreshCartPage) window.location.reload();
   }
 
-  function openFloating() {
-    resume();
+  function showFloating() {
     floating.hidden = false;
     dock.classList.add('is-open');
     launcher.setAttribute('aria-expanded', 'true');
     if (compact.matches) activateModal(floating);
     floating.querySelector('h2').focus({ preventScroll: true });
-    if (savedScroll.has(floating)) {
-      floating.querySelector('[data-ai-scroll]').scrollTop = savedScroll.get(floating);
-      refreshJump(floating);
-    } else if (floating.querySelector('[data-ai-welcome]').hidden) scrollToEnd(floating, false);
+    if (floating.querySelector('[data-ai-welcome]').hidden) scrollToEnd(floating, false);
     scheduleMeasure();
+  }
+
+  function verifyScope() {
+    return chatRequest({ action: 'resume', scope_only: '1' }).catch(function () {
+      reset();
+      panels.forEach(function (panel) {
+        panel.querySelector('[data-ai-form] input').value = '';
+        syncComposer(panel);
+      });
+      resumed = null;
+    });
+  }
+
+  function openFloating() {
+    if (resumed) {
+      verifyScope().then(function () {
+        showFloating();
+        resume();
+      });
+    } else {
+      showFloating();
+      resume();
+    }
   }
 
   function responsiveMode() {
@@ -1071,6 +1134,23 @@
   }
   window.addEventListener('resize', responsiveMode, { passive: true });
   window.addEventListener('scroll', scheduleMeasure, { passive: true });
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) {
+      window.location.reload();
+    }
+  });
+  window.addEventListener('pagehide', function (event) {
+    if (event.persisted) panels.forEach(function (panel) { panel.style.visibility = 'hidden'; });
+  });
+  function verifyVisibleChat() {
+    if (document.hidden || !resumed || (!contact && (!floating || floating.hidden))) return;
+    panels.forEach(function (panel) { panel.style.visibility = 'hidden'; });
+    verifyScope().then(function () {
+      if (!document.hidden) panels.forEach(function (panel) { panel.style.visibility = ''; });
+    });
+  }
+  document.addEventListener('visibilitychange', verifyVisibleChat);
+  window.addEventListener('focus', verifyVisibleChat);
   if (viewport) {
     viewport.addEventListener('resize', scheduleMeasure, { passive: true });
     viewport.addEventListener('scroll', scheduleMeasure, { passive: true });

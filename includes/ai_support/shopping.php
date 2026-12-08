@@ -112,12 +112,29 @@ final class AiSupportShopping
         $actions[$token] = ['owner' => $owner, 'expires' => time() + 240, 'changes' => $changes];
         $_SESSION['ai_support_actions'] = array_slice($actions, -8, null, true);
 
+        return self::preview($owner, $token);
+    }
+
+    public static function preview(string $owner, string $token): ?array
+    {
+        $action = $_SESSION['ai_support_actions'][$token] ?? null;
+        if ($action === null || $action['owner'] !== $owner || $action['expires'] <= time()) {
+            return null;
+        }
+
         return [
             'token' => $token,
             'review' => array_map(static fn ($line) => ['label' => $line['label'],
                 'change' => $line['kind'] === 'add' ? '+' . $line['qty'] . ' · ' . catalogue_format_price($line['price']) . ' each'
-                    : $line['before'] . ' → ' . $line['qty']], $changes),
+                    : $line['before'] . ' → ' . $line['qty']], $action['changes']),
         ];
+    }
+
+    public static function cancel(string $owner, string $token): void
+    {
+        if (($_SESSION['ai_support_actions'][$token]['owner'] ?? null) === $owner) {
+            unset($_SESSION['ai_support_actions'][$token]);
+        }
     }
 
     private static function packWeight(string $text): ?float

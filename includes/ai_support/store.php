@@ -158,6 +158,11 @@ final class AiSupportStore
             if (self::lockRetention($db) === 0) {
                 return;
             }
+            $active = $db->prepare('SELECT 1 FROM ai_support_memory WHERE conversation = ? LOCK IN SHARE MODE');
+            $active->execute([$conversation]);
+            if (!$active->fetchColumn()) {
+                return;
+            }
             $answer = $result['answer'];
             $db->prepare(
                 'INSERT INTO ai_support_turns
@@ -166,7 +171,7 @@ final class AiSupportStore
             )->execute([
                 $conversation, $date,
                 self::containsPrivateData($question) ? '[Redacted]' : $question,
-                self::containsPrivateData($answer) ? '[Redacted]' : $answer,
+                self::containsPrivateData($answer) ? '[Redacted]' : self::transcriptText($answer),
                 $result['model'] ?? '', $failed ? 'failed' : 'success', (int) ($result['attempted'] ?? false),
                 max(0, $result['input'] ?? 0), max(0, $result['output'] ?? 0),
                 max(0, $result['cache_read'] ?? 0), max(0, $result['cache_write'] ?? 0), $elapsed,
@@ -182,6 +187,37 @@ final class AiSupportStore
         );
     }
 
+    public static function transcriptText(string $text): string
+    {
+        // Screen free text independently of the intent classifier before persisting it.
+        $screened = preg_replace('/(?:[^\P{Cc}\r\n\t]|\p{Cf})/u', '', $text) ?? '';
+        if (preg_match("~^(?:(?:(?:how (?:do|can) i|can you|please) )?(?:reset|change|recover|send|resend|request|get) (?:my |(?:a|the) (?:new )?)?(?:password|otp|passcode)|i (?:did not|didn['’]t) (?:get|receive) (?:my |the )?otp)[.!?]*$~iuD", $screened)) {
+            return $text;
+        }
+        $patterns = [
+            '~[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}\-]+(?:\.[\p{L}\p{N}\-]+)*~u',
+            '~(?<!\p{N})\+?(?:\p{Nd}[ .()\-]*){7,}\p{Nd}(?!\p{N})~u',
+            '~\b(?:sk|pk|rk|ghp|gho|github_pat|xox[baprs])[_-][\w-]{8,}|\b(?:AIza[\w-]{30,}|AKIA[A-Z0-9]{16}|eyJ[\w-]+\.[\w-]+\.[\w-]+)\b~u',
+            '~\b(?:order|ticket|transaction|account)\s*(?:number|id|no\.?|#)\s*[:#=-]?\s*(?=[\w-]*\d)[\w-]+~iu',
+            '~\b(?:my|mera|meri)\s+(?:name|address|number|phone|email)\s*(?:is\b|hai\b|[:=])?[^\r\n;!?]*~iu',
+        ];
+        $redacted = preg_replace($patterns, '[Redacted]', $screened) ?? '[Redacted]';
+        // Mask ambiguous secret-bearing clauses in full, including phrases and unlabeled codes.
+        if (preg_match('~^[\s\p{Nd}./()+\-]+$~uD', $redacted) && preg_match('/\p{Nd}/u', $redacted)) {
+            return '[Redacted]';
+        }
+        if (preg_match('~\b(?:card\s*(?:number|no\.?|details?|expiry|expiration)|(?:security|verification|login|one[ -]time)\s+(?:code|token|pin)'
+            . '|(?:client|api)[ _-]*secret|(?:access|refresh)[ _-]*token|private[ _-]*key|passphrase|passwd|pwd|cvc|upi\s*(?:id|pin))\b'
+            . '|\b(?:pin|code)\s*(?:(?:is|hai)\s+|[:=]\s*)?\p{Nd}{3,8}\b'
+            . '|\b(?:exp(?:iry|iration)?|valid\s+(?:thru|through))\s*(?:is\s+|[:=]\s*)?\p{Nd}{1,2}[/\-]\p{Nd}{2,4}'
+            . '|पासवर्ड|ओटीपी|सीवीवी|पिन\s*[:=]~iu', $redacted)
+            || self::containsPrivateData($redacted)) {
+            return '[Redacted]';
+        }
+
+        return $redacted === $screened ? $text : $redacted;
+    }
+
     public static function purge(bool $batch = false): void
     {
         $db = Database::pdo();
@@ -189,21 +225,26 @@ final class AiSupportStore
         $db->exec('DELETE FROM ai_support_limits WHERE expires_at < NOW()' . ($batch ? ' LIMIT 500' : ''));
         $db->exec('DELETE FROM ai_support_usage WHERE usage_date < CURRENT_DATE - INTERVAL 90 DAY');
         // Older code and disabled migrations can still run the legacy retention cleanup.
-        if (AiSupportSettings::ready()) {
+        $ready = AiSupportSettings::ready();
+        if ($ready) {
             $limit = $batch ? ' LIMIT 500' : '';
             $db->exec('DELETE FROM ai_support_abuse_events WHERE created_at < NOW() - INTERVAL 30 DAY' . $limit);
             $db->exec('DELETE FROM ai_support_restrictions
                        WHERE last_incident_at < NOW() - INTERVAL 1 DAY AND (blocked_until IS NULL OR blocked_until <= NOW())' . $limit);
         }
-        Database::transaction(static function () use ($db, $batch): void {
+        Database::transaction(static function () use ($db, $batch, $ready): void {
             $retention = self::lockRetention($db);
             $limit = $batch ? ' LIMIT 500' : '';
             if ($retention === 0) {
-                $db->exec('DELETE FROM ai_support_turns' . $limit);
                 $db->exec('DELETE FROM ai_support_memory' . $limit);
+                $db->exec('DELETE FROM ai_support_turns' . $limit);
             } else {
-                $db->prepare('DELETE FROM ai_support_turns WHERE created_at < ?' . $limit)->execute([self::cutoff($retention)]);
                 $db->prepare('DELETE FROM ai_support_memory WHERE updated_at < ?' . $limit)->execute([self::cutoff($retention)]);
+                $db->prepare('DELETE FROM ai_support_turns WHERE created_at < ?' . $limit)->execute([self::cutoff($retention)]);
+                if ($ready) {
+                    $db->prepare('DELETE FROM ai_support_transcript WHERE asked_at < ?' . $limit)
+                        ->execute([time() - $retention * 86400]);
+                }
             }
         });
     }

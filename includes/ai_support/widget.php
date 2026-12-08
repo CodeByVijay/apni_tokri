@@ -8,6 +8,7 @@ function ai_support_widget_config(): array
 
     return [
         'endpoint' => url_base() . '/ajax/ai-support/message',
+        'scope' => AiSupportMemory::browserScope(),
         'shopEndpoint' => url_base() . '/ajax/ai-support/shop',
         'cartUrl' => url_base() . '/cart',
         'checkoutUrl' => url_base() . '/checkout',

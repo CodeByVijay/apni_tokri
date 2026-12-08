@@ -21,8 +21,12 @@ if (!AiSupportSettings::available('floating') && !AiSupportSettings::available('
 
 $settings = AiSupportSettings::get();
 $action = AiSupportSettings::text($_POST, 'action');
-if (!in_array($action, ['cart', 'delivery', 'offers', 'add', 'change', 'confirm'], true)) {
+if (!in_array($action, ['cart', 'delivery', 'offers', 'add', 'change', 'confirm', 'cancel'], true)) {
     Ajax::error('Choose a valid shopping action.');
+}
+$scope = AiSupportSettings::text($_POST, 'scope');
+if ($scope !== '' && !hash_equals(AiSupportMemory::browserScope(), $scope)) {
+    Ajax::error('The chat session changed. Reload to continue.', 409, 'chat_scope');
 }
 if ($action !== 'delivery' && $settings['cart_actions'] !== '1') {
     Ajax::error('Chat shopping actions are disabled.', 403);
@@ -30,6 +34,17 @@ if ($action !== 'delivery' && $settings['cart_actions'] !== '1') {
 try {
     if (!AiSupportStore::takeRateLimit($action === 'delivery' ? 'coverage' : 'shop', $settings)) {
         Ajax::error('Please wait before trying another shopping action.', 429);
+    }
+    if ($action === 'cancel') {
+        $token = AiSupportSettings::text($_POST, 'token');
+        if (!preg_match('/^[a-f0-9]{32}$/D', $token)) {
+            Ajax::error('Invalid confirmation.');
+        }
+        $owner = AiSupportMemory::owner(false);
+        if ($owner !== null) {
+            AiSupportShopping::cancel($owner, $token);
+        }
+        Ajax::success();
     }
     if (in_array($action, ['cart', 'delivery', 'offers'], true)) {
         $pin = AiSupportSettings::text($_POST, 'pincode');
@@ -48,7 +63,7 @@ try {
         'change' => ['line', 'qty', 'before'],
         'confirm' => ['token'],
     };
-    if (array_diff(array_keys($_POST), ['_csrf_token', 'action', 'nonce', ...$allowed]) !== []) {
+    if (array_diff(array_keys($_POST), ['_csrf_token', 'action', 'nonce', 'scope', ...$allowed]) !== []) {
         Ajax::error('Choose a valid shopping action.');
     }
     $nonce = AiSupportSettings::text($_POST, 'nonce');

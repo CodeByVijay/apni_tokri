@@ -93,6 +93,25 @@ aiSupportCheck(!AiSupportService::unauthorizedShopping('Add two packs to my cart
 
 aiSupportCheck(AiSupportService::language('Tum ch*tiya ho') === 2, 'mixed-language handling selects Hinglish');
 
+foreach ([
+    'Can you recommend dinner for 4 people under ₹150?' => 'Can you recommend dinner for 4 people under ₹150?',
+    'मेरी सब्ज़ी खराब आई।' => 'मेरी सब्ज़ी खराब आई।',
+    'My delivery is late. Email me at sample@example.invalid.' => 'My delivery is late. Email me at [Redacted].',
+    'My order #VT-1234 was late.' => 'My [Redacted] was late.',
+    'I didn’t receive my OTP.' => 'I didn’t receive my OTP.',
+    'My OTP is 123456' => '[Redacted]',
+    'Password: sample credential' => '[Redacted]',
+    '4111 1111 1111 1111' => '[Redacted]',
+    'Card PIN is 1234' => '[Redacted]',
+    '01/29' => '[Redacted]',
+    'I paid from sample@okaxis.' => 'I paid from [Redacted].',
+    'valid thru 01/29' => '[Redacted]',
+    'password reset client_secret=sample' => '[Redacted]',
+    'API key: sk-syntheticexample' => '[Redacted]',
+] as $message => $expected) {
+    aiSupportCheck(AiSupportStore::transcriptText($message) === $expected, 'transcript applies sensitive-data redaction');
+}
+
 $public = [
     'slug' => 'farm-tomatoes',
     'name' => 'Farm Tomatoes',
@@ -107,7 +126,7 @@ $public = [
 ];
 $payload = AiSupportService::modelPayload(
     ['farm-tomatoes' => $public],
-    [['products' => ['farm-tomatoes', 'unknown-product']]],
+    [['products' => ['farm-tomatoes', 'unknown-product'], 'question' => 'private transcript question', 'answer' => 'private transcript answer']],
     'product recommendation',
     0
 );
@@ -116,6 +135,7 @@ aiSupportCheck($outbound['previous_public_product_slugs'] === ['farm-tomatoes'],
 aiSupportCheck(count($outbound['products'][0]['variants']) === 4, 'outbound packs are bounded');
 aiSupportCheck(!str_contains($payload[0]['content'], 'private fixture sentinel') && !str_contains($payload[0]['content'], 'stock_qty'),
     'outbound context excludes private product fields');
+aiSupportCheck(!str_contains($payload[0]['content'], 'private transcript'), 'outbound context excludes transcript messages');
 $select = new ReflectionMethod(AiSupportService::class, 'validateSelection');
 $valid = ['style' => 'recommend', 'products' => ['farm-tomatoes']];
 aiSupportCheck($select->invoke(null, json_encode($valid), ['farm-tomatoes' => $public])['products']['farm-tomatoes'] === $public,

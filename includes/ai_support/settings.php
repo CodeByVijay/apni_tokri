@@ -82,10 +82,10 @@ final class AiSupportSettings
             $source = AiSupportPublicData::source();
             $tableCount = Database::pdo()->query(
                 "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'
-                 AND table_name IN ('ai_support_knowledge', 'ai_support_turns', 'ai_support_memory', 'ai_support_limits', 'ai_support_usage',
+                 AND table_name IN ('ai_support_knowledge', 'ai_support_turns', 'ai_support_memory', 'ai_support_transcript', 'ai_support_limits', 'ai_support_usage',
                      'ai_support_restrictions', 'ai_support_abuse_events', 'ai_support_provider_slots')"
             )->fetchColumn();
-            if ((int) $tableCount !== 8) {
+            if ((int) $tableCount !== 9) {
                 return $ready = false;
             }
             if ($source === 'views') {

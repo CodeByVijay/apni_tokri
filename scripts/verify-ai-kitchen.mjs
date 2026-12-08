@@ -76,15 +76,22 @@ async function fresh(question) {
 
 async function conversations() {
   const customer = await client();
-  let msg = ok(await customer.chat('Paneer ki sabzi ke liye kya order karu?'));
-  assert.equal(msg.products[0].slug, 'paneer-bhurji-mix');
-  assert.match(msg.answer, /crumbled paneer/i);
+  const productQuestion = 'Paneer ki sabzi ke liye kya order karu?';
+  const recipeQuestion = 'Iski recipe batao.';
+  const productReply = ok(await customer.chat(productQuestion));
+  assert.equal(productReply.products[0].slug, 'paneer-bhurji-mix');
+  assert.match(productReply.answer, /crumbled paneer/i);
   proof('Paneer question prioritizes the ready-to-cook mix and explains the extra ingredient');
   const initial = await customer.ctx.cookies();
   assert(initial.some(cookie => cookie.name === 'at_ai_chat' && cookie.httpOnly));
   await customer.page.reload({ waitUntil: 'domcontentloaded' });
-  msg = ok(await customer.chat('Iski recipe batao.'));
-  assert.match(msg.answer, /add crumbled paneer/i);
+  const recipeReply = ok(await customer.chat(recipeQuestion));
+  assert.match(recipeReply.answer, /add crumbled paneer/i);
+  const turns = ok(await customer.post(chatPath, { action: 'resume' })).turns;
+  assert.deepEqual(turns.map(turn => turn.question), [productQuestion, recipeQuestion]);
+  assert.deepEqual(turns.map(turn => turn.answer), [productReply.answer, recipeReply.answer]);
+  assert.deepEqual(turns.map(turn => turn.asked_at), [productReply.asked_at, recipeReply.asked_at]);
+  assert.deepEqual(turns[0].suggestions, productReply.suggestions);
   assert.match(ok(await customer.chat('Is product mein kya-kya ingredients hain?')).answer, /tomatoes, onion, capsicum/i);
   const other = await client();
   assert.deepEqual(ok(await other.post(chatPath, { action: 'resume', thread: 'a'.repeat(24) })).turns, []);

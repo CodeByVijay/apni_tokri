@@ -26,6 +26,13 @@ $action = AiSupportSettings::text($_POST, 'action');
 if (!in_array($action, ['', 'resume', 'new', 'clear'], true)) {
     Ajax::error('Unknown conversation action.');
 }
+$scope = AiSupportSettings::text($_POST, 'scope');
+if ($scope !== '' && !hash_equals(AiSupportMemory::browserScope(), $scope)) {
+    Ajax::error('The chat session changed. Reload to continue.', 409, 'chat_scope');
+}
+if ($action === 'resume' && $scope !== '' && ($_POST['scope_only'] ?? '') === '1') {
+    Ajax::success();
+}
 if ($action !== '') {
     try {
         if (!AiSupportStore::takeRateLimit('memory', $settings)) {
@@ -34,9 +41,9 @@ if ($action !== '') {
         $owner = AiSupportMemory::owner($action !== 'resume' || $retention > 0);
         if ($action === 'resume') {
             $state = $owner !== null && $retention !== 0 ? AiSupportMemory::load($owner, $retention) : null;
-            Ajax::success(['turns' => $state ? AiSupportMemory::visible($state['summary'], $settings) : []]);
+            Ajax::success(['turns' => $state ? AiSupportMemory::visible($owner, $state, $settings) : []]);
         }
-        AiSupportMemory::reset($owner, $retention, $action === 'clear');
+        AiSupportMemory::reset($owner, $action === 'clear');
         Ajax::success(['turns' => []]);
     } catch (Throwable $e) {
         Ajax::error('The conversation could not be loaded or reset.', 503);
@@ -51,7 +58,9 @@ if ($message === '' || !mb_check_encoding($message, 'UTF-8') || mb_strlen($messa
 
 $start = hrtime(true);
 $nonce = AiSupportSettings::text($_POST, 'nonce');
-if ($nonce !== '' && !preg_match('/^[a-f0-9]{32}$/D', $nonce)) {
+$retryOf = AiSupportSettings::text($_POST, 'retry_of');
+if (($nonce !== '' && !preg_match('/^[a-f0-9]{32}$/D', $nonce))
+    || ($retryOf !== '' && !preg_match('/^[a-f0-9]{32}$/D', $retryOf))) {
     Ajax::error('Invalid message identifier.');
 }
 
@@ -75,28 +84,36 @@ try {
         Ajax::error('Too many messages. Please wait a minute or contact support.', 429, 'chat_rate');
     }
     $language = AiSupportService::language($message);
+    $customer = [
+        'id' => $nonce !== '' ? $nonce : bin2hex(random_bytes(16)),
+        'question' => AiSupportKitchen::safety($message, $language) === null ? AiSupportStore::transcriptText($message) : '[Redacted]',
+        'asked_at' => time(),
+        'retry_of' => $retryOf,
+    ];
     $remaining = AiSupportModeration::remaining($owner);
     if ($remaining > 0) {
         header('Retry-After: ' . $remaining);
-        Ajax::success(AiSupportModeration::reply(null, 'cooldown', $remaining, $language), '', 429);
+        Ajax::success(AiSupportModeration::reply(null, 'cooldown', $remaining, $language)
+            + array_intersect_key($customer, array_flip(['question', 'asked_at'])), '', 429);
     }
     if ($settings['moderation'] === '1' && !AiSupportService::denied($message) && !AiSupportService::unauthorizedShopping($message)) {
         $category = AiSupportModeration::classify($message);
         if ($category !== null) {
             $incident = AiSupportModeration::incident($owner, $category, (int) $settings['abuse_threshold'], (int) $settings['cooldown_minutes']);
             $response = AiSupportModeration::reply($category, $incident['outcome'], $incident['seconds'], $language);
-            if ($category === 'complaint' && $incident['seconds'] === 0) {
+            $customer['at'] = time();
+            if (in_array($category, ['complaint', 'unrelated'], true) && $incident['seconds'] === 0) {
                 try {
                     $state = AiSupportMemory::begin($owner, $retention);
-                    AiSupportMemory::save($owner, $state, $retention, $history, $language,
-                        $response + ['question' => 'Support guidance', 'links' => [], 'products' => [], 'error' => false]);
+                    AiSupportMemory::save($owner, $state, $retention, $history, $language, $response, $customer);
                 } catch (Throwable $e) {
                     error_log('AI support: could not save support conversation state.');
                 }
             }
+            $response += array_intersect_key($customer, array_flip(['question', 'asked_at', 'at']));
             if ($nonce !== '') {
                 $_SESSION['ai_support_last_message'] = [
-                    'owner' => $owner, 'nonce' => $nonce, 'response' => $response,
+                    'owner' => $owner, 'nonce' => $nonce, 'response' => $retention > 0 ? $response : array_diff_key($response, ['question' => true]),
                     'retry_until' => $incident['seconds'] > 0 ? time() + $incident['seconds'] : 0,
                 ];
             }
@@ -157,16 +174,20 @@ if ($current) {
             $result['error'] = true;
         }
     }
+    $customer['at'] = time();
     try {
-        $current = AiSupportMemory::save($owner, $state, $retention, $history, empty($result['sensitive']) ? $language : null, $result);
+        $current = AiSupportMemory::save($owner, $state, $retention, $history, empty($result['sensitive']) ? $language : null, $result, $customer);
     } catch (Throwable $e) {
         error_log('AI support: could not save conversation state.');
         $current = false;
     }
 }
-$public = array_intersect_key($result, array_flip(['answer', 'products', 'links', 'error', 'retry', 'panel', 'confirmation', 'suggestions', 'bundle', 'notice']));
+$public = array_intersect_key($result, array_flip(['answer', 'products', 'links', 'error', 'retry', 'panel', 'confirmation', 'suggestions', 'bundle', 'notice']))
+    + array_intersect_key($customer, array_flip(['question', 'asked_at', 'at']));
 if ($current && $nonce !== '') {
-    $_SESSION['ai_support_last_message'] = ['owner' => $owner, 'nonce' => $nonce, 'response' => $public];
+    $_SESSION['ai_support_last_message'] = [
+        'owner' => $owner, 'nonce' => $nonce, 'response' => $retention > 0 ? $public : array_diff_key($public, ['question' => true]),
+    ];
 }
 session_write_close();
 
