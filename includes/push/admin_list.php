@@ -160,7 +160,7 @@ final class PushAdminList
         $adminCol = PushSchema::columnReady('push_notification_logs', 'admin_user_id')
             ? ', admin_user_id, device_registration_id, attempt_number' : '';
         $sql = "SELECT id, event_id, platform, customer_id{$adminCol}, notification_type, status, http_status,
-                       failure_category, idempotency_key, title_redacted, created_at
+                       failure_category, provider_message_id, idempotency_key, title_redacted, created_at
                 FROM push_notification_logs WHERE {$where}
                 ORDER BY id DESC
                 LIMIT " . (int) $perPage . ' OFFSET ' . (int) $offset;

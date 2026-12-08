@@ -40,12 +40,14 @@ layout_public_start(['seo' => $seo, 'activeNav' => '', 'aiSupportContact' => tru
             <?php if (!$hasAny): ?>
                 <p class="at-muted">Support contact details will appear here once configured in Admin → Settings → Business.</p>
             <?php endif; ?>
-            <p class="pt-2 border-t border-[var(--at-line)]"><a class="at-btn at-btn--secondary at-focusable" href="<?= Security::escape(url_base()) ?>/support">Raise a support ticket</a></p>
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-[var(--at-line)]">
+                <a class="at-btn at-btn--secondary at-focusable" href="<?= Security::escape(url_base()) ?>/support">Raise a support ticket</a>
+                <?php if (!empty($GLOBALS['atAiChatContact'])): ?>
+                    <?php require_once APNI_TOKRI_ROOT . '/includes/ai_support/widget.php'; ?>
+                    <?php ai_support_open_button(); ?>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
-    <?php if (!empty($GLOBALS['atAiChatContact'])): ?>
-        <?php require_once APNI_TOKRI_ROOT . '/includes/ai_support/widget.php'; ?>
-        <div class="at-ai-contact mt-8" data-ai-contact-shell hidden><?php ai_support_panel('contact'); ?></div>
-    <?php endif; ?>
 </div>
 <?php layout_public_end(); ?>

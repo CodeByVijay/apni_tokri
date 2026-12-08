@@ -133,6 +133,7 @@ async function enablePush(btn) {
         firebase: cfg.firebase,
         vapidKey: cfg.vapidKey,
         configVersion: cfg.configVersion,
+        notificationIcon: cfg.notificationIcon || '',
     });
     const api = await ensureMessaging(cfg);
     await api.register(messagingInstance, {

@@ -1,4 +1,4 @@
-.at-ai-dock, .at-ai-contact {
+.at-ai-dock {
   --ai-brand: #245c3a;
   --ai-deep: #163d2b;
   --ai-ink: #1c3025;
@@ -19,8 +19,7 @@
   justify-content: flex-end;
   max-width: calc(100% - 24px);
 }
-.at-ai-dock[hidden], .at-ai-contact[hidden], .at-ai-panel[hidden], .at-ai-panel [hidden] { display: none !important; }
-.at-ai-dock.is-covered { visibility: hidden; pointer-events: none; }
+.at-ai-dock[hidden], .at-ai-panel[hidden], .at-ai-panel [hidden] { display: none !important; }
 .at-ai-dock.is-open .at-ai-launcher { display: none; }
 .at-ai-launcher {
   display: flex;
@@ -70,8 +69,6 @@
   width: min(696px, calc(100vw - 44px));
   height: min(850px, calc(var(--ai-window, 100vh) - var(--ai-obstacle, 0px) - 36px));
 }
-.at-ai-contact { min-width: 0; }
-.at-ai-contact .at-ai-panel:not(.is-modal) { height: clamp(465px, 67vh, 635px); box-shadow: 0 8px 30px #132f2210; }
 .at-ai-panel svg, .at-ai-launcher svg { width: 18px; height: 18px; flex: none; vertical-align: middle; }
 .at-ai-panel :is(button, input, select, a, [tabindex]):focus-visible,
 .at-ai-launcher:focus-visible { outline: 2px solid #a66a11; outline-offset: 2px; }
@@ -544,10 +541,6 @@
 }
 @media (min-width: 768px) {
   .at-ai-dock { right: calc(19px + env(safe-area-inset-right, 0px)); --ai-gap: 17px; }
-}
-@media (max-width: 767px) {
-  .at-ai-contact:not([hidden]) { scroll-margin-block: 12px; }
-  .at-ai-contact .at-ai-panel:not(.is-modal) { height: clamp(390px, 65vh, 560px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .at-ai-dots i, .at-ai-skeleton i { animation: none; }

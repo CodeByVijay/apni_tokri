@@ -23,13 +23,44 @@ async function loadMessagingApi() {
     const { initializeApp, getApp, getApps } = await import(
         `https://www.gstatic.com/firebasejs/${SDK}/firebase-app.js`
     );
-    const { getMessaging, register, onRegistered, onUnregistered, unregister } = await import(
-        `https://www.gstatic.com/firebasejs/${SDK}/firebase-messaging.js`
-    );
-    return { initializeApp, getApp, getApps, getMessaging, register, onRegistered, onUnregistered, unregister };
+    const {
+        getMessaging,
+        register,
+        onRegistered,
+        onUnregistered,
+        onMessage,
+        unregister,
+    } = await import(`https://www.gstatic.com/firebasejs/${SDK}/firebase-messaging.js`);
+    return {
+        initializeApp,
+        getApp,
+        getApps,
+        getMessaging,
+        register,
+        onRegistered,
+        onUnregistered,
+        onMessage,
+        unregister,
+    };
+}
+
+function postPushInit(reg, cfg) {
+    const target = reg.active || reg.waiting || reg.installing;
+    target?.postMessage({
+        type: 'PUSH_INIT',
+        firebase: cfg.firebase,
+        vapidKey: cfg.vapidKey,
+        configVersion: cfg.configVersion,
+        notificationIcon: cfg.notificationIcon || '',
+    });
 }
 
 async function sendFidToServer(cfg, fid, permission) {
+    const prevFid = localStorage.getItem(LS_FID);
+    const prevCfg = localStorage.getItem(LS_CFG);
+    if (prevFid === fid && prevCfg === (cfg.configVersion || '')) {
+        return;
+    }
     await fetch((window.AT_BASE || '') + '/ajax/push-register-admin.php', {
         method: 'POST',
         credentials: 'same-origin',
@@ -45,7 +76,7 @@ async function sendFidToServer(cfg, fid, permission) {
     localStorage.setItem(LS_CFG, cfg.configVersion || '');
 }
 
-async function removeFidFromServer(cfg, fid) {
+async function removeFidFromServer(fid) {
     if (!fid) return;
     await fetch((window.AT_BASE || '') + '/ajax/push-unregister-admin.php', {
         method: 'POST',
@@ -62,12 +93,33 @@ async function removeFidFromServer(cfg, fid) {
 
 let messagingApi = null;
 let messagingInstance = null;
+let lastPostedConfigVersion = '';
+
+function showForegroundNotification(payload) {
+    const title = (payload.notification && payload.notification.title) || 'Veggie Tokri';
+    const body = (payload.notification && payload.notification.body) || '';
+    const fallbackIcon = window.__atAdminPushDefaultIcon || '';
+    const icon =
+        (payload.notification && payload.notification.icon) ||
+        (payload.data && payload.data.icon) ||
+        fallbackIcon ||
+        '';
+    if (Notification.permission !== 'granted') {
+        return;
+    }
+    const options = { body, data: payload.data || {} };
+    if (icon) {
+        options.icon = icon;
+    }
+    new Notification(title, options);
+}
 
 async function ensureMessaging(cfg) {
     if (!messagingApi) {
         messagingApi = await loadMessagingApi();
     }
-    const { initializeApp, getApp, getApps, getMessaging, onRegistered, onUnregistered } = messagingApi;
+    const { initializeApp, getApp, getApps, getMessaging, onRegistered, onUnregistered, onMessage } =
+        messagingApi;
     if (!getApps().length) {
         initializeApp(cfg.firebase);
     }
@@ -80,18 +132,40 @@ async function ensureMessaging(cfg) {
             await sendFidToServer(cfg, fid, Notification.permission);
         });
         onUnregistered(messagingInstance, async (fid) => {
-            await removeFidFromServer(cfg, fid);
+            await removeFidFromServer(fid);
             localStorage.removeItem(LS_FID);
+            localStorage.removeItem(LS_CFG);
+        });
+        onMessage(messagingInstance, (payload) => {
+            showForegroundNotification(payload);
         });
     }
-    const reg = await navigator.serviceWorker.register(cfg.serviceWorkerUrl);
-    reg.active?.postMessage({
-        type: 'PUSH_INIT',
-        firebase: cfg.firebase,
-        vapidKey: cfg.vapidKey,
-        configVersion: cfg.configVersion,
-    });
+    window.__atAdminPushDefaultIcon = cfg.notificationIcon || '';
+    const reg = await navigator.serviceWorker.register(cfg.serviceWorkerUrl, { scope: '/' });
+    await navigator.serviceWorker.ready;
+    const cfgVer = cfg.configVersion || '';
+    if (cfgVer !== lastPostedConfigVersion) {
+        postPushInit(reg, cfg);
+        lastPostedConfigVersion = cfgVer;
+    } else {
+        postPushInit(reg, cfg);
+    }
     return messagingInstance;
+}
+
+async function syncRegistrationIfNeeded(cfg, messaging) {
+    const storedFid = localStorage.getItem(LS_FID);
+    const storedCfg = localStorage.getItem(LS_CFG);
+    const cfgVer = cfg.configVersion || '';
+    const needsRegister = !storedFid || storedCfg !== cfgVer;
+    if (!needsRegister) {
+        return;
+    }
+    const { register } = messagingApi;
+    await register(messaging, {
+        vapidKey: cfg.vapidKey,
+        serviceWorkerRegistration: await navigator.serviceWorker.ready,
+    });
 }
 
 export async function enableAdminPush() {
@@ -105,7 +179,10 @@ export async function enableAdminPush() {
     }
     const messaging = await ensureMessaging(cfg);
     const { register } = messagingApi;
-    await register(messaging, { vapidKey: cfg.vapidKey, serviceWorkerRegistration: await navigator.serviceWorker.ready });
+    await register(messaging, {
+        vapidKey: cfg.vapidKey,
+        serviceWorkerRegistration: await navigator.serviceWorker.ready,
+    });
 }
 
 export async function disableAdminPush() {
@@ -114,12 +191,33 @@ export async function disableAdminPush() {
     const messaging = await ensureMessaging(cfg);
     const { unregister } = messagingApi;
     await unregister(messaging);
+    localStorage.removeItem(LS_FID);
+    localStorage.removeItem(LS_CFG);
+}
+
+async function passiveAdminPushInit() {
+    if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+        return;
+    }
+    if (Notification.permission !== 'granted') {
+        return;
+    }
+    const cfg = await fetchConfig();
+    if (!cfg || !cfg.enabled) {
+        return;
+    }
+    try {
+        const messaging = await ensureMessaging(cfg);
+        await syncRegistrationIfNeeded(cfg, messaging);
+    } catch (_e) {
+        // Permission or network edge cases — do not block admin UI.
+    }
 }
 
 function bindButtons() {
     const enableBtn = document.getElementById('at-admin-push-enable');
     const disableBtn = document.getElementById('at-admin-push-disable');
-  const statusEl = document.getElementById('at-admin-push-status');
+    const statusEl = document.getElementById('at-admin-push-status');
     if (enableBtn) {
         enableBtn.addEventListener('click', async () => {
             enableBtn.disabled = true;
@@ -127,7 +225,10 @@ function bindButtons() {
                 await enableAdminPush();
                 if (statusEl) statusEl.textContent = 'Notifications enabled on this device.';
             } catch (e) {
-                if (statusEl) statusEl.textContent = e instanceof Error ? e.message : 'Could not enable notifications.';
+                if (statusEl) {
+                    statusEl.textContent =
+                        e instanceof Error ? e.message : 'Could not enable notifications.';
+                }
             } finally {
                 enableBtn.disabled = false;
             }
@@ -139,7 +240,7 @@ function bindButtons() {
             try {
                 await disableAdminPush();
                 if (statusEl) statusEl.textContent = 'Notifications disabled on this device.';
-            } catch (e) {
+            } catch (_e) {
                 if (statusEl) statusEl.textContent = 'Could not disable notifications.';
             } finally {
                 disableBtn.disabled = false;
@@ -149,3 +250,4 @@ function bindButtons() {
 }
 
 bindButtons();
+passiveAdminPushInit();

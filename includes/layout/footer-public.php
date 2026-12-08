@@ -201,14 +201,14 @@ if ($loadPushJs):
 <?php require APNI_TOKRI_ROOT . '/includes/partials/consent-banner.php'; ?>
 <?php if (!empty($GLOBALS['atAiChatFloating']) || !empty($GLOBALS['atAiChatContact'])): ?>
     <?php require_once APNI_TOKRI_ROOT . '/includes/ai_support/widget.php'; ?>
-    <?php if (!empty($GLOBALS['atAiChatFloating'])): ?>
-        <div class="at-ai-dock" data-ai-dock hidden>
-            <?php ai_support_panel('floating'); ?>
-            <button class="at-ai-launcher at-focusable" data-ai-launch type="button" aria-controls="at-ai-panel-floating" aria-expanded="false" aria-label="Open Veggie Tokri assistant">
-                <?= at_icon('chat') ?><span>Need help?</span>
+    <div class="at-ai-dock" data-ai-dock hidden>
+        <?php ai_support_panel(); ?>
+        <?php if (!empty($GLOBALS['atAiChatFloating'])): ?>
+            <button class="at-ai-launcher at-focusable" data-ai-launch data-ai-open type="button" aria-controls="at-ai-panel-floating" aria-expanded="false" aria-label="Ask Veggie Tokri">
+                <?= at_icon('chat') ?><span data-ai-launch-label>Ask Veggie Tokri</span>
             </button>
-        </div>
-    <?php endif; ?>
+        <?php endif; ?>
+    </div>
     <script type="application/json" id="at-ai-config"><?=
         json_encode(ai_support_widget_config(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR)
     ?></script>

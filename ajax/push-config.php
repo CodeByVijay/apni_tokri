@@ -31,4 +31,5 @@ Ajax::success([
     'unregisterUrl' => url_base() . '/ajax/push-unregister.php',
     'sdkVersion' => '13.2.0',
     'registrationModel' => 'fid',
+    'notificationIcon' => PushNotificationService::publicNotificationIconUrl(),
 ], 'OK');

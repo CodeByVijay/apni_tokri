@@ -177,9 +177,7 @@ final class PushAdminQueueProcessor
             return ['ok' => false, 'error' => 'fcm_failed', 'retryable' => true];
         }
 
-        return NotificationQueueService::markSentWithLease($jobId, $leaseToken)
-            ? ['ok' => true, 'skipped' => true]
-            : ['ok' => false, 'error' => 'lease_lost'];
+        return ['ok' => false, 'error' => 'fcm_no_delivery', 'retryable' => $devices !== []];
     }
 
     /**
@@ -235,8 +233,8 @@ final class PushAdminQueueProcessor
                 'INSERT INTO push_notification_logs
                  (event_id, firebase_project_id, platform, customer_id, admin_user_id, device_registration_id,
                   notification_queue_id, notification_type, status, http_status, failure_category,
-                  attempt_number, idempotency_key, title_redacted)
-                 VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                  provider_message_id, attempt_number, idempotency_key, title_redacted)
+                 VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             )->execute([
                 self::uuid(),
                 $result['firebase_project_id'] ?? null,
@@ -248,6 +246,7 @@ final class PushAdminQueueProcessor
                 $status,
                 $result['http_status'] ?? null,
                 $result['failure_category'] ?? null,
+                $result['provider_message_id'] ?? null,
                 $attemptNum,
                 $idempotencyKey,
                 mb_substr($title, 0, 191),

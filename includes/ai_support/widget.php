@@ -25,32 +25,36 @@ function ai_support_widget_config(): array
     ];
 }
 
-function ai_support_panel(string $surface): void
+function ai_support_open_button(): void
+{
+    ?>
+    <button class="at-btn at-btn--secondary at-focusable" data-ai-open type="button" aria-controls="at-ai-panel-floating" aria-expanded="false" disabled>
+        Chat with AI Assistant
+    </button>
+    <?php
+}
+
+function ai_support_panel(): void
 {
     $settings = AiSupportSettings::get();
-    $floating = $surface === 'floating';
     $kitchen = $settings['kitchen'] === '1';
-    $title = 'at-ai-title-' . $surface;
-    $id = 'at-ai-panel-' . $surface;
     ?>
-    <section id="<?= $id ?>" class="at-ai-panel" data-ai-panel="<?= $surface ?>" aria-labelledby="<?= $title ?>"<?= $floating ? ' hidden' : '' ?>>
+    <section id="at-ai-panel-floating" class="at-ai-panel" data-ai-panel="floating" aria-labelledby="at-ai-title-floating" hidden>
         <header class="at-ai-head">
             <span class="at-ai-avatar"><img src="<?= Security::escape(BrandingSettings::logoUrl()) ?>" alt="" width="40" height="40" decoding="async"></span>
             <div class="at-ai-identity">
-                <h2 id="<?= $title ?>" tabindex="-1"><?= Security::escape($settings['name']) ?></h2>
+                <h2 id="at-ai-title-floating" tabindex="-1"><?= Security::escape($settings['name']) ?></h2>
                 <p><?= $kitchen ? 'Shopping &amp; kitchen' : 'Store assistance' ?></p>
             </div>
             <div class="at-ai-head-actions">
                 <button type="button" aria-label="Clear conversation" title="Clear conversation" data-ai-clear><?= at_icon('trash') ?></button>
-                <?php if ($floating): ?>
-                    <button type="button" aria-label="Expand chat" title="Expand chat" aria-pressed="false" data-ai-expand>
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path data-ai-expand-path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/>
-                        </svg>
-                    </button>
-                    <button type="button" aria-label="Minimize chat" title="Minimize chat" data-ai-minimize><?= at_icon('minus') ?></button>
-                <?php endif; ?>
-                <button type="button" aria-label="Close chat" title="Close chat" data-ai-close<?= $floating ? '' : ' hidden' ?>><?= at_icon('close') ?></button>
+                <button type="button" aria-label="Expand chat" title="Expand chat" aria-pressed="false" data-ai-expand>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path data-ai-expand-path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/>
+                    </svg>
+                </button>
+                <button type="button" aria-label="Minimize chat" title="Minimize chat" data-ai-minimize><?= at_icon('minus') ?></button>
+                <button type="button" aria-label="Close chat" title="Close chat" data-ai-close><?= at_icon('close') ?></button>
             </div>
         </header>
         <div class="at-ai-thread">
@@ -81,8 +85,8 @@ function ai_support_panel(string $surface): void
                 <button type="button" data-ai-tool="delivery"><?= at_icon('truck') ?> Delivery</button>
             </nav>
             <form class="at-ai-form" data-ai-form>
-                <label class="sr-only" for="at-ai-message-<?= $surface ?>">Your message</label>
-                <input id="at-ai-message-<?= $surface ?>" type="text" maxlength="<?= min(AiSupportSettings::MAX_MESSAGE, max(1, (int) $settings['message_length'])) ?>" placeholder="Ask about food or shopping…" autocomplete="off" enterkeyhint="send" required>
+                <label class="sr-only" for="at-ai-message-floating">Your message</label>
+                <input id="at-ai-message-floating" type="text" maxlength="<?= min(AiSupportSettings::MAX_MESSAGE, max(1, (int) $settings['message_length'])) ?>" placeholder="Ask about food or shopping…" autocomplete="off" enterkeyhint="send" required>
                 <button type="submit" class="at-ai-send" aria-label="Send" title="Send">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M12 19V5m-6 6 6-6 6 6"/>
@@ -91,16 +95,10 @@ function ai_support_panel(string $surface): void
             </form>
         </div>
     </section>
+    <template id="at-ai-icons">
+        <?php foreach (['leaf', 'chat', 'clock', 'basket', 'box', 'wallet', 'truck', 'help', 'cart', 'check', 'check-circle', 'alert-circle', 'heart', 'tag', 'receipt', 'calendar', 'chevron-right', 'chevron-down', 'plus', 'minus', 'refresh', 'percent', 'file', 'pin'] as $icon): ?>
+            <span data-ai-icon="<?= $icon ?>"><?= at_icon($icon) ?></span>
+        <?php endforeach; ?>
+    </template>
     <?php
-    static $iconsRendered = false;
-    if (!$iconsRendered):
-        $iconsRendered = true;
-        ?>
-        <template id="at-ai-icons">
-            <?php foreach (['leaf', 'chat', 'clock', 'basket', 'box', 'wallet', 'truck', 'help', 'cart', 'check', 'check-circle', 'alert-circle', 'heart', 'tag', 'receipt', 'calendar', 'chevron-right', 'chevron-down', 'plus', 'minus', 'refresh', 'percent', 'file', 'pin'] as $icon): ?>
-                <span data-ai-icon="<?= $icon ?>"><?= at_icon($icon) ?></span>
-            <?php endforeach; ?>
-        </template>
-        <?php
-    endif;
 }

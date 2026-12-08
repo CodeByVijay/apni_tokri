@@ -243,6 +243,7 @@ final class PushNotificationService
             'retryable' => $retryable,
             'http_status' => (int) ($result['status'] ?? 0),
             'failure_category' => $ok ? null : (string) ($result['error_code'] ?? 'fcm_send_failed'),
+            'provider_message_id' => $ok ? self::sanitizeFcmMessageId($result['message_name'] ?? null) : null,
             'platform' => $platform,
             'firebase_project_id' => $firebaseProjectRowId,
         ];
@@ -266,8 +267,11 @@ final class PushNotificationService
         if ($fcmToken === '') {
             return ['ok' => false, 'message' => 'Token required.'];
         }
-        if (self::dryRunOnly()) {
-            return ['ok' => true, 'message' => 'Dry-run mode: test message recorded locally, not sent to FCM.'];
+        if (PushAdminSettings::adminDryRunOnly()) {
+            return ['ok' => true, 'message' => 'Admin dry-run mode: test message not sent to FCM.'];
+        }
+        if (!PushAdminSettings::adminPushEnabled()) {
+            return ['ok' => false, 'message' => 'Admin push is disabled in settings.'];
         }
         $project = FirebaseProjectManager::activeProject(true);
         if ($project === null) {
@@ -300,7 +304,43 @@ final class PushNotificationService
             return ['ok' => false, 'message' => 'FCM rejected the message (' . (string) ($result['error_code'] ?? '') . ').'];
         }
 
-        return ['ok' => true, 'message' => 'Test message accepted by FCM.'];
+        return [
+            'ok' => true,
+            'message' => 'Test message accepted by FCM (device display not confirmed).',
+        ];
+    }
+
+    /** Absolute HTTPS URL for web push notification icons (branding favicon). */
+    public static function publicNotificationIconUrl(): string
+    {
+        $rel = BrandingSettings::faviconUrl();
+        if ($rel === '') {
+            return '';
+        }
+        if (str_starts_with($rel, 'http://') || str_starts_with($rel, 'https://')) {
+            return $rel;
+        }
+        $base = url_base();
+        if (!str_starts_with($rel, '/')) {
+            $rel = '/' . $rel;
+        }
+
+        return $base !== '' ? $base . $rel : $rel;
+    }
+
+    public static function sanitizeFcmMessageId(?string $messageName): ?string
+    {
+        if ($messageName === null || $messageName === '') {
+            return null;
+        }
+        $pos = strrpos($messageName, '/');
+        $id = $pos === false ? $messageName : substr($messageName, $pos + 1);
+        $id = trim($id);
+        if ($id === '' || strlen($id) > 120) {
+            return null;
+        }
+
+        return preg_match('/^[A-Za-z0-9._-]+$/', $id) === 1 ? $id : null;
     }
 
     /**
@@ -319,6 +359,10 @@ final class PushNotificationService
         $data = array_map(static fn ($v) => (string) $v, $data);
         if ($clickUrl !== null) {
             $data['click_url'] = $clickUrl;
+        }
+        $iconUrl = self::publicNotificationIconUrl();
+        if ($iconUrl !== '') {
+            $data['icon'] = $iconUrl;
         }
         $msg = [
             'notification' => [
@@ -340,10 +384,17 @@ final class PushNotificationService
                 ],
             ];
         }
-        if ($platform === 'web' && $clickUrl !== null) {
-            $msg['webpush'] = [
-                'fcm_options' => ['link' => $clickUrl],
-            ];
+        if ($platform === 'web') {
+            $webpush = [];
+            if ($clickUrl !== null) {
+                $webpush['fcm_options'] = ['link' => $clickUrl];
+            }
+            if ($iconUrl !== '') {
+                $webpush['notification'] = ['icon' => $iconUrl];
+            }
+            if ($webpush !== []) {
+                $msg['webpush'] = $webpush;
+            }
         }
 
         return $msg;

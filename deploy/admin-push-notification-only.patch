@@ -1,0 +1,592 @@
+diff --git a/admin/push/logs.php b/admin/push/logs.php
+index d313550..cacf3bb 100755
+--- a/admin/push/logs.php
++++ b/admin/push/logs.php
+@@ -21,7 +21,7 @@ $list = PushAdminList::logs($listQ, $filterStatus, $listPage, $listPerPage);
+ 
+ admin_layout_start(['pageTitle' => 'Push logs', 'activeAdminNav' => 'firebase']);
+ $pageHeading = 'Push notification logs';
+-$pageDescription = 'Delivery outcomes only — titles are redacted; secrets and full device tokens are never logged.';
++$pageDescription = 'Sent means FCM accepted the message (see FCM id when logged) — not confirmed display on the device. Titles are redacted; secrets and device tokens are never logged.';
+ require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
+ firebase_admin_subnav('logs');
+ ?>
+@@ -52,6 +52,9 @@ foreach ($list['rows'] as $r) {
+     if (!empty($r['failure_category'])) {
+         $statusCell .= ' <span class="at-muted text-xs">(' . Security::escape((string) $r['failure_category']) . ')</span>';
+     }
++    if (!empty($r['provider_message_id'])) {
++        $statusCell .= ' <span class="at-muted text-xs" title="FCM message id">#' . Security::escape((string) $r['provider_message_id']) . '</span>';
++    }
+     $idem = (string) $r['idempotency_key'];
+   if (strlen($idem) > 36) {
+         $idem = substr($idem, 0, 18) . '…' . substr($idem, -8);
+diff --git a/ajax/push-config.php b/ajax/push-config.php
+index a7a1fdb..0621fba 100755
+--- a/ajax/push-config.php
++++ b/ajax/push-config.php
+@@ -31,4 +31,5 @@ Ajax::success([
+     'unregisterUrl' => url_base() . '/ajax/push-unregister.php',
+     'sdkVersion' => '13.2.0',
+     'registrationModel' => 'fid',
++    'notificationIcon' => PushNotificationService::publicNotificationIconUrl(),
+ ], 'OK');
+diff --git a/assets/js/admin-push-notifications.mjs b/assets/js/admin-push-notifications.mjs
+index 32cd1f6..94e5004 100644
+--- a/assets/js/admin-push-notifications.mjs
++++ b/assets/js/admin-push-notifications.mjs
+@@ -23,13 +23,44 @@ async function loadMessagingApi() {
+     const { initializeApp, getApp, getApps } = await import(
+         `https://www.gstatic.com/firebasejs/${SDK}/firebase-app.js`
+     );
+-    const { getMessaging, register, onRegistered, onUnregistered, unregister } = await import(
+-        `https://www.gstatic.com/firebasejs/${SDK}/firebase-messaging.js`
+-    );
+-    return { initializeApp, getApp, getApps, getMessaging, register, onRegistered, onUnregistered, unregister };
++    const {
++        getMessaging,
++        register,
++        onRegistered,
++        onUnregistered,
++        onMessage,
++        unregister,
++    } = await import(`https://www.gstatic.com/firebasejs/${SDK}/firebase-messaging.js`);
++    return {
++        initializeApp,
++        getApp,
++        getApps,
++        getMessaging,
++        register,
++        onRegistered,
++        onUnregistered,
++        onMessage,
++        unregister,
++    };
++}
++
++function postPushInit(reg, cfg) {
++    const target = reg.active || reg.waiting || reg.installing;
++    target?.postMessage({
++        type: 'PUSH_INIT',
++        firebase: cfg.firebase,
++        vapidKey: cfg.vapidKey,
++        configVersion: cfg.configVersion,
++        notificationIcon: cfg.notificationIcon || '',
++    });
+ }
+ 
+ async function sendFidToServer(cfg, fid, permission) {
++    const prevFid = localStorage.getItem(LS_FID);
++    const prevCfg = localStorage.getItem(LS_CFG);
++    if (prevFid === fid && prevCfg === (cfg.configVersion || '')) {
++        return;
++    }
+     await fetch((window.AT_BASE || '') + '/ajax/push-register-admin.php', {
+         method: 'POST',
+         credentials: 'same-origin',
+@@ -45,7 +76,7 @@ async function sendFidToServer(cfg, fid, permission) {
+     localStorage.setItem(LS_CFG, cfg.configVersion || '');
+ }
+ 
+-async function removeFidFromServer(cfg, fid) {
++async function removeFidFromServer(fid) {
+     if (!fid) return;
+     await fetch((window.AT_BASE || '') + '/ajax/push-unregister-admin.php', {
+         method: 'POST',
+@@ -62,12 +93,33 @@ async function removeFidFromServer(cfg, fid) {
+ 
+ let messagingApi = null;
+ let messagingInstance = null;
++let lastPostedConfigVersion = '';
++
++function showForegroundNotification(payload) {
++    const title = (payload.notification && payload.notification.title) || 'Veggie Tokri';
++    const body = (payload.notification && payload.notification.body) || '';
++    const fallbackIcon = window.__atAdminPushDefaultIcon || '';
++    const icon =
++        (payload.notification && payload.notification.icon) ||
++        (payload.data && payload.data.icon) ||
++        fallbackIcon ||
++        '';
++    if (Notification.permission !== 'granted') {
++        return;
++    }
++    const options = { body, data: payload.data || {} };
++    if (icon) {
++        options.icon = icon;
++    }
++    new Notification(title, options);
++}
+ 
+ async function ensureMessaging(cfg) {
+     if (!messagingApi) {
+         messagingApi = await loadMessagingApi();
+     }
+-    const { initializeApp, getApp, getApps, getMessaging, onRegistered, onUnregistered } = messagingApi;
++    const { initializeApp, getApp, getApps, getMessaging, onRegistered, onUnregistered, onMessage } =
++        messagingApi;
+     if (!getApps().length) {
+         initializeApp(cfg.firebase);
+     }
+@@ -80,18 +132,40 @@ async function ensureMessaging(cfg) {
+             await sendFidToServer(cfg, fid, Notification.permission);
+         });
+         onUnregistered(messagingInstance, async (fid) => {
+-            await removeFidFromServer(cfg, fid);
++            await removeFidFromServer(fid);
+             localStorage.removeItem(LS_FID);
++            localStorage.removeItem(LS_CFG);
++        });
++        onMessage(messagingInstance, (payload) => {
++            showForegroundNotification(payload);
+         });
+     }
+-    const reg = await navigator.serviceWorker.register(cfg.serviceWorkerUrl);
+-    reg.active?.postMessage({
+-        type: 'PUSH_INIT',
+-        firebase: cfg.firebase,
++    window.__atAdminPushDefaultIcon = cfg.notificationIcon || '';
++    const reg = await navigator.serviceWorker.register(cfg.serviceWorkerUrl, { scope: '/' });
++    await navigator.serviceWorker.ready;
++    const cfgVer = cfg.configVersion || '';
++    if (cfgVer !== lastPostedConfigVersion) {
++        postPushInit(reg, cfg);
++        lastPostedConfigVersion = cfgVer;
++    } else {
++        postPushInit(reg, cfg);
++    }
++    return messagingInstance;
++}
++
++async function syncRegistrationIfNeeded(cfg, messaging) {
++    const storedFid = localStorage.getItem(LS_FID);
++    const storedCfg = localStorage.getItem(LS_CFG);
++    const cfgVer = cfg.configVersion || '';
++    const needsRegister = !storedFid || storedCfg !== cfgVer;
++    if (!needsRegister) {
++        return;
++    }
++    const { register } = messagingApi;
++    await register(messaging, {
+         vapidKey: cfg.vapidKey,
+-        configVersion: cfg.configVersion,
++        serviceWorkerRegistration: await navigator.serviceWorker.ready,
+     });
+-    return messagingInstance;
+ }
+ 
+ export async function enableAdminPush() {
+@@ -105,7 +179,10 @@ export async function enableAdminPush() {
+     }
+     const messaging = await ensureMessaging(cfg);
+     const { register } = messagingApi;
+-    await register(messaging, { vapidKey: cfg.vapidKey, serviceWorkerRegistration: await navigator.serviceWorker.ready });
++    await register(messaging, {
++        vapidKey: cfg.vapidKey,
++        serviceWorkerRegistration: await navigator.serviceWorker.ready,
++    });
+ }
+ 
+ export async function disableAdminPush() {
+@@ -114,12 +191,33 @@ export async function disableAdminPush() {
+     const messaging = await ensureMessaging(cfg);
+     const { unregister } = messagingApi;
+     await unregister(messaging);
++    localStorage.removeItem(LS_FID);
++    localStorage.removeItem(LS_CFG);
++}
++
++async function passiveAdminPushInit() {
++    if (!('Notification' in window) || !('serviceWorker' in navigator)) {
++        return;
++    }
++    if (Notification.permission !== 'granted') {
++        return;
++    }
++    const cfg = await fetchConfig();
++    if (!cfg || !cfg.enabled) {
++        return;
++    }
++    try {
++        const messaging = await ensureMessaging(cfg);
++        await syncRegistrationIfNeeded(cfg, messaging);
++    } catch (_e) {
++        // Permission or network edge cases — do not block admin UI.
++    }
+ }
+ 
+ function bindButtons() {
+     const enableBtn = document.getElementById('at-admin-push-enable');
+     const disableBtn = document.getElementById('at-admin-push-disable');
+-  const statusEl = document.getElementById('at-admin-push-status');
++    const statusEl = document.getElementById('at-admin-push-status');
+     if (enableBtn) {
+         enableBtn.addEventListener('click', async () => {
+             enableBtn.disabled = true;
+@@ -127,7 +225,10 @@ function bindButtons() {
+                 await enableAdminPush();
+                 if (statusEl) statusEl.textContent = 'Notifications enabled on this device.';
+             } catch (e) {
+-                if (statusEl) statusEl.textContent = e instanceof Error ? e.message : 'Could not enable notifications.';
++                if (statusEl) {
++                    statusEl.textContent =
++                        e instanceof Error ? e.message : 'Could not enable notifications.';
++                }
+             } finally {
+                 enableBtn.disabled = false;
+             }
+@@ -139,7 +240,7 @@ function bindButtons() {
+             try {
+                 await disableAdminPush();
+                 if (statusEl) statusEl.textContent = 'Notifications disabled on this device.';
+-            } catch (e) {
++            } catch (_e) {
+                 if (statusEl) statusEl.textContent = 'Could not disable notifications.';
+             } finally {
+                 disableBtn.disabled = false;
+@@ -148,4 +249,5 @@ function bindButtons() {
+     }
+ }
+ 
+-bindButtons();
+\ No newline at end of file
++bindButtons();
++passiveAdminPushInit();
+\ No newline at end of file
+diff --git a/assets/js/push-notifications.mjs b/assets/js/push-notifications.mjs
+index 12347ec..e8f60d5 100755
+--- a/assets/js/push-notifications.mjs
++++ b/assets/js/push-notifications.mjs
+@@ -133,6 +133,7 @@ async function enablePush(btn) {
+         firebase: cfg.firebase,
+         vapidKey: cfg.vapidKey,
+         configVersion: cfg.configVersion,
++        notificationIcon: cfg.notificationIcon || '',
+     });
+     const api = await ensureMessaging(cfg);
+     await api.register(messagingInstance, {
+diff --git a/firebase-messaging-sw.js b/firebase-messaging-sw.js
+index 7c853ea..cfab24f 100755
+--- a/firebase-messaging-sw.js
++++ b/firebase-messaging-sw.js
+@@ -1,32 +1,122 @@
+ /* eslint-disable no-undef */
+ /**
+  * Firebase Cloud Messaging service worker (Web Push).
+- * Firebase JS SDK 13.2.0 (compat — background handler only; FID registration runs in page module).
++ * Firebase JS SDK 13.2.0 compat — admin + customer background delivery.
+  */
+ importScripts('https://www.gstatic.com/firebasejs/13.2.0/firebase-app-compat.js');
+ importScripts('https://www.gstatic.com/firebasejs/13.2.0/firebase-messaging-compat.js');
+ 
+ let messaging = null;
+ let currentConfigVersion = '';
++let defaultNotificationIcon = '';
++let backgroundHandlerAttached = false;
++/** @type {Promise<boolean>|null} */
++let messagingReadyPromise = null;
++
++function pushConfigUrl() {
++    const scope = self.registration?.scope || new URL('./', self.location.href).href;
++    return new URL('ajax/push-config.php', scope).href;
++}
++
++function payloadIcon(payload) {
++    return (
++        (payload.notification && payload.notification.icon) ||
++        (payload.data && payload.data.icon) ||
++        defaultNotificationIcon ||
++        undefined
++    );
++}
++
++function showBackgroundNotification(payload) {
++    const title = (payload.notification && payload.notification.title) || 'Veggie Tokri';
++    const options = {
++        body: (payload.notification && payload.notification.body) || '',
++        data: payload.data || {},
++        icon: payloadIcon(payload),
++    };
++    return self.registration.showNotification(title, options);
++}
++
++function attachBackgroundHandler() {
++    if (!messaging || backgroundHandlerAttached) {
++        return;
++    }
++    backgroundHandlerAttached = true;
++    messaging.onBackgroundMessage((payload) => showBackgroundNotification(payload));
++}
++
++function applyPushConfig(data) {
++    if (!data || !data.firebase || !data.vapidKey) {
++        return Promise.resolve(false);
++    }
++    const nextVersion = data.configVersion || '';
++    if (nextVersion && nextVersion === currentConfigVersion && messaging) {
++        defaultNotificationIcon = data.notificationIcon || defaultNotificationIcon;
++        return Promise.resolve(true);
++    }
++    currentConfigVersion = nextVersion;
++    defaultNotificationIcon = data.notificationIcon || defaultNotificationIcon;
++    backgroundHandlerAttached = false;
++    messagingReadyPromise = null;
++    if (firebase.apps.length) {
++        return firebase
++            .app()
++            .delete()
++            .catch(() => {})
++            .then(() => {
++                firebase.initializeApp(data.firebase);
++                messaging = firebase.messaging();
++                attachBackgroundHandler();
++                return true;
++            });
++    }
++    firebase.initializeApp(data.firebase);
++    messaging = firebase.messaging();
++    attachBackgroundHandler();
++    return Promise.resolve(true);
++}
++
++function ensureMessagingReady() {
++    if (messaging && backgroundHandlerAttached) {
++        return Promise.resolve(true);
++    }
++    if (!messagingReadyPromise) {
++        messagingReadyPromise = loadConfigFromNetwork();
++    }
++    return messagingReadyPromise;
++}
++
++function loadConfigFromNetwork() {
++    return fetch(pushConfigUrl(), {
++        headers: { Accept: 'application/json' },
++        credentials: 'same-origin',
++    })
++        .then((res) => res.json())
++        .then((json) => {
++            if (!json || !json.success || !json.data || !json.data.enabled) {
++                return false;
++            }
++            return applyPushConfig(json.data);
++        })
++        .catch(() => false);
++}
++
++self.addEventListener('install', (event) => {
++    event.waitUntil(self.skipWaiting());
++});
++
++self.addEventListener('activate', (event) => {
++    event.waitUntil(Promise.all([self.clients.claim(), ensureMessagingReady()]).then(() => undefined));
++});
++
++self.addEventListener('push', (event) => {
++    event.waitUntil(ensureMessagingReady());
++});
+ 
+ self.addEventListener('message', (event) => {
+     const data = event.data || {};
+     if (data.type === 'PUSH_INIT' && data.firebase && data.vapidKey) {
+-        if (data.configVersion && data.configVersion === currentConfigVersion && messaging) {
+-            return;
+-        }
+-        currentConfigVersion = data.configVersion || '';
+-        firebase.initializeApp(data.firebase);
+-        messaging = firebase.messaging();
+-        messaging.onBackgroundMessage((payload) => {
+-            const title = (payload.notification && payload.notification.title) || 'Veggie Tokri';
+-            const options = {
+-                body: (payload.notification && payload.notification.body) || '',
+-                data: payload.data || {},
+-                icon: payload.notification && payload.notification.icon,
+-            };
+-            self.registration.showNotification(title, options);
+-        });
++        applyPushConfig(data);
+     }
+ });
+ 
+@@ -49,3 +139,5 @@ self.addEventListener('notificationclick', (event) => {
+         })
+     );
+ });
++
++ensureMessagingReady();
+\ No newline at end of file
+diff --git a/includes/partials/admin/data-table.php b/includes/partials/admin/data-table.php
+index 9c90bff..e6909a9 100755
+--- a/includes/partials/admin/data-table.php
++++ b/includes/partials/admin/data-table.php
+@@ -76,7 +76,9 @@ $cellClass = static function (array $col): string {
+                         <?php foreach ($columns as $col): ?>
+                             <td<?= $cellClass($col) ?> data-label="<?= Security::escape($col['label']) ?>"><?php
+                             $cell = (string) ($row[$col['key']] ?? '');
+-                            if (in_array($col['key'], ['status', 'active', 'verified'], true) && $cell !== ''):
++                            if (!empty($col['raw'])):
++                                echo (string) ($row[$col['key']] ?? '');
++                            elseif (in_array($col['key'], ['status', 'active', 'verified'], true) && $cell !== ''):
+                                 ?><span class="at-status <?= admin_status_class($cell) ?>"><?= Security::escape($cell) ?></span><?php
+                             elseif ($col['key'] === 'link' && $cell !== ''):
+                                 if (!empty($row['action_href'])):
+@@ -86,8 +88,6 @@ $cellClass = static function (array $col): string {
+                                 endif;
+                             elseif ($col['key'] === 'code' && $cell !== ''):
+                                 ?><span class="font-mono font-bold" style="color:var(--at-green)"><?= Security::escape($cell) ?></span><?php
+-                            elseif (!empty($col['raw'])):
+-                                echo (string) ($row[$col['key']] ?? '');
+                             else:
+                                 echo Security::escape($cell);
+                             endif;
+diff --git a/includes/push/admin_list.php b/includes/push/admin_list.php
+index 3c74c30..f55613a 100755
+--- a/includes/push/admin_list.php
++++ b/includes/push/admin_list.php
+@@ -160,7 +160,7 @@ final class PushAdminList
+         $adminCol = PushSchema::columnReady('push_notification_logs', 'admin_user_id')
+             ? ', admin_user_id, device_registration_id, attempt_number' : '';
+         $sql = "SELECT id, event_id, platform, customer_id{$adminCol}, notification_type, status, http_status,
+-                       failure_category, idempotency_key, title_redacted, created_at
++                       failure_category, provider_message_id, idempotency_key, title_redacted, created_at
+                 FROM push_notification_logs WHERE {$where}
+                 ORDER BY id DESC
+                 LIMIT " . (int) $perPage . ' OFFSET ' . (int) $offset;
+diff --git a/includes/push/push_admin_queue_processor.php b/includes/push/push_admin_queue_processor.php
+index e85e946..ccc5a67 100644
+--- a/includes/push/push_admin_queue_processor.php
++++ b/includes/push/push_admin_queue_processor.php
+@@ -177,9 +177,7 @@ final class PushAdminQueueProcessor
+             return ['ok' => false, 'error' => 'fcm_failed', 'retryable' => true];
+         }
+ 
+-        return NotificationQueueService::markSentWithLease($jobId, $leaseToken)
+-            ? ['ok' => true, 'skipped' => true]
+-            : ['ok' => false, 'error' => 'lease_lost'];
++        return ['ok' => false, 'error' => 'fcm_no_delivery', 'retryable' => $devices !== []];
+     }
+ 
+     /**
+@@ -235,8 +233,8 @@ final class PushAdminQueueProcessor
+                 'INSERT INTO push_notification_logs
+                  (event_id, firebase_project_id, platform, customer_id, admin_user_id, device_registration_id,
+                   notification_queue_id, notification_type, status, http_status, failure_category,
+-                  attempt_number, idempotency_key, title_redacted)
+-                 VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
++                  provider_message_id, attempt_number, idempotency_key, title_redacted)
++                 VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+             )->execute([
+                 self::uuid(),
+                 $result['firebase_project_id'] ?? null,
+@@ -248,6 +246,7 @@ final class PushAdminQueueProcessor
+                 $status,
+                 $result['http_status'] ?? null,
+                 $result['failure_category'] ?? null,
++                $result['provider_message_id'] ?? null,
+                 $attemptNum,
+                 $idempotencyKey,
+                 mb_substr($title, 0, 191),
+diff --git a/includes/push/push_notification_service.php b/includes/push/push_notification_service.php
+index 7a62ab9..c32b9b5 100755
+--- a/includes/push/push_notification_service.php
++++ b/includes/push/push_notification_service.php
+@@ -243,6 +243,7 @@ final class PushNotificationService
+             'retryable' => $retryable,
+             'http_status' => (int) ($result['status'] ?? 0),
+             'failure_category' => $ok ? null : (string) ($result['error_code'] ?? 'fcm_send_failed'),
++            'provider_message_id' => $ok ? self::sanitizeFcmMessageId($result['message_name'] ?? null) : null,
+             'platform' => $platform,
+             'firebase_project_id' => $firebaseProjectRowId,
+         ];
+@@ -266,8 +267,11 @@ final class PushNotificationService
+         if ($fcmToken === '') {
+             return ['ok' => false, 'message' => 'Token required.'];
+         }
+-        if (self::dryRunOnly()) {
+-            return ['ok' => true, 'message' => 'Dry-run mode: test message recorded locally, not sent to FCM.'];
++        if (PushAdminSettings::adminDryRunOnly()) {
++            return ['ok' => true, 'message' => 'Admin dry-run mode: test message not sent to FCM.'];
++        }
++        if (!PushAdminSettings::adminPushEnabled()) {
++            return ['ok' => false, 'message' => 'Admin push is disabled in settings.'];
+         }
+         $project = FirebaseProjectManager::activeProject(true);
+         if ($project === null) {
+@@ -300,7 +304,43 @@ final class PushNotificationService
+             return ['ok' => false, 'message' => 'FCM rejected the message (' . (string) ($result['error_code'] ?? '') . ').'];
+         }
+ 
+-        return ['ok' => true, 'message' => 'Test message accepted by FCM.'];
++        return [
++            'ok' => true,
++            'message' => 'Test message accepted by FCM (device display not confirmed).',
++        ];
++    }
++
++    /** Absolute HTTPS URL for web push notification icons (branding favicon). */
++    public static function publicNotificationIconUrl(): string
++    {
++        $rel = BrandingSettings::faviconUrl();
++        if ($rel === '') {
++            return '';
++        }
++        if (str_starts_with($rel, 'http://') || str_starts_with($rel, 'https://')) {
++            return $rel;
++        }
++        $base = url_base();
++        if (!str_starts_with($rel, '/')) {
++            $rel = '/' . $rel;
++        }
++
++        return $base !== '' ? $base . $rel : $rel;
++    }
++
++    public static function sanitizeFcmMessageId(?string $messageName): ?string
++    {
++        if ($messageName === null || $messageName === '') {
++            return null;
++        }
++        $pos = strrpos($messageName, '/');
++        $id = $pos === false ? $messageName : substr($messageName, $pos + 1);
++        $id = trim($id);
++        if ($id === '' || strlen($id) > 120) {
++            return null;
++        }
++
++        return preg_match('/^[A-Za-z0-9._-]+$/', $id) === 1 ? $id : null;
+     }
+ 
+     /**
+@@ -320,6 +360,10 @@ final class PushNotificationService
+         if ($clickUrl !== null) {
+             $data['click_url'] = $clickUrl;
+         }
++        $iconUrl = self::publicNotificationIconUrl();
++        if ($iconUrl !== '') {
++            $data['icon'] = $iconUrl;
++        }
+         $msg = [
+             'notification' => [
+                 'title' => $title,
+@@ -340,10 +384,17 @@ final class PushNotificationService
+                 ],
+             ];
+         }
+-        if ($platform === 'web' && $clickUrl !== null) {
+-            $msg['webpush'] = [
+-                'fcm_options' => ['link' => $clickUrl],
+-            ];
++        if ($platform === 'web') {
++            $webpush = [];
++            if ($clickUrl !== null) {
++                $webpush['fcm_options'] = ['link' => $clickUrl];
++            }
++            if ($iconUrl !== '') {
++                $webpush['notification'] = ['icon' => $iconUrl];
++            }
++            if ($webpush !== []) {
++                $msg['webpush'] = $webpush;
++            }
+         }
+ 
+         return $msg;

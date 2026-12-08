@@ -5,21 +5,23 @@
   if (!source) return;
 
   var config = JSON.parse(source.textContent);
-  var panels = Array.from(document.querySelectorAll('[data-ai-panel]'));
   var dock = document.querySelector('[data-ai-dock]');
+  var floating = dock && dock.querySelector('[data-ai-panel]');
+  if (!floating) return;
+
   var launcher = document.querySelector('[data-ai-launch]');
-  var floating = document.querySelector('[data-ai-panel="floating"]');
-  var contact = document.querySelector('[data-ai-panel="contact"]');
+  var openButtons = document.querySelectorAll('[data-ai-open]');
   var compact = window.matchMedia('(max-width: 599px), (max-height: 479px) and (max-width: 1023px)');
-  var touchTablet = window.matchMedia('(pointer: coarse) and (max-width: 1024px)');
   var csrf = document.querySelector('meta[name="csrf-token"]').content;
   var viewport = window.visualViewport;
+  var opener = null;
+  var opening = false;
   var modal = null;
   var scrollY = 0;
   var hiddenSiblings = [];
   var busy = false;
   var frame = 0;
-  var obstacles = document.querySelectorAll('.at-bottom-nav, #at-sticky-buy, [data-at-cart-sticky], .at-checkout-sticky-pay, #at-consent, [data-ai-chat-avoid]');
+  var obstacles = document.querySelectorAll('.at-bottom-nav, #at-sticky-buy, [data-at-cart-sticky], .at-checkout-sticky-pay, .at-sp__bar, #at-consent, [data-ai-chat-avoid]');
 
   function el(tag, className, value) {
     var item = document.createElement(tag);
@@ -730,7 +732,7 @@
     }
     (group || panel.querySelector('[data-ai-messages]')).appendChild(turn);
     if (!actionArea) return;
-    if (!historic && (panel === modal || (panel === floating ? !panel.hidden : !floating || floating.hidden))) {
+    if (!historic && !panel.hidden) {
       return showShopping(actionArea, message.panel, panel);
     }
     var openAction = button(shopPanels[message.panel].button, 'at-ai-button', shopPanels[message.panel].icon);
@@ -773,10 +775,7 @@
         next.appendChild(icon('chevron-right'));
         control.appendChild(next);
       }
-      control.addEventListener('click', function () {
-        if (panel === contact && (compact.matches || touchTablet.matches)) activateModal(contact);
-        send(question);
-      });
+      control.addEventListener('click', function () { send(question); });
       quick.appendChild(control);
     });
   }
@@ -797,40 +796,30 @@
   }
 
   function reset() {
-    panels.forEach(function (panel) {
-      panel.querySelector('[data-ai-messages]').textContent = '';
-      panel.querySelector('[data-ai-welcome]').hidden = false;
-      panel.querySelector('[data-ai-scroll]').scrollTop = 0;
-      quickStarts(panel, config.questions, true);
-      refreshJump(panel);
-    });
+    floating.querySelector('[data-ai-messages]').textContent = '';
+    floating.querySelector('[data-ai-welcome]').hidden = false;
+    floating.querySelector('[data-ai-scroll]').scrollTop = 0;
+    quickStarts(floating, config.questions, true);
+    refreshJump(floating);
   }
 
   function resume() {
     if (!resumed) {
       resumed = chatRequest({ action: 'resume' }).then(function (result) {
         if (!result.turns.length) return;
-        panels.forEach(function (panel) {
-          updateThread(panel, function () {
-            panel.querySelector('[data-ai-welcome]').hidden = true;
-            panel.querySelector('[data-ai-messages]').appendChild(el('p', 'at-ai-history-label', 'Earlier conversation'));
-            quickStarts(panel, []);
-            result.turns.forEach(function (turn) {
-              var group = startExchange(panel, turn.question, turn.asked_at);
-              var retry;
-              if (turn.retry && turn.question && !turn.question.includes('[Redacted]')) {
-                retry = function () {
-                  var groups = new Map(panels.map(function (surface) {
-                    return [surface, surface.querySelector('[data-ai-message-id="' + CSS.escape(turn.id) + '"]')];
-                  }));
-                  send(turn.question, groups, turn.id);
-                };
-                group.dataset.aiMessageId = turn.id;
-              }
-              finishExchange(panel, group, turn, true, retry);
-            });
-          }, true);
-        });
+        updateThread(floating, function () {
+          floating.querySelector('[data-ai-welcome]').hidden = true;
+          floating.querySelector('[data-ai-messages]').appendChild(el('p', 'at-ai-history-label', 'Earlier conversation'));
+          quickStarts(floating, []);
+          result.turns.forEach(function (turn) {
+            var group = startExchange(floating, turn.question, turn.asked_at);
+            var retry;
+            if (turn.retry && turn.question && !turn.question.includes('[Redacted]')) {
+              retry = function () { send(turn.question, group, turn.id); };
+            }
+            finishExchange(floating, group, turn, true, retry);
+          });
+        }, true);
       }).catch(function () { resumed = null; });
     }
     return resumed;
@@ -843,35 +832,30 @@
 
   function setBusy(value, label) {
     busy = value;
-    panels.forEach(function (panel) {
-      panel.querySelector('[data-ai-status]').textContent = label || 'Thinking…';
-      panel.querySelector('[data-ai-typing]').hidden = !value;
-      syncComposer(panel);
-      panel.querySelector('[data-ai-clear]').disabled = value;
-      panel.querySelector('[data-ai-new]').disabled = value;
-    });
+    floating.querySelector('[data-ai-status]').textContent = label || 'Thinking…';
+    floating.querySelector('[data-ai-typing]').hidden = !value;
+    syncComposer(floating);
+    floating.querySelector('[data-ai-clear]').disabled = value;
+    floating.querySelector('[data-ai-new]').disabled = value;
   }
 
-  function send(value, retryGroups, retryOf, replayId) {
+  function send(value, retryGroup, retryOf, replayId) {
     var text = value.trim();
     if (!text || busy) return;
     var id = replayId || nonce();
     var timestamp = Date.now() / 1000;
-    var groups = retryGroups || new Map();
+    var group = retryGroup;
     setBusy(true);
     resume().then(function () {
-      panels.forEach(function (panel) {
-        updateThread(panel, function () {
-          panel.querySelector('[data-ai-welcome]').hidden = true;
-          quickStarts(panel, []);
-          if (retryGroups) {
-            var group = groups.get(panel);
-            group.replaceChildren(group.firstElementChild);
-          } else {
-            groups.set(panel, startExchange(panel, text, timestamp));
-          }
-        }, !retryGroups);
-      });
+      updateThread(floating, function () {
+        floating.querySelector('[data-ai-welcome]').hidden = true;
+        quickStarts(floating, []);
+        if (retryGroup) {
+          group.replaceChildren(group.firstElementChild);
+        } else {
+          group = startExchange(floating, text, timestamp);
+        }
+      }, !retryGroup);
       return chatRequest({ message: text, nonce: id, retry_of: retryOf || '', product: config.product });
     }).catch(function (error) {
       var canRetry = error.retry !== false;
@@ -884,17 +868,14 @@
     }).then(function (message) {
       // Keep the previous scroll offset untouched while someone is reading older turns.
       busy = false;
-      panels.forEach(function (panel) {
-        updateThread(panel, function () {
-          panel.querySelector('[data-ai-typing]').hidden = true;
-          var group = groups.get(panel);
-          if (typeof message.question === 'string') {
-            group.firstElementChild.querySelector('.at-ai-bubble').textContent = message.question;
-            setTimestamp(group.firstElementChild, message.asked_at);
-          }
-          finishExchange(panel, group, message, false, function () {
-            send(text, groups, message.replay ? retryOf : id, message.replay ? id : undefined);
-          });
+      updateThread(floating, function () {
+        floating.querySelector('[data-ai-typing]').hidden = true;
+        if (typeof message.question === 'string') {
+          group.firstElementChild.querySelector('.at-ai-bubble').textContent = message.question;
+          setTimestamp(group.firstElementChild, message.asked_at);
+        }
+        finishExchange(floating, group, message, false, function () {
+          send(text, group, message.replay ? retryOf : id, message.replay ? id : undefined);
         });
       });
       setBusy(false);
@@ -936,13 +917,6 @@
       dock.style.setProperty('--ai-obstacle', Math.ceil(reserve) + 'px');
       dock.style.setProperty('--ai-keyboard', Math.ceil(keyboardInset) + 'px');
       dock.style.setProperty('--ai-window', visibleHeight + 'px');
-      if (contact && launcher) {
-        var embedded = contact.getBoundingClientRect();
-        var trigger = launcher.getBoundingClientRect();
-        dock.classList.toggle('is-covered', trigger.width > 0 && embedded.width > 0 &&
-          trigger.left < embedded.right && trigger.right > embedded.left &&
-          trigger.top < embedded.bottom && trigger.bottom > embedded.top);
-      }
     }
     if (modal) {
       var height = viewport ? viewport.height : window.innerHeight;
@@ -964,11 +938,10 @@
     scrollY = window.scrollY;
     document.body.style.setProperty('--ai-body-top', '-' + scrollY + 'px');
     document.documentElement.classList.add('at-ai-page-locked');
-    if (panel === floating) dock.classList.add('is-modal');
+    dock.classList.add('is-modal');
     panel.classList.add('is-modal');
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-modal', 'true');
-    panel.querySelector('[data-ai-close]').hidden = false;
     if (window.VeggieTokriNativePtr) window.VeggieTokriNativePtr.forceDisable();
     var branch = panel;
     while (branch.parentElement && branch !== document.body) {
@@ -990,8 +963,7 @@
     panel.classList.remove('is-modal', 'has-keyboard');
     panel.removeAttribute('role');
     panel.removeAttribute('aria-modal');
-    if (panel === contact) panel.querySelector('[data-ai-close]').hidden = true;
-    if (dock) dock.classList.remove('is-modal');
+    dock.classList.remove('is-modal');
     hiddenSiblings.forEach(function (element) { element.removeAttribute('inert'); });
     hiddenSiblings = [];
     document.documentElement.classList.remove('at-ai-page-locked');
@@ -1001,24 +973,22 @@
     scheduleMeasure();
   }
 
-  function close(panel, minimized) {
-    var focus = panel === floating ? launcher : panel.querySelector('h2');
-    if (panel === modal) releaseModal();
-    if (panel === floating) {
-      if (!minimized) panel.querySelector('[data-ai-form] input').value = '';
-      syncComposer(panel);
-      panel.hidden = true;
-      dock.classList.remove('is-open');
-      launcher.setAttribute('aria-expanded', 'false');
-    }
-    focus.focus({ preventScroll: true });
+  function close(minimized) {
+    if (modal) releaseModal();
+    if (!minimized) floating.querySelector('[data-ai-form] input').value = '';
+    syncComposer(floating);
+    floating.hidden = true;
+    dock.classList.remove('is-open');
+    openButtons.forEach(function (control) { control.setAttribute('aria-expanded', 'false'); });
+    opener.focus({ preventScroll: true });
     if (refreshCartPage) window.location.reload();
   }
 
-  function showFloating() {
+  function showFloating(trigger) {
+    opener = trigger;
     floating.hidden = false;
     dock.classList.add('is-open');
-    launcher.setAttribute('aria-expanded', 'true');
+    openButtons.forEach(function (control) { control.setAttribute('aria-expanded', 'true'); });
     if (compact.matches) activateModal(floating);
     floating.querySelector('h2').focus({ preventScroll: true });
     if (floating.querySelector('[data-ai-welcome]').hidden) scrollToEnd(floating, false);
@@ -1028,36 +998,41 @@
   function verifyScope() {
     return chatRequest({ action: 'resume', scope_only: '1' }).catch(function () {
       reset();
-      panels.forEach(function (panel) {
-        panel.querySelector('[data-ai-form] input').value = '';
-        syncComposer(panel);
-      });
+      floating.querySelector('[data-ai-form] input').value = '';
+      syncComposer(floating);
       resumed = null;
     });
   }
 
-  function openFloating() {
+  function openFloating(event) {
+    if (opening) return;
+    var trigger = event.currentTarget;
+    if (!floating.hidden) {
+      floating.querySelector('h2').focus({ preventScroll: true });
+      return;
+    }
     if (resumed) {
+      opening = true;
       verifyScope().then(function () {
-        showFloating();
+        showFloating(trigger);
         resume();
-      });
+      }).finally(function () { opening = false; });
     } else {
-      showFloating();
+      showFloating(trigger);
       resume();
     }
   }
 
   function responsiveMode() {
-    if (modal && !compact.matches && (modal !== contact || !touchTablet.matches)) releaseModal();
-    if (compact.matches && !modal && floating && !floating.hidden) activateModal(floating);
+    if (modal && !compact.matches) releaseModal();
+    if (compact.matches && !modal && !floating.hidden) activateModal(floating);
     scheduleMeasure();
   }
 
   function keyboard(event) {
-    if (event.key === 'Escape' && (modal || (floating && !floating.hidden && floating.contains(document.activeElement)))) {
+    if (event.key === 'Escape' && (modal || (!floating.hidden && floating.contains(document.activeElement)))) {
       event.preventDefault();
-      close(modal || floating);
+      close();
     }
     if (event.key !== 'Tab' || !modal) return;
     var items = Array.from(modal.querySelectorAll('button, input, select, a[href], [tabindex="0"]')).filter(function (item) {
@@ -1072,7 +1047,7 @@
     }
   }
 
-  panels.forEach(function (panel) {
+  function bindPanel(panel) {
     var input = panel.querySelector('[data-ai-form] input');
     var scroll = panel.querySelector('[data-ai-scroll]');
     scroll.addEventListener('scroll', function () { refreshJump(panel); }, { passive: true });
@@ -1089,7 +1064,7 @@
       input.value = '';
       input.focus({ preventScroll: true });
     });
-    panel.querySelector('[data-ai-close]').addEventListener('click', function () { close(panel); });
+    panel.querySelector('[data-ai-close]').addEventListener('click', function () { close(); });
     panel.querySelector('[data-ai-clear]').addEventListener('click', function () { clear(panel, 'clear'); });
     panel.querySelector('[data-ai-new]').addEventListener('click', function () { clear(panel, 'new'); });
     panel.querySelectorAll('[data-ai-tool]').forEach(function (control) {
@@ -1119,17 +1094,11 @@
       scheduleMeasure();
     });
     var minimize = panel.querySelector('[data-ai-minimize]');
-    if (minimize) minimize.addEventListener('click', function () { close(panel, true); });
-    if (panel === contact) {
-      input.addEventListener('focus', function () {
-        if (!modal && (compact.matches || touchTablet.matches)) activateModal(panel);
-      });
-    }
-  });
+    if (minimize) minimize.addEventListener('click', function () { close(true); });
+  }
+  bindPanel(floating);
+  openButtons.forEach(function (control) { control.addEventListener('click', openFloating); });
   if (launcher) {
-    var label = launcher.querySelector('span');
-    label.textContent = 'Ask Veggie Tokri';
-    label.setAttribute('data-ai-launch-label', '');
     var launchMark = el('span', 'at-ai-launcher-mark');
     var logo = safeUrl(config.logo, false);
     if (logo) {
@@ -1139,7 +1108,6 @@
       launchMark.appendChild(brand);
     } else launchMark.appendChild(icon('chat'));
     launcher.querySelector('svg').replaceWith(launchMark);
-    launcher.addEventListener('click', openFloating);
   }
   window.addEventListener('resize', responsiveMode, { passive: true });
   window.addEventListener('scroll', scheduleMeasure, { passive: true });
@@ -1149,13 +1117,13 @@
     }
   });
   window.addEventListener('pagehide', function (event) {
-    if (event.persisted) panels.forEach(function (panel) { panel.style.visibility = 'hidden'; });
+    if (event.persisted) floating.style.visibility = 'hidden';
   });
   function verifyVisibleChat() {
-    if (document.hidden || !resumed || (!contact && (!floating || floating.hidden))) return;
-    panels.forEach(function (panel) { panel.style.visibility = 'hidden'; });
+    if (document.hidden || !resumed || floating.hidden) return;
+    floating.style.visibility = 'hidden';
     verifyScope().then(function () {
-      if (!document.hidden) panels.forEach(function (panel) { panel.style.visibility = ''; });
+      if (!document.hidden) floating.style.visibility = '';
     });
   }
   document.addEventListener('visibilitychange', verifyVisibleChat);
@@ -1169,7 +1137,6 @@
   if (dock && typeof ResizeObserver === 'function') {
     var observer = new ResizeObserver(scheduleMeasure);
     obstacles.forEach(function (element) { observer.observe(element); });
-    if (contact) observer.observe(contact);
   }
   if (dock && typeof MutationObserver === 'function') {
     var changes = new MutationObserver(scheduleMeasure);
@@ -1182,11 +1149,8 @@
   function reveal() {
     if (revealed) return;
     revealed = true;
-    if (dock) dock.hidden = false;
-    if (contact) {
-      contact.closest('[data-ai-contact-shell]').hidden = false;
-      resume();
-    }
+    dock.hidden = false;
+    openButtons.forEach(function (control) { control.disabled = false; });
     responsiveMode();
   }
   var stylesheet = document.querySelector('[data-ai-style]');

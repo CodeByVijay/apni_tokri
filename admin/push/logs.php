@@ -21,7 +21,7 @@ $list = PushAdminList::logs($listQ, $filterStatus, $listPage, $listPerPage);
 
 admin_layout_start(['pageTitle' => 'Push logs', 'activeAdminNav' => 'firebase']);
 $pageHeading = 'Push notification logs';
-$pageDescription = 'Delivery outcomes only — titles are redacted; secrets and full device tokens are never logged.';
+$pageDescription = 'Sent means FCM accepted the message (see FCM id when logged) — not confirmed display on the device. Titles are redacted; secrets and device tokens are never logged.';
 require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
 firebase_admin_subnav('logs');
 ?>
@@ -51,6 +51,9 @@ foreach ($list['rows'] as $r) {
     $statusCell = admin_status_badge((string) $r['status']);
     if (!empty($r['failure_category'])) {
         $statusCell .= ' <span class="at-muted text-xs">(' . Security::escape((string) $r['failure_category']) . ')</span>';
+    }
+    if (!empty($r['provider_message_id'])) {
+        $statusCell .= ' <span class="at-muted text-xs" title="FCM message id">#' . Security::escape((string) $r['provider_message_id']) . '</span>';
     }
     $idem = (string) $r['idempotency_key'];
   if (strlen($idem) > 36) {

@@ -49,7 +49,7 @@ async function load(page, pathname) {
 
 async function dismissConsent(page) {
   const consent = page.locator('[data-consent-reject]').first();
-  await page.locator('[data-ai-launch], [data-ai-panel="contact"]').first().waitFor({ state: 'attached' });
+  await page.locator('[data-ai-launch]').waitFor({ state: 'attached' });
   if (await consent.isVisible()) await consent.click();
   const delivery = page.locator('#at-delivery-modal.is-open [data-at-modal-close]');
   try {
@@ -166,7 +166,8 @@ async function chatAtWidth(width, height) {
     assert.equal((await response).status(), 200);
     const product = panel.locator('.at-ai-product').filter({ hasText: 'Farm Tomatoes' });
     await product.waitFor();
-    assert.match(await product.locator('.at-ai-price').innerText(), /₹39(?:\.00)? · Available/);
+    assert.match(await product.locator('.at-ai-product-price').innerText(), /₹39(?:\.00)?/);
+    assert.equal(await product.locator('.at-ai-stock').innerText(), 'Available');
     assert.match(await product.getByRole('link', { name: 'View product' }).getAttribute('href'), /\/product\/farm-tomatoes/);
     const quantity = product.getByRole('spinbutton', { name: 'Quantity for Farm Tomatoes' });
     assert.equal(await quantity.inputValue(), '1');
@@ -190,7 +191,7 @@ async function chatAtWidth(width, height) {
     await input.fill('Unrelated fixture question');
     await sendButton.click();
     await panel.getByRole('link', { name: 'Contact support', exact: true }).waitFor();
-    assert.match(await panel.locator('.at-ai-bubble').last().innerText(), /support team can help/);
+    assert.match(await panel.locator('.at-ai-bubble').last().innerText(), /(?:contact our team|support team can help)/);
     await geometry(panel, height);
     if (width === 390) await page.screenshot({ path: path.join(screenshotDir, 'storefront-390-fallback.png') });
 
@@ -200,24 +201,30 @@ async function chatAtWidth(width, height) {
     assert.equal(await page.locator('html').evaluate(el => el.classList.contains('at-ai-page-locked')), false);
     await launcher.click();
     assert.equal(await input.inputValue(), '');
-    await panel.getByRole('button', { name: 'Clear conversation' }).click();
-    await panel.getByRole('button', { name: 'Find vegetables' }).waitFor();
-    assert.equal(await panel.locator('.at-ai-bubble').count(), 1);
+    const questions = await panel.locator('.is-customer .at-ai-bubble').allTextContents();
     await page.keyboard.press('Escape');
     assert(await panel.isHidden());
 
-    await load(page, '/contact');
-    const inline = page.locator('[data-ai-panel=contact]');
-    await inline.waitFor();
-    const inlineBounds = await inline.evaluate(el => ({ panel: el.clientWidth, host: el.parentElement.clientWidth, width: el.scrollWidth }));
-    assert(inlineBounds.panel <= inlineBounds.host + 1 && inlineBounds.width <= inlineBounds.host + 1);
-    if (evidenceWidths.has(width)) await inline.screenshot({ path: path.join(screenshotDir, `contact-${width}x${height}.png`) });
-    if (width <= 1024) {
-      await inline.getByRole('textbox').focus();
-      await geometry(inline, height);
-      await inline.getByRole('button', { name: 'Close chat' }).click();
-      assert.equal(await inline.getAttribute('aria-modal'), null);
+    for (const route of ['/contact', '/support']) {
+      await load(page, route);
+      const open = page.getByRole('button', { name: 'Chat with AI Assistant' });
+      assert.equal(await page.locator('[data-ai-panel]').count(), 1);
+      assert(await panel.isHidden());
+      await open.click();
+      await panel.locator('.is-customer .at-ai-bubble').last().waitFor();
+      assert.deepEqual(await panel.locator('.is-customer .at-ai-bubble').allTextContents(), questions);
+      await geometry(panel, height);
+      assert.equal(await open.getAttribute('aria-controls'), await panel.getAttribute('id'));
+      await panel.getByRole('button', { name: 'Close chat' }).click();
+      assert(await panel.isHidden());
+      assert(await open.evaluate(el => document.activeElement === el));
+      if (evidenceWidths.has(width)) await page.screenshot({ path: path.join(screenshotDir, `${route.slice(1)}-${width}x${height}.png`) });
     }
+    await launcher.click();
+    await panel.locator('.is-customer .at-ai-bubble').last().waitFor();
+    await panel.getByRole('button', { name: 'Clear conversation' }).click();
+    await panel.getByRole('button', { name: 'Find vegetables' }).waitFor();
+    assert.equal(await panel.locator('.at-ai-bubble').count(), 0);
     assert.deepEqual(jsErrors, [], 'Unexpected JavaScript errors in storefront');
   } finally {
     await context.close();

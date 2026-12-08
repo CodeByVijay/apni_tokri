@@ -195,18 +195,19 @@ async function shopping() {
   proof('Mobile cart controls render and survive closing and reopening the panel');
 
   const bundle = await client({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  const inline = bundle.page.locator('[data-ai-panel=contact]');
-  const composer = inline.getByRole('textbox', { name: 'Your message' });
+  await bundle.page.getByRole('button', { name: 'Chat with AI Assistant' }).click();
+  const bundlePanel = bundle.page.locator('[data-ai-panel=floating]');
+  const composer = bundlePanel.getByRole('textbox', { name: 'Your message' });
   await composer.focus();
   await composer.fill('₹80 for 2 people');
   await composer.press('Enter');
-  const addAll = inline.getByRole('button', { name: 'Add all to cart' });
+  const addAll = bundlePanel.getByRole('button', { name: 'Add all to cart' });
   await addAll.waitFor();
   await bundle.page.screenshot({ path: path.join(screenshotDir, 'storefront-bundle-390.png') });
   const addRequest = bundle.page.waitForResponse(res => res.url().endsWith(shopPath) && res.request().method() === 'POST');
   await addAll.click();
   assert.equal((await addRequest).status(), 200);
-  await inline.getByText('Added to cart.', { exact: true }).waitFor();
+  await bundlePanel.getByText('Added to cart.', { exact: true }).waitFor();
   assert.equal(ok(await bundle.shop('cart')).lines.length, 2);
   proof('The rendered Add All button adds both selected packs through the existing cart service');
 
@@ -287,7 +288,8 @@ async function providerFailures() {
       assert(!/9876|live suggestions|provider/i.test(answer.answer));
       proof('Provider ' + failure + ' keeps verified stock in a normal shopping reply');
     }
-    const panel = c.page.locator('[data-ai-panel=contact]');
+    await c.page.getByRole('button', { name: 'Chat with AI Assistant' }).click();
+    const panel = c.page.locator('[data-ai-panel=floating]');
     const input = panel.getByRole('textbox', { name: 'Your message' });
     writeFileSync(modeFile, 'unsafe');
     await input.fill('Paneer ki sabzi ke liye kya order karu?');

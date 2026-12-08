@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $base = url_base();
 $linkedOrder = $orderId !== '' ? $orderId : '';
 
-layout_public_start(['pageTitle' => 'Support — Veggie Tokri', 'activeNav' => 'account']);
+layout_public_start(['pageTitle' => 'Support — Veggie Tokri', 'activeNav' => 'account', 'aiSupportContact' => true]);
 $accountActive = 'support';
 $accountTitle = 'Support';
 $accountSub = 'Tell us what happened — we’ll get back to you. WhatsApp and phone are configured in admin.';
@@ -115,6 +115,10 @@ require APNI_TOKRI_ROOT . '/includes/partials/account-shell-start.php';
             <p class="at-muted mt-1">Check the <a class="underline font-semibold" href="<?= Security::escape($base) ?>/faqs">FAQs</a> or the <a class="underline font-semibold" href="<?= Security::escape($base) ?>/page/refund-policy">refund policy</a> first.</p>
             <?php if (CustomerService::isLoggedIn()): ?>
                 <p class="mt-2"><a class="at-link-arrow !text-sm" href="<?= Security::escape($base) ?>/my-support">View my tickets</a></p>
+            <?php endif; ?>
+            <?php if (!empty($GLOBALS['atAiChatContact'])): ?>
+                <?php require_once APNI_TOKRI_ROOT . '/includes/ai_support/widget.php'; ?>
+                <div class="mt-3"><?php ai_support_open_button(); ?></div>
             <?php endif; ?>
         </div></div>
     </div>

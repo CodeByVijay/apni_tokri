@@ -76,7 +76,9 @@ $cellClass = static function (array $col): string {
                         <?php foreach ($columns as $col): ?>
                             <td<?= $cellClass($col) ?> data-label="<?= Security::escape($col['label']) ?>"><?php
                             $cell = (string) ($row[$col['key']] ?? '');
-                            if (in_array($col['key'], ['status', 'active', 'verified'], true) && $cell !== ''):
+                            if (!empty($col['raw'])):
+                                echo (string) ($row[$col['key']] ?? '');
+                            elseif (in_array($col['key'], ['status', 'active', 'verified'], true) && $cell !== ''):
                                 ?><span class="at-status <?= admin_status_class($cell) ?>"><?= Security::escape($cell) ?></span><?php
                             elseif ($col['key'] === 'link' && $cell !== ''):
                                 if (!empty($row['action_href'])):
@@ -86,8 +88,6 @@ $cellClass = static function (array $col): string {
                                 endif;
                             elseif ($col['key'] === 'code' && $cell !== ''):
                                 ?><span class="font-mono font-bold" style="color:var(--at-green)"><?= Security::escape($cell) ?></span><?php
-                            elseif (!empty($col['raw'])):
-                                echo (string) ($row[$col['key']] ?? '');
                             else:
                                 echo Security::escape($cell);
                             endif;

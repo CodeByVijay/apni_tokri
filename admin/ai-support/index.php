@@ -255,7 +255,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
             <section class="at-card at-admin-ai__card at-admin-ai__wide">
                 <h2>Storefront assistant</h2>
                 <div class="at-admin-ai__actions">
-                    <?php foreach (['enabled' => 'Enable assistant', 'floating' => 'Floating chat', 'contact' => 'Contact page chat', 'shopping' => 'Product recommendations',
+                    <?php foreach (['enabled' => 'Enable assistant', 'floating' => 'Floating chat', 'contact' => 'Contact and Support chat button', 'shopping' => 'Product recommendations',
                         'cart_actions' => 'Chat cart actions', 'kitchen' => 'Recipes and meal planning', 'nutrition' => 'General nutrition assistance'] as $field => $label): ?>
                         <label class="at-admin-ai__check"><input type="checkbox" name="<?= $e($field) ?>" value="1"<?= $settings[$field] === '1' ? ' checked' : '' ?>> <?= $e($label) ?></label>
                     <?php endforeach; ?>
