@@ -329,4 +329,28 @@ final class PushTokenService
             error_log('PushTokenService::markInvalid');
         }
     }
+
+    public static function adminOwnsActiveWebFid(int $adminUserId, string $fid): bool
+    {
+        $fid = trim($fid);
+        if ($adminUserId <= 0 || $fid === '' || !PushSchema::tableReady('device_push_registrations')) {
+            return false;
+        }
+        if (!PushSchema::columnReady('device_push_registrations', 'admin_user_id')) {
+            return false;
+        }
+        try {
+            Install::ensureConnection();
+            $stmt = Database::pdo()->prepare(
+                "SELECT id FROM device_push_registrations
+                 WHERE admin_user_id = ? AND platform = 'web' AND fcm_token = ? AND status = 'active'
+                 LIMIT 1"
+            );
+            $stmt->execute([$adminUserId, $fid]);
+
+            return (bool) $stmt->fetchColumn();
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
 }

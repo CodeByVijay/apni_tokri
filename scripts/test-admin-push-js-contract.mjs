@@ -69,6 +69,12 @@ if (!sw.includes('ensureMessagingReady')) {
     ok('SW cold-start init present');
 }
 
+if (!sw.includes('GET_SW_DIAG')) {
+    fail('SW should expose GET_SW_DIAG for diagnostics');
+} else {
+    ok('SW diagnostics reader present');
+}
+
 if (process.exitCode) {
     console.log('\nSummary: FAILED');
     process.exit(1);

@@ -58,6 +58,42 @@ firebase_admin_subnav('settings');
         <p class="text-xs at-muted">Supported environments: Chromium-based desktop/mobile browsers, Firefox, and installed (Home Screen) web apps where the browser exposes Push. Delivery when the browser is fully closed depends on the OS.</p>
     </div>
 </div>
+
+<details id="at-admin-push-diagnostics" class="at-admin-card mb-6 max-w-3xl">
+    <summary class="at-admin-card__body cursor-pointer font-bold list-none flex items-center justify-between gap-2">
+        <span>Notification diagnostics</span>
+        <span class="text-xs font-normal at-muted">Browser, service worker &amp; delivery trace</span>
+    </summary>
+    <div class="at-admin-card__body border-t border-gray-200 space-y-4 text-sm">
+        <p class="text-xs at-muted">Use on the device that is not receiving pushes. FIDs and endpoints are masked. No credentials are shown.</p>
+        <dl class="grid gap-3 sm:grid-cols-2">
+            <div><dt class="font-semibold text-xs at-muted">OS / form factor</dt><dd id="at-diag-os" class="whitespace-pre-wrap break-words">—</dd></div>
+            <div><dt class="font-semibold text-xs at-muted">Browser</dt><dd id="at-diag-browser" class="break-words">—</dd></div>
+            <div class="sm:col-span-2"><dt class="font-semibold text-xs at-muted">User-Agent (trimmed)</dt><dd id="at-diag-ua" class="text-xs break-all">—</dd></div>
+            <div><dt class="font-semibold text-xs at-muted">Notification permission</dt><dd id="at-diag-permission">—</dd></div>
+            <div><dt class="font-semibold text-xs at-muted">Capability checks</dt><dd id="at-diag-capabilities" class="whitespace-pre-wrap text-xs">—</dd></div>
+            <div class="sm:col-span-2"><dt class="font-semibold text-xs at-muted">Firebase (page)</dt><dd id="at-diag-firebase" class="whitespace-pre-wrap text-xs">—</dd></div>
+            <div class="sm:col-span-2"><dt class="font-semibold text-xs at-muted">Service worker</dt><dd id="at-diag-sw" class="whitespace-pre-wrap text-xs font-mono">—</dd></div>
+            <div class="sm:col-span-2"><dt class="font-semibold text-xs at-muted">Firebase (service worker)</dt><dd id="at-diag-sw-firebase" class="whitespace-pre-wrap text-xs">—</dd></div>
+            <div class="sm:col-span-2"><dt class="font-semibold text-xs at-muted">Push subscription</dt><dd id="at-diag-push-sub" class="text-xs break-all">—</dd></div>
+            <div><dt class="font-semibold text-xs at-muted">Registration (masked FID)</dt><dd id="at-diag-fid">—</dd></div>
+            <div><dt class="font-semibold text-xs at-muted">Last foreground message</dt><dd id="at-diag-last-fg" class="text-xs whitespace-pre-wrap">—</dd></div>
+            <div><dt class="font-semibold text-xs at-muted">Last background / push event</dt><dd id="at-diag-last-bg" class="text-xs whitespace-pre-wrap">—</dd></div>
+            <div class="sm:col-span-2"><dt class="font-semibold text-xs at-muted">Last display attempt</dt><dd id="at-diag-last-display" class="text-xs whitespace-pre-wrap">—</dd></div>
+            <div class="sm:col-span-2"><dt class="font-semibold text-xs at-muted">Recent errors / skips</dt><dd id="at-diag-errors" class="text-xs whitespace-pre-wrap text-amber-900">—</dd></div>
+        </dl>
+        <div class="flex flex-wrap gap-2">
+            <button type="button" id="at-push-diag-test-local" class="at-btn at-btn--secondary at-btn--sm at-focusable">Test Local Notification</button>
+            <button type="button" id="at-push-diag-test-firebase" class="at-btn at-btn--secondary at-btn--sm at-focusable">Test Firebase Notification</button>
+            <button type="button" id="at-push-diag-refresh" class="at-btn at-btn--primary at-btn--sm at-focusable">Refresh Diagnostics</button>
+        </div>
+        <p id="at-push-diag-action-result" class="text-xs at-muted" role="status"></p>
+        <div>
+            <h4 class="font-semibold text-xs mb-1">Event log (page + service worker)</h4>
+            <pre id="at-push-diag-log" class="text-xs at-muted bg-gray-50 border rounded p-2 overflow-auto max-h-56 whitespace-pre-wrap">Open this panel and tap Refresh Diagnostics.</pre>
+        </div>
+    </div>
+</details>
 <?php endif; ?>
 
 <form method="post" class="at-admin-card at-firebase-form-wrap max-w-3xl space-y-6">
@@ -190,4 +226,8 @@ firebase_admin_subnav('settings');
     </div>
 </form>
 
-<?php admin_layout_end();
+<?php
+if (Permission::can('push.admin.receive') && FirebaseProjectManager::publicWebConfig() !== null) {
+    echo '<script type="module" src="' . Security::escape(asset_url('assets/js/admin-push-diagnostics.mjs')) . '"></script>';
+}
+admin_layout_end();

@@ -257,6 +257,37 @@ final class PushNotificationService
         if (!Permission::can('firebase.manage')) {
             return ['ok' => false, 'message' => 'Forbidden'];
         }
+
+        return self::executeAdminTestFcm($platform, $fcmToken, $title, $body);
+    }
+
+    /**
+     * FCM test to the signed-in admin's own registered web FID (diagnostics on Push settings).
+     *
+     * @return array{ok: bool, message?: string}
+     */
+    public static function sendAdminTestToOwnWebDevice(string $fid, string $title, string $body): array
+    {
+        if (!Permission::can('push.admin.receive')) {
+            return ['ok' => false, 'message' => 'Forbidden'];
+        }
+        $adminId = (int) AdminAuth::id();
+        $fid = trim($fid);
+        if ($fid === '') {
+            return ['ok' => false, 'message' => 'Device registration ID missing on this browser.'];
+        }
+        if (!PushTokenService::adminOwnsActiveWebFid($adminId, $fid)) {
+            return ['ok' => false, 'message' => 'This browser is not registered to your admin account.'];
+        }
+
+        return self::executeAdminTestFcm('web', $fid, $title, $body);
+    }
+
+    /**
+     * @return array{ok: bool, message?: string}
+     */
+    private static function executeAdminTestFcm(string $platform, string $fcmToken, string $title, string $body): array
+    {
         if (!PushSettings::recordManualSendAttempt()) {
             return [
                 'ok' => false,
@@ -293,7 +324,7 @@ final class PushNotificationService
             $title !== '' ? $title : 'Test',
             $body !== '' ? $body : 'Test notification from admin.',
             SeoUrl::homepageCanonicalUrl(),
-            ['notification_type' => 'admin.test']
+            ['notification_type' => 'admin.test', 'diag' => 'settings_device_test']
         );
         $result = FirebaseFcmClient::send(
             (string) $project['firebase_project_id'],

@@ -7,6 +7,36 @@ const LS_FID = 'at_admin_push_fid';
 const LS_CFG = 'at_admin_push_cfg_version';
 const LS_DIAG = 'at_admin_push_diag';
 
+function maskFid(fid) {
+    if (!fid || typeof fid !== 'string') {
+        return '—';
+    }
+    if (fid.length <= 10) {
+        return fid.slice(0, 4) + '…';
+    }
+    return fid.slice(0, 8) + '…' + fid.slice(-4);
+}
+
+function sanitizeDiagDetail(detail) {
+    if (detail === null || detail === undefined) {
+        return detail;
+    }
+    if (typeof detail === 'string') {
+        return detail.length > 240 ? detail.slice(0, 240) + '…' : detail;
+    }
+    if (typeof detail !== 'object') {
+        return detail;
+    }
+    const out = Array.isArray(detail) ? [...detail] : { ...detail };
+    for (const key of Object.keys(out)) {
+        if (/fid|token|vapid|apikey|secret|password/i.test(key)) {
+            const v = out[key];
+            out[key] = typeof v === 'string' ? maskFid(v) : '[redacted]';
+        }
+    }
+    return out;
+}
+
 function csrf() {
     const el = document.querySelector('meta[name="csrf-token"]');
     return el ? el.getAttribute('content') : '';
@@ -16,7 +46,7 @@ function pushDiag(event, detail) {
     const entry = {
         t: new Date().toISOString(),
         event,
-        detail: detail ?? null,
+        detail: sanitizeDiagDetail(detail ?? null),
     };
     try {
         console.info('[AT_ADMIN_PUSH]', entry);
@@ -24,32 +54,46 @@ function pushDiag(event, detail) {
         // ignore
     }
     try {
-        const arr = JSON.parse(sessionStorage.getItem(LS_DIAG) || '[]');
+        const arr = JSON.parse(localStorage.getItem(LS_DIAG) || '[]');
         arr.push(entry);
-        while (arr.length > 25) {
+        while (arr.length > 80) {
             arr.shift();
         }
-        sessionStorage.setItem(LS_DIAG, JSON.stringify(arr));
+        localStorage.setItem(LS_DIAG, JSON.stringify(arr));
     } catch (_e) {
         // ignore
     }
 }
 
 function detectPushCapabilities() {
+    const checks = [];
     const issues = [];
-    if (!window.isSecureContext) {
-        issues.push('Push requires HTTPS (or localhost).');
+    const add = (code, label, ok) => {
+        checks.push({ code, label, ok });
+        if (!ok) {
+            issues.push(label);
+        }
+    };
+    add('secure', 'Secure context (HTTPS)', window.isSecureContext);
+    add('sw', 'Service workers', 'serviceWorker' in navigator);
+    add('notification', 'Notifications API', 'Notification' in window);
+    add('push', 'Push API (PushManager)', 'PushManager' in window);
+    const standalone =
+        typeof window.matchMedia === 'function' &&
+        (window.matchMedia('(display-mode: standalone)').matches ||
+            window.matchMedia('(display-mode: fullscreen)').matches ||
+            navigator.standalone === true);
+    if (navigator.maxTouchPoints > 0 && !('PushManager' in window)) {
+        checks.push({
+            code: 'pwa_hint',
+            label: standalone ? 'Installed web app' : 'Install to Home Screen may be required',
+            ok: standalone,
+        });
+        if (!standalone) {
+            issues.push('Web Push may require adding this site to your home screen on this device.');
+        }
     }
-    if (!('serviceWorker' in navigator)) {
-        issues.push('Service workers are not supported in this browser.');
-    }
-    if (!('Notification' in window)) {
-        issues.push('Notifications are not supported in this browser.');
-    }
-    if (!('PushManager' in window)) {
-        issues.push('Web Push is not available in this browser context.');
-    }
-    return { supported: issues.length === 0, issues };
+    return { supported: issues.length === 0, issues, checks };
 }
 
 function applyCapabilityUi() {
@@ -378,9 +422,11 @@ passiveAdminPushInit();
 if (typeof window !== 'undefined') {
     window.ATAdminPushDiag = () => {
         try {
-            return JSON.parse(sessionStorage.getItem(LS_DIAG) || '[]');
+            return JSON.parse(localStorage.getItem(LS_DIAG) || '[]');
         } catch (_e) {
             return [];
         }
     };
+    window.ATAdminPushMaskFid = maskFid;
+    window.ATAdminPushCapabilities = detectPushCapabilities;
 }

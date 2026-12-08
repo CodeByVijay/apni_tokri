@@ -13,12 +13,108 @@ let backgroundHandlerAttached = false;
 /** @type {Promise<boolean>|null} */
 let messagingReadyPromise = null;
 
+const SW_DIAG_DB = 'at-push-diag-v1';
+const SW_DIAG_STORE = 'events';
+const SW_DIAG_MAX = 80;
+
+function sanitizeSwDetail(detail) {
+    if (detail === null || detail === undefined) {
+        return detail;
+    }
+    if (typeof detail === 'string') {
+        return detail.length > 240 ? detail.slice(0, 240) + '…' : detail;
+    }
+    if (typeof detail !== 'object') {
+        return detail;
+    }
+    const out = {};
+    Object.keys(detail).forEach((key) => {
+        if (/fid|token|vapid|apikey|secret/i.test(key)) {
+            out[key] = '[redacted]';
+        } else {
+            out[key] = detail[key];
+        }
+    });
+    return out;
+}
+
+function openSwDiagDb() {
+    return new Promise((resolve, reject) => {
+        const req = indexedDB.open(SW_DIAG_DB, 1);
+        req.onerror = () => reject(req.error);
+        req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(SW_DIAG_STORE)) {
+                db.createObjectStore(SW_DIAG_STORE, { keyPath: 'id', autoIncrement: true });
+            }
+        };
+        req.onsuccess = () => resolve(req.result);
+    });
+}
+
+function persistSwDiag(entry) {
+    openSwDiagDb()
+        .then((db) => {
+            const tx = db.transaction(SW_DIAG_STORE, 'readwrite');
+            tx.objectStore(SW_DIAG_STORE).add(entry);
+            return new Promise((resolve, reject) => {
+                tx.oncomplete = () => resolve(db);
+                tx.onerror = () => reject(tx.error);
+            });
+        })
+        .then((db) => {
+            const tx = db.transaction(SW_DIAG_STORE, 'readwrite');
+            const store = tx.objectStore(SW_DIAG_STORE);
+            const countReq = store.count();
+            countReq.onsuccess = () => {
+                const extra = countReq.result - SW_DIAG_MAX;
+                if (extra <= 0) {
+                    return;
+                }
+                const cursorReq = store.openCursor();
+                let removed = 0;
+                cursorReq.onsuccess = () => {
+                    const cursor = cursorReq.result;
+                    if (!cursor || removed >= extra) {
+                        return;
+                    }
+                    cursor.delete();
+                    removed += 1;
+                    cursor.continue();
+                };
+            };
+        })
+        .catch(() => {});
+}
+
+function readSwDiag(limit) {
+    return openSwDiagDb()
+        .then((db) => {
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(SW_DIAG_STORE, 'readonly');
+                const req = tx.objectStore(SW_DIAG_STORE).getAll();
+                req.onsuccess = () => {
+                    const rows = Array.isArray(req.result) ? req.result : [];
+                    resolve(rows.slice(-limit));
+                };
+                req.onerror = () => reject(req.error);
+            });
+        })
+        .catch(() => []);
+}
+
 function pushSwDiag(event, detail) {
+    const payload = sanitizeSwDetail(detail || '');
     try {
-        console.info('[AT_PUSH_SW]', event, detail || '');
+        console.info('[AT_PUSH_SW]', event, payload || '');
     } catch (_e) {
         // ignore
     }
+    persistSwDiag({
+        t: new Date().toISOString(),
+        event: String(event),
+        detail: payload,
+    });
 }
 
 function pushConfigUrl() {
@@ -70,13 +166,17 @@ function attachBackgroundHandler() {
     }
     backgroundHandlerAttached = true;
     messaging.onBackgroundMessage((payload) => {
-        pushSwDiag('background_onMessage', { hasNotification: !!(payload && payload.notification) });
+        pushSwDiag('background_onMessage', {
+            hasNotification: !!(payload && payload.notification),
+            jobId: payload && payload.data ? payload.data.job_id : null,
+        });
         return showBackgroundNotification(payload);
     });
 }
 
 function applyPushConfig(data) {
     if (!data || !data.firebase || !data.vapidKey) {
+        pushSwDiag('config_invalid', {});
         return Promise.resolve(false);
     }
     const nextVersion = data.configVersion || '';
@@ -97,12 +197,14 @@ function applyPushConfig(data) {
                 firebase.initializeApp(data.firebase);
                 messaging = firebase.messaging();
                 attachBackgroundHandler();
+                pushSwDiag('firebase_ready', { configVersion: currentConfigVersion });
                 return true;
             });
     }
     firebase.initializeApp(data.firebase);
     messaging = firebase.messaging();
     attachBackgroundHandler();
+    pushSwDiag('firebase_ready', { configVersion: currentConfigVersion });
     return Promise.resolve(true);
 }
 
@@ -124,11 +226,15 @@ function loadConfigFromNetwork() {
         .then((res) => res.json())
         .then((json) => {
             if (!json || !json.success || !json.data || !json.data.enabled) {
+                pushSwDiag('config_fetch_disabled', {});
                 return false;
             }
             return applyPushConfig(json.data);
         })
-        .catch(() => false);
+        .catch((err) => {
+            pushSwDiag('config_fetch_error', { error: String(err) });
+            return false;
+        });
 }
 
 self.addEventListener('install', (event) => {
@@ -140,6 +246,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('push', (event) => {
+    pushSwDiag('push_event', {});
     event.waitUntil(ensureMessagingReady());
 });
 
@@ -147,6 +254,29 @@ self.addEventListener('message', (event) => {
     const data = event.data || {};
     if (data.type === 'PUSH_INIT' && data.firebase && data.vapidKey) {
         applyPushConfig(data);
+        return;
+    }
+    if (data.type === 'GET_SW_DIAG') {
+        const port = event.ports && event.ports[0];
+        event.waitUntil(
+            readSwDiag(80).then((rows) => {
+                if (port) {
+                    port.postMessage(rows);
+                }
+            })
+        );
+        return;
+    }
+    if (data.type === 'GET_SW_STATUS') {
+        const port = event.ports && event.ports[0];
+        const status = {
+            configVersion: currentConfigVersion,
+            backgroundHandlerAttached,
+            hasMessaging: !!messaging,
+        };
+        if (port) {
+            port.postMessage(status);
+        }
     }
 });
 
