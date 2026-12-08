@@ -274,22 +274,40 @@ async function providerFailures() {
     for (const failure of ['timeout', 'unsafe', 'redirect', 'offline']) {
       writeFileSync(modeFile, failure);
       const answer = ok(await c.chat('Paneer ki sabzi ke liye kya order karu?'));
-      assert.equal(answer.retry, true, JSON.stringify(answer));
+      assert.equal(answer.error, false, JSON.stringify(answer));
+      assert.notEqual(answer.retry, true);
       assert.equal(answer.products[0].slug, 'paneer-bhurji-mix');
-      assert(!JSON.stringify(answer).includes('9876'));
-      proof('Provider ' + failure + ' keeps verified stock and offers retry');
+      assert(!/9876|live suggestions|provider/i.test(answer.answer));
+      proof('Provider ' + failure + ' keeps verified stock in a normal shopping reply');
     }
     const panel = c.page.locator('[data-ai-panel=contact]');
     const input = panel.getByRole('textbox', { name: 'Your message' });
     writeFileSync(modeFile, 'unsafe');
     await input.fill('Paneer ki sabzi ke liye kya order karu?');
     await input.press('Enter');
+    const cards = panel.locator('.at-ai-product').filter({hasText:'Paneer Bhurji Ready-to-Cook Mix'});
+    await cards.first().waitFor();
     const retry = panel.getByRole('button', { name: 'Retry', exact: true });
+    assert.equal(await retry.count(), 0);
+    assert.equal(await panel.locator('.at-ai-turn.is-error').count(), 0);
+
+    let interrupted = false;
+    await c.page.route('**/ajax/ai-support/message', route => {
+      const message = new URLSearchParams(route.request().postData()).get('message');
+      if (message && !interrupted) {
+        interrupted = true;
+        return route.fulfill({status: 503, contentType: 'text/html', body: 'Internal service error'});
+      }
+      return route.continue();
+    });
+    await input.fill('Paneer ki sabzi ke liye kya order karu?');
+    await input.press('Enter');
     await retry.waitFor();
+    assert.equal(await panel.getByText('Internal service error', {exact:true}).count(), 0);
     writeFileSync(modeFile, 'success');
     await retry.click();
-    await panel.locator('.at-ai-product').filter({hasText:'Paneer Bhurji Ready-to-Cook Mix'}).nth(1).waitFor();
-    proof('Retry renders after a failure and delivers a fresh verified result');
+    await cards.nth(1).waitFor();
+    proof('Retry is shown after a service failure without results and delivers a fresh verified result');
   } finally {
     writeFileSync(modeFile, 'success');
   }

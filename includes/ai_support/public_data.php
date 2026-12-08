@@ -97,7 +97,7 @@ final class AiSupportPublicData
         return null;
     }
 
-    public static function products(array $terms, bool $browse, ?float $budget): array
+    public static function products(array $terms, bool $browse, ?float $budget, bool $readyOnly = false): array
     {
         if ($terms === [] && !$browse) {
             return [];
@@ -106,7 +106,7 @@ final class AiSupportPublicData
         $params = [];
         foreach (array_slice($terms, 0, 10) as $term) {
             $match = "CONCAT_WS(' ', p.name, p.slug, p.category_name, p.category_slug, p.product_type,
-                        p.short_description, p.ingredients, p.search_tags) LIKE ? ESCAPE '!'";
+                        p.short_description, p.public_description, p.ingredients, p.search_tags) LIKE ? ESCAPE '!'";
             $escaped = strtr($term, ['!' => '!!', '%' => '!%', '_' => '!_']);
             $matches[] = $match;
             $params[] = '%' . $escaped . '%';
@@ -116,10 +116,21 @@ final class AiSupportPublicData
             }
         }
         $where = $matches === [] ? '1 = 1' : '(' . implode(' OR ', $matches) . ')';
-        if ($budget !== null) {
+        if ($readyOnly) {
+            $where .= " AND (LOWER(CONCAT_WS(' ', p.name, p.slug, p.category_name, p.category_slug, p.product_type, p.short_description,
+                                          p.public_description, p.search_tags)) REGEXP ?
+                         OR (p.product_type <> 'fresh' AND LOWER(p.name) REGEXP ?))";
+            $params[] = AiSupportKitchen::READY_MARKER;
+            $params[] = AiSupportKitchen::KIT_MARKER;
+        }
+        if ($readyOnly || $budget !== null) {
             $where .= ' AND EXISTS (SELECT 1 FROM ai_support_public_variants v WHERE v.product_id = p.id
-                                     AND v.available = 1 AND v.selling_price * v.minimum_order <= ?)';
-            $params[] = $budget;
+                                     AND v.available = 1 AND v.selling_price > 0';
+            if ($budget !== null) {
+                $where .= ' AND v.selling_price * v.minimum_order <= ?';
+                $params[] = $budget;
+            }
+            $where .= ')';
         }
         $rows = self::productRows($where, $params, 48);
 
@@ -193,6 +204,7 @@ final class AiSupportPublicData
                 'slug' => $row['slug'], 'name' => $name, 'description' => self::plain($row['short_description'], 180),
                 'image' => $image, 'url' => catalogue_product_url($row), 'packs' => $packs[$row['id']],
                 'type' => $row['product_type'], 'category' => self::plain($row['category_name'], 80),
+                'category_slug' => $row['category_slug'],
                 'ingredients' => self::plain($row['ingredients'], 350), 'details' => self::plain($row['public_description'], 900),
                 'tags' => self::plain($row['search_tags'], 300), 'preparation' => self::plain($row['preparation'], 500), 'storage' => self::plain($row['storage_note'], 350),
             ];

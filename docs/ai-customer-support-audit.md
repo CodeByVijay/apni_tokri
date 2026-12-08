@@ -58,7 +58,7 @@ Native Android WebView and physical iPhone testing remain pending. No physical d
 
 1. Apply [the additive feature migration](../database/migrations/1.58.0_ai_customer_support.sql) after the existing production schema. This changes the assistant tables and views only.
 2. Keep the existing application database connection and follow the [current cPanel deployment guide](ai-support-cpanel-deployment.md) for both data modes and the protection migration. The [reader grants example](../database/migrations/1.58.0_ai_customer_support_reader.sql) applies only where a separate reader is available.
-3. Ensure the existing `encryption.master_key_path` points to a readable key outside the public filesystem. Add custom providers to `ai_support.approved_endpoints` only after approving the exact HTTPS base URL. The admin form uses the base URL without the `/v1` suffix.
+3. Ensure the existing `encryption.master_key_path` points to a readable key outside the public filesystem. Add custom providers to `ai_support.approved_endpoints` only after approving the exact HTTPS base URL. The admin form accepts an optional `/v1` suffix and displays the resolved URLs after saving.
 4. Save provider settings in **Admin → AI Customer Support**, run **Test API connection**, and enable the selected widget surfaces when ready.
 5. Schedule `php cron/purge_ai_support.php` daily for full cleanup during periods without chat activity. The public handler also performs bounded cleanup on message requests.
 

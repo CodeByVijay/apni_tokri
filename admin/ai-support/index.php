@@ -163,6 +163,14 @@ $hasMore = count($rows) > 20;
 $rows = array_slice($rows, 0, 20);
 $storedKey = AppSettings::get(AiSupportSettings::KEY, '') !== '';
 $models = $_SESSION['ai_support_models'] ?? [];
+$endpoints = [];
+if ($ready && $tab === 'settings') {
+    try {
+        $endpoints = AiSupportProvider::endpoints($settings['provider'], $settings['base_url']);
+    } catch (InvalidArgumentException $e) {
+        // An invalid saved URL remains editable in the form.
+    }
+}
 
 admin_layout_start(['pageTitle' => 'AI Customer Support', 'activeAdminNav' => 'ai_support']);
 $pageHeading = 'AI Customer Support';
@@ -189,9 +197,20 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
                             <option value="openai"<?= $settings['provider'] === 'openai' ? ' selected' : '' ?>>OpenAI Compatible</option>
                         </select>
                     </label>
-                    <label class="at-label">API base URL
-                        <input class="at-input" type="url" name="base_url" maxlength="250" value="<?= $e($settings['base_url']) ?>" required>
-                    </label>
+                    <div>
+                        <label class="at-label">API base URL
+                            <input class="at-input" type="url" name="base_url" maxlength="250" value="<?= $e($settings['base_url']) ?>" required>
+                        </label>
+                        <?php if ($endpoints !== []): ?>
+                            <p class="at-muted text-sm mt-2">Resolved endpoints for the saved configuration</p>
+                            <dl class="at-muted text-sm">
+                                <dt>Messages</dt><dd class="break-all"><code><?= $e($endpoints['messages']) ?></code></dd>
+                                <dt>Models</dt><dd class="break-all"><code><?= $e($endpoints['models']) ?></code></dd>
+                            </dl>
+                        <?php else: ?>
+                            <p class="at-muted text-sm mt-2">Save an approved API base URL to see the resolved endpoints.</p>
+                        <?php endif; ?>
+                    </div>
                     <label class="at-label">API key
                         <input class="at-input" type="password" name="api_key" maxlength="512" autocomplete="new-password" placeholder="<?= $storedKey ? '•••••••••••• (saved)' : 'Enter API key' ?>">
                     </label>
@@ -363,6 +382,24 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
                 </div>
             <?php endif; ?>
         </section>
+        <?php $providerFailure = json_decode((string) AppSettings::get('ai_support_last_provider_failure', ''), true); ?>
+        <?php if (is_array($providerFailure)): ?>
+            <section class="at-card at-admin-ai__card" aria-label="Latest provider failure">
+                <h2>Latest provider failure</h2>
+                <dl class="at-admin-ai__fields">
+                    <?php foreach ([
+                        'time' => 'Time', 'message' => 'Error summary', 'reason' => 'Reason', 'operation' => 'Operation', 'host' => 'Host', 'model' => 'Model',
+                        'http_status' => 'HTTP status', 'curl_errno' => 'cURL error number', 'gateway_code' => 'Provider error code',
+                        'request_id' => 'Request ID', 'timeout_seconds' => 'Timeout (seconds)', 'elapsed_ms' => 'Elapsed (ms)',
+                        'request_bytes' => 'Request bytes', 'response_bytes' => 'Response bytes', 'stop_reason' => 'Stop reason',
+                    ] as $field => $label): ?>
+                        <?php if (isset($providerFailure[$field]) && is_scalar($providerFailure[$field])): ?>
+                            <div><dt class="font-semibold"><?= $e($label) ?></dt><dd class="break-all"><?= $e($providerFailure[$field]) ?></dd></div>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+                </dl>
+            </section>
+        <?php endif; ?>
         <section class="at-card at-admin-ai__card">
             <h2>Conversation protection</h2>
             <p class="at-muted text-sm">Incident counts cover the last seven days. They contain no message text or customer identity.</p>

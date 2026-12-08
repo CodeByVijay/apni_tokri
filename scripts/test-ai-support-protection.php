@@ -8,7 +8,8 @@ if (PHP_SAPI !== 'cli') {
 }
 
 $root = dirname(__DIR__);
-foreach (['store', 'service', 'kitchen', 'moderation'] as $file) {
+require_once $root . '/includes/helpers.php';
+foreach (['store', 'service', 'kitchen', 'moderation', 'provider'] as $file) {
     require_once $root . '/includes/ai_support/' . $file . '.php';
 }
 
@@ -19,6 +20,42 @@ function aiSupportCheck(bool $result, string $description): void
         exit(1);
     }
     echo "PASS: $description\n";
+}
+
+App::setConfig(['ai_support' => ['approved_endpoints' => ['anthropic' => ['https://partner.example/gateway/v1/']]]]);
+foreach (['', '/', '/v1', '/v1/'] as $suffix) {
+    aiSupportCheck(AiSupportProvider::endpoints('anthropic', 'https://auvryn.online' . $suffix) === [
+        'messages' => 'https://auvryn.online/v1/messages',
+        'models' => 'https://auvryn.online/v1/models',
+    ], 'Auvryn endpoint resolution for ' . ($suffix === '' ? 'the bare base URL' : $suffix));
+}
+aiSupportCheck(AiSupportProvider::approved('anthropic', 'https://auvryn.online/v1/') === 'auvryn.online',
+    'provider approval returns the pinned Auvryn host');
+aiSupportCheck(AiSupportProvider::endpoints('anthropic', 'https://partner.example/gateway')['messages']
+    === 'https://partner.example/gateway/v1/messages', 'approved custom gateway keeps its path prefix');
+aiSupportCheck(AiSupportProvider::endpoints('openai', 'https://api.openai.com/v1/')['messages']
+    === 'https://api.openai.com/v1/chat/completions', 'OpenAI chat completions route is preserved');
+
+foreach ([
+    'unapproved host' => ['anthropic', 'https://auvryn.online.example/v1'],
+    'wrong provider' => ['openai', 'https://auvryn.online/v1'],
+    'unapproved path' => ['anthropic', 'https://partner.example/other/v1'],
+    'missing custom prefix' => ['anthropic', 'https://partner.example/v1'],
+    'non-HTTPS scheme' => ['anthropic', 'http://auvryn.online/v1'],
+    'embedded credentials' => ['anthropic', 'https://user@auvryn.online/v1'],
+    'explicit port' => ['anthropic', 'https://auvryn.online:443/v1'],
+    'literal IP address' => ['anthropic', 'https://127.0.0.1/v1'],
+    'query string' => ['anthropic', 'https://auvryn.online/v1?key=value'],
+    'fragment' => ['anthropic', 'https://auvryn.online/v1#page'],
+    'duplicate version' => ['anthropic', 'https://auvryn.online/v1/v1/'],
+] as $description => [$provider, $base]) {
+    $rejected = false;
+    try {
+        AiSupportProvider::endpoints($provider, $base);
+    } catch (InvalidArgumentException $e) {
+        $rejected = true;
+    }
+    aiSupportCheck($rejected, 'provider URL rejects ' . $description);
 }
 
 foreach ([
@@ -83,6 +120,17 @@ $select = new ReflectionMethod(AiSupportService::class, 'validateSelection');
 $valid = ['style' => 'recommend', 'products' => ['farm-tomatoes']];
 aiSupportCheck($select->invoke(null, json_encode($valid), ['farm-tomatoes' => $public])['products']['farm-tomatoes'] === $public,
     'provider selection is resolved to a verified catalogue row');
+$fenced = "```json\n" . json_encode($valid) . "\n```";
+aiSupportCheck($select->invoke(null, $fenced, ['farm-tomatoes' => $public])['products']['farm-tomatoes'] === $public,
+    'a single JSON fence preserves the verified product selection');
+aiSupportCheck($select->invoke(null, "Results:\n" . $fenced, ['farm-tomatoes' => $public]) === null,
+    'provider prose outside the JSON fence is rejected');
+aiSupportCheck($select->invoke(null, "```json\n" . json_encode($valid + ['action' => 'update_price']) . "\n```", ['farm-tomatoes' => $public]) === null,
+    'fenced unsupported fields are rejected');
+foreach (['Show ready-to-cook options', 'रेडी-टू-कुक विकल्प', 'Ready-to-cook kya hai?'] as $text) {
+    $intent = AiSupportKitchen::understand($text, []);
+    aiSupportCheck($intent['ready'] && $intent['terms'] === [], 'generic ready-to-cook wording allows full catalogue search');
+}
 foreach ([
     $valid + ['action' => ['type' => 'update_price']],
     $valid + ['price' => 1],

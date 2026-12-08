@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 final class AiSupportKitchen
 {
+    public const READY_MARKER = '(^|[^[:alnum:]])(ready[ _-]+to[ _-]+cook|rtc)([^[:alnum:]]|$)|रेडी[ -]*टू[ -]*कुक';
+    public const KIT_MARKER = '(^|[^[:alnum:]])(mix(es)?|premix|combo|kit)([^[:alnum:]]|$)';
+
     private const WORDS = [
         'paneer' => 'paneer', 'panir' => 'paneer', 'पनीर' => 'paneer',
         'tamatar' => 'tomato', 'टमाटर' => 'tomato', 'tomatoes' => 'tomato', 'tamater' => 'tomato',
@@ -43,13 +46,13 @@ final class AiSupportKitchen
         $detail = match (true) {
             self::matches($text, '~\b(?:ingredients?|ingridients|contents|contains|composition)\b|सामग्री|क्या.क्या~u') => 'ingredients',
             self::matches($text, '~\b(?:storage|store|fridge|freshness|shelf life|kitne din)\b|ताज़ा|ताजा|रखें|रखे~u') => 'storage',
-            self::matches($text, '~\b(?:recipe|recip[ei]|cook it|how to (?:cook|make)|banane ka tarika|kaise bana)\b|रेसिपी|विधि|कैसे बना~u') => 'recipe',
+            self::matches($text, '~\b(?:recipe|recip[ei]|cook it|how (?:to|do i) (?:cook|make|prepare)|banane ka tarika|kaise bana)\b|रेसिपी|विधि|कैसे बना~u') => 'recipe',
             self::matches($text, '~\b(?:price|prize|cost|available|availability|in stock|variants?|rate|daam|kitne ka)\b|कीमत|दाम|उपलब्ध~u') => 'lookup',
             default => '',
         };
         $weekly = self::matches($text, '~\b(?:week|weekly|7\s*days|hafte|hafta)\b|सप्ताह|हफ्त~u');
         $dayPlan = self::matches($text, '~\b(?:day plan|daily menu|daily meal plan|plan (?:my )?meals (?:for )?today|aaj ka (?:meal plan|menu))\b|आज का (?:मेनू|भोजन प्लान)~u');
-        $ready = self::matches($text, '~\b(?:ready[ -]to[ -]cook|rtc|premix|mixes)\b|रेडी~u');
+        $ready = self::matches($text, '~' . self::READY_MARKER . '|\b(?:premix|mixes)\b|रेडी~u');
         $budget = self::number($text, '/(?:₹|\b(?:under|below|within|budget(?: of)?|rs\.?|rupees?)\s*)\s*₹?\s*([0-9,]+(?:\.\d{1,2})?)/u', 20000)
             ?: self::number($text, '/\b(\d{2,5})\s*(?:rupees|rs|rupaye|रुपये|रुपए)\b/u', 20000);
         $people = self::number($text, '/\b(\d{1,2})\s*(?:people|persons|servings|log(?:on)?|members|जन|लोगों|लोग)/u', 20);
@@ -57,8 +60,12 @@ final class AiSupportKitchen
         $budget = $budget ?: ($follow ? ($previous['budget'] ?? 0) : 0);
         $people = $people ?: ($follow ? ($previous['people'] ?? 0) : 0);
         $minutes = $minutes ?: ($follow ? ($previous['minutes'] ?? 0) : 0);
-        $words = preg_split('/[^\p{L}\p{M}]+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $searchText = $ready ? (string) preg_replace('~' . self::READY_MARKER . '~u', ' ', $text) : $text;
+        $words = preg_split('/[^\p{L}\p{M}]+/u', $searchText, -1, PREG_SPLIT_NO_EMPTY) ?: [];
         $stop = explode(' ', 'aaj aj what when which how where can you your please want need some show find price selling cost prices fresh suggest recommend products product ingredients for with are from have there available any good under below budget within about this these those give tell buy shop hai hain kya kaise kitna kitni chahiye mujhe dikhao batao mein wala wali hoga ki ka ke liye karu karun order banau banayein banaye banane mere paas sirf minute minutes ek karo karna bana banaye banayen dinner diner lunch breakfast healthy protein protien vegetarian jain without bina sabzi recipe iski iska isme product nahi dono week weekly meal plan logon log people light fibre fiber ready cook today quick kya bana do क्या मुझे चाहिए बताओ कितने कितना कीमत दाम लोग लिए आपके मेरे पास सुझाव बना दो रेसिपी सब्जी मिनट और बिना');
+        if ($ready) {
+            $stop = [...$stop, 'rtc', 'premix', 'mix', 'mixes', 'kit', 'kits', 'items', 'options', 'list', 'pack', 'packs', 'rupees', 'rupaye', 'रेडी', 'उपलब्ध', 'विकल्प', 'प्रोडक्ट'];
+        }
         $terms = [];
         foreach (array_diff($words, $stop) as $word) {
             if (mb_strlen($word) >= 3 && !($diet !== 'vegetarian' && in_array(self::WORDS[$word] ?? $word, ['onion', 'garlic'], true))) {
@@ -66,7 +73,7 @@ final class AiSupportKitchen
             }
         }
         $terms = array_slice(array_values(array_unique($terms)), 0, 8);
-        $cooking = $weekly || $dayPlan || $meal !== '' || $minutes > 0 || $ready || $nutrition !== ''
+        $cooking = $detail === 'recipe' || $weekly || $dayPlan || $meal !== '' || $minutes > 0 || $ready || $nutrition !== ''
             || self::matches($text, '~\b(?:cook|sabzi|tarkari|banau|banayein|meal|recipe)\b|सब्ज|बनाए~u');
 
         return compact('detail', 'meal', 'diet', 'nutrition', 'weekly', 'dayPlan', 'ready', 'budget', 'people', 'minutes', 'terms', 'follow', 'cooking');
@@ -100,7 +107,8 @@ final class AiSupportKitchen
         $scores = [];
         foreach ($cards as $slug => $card) {
             $name = mb_strtolower($card['name']);
-            $description = mb_strtolower($card['description'] . ' ' . $card['details'] . ' ' . $card['category'] . ' ' . $card['tags']);
+            $description = mb_strtolower($card['description'] . ' ' . $card['details'] . ' ' . $card['category']
+                . ' ' . ($card['category_slug'] ?? '') . ' ' . $card['tags']);
             $packs = $lookup ? $card['packs'] : array_values(array_filter($card['packs'], static fn ($pack) => $pack['available']));
             if ($packs === []) {
                 continue;
@@ -142,8 +150,8 @@ final class AiSupportKitchen
             $priority = 0;
             if (!$lookup && ($intent['cooking'] || $intent['ready'])) {
                 $priority = match (true) {
-                    (bool) preg_match('/\b(?:ready[ -]to[ -]cook|rtc)\b/', $name . ' ' . $description . ' ' . str_replace('_', ' ', $card['type'])) => 4,
-                    (bool) preg_match('/\b(?:mix|combo|kit)\b/', $name) => 3,
+                    self::matches($name . ' ' . $slug . ' ' . $description . ' ' . $card['type'], '~' . self::READY_MARKER . '~u') => 4,
+                    $card['type'] !== 'fresh' && self::matches($name, '~' . self::KIT_MARKER . '~u') => 3,
                     $card['type'] === 'cut' => 2,
                     default => 1,
                 };

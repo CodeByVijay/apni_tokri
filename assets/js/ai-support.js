@@ -291,8 +291,17 @@
     });
     var view = el('a', 'at-ai-product-view', 'View product');
     view.appendChild(icon('chevron-right'));
-    packRow.append(product.packs.length > 1 ? select : packText, view);
-    details.appendChild(packRow);
+    if (product.packs.length > 1) {
+      var picker = el('div', 'at-ai-pack-select');
+      packText.setAttribute('aria-hidden', 'true');
+      picker.append(packText, icon('chevron-down'), select);
+      packRow.classList.add('is-multi');
+      packRow.append(picker, view);
+      card.appendChild(packRow);
+    } else {
+      packRow.append(packText, view);
+      details.appendChild(packRow);
+    }
 
     var qty = el('input', 'at-ai-qty');
     qty.type = 'number';
@@ -620,7 +629,7 @@
     var text = message.answer || '';
     if (message.notice === 'cooldown') return { title: 'Chat paused', icon: 'clock', organized: true };
     if (message.notice === 'support') return { title: 'Veggie Tokri Support', icon: 'help', organized: true };
-    if (message.notice === 'moderation' || message.error || message.retry) {
+    if (message.notice === 'moderation') {
       return { title: 'Assistant update', icon: 'alert-circle', organized: true };
     }
     if (message.panel && shopPanels[message.panel]) return { title: shopPanels[message.panel].title, icon: shopPanels[message.panel].icon };
@@ -650,7 +659,7 @@
       }
     } else {
       var type = replyType(message);
-      if (message.error || message.retry || message.notice === 'cooldown' || message.notice === 'moderation') turn.classList.add('is-error');
+      if (message.notice === 'cooldown' || message.notice === 'moderation') turn.classList.add('is-error');
       if (message.answer) {
         var head = el('div', 'at-ai-reply-head');
         var mark = el('span', 'at-ai-reply-mark');
@@ -802,7 +811,13 @@
       });
       return request(config.endpoint, { message: text, nonce: id, product: config.product });
     }).catch(function (error) {
-      return { answer: error.message || config.fallback, links: config.links, error: true, retry: error.retry !== false };
+      var canRetry = error.retry !== false;
+      var answer = 'I couldn’t check that right now. Please try again or contact our team.';
+      if (/[\u0900-\u097f]/.test(text)) answer = 'अभी मैं यह जानकारी नहीं देख पा रहा हूँ। फिर कोशिश करें या हमारी टीम से बात करें।';
+      else if (/\b(kya|hai|batao|mujhe|chahiye|kaise|dikhao|banayein|iski|isme)\b/i.test(text)) {
+        answer = 'Abhi main yeh check nahi kar pa raha hoon. Dobara try karein ya hamari team se baat karein.';
+      }
+      return { answer: canRetry ? answer : error.message || answer, links: config.links, error: true, retry: canRetry };
     }).then(function (message) {
       // Keep the previous scroll offset untouched while someone is reading older turns.
       busy = false;

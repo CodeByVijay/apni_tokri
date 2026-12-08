@@ -134,6 +134,7 @@ final class AiSupportStore
 
     public static function record(string $conversation, string $date, string $question, array $result, int $elapsed, bool $storeConversation): void
     {
+        $failed = !empty($result['provider_failed']) || $result['error'];
         if (!empty($result['attempted'])) {
             Database::pdo()->prepare(
                 'INSERT INTO ai_support_usage
@@ -144,14 +145,14 @@ final class AiSupportStore
                  cache_read_tokens = cache_read_tokens + VALUES(cache_read_tokens),
                  cache_write_tokens = cache_write_tokens + VALUES(cache_write_tokens)'
             )->execute([
-                $date, (int) $result['error'], max(0, $result['input'] ?? 0), max(0, $result['output'] ?? 0),
+                $date, (int) $failed, max(0, $result['input'] ?? 0), max(0, $result['output'] ?? 0),
                 max(0, $result['cache_read'] ?? 0), max(0, $result['cache_write'] ?? 0),
             ]);
         }
         if (!$storeConversation) {
             return;
         }
-        Database::transaction(static function () use ($conversation, $date, $question, $result, $elapsed): void {
+        Database::transaction(static function () use ($conversation, $date, $question, $result, $elapsed, $failed): void {
             // A retention change must also apply to requests already waiting on a provider.
             $db = Database::pdo();
             if (self::lockRetention($db) === 0) {
@@ -166,7 +167,7 @@ final class AiSupportStore
                 $conversation, $date,
                 self::containsPrivateData($question) ? '[Redacted]' : $question,
                 self::containsPrivateData($answer) ? '[Redacted]' : $answer,
-                $result['model'] ?? '', $result['error'] ? 'failed' : 'success', (int) ($result['attempted'] ?? false),
+                $result['model'] ?? '', $failed ? 'failed' : 'success', (int) ($result['attempted'] ?? false),
                 max(0, $result['input'] ?? 0), max(0, $result['output'] ?? 0),
                 max(0, $result['cache_read'] ?? 0), max(0, $result['cache_write'] ?? 0), $elapsed,
             ]);

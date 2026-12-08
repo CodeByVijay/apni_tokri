@@ -181,9 +181,10 @@ final class AiSupportSettings
                      ('ai_support_provider', 'ai_support_base_url', 'ai_support_api_key') FOR UPDATE"
                 );
                 $current = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
-                if (!empty($current[self::KEY]) && (
-                    ($current[self::PREFIX . 'provider'] ?? self::DEFAULTS['provider']) !== $settings['provider']
-                    || ($current[self::PREFIX . 'base_url'] ?? self::DEFAULTS['base_url']) !== $settings['base_url']
+                if (!empty($current[self::KEY]) && !self::sameProviderEndpoint(
+                    $settings,
+                    $current[self::PREFIX . 'provider'] ?? self::DEFAULTS['provider'],
+                    $current[self::PREFIX . 'base_url'] ?? self::DEFAULTS['base_url']
                 )) {
                     throw new InvalidArgumentException('Enter a replacement API key or remove the saved key when changing providers or URLs.');
                 }
@@ -211,13 +212,29 @@ final class AiSupportSettings
              ('ai_support_provider', 'ai_support_base_url', 'ai_support_api_key')"
         )->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
         $key = $rows[self::KEY] ?? [];
-        if (($rows[self::PREFIX . 'provider']['setting_value'] ?? self::DEFAULTS['provider']) !== $settings['provider']
-            || ($rows[self::PREFIX . 'base_url']['setting_value'] ?? self::DEFAULTS['base_url']) !== $settings['base_url']
+        if (!self::sameProviderEndpoint(
+            $settings,
+            $rows[self::PREFIX . 'provider']['setting_value'] ?? self::DEFAULTS['provider'],
+            $rows[self::PREFIX . 'base_url']['setting_value'] ?? self::DEFAULTS['base_url']
+        )
             || (int) ($key['is_encrypted'] ?? 0) !== 1 || empty($key['setting_value']) || !self::externalEncryptionKeyAvailable()) {
             return null;
         }
 
         return SecretStore::decrypt((string) $key['setting_value']);
+    }
+
+    private static function sameProviderEndpoint(array $settings, string $storedProvider, string $storedBase): bool
+    {
+        if ($storedProvider !== $settings['provider']) {
+            return false;
+        }
+        try {
+            return AiSupportProvider::approvedBase($storedProvider, $storedBase)
+                === AiSupportProvider::approvedBase($settings['provider'], $settings['base_url']);
+        } catch (InvalidArgumentException $e) {
+            return false;
+        }
     }
 
     private static function externalEncryptionKeyAvailable(): bool
