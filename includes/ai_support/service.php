@@ -72,7 +72,7 @@ final class AiSupportService
         if (preg_match('/\p{Devanagari}/u', $message)) {
             return 1;
         }
-        if (preg_match('/\b(hai|hain|kya|kaise|kahan|mujhe|chahiye|kitna|kitni|dikhao|batao|milta|mein|wala|wali|hoga|aaj|banau|banayein|mein|sirf|mere|logon|bina|karu|ka|iski|isme|hata|dono|tum|tumhari|tumhara|aap|teri|ho|yaar|aaya|nahi|abhi|bakwas)\b/i', $message)) {
+        if (preg_match('/\b(hai|hain|kya|kaise|kaha|kahan|mujhe|chahiye|kitna|kitni|dikhao|batao|milta|mein|wala|wali|hoga|aaj|banau|banayein|sirf|mera|meri|mere|aapki|karna|hua|logon|bina|karu|ka|iski|isme|hata|dono|tum|tumhari|tumhara|aap|teri|ho|yaar|aaya|nahi|abhi|bakwas|namaste|shukriya|dhanyavaad)\b/i', $message)) {
             return 2;
         }
 
@@ -110,6 +110,10 @@ final class AiSupportService
     public static function answer(string $message, array $settings, array $history, int $language, string $date): array
     {
         if (self::denied($message) || self::unauthorizedShopping($message)) {
+            // A plain request to track one's own order can receive the same guarded account link.
+            if (preg_match('/^(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:track my order(?: status)?|check (?:the status of )?my order|(?:what is )?my order status)(?:\s+please)?[!?.]*$/iuD', trim($message))) {
+                return self::accountHelp('orders', $language);
+            }
             return self::result(self::COPY['private'][$language], '[Private request withheld]', [], self::supportLinks()) + ['sensitive' => true];
         }
         $safety = AiSupportKitchen::safety($message, $language);
@@ -121,6 +125,10 @@ final class AiSupportService
             return self::result($safety, 'General dietary safety', [], self::supportLinks()) + ['sensitive' => true];
         }
         $text = mb_strtolower($message);
+        $conversation = self::storeQuestion($text, $language);
+        if ($conversation !== null) {
+            return $conversation;
+        }
         $action = AiSupportShopping::intent($message);
         if ($action === 'delivery') {
             return self::result(self::COPY['delivery'][$language], 'Delivery coverage or charge') + ['panel' => 'delivery'];
@@ -143,26 +151,111 @@ final class AiSupportService
                 ['label' => 'Proceed to checkout', 'url' => url_base() . '/checkout'],
             ]) + ['panel' => $action === 'offers' ? 'offers' : 'cart', 'action' => $action, 'sensitive' => true];
         }
-        if (preg_match('/\b(?:refund|cancell?ation|return|policy|policies)\b|रिफंड|रद्द|वापसी/u', $text)) {
-            $policies = AiSupportPublicData::policies();
-
-            return $policies === [] ? self::fallback($settings, $language)
-                : self::result(self::COPY['policies'][$language], 'Public store policies', [], $policies);
-        }
-        if (preg_match('/\b(?:contact|support|whatsapp|call|human)\b|संपर्क|सहायता/u', $text)) {
-            return self::result(self::COPY['private'][$language], 'Contact support', [], self::supportLinks());
-        }
-        if (preg_match('/\b(?:payment|place.*order|upi)\b|भुगतान|ऑर्डर कैसे/u', $text)) {
-            return self::result(self::COPY['checkout'][$language], 'Ordering and payment options', [], [
-                ['label' => 'Browse shop', 'url' => url_base() . '/shop'],
-            ]);
-        }
         $knowledge = AiSupportPublicData::knowledge($message);
         if ($knowledge !== null && $knowledge !== '') {
             return self::result($knowledge, 'Approved FAQ question');
         }
 
         return self::shopping($message, $settings, $history, $language, $date);
+    }
+
+    private static function storeQuestion(string $text, int $lang): ?array
+    {
+        if (preg_match('/^(?:(?:okay|ok|alright|great|theek hai|ठीक है)[\s,!.]*)?(?:thank you|thanks(?: a lot)?|thx|shukriya|dhanyavaad|शुक्रिया|धन्यवाद)[.!?\s]*$/iuD', $text)) {
+            return self::result(['You’re welcome. Happy to help!', 'आपका स्वागत है। मदद करके खुशी हुई!', 'Koi baat nahi. Khushi hui madad karke!'][$lang], 'Thanks');
+        }
+        if (preg_match('/^(?:hi|hello|hey|namaste|good (?:morning|afternoon|evening)|नमस्ते|नमस्कार)(?:[\s,!.]+(?:there|veggie tokri))?[.!?\s]*$/iuD', $text)) {
+            return self::result(['Hi! What can I help you with today?', 'नमस्ते! आज मैं आपकी कैसे मदद कर सकता हूँ?', 'Namaste! Aaj main aapki kis cheez mein madad kar sakta hoon?'][$lang], 'Greeting');
+        }
+        if (preg_match('/\b(?:refunds?|cancell?ations?|cancel (?:my|the|an?) order|return policy|return my order|paisa wapas|order cancel)\b|रिफंड|रद्द|वापसी/u', $text)) {
+            $policies = array_values(array_filter(AiSupportPublicData::policies(), static fn ($link) => preg_match('/refund|return|cancell?ation/i', $link['url'])));
+            $answer = [
+                'For a refund or cancellation, open the order in My Orders or contact support. Our published policy explains the terms.',
+                'रिफंड या ऑर्डर रद्द करने के लिए मेरा ऑर्डर खोलें या सहायता टीम से बात करें। हमारी प्रकाशित नीति में शर्तें हैं।',
+                'Refund ya cancellation ke liye My Orders mein order kholein ya support se baat karein. Shartein published policy mein milengi.',
+            ][$lang];
+
+            return self::result($answer, 'Refund and cancellation guidance', [], [
+                ...$policies, self::accountLink('orders', $lang), ...self::supportLinks(),
+            ]);
+        }
+        if (preg_match('/\b(?:policy|policies)\b|नीति/u', $text)) {
+            return self::result(self::COPY['policies'][$lang], 'Public store policies', [], AiSupportPublicData::policies() ?: self::supportLinks());
+        }
+        if (preg_match('/\b(?:complaints?|complain|support tickets?|my ticket|ticket status|shikayat|customer (?:support|care))\b|शिकायत|सपोर्ट टिकट|सहायता टिकट/u', $text)) {
+            return self::accountHelp('support', $lang);
+        }
+        if (preg_match('/\b(?:where.{0,28}(?:order|parcel)|(?:order|parcel).{0,24}(?:where|status|tracking|kaha[nm]?|kab|kidhar|aaya|pahuncha)|track.{0,16}(?:order|parcel)|(?:mera|meri|my) (?:order|parcel))\b|(?:ऑर्डर|पार्सल).{0,18}(?:कहाँ|कहां|कब|स्थिति)|मेरा ऑर्डर/u', $text)
+            && !preg_match('/\b(?:charge|fee|coverage|payment|checkout|cart|place|kaise kar|how (?:to|do i) order)\b|शुल्क|भुगतान|कार्ट/u', $text)) {
+            return self::accountHelp('orders', $lang);
+        }
+        if (preg_match('/\b(?:what time do you (?:open|close)|what are your (?:business |opening )?hours)\b/u', $text)
+            || (preg_match('/\b(?:shop|store|dukaan|dukan|outlet|office)\b|दुकान|स्टोर/u', $text)
+                && preg_match('/\b(?:where|location|address|hours|timing|kaha[nm]?|kidhar)\b|कहाँ|कहां|पता|समय/u', $text))) {
+            $answer = [
+                'Veggie Tokri takes orders online. For shop location, pickup or opening hours, check our Contact page or ask our team.',
+                'Veggie Tokri पर ऑनलाइन ऑर्डर कर सकते हैं। दुकान का पता, पिकअप या खुलने का समय जानने के लिए संपर्क पेज देखें या टीम से पूछें।',
+                'Veggie Tokri par online order kar sakte hain. Shop ki location, pickup ya timings ke liye Contact page dekhein ya team se poochhein.',
+            ][$lang];
+
+            return self::result($answer, 'Shop information', [], self::supportLinks());
+        }
+        if (preg_match('/\b(?:payments?|place.*order|order kaise kar|upi|cash on delivery)\b|भुगतान|ऑर्डर कैसे/u', $text)) {
+            return self::result(self::COPY['checkout'][$lang], 'Ordering and payment options', [], [
+                ['label' => ['View checkout', 'चेकआउट देखें', 'Checkout dekhein'][$lang], 'url' => url_base() . '/checkout'],
+            ]);
+        }
+        if (preg_match('/\b(?:contact (?:you|support|the (?:shop|team)|customer care)|talk to (?:a human|support)|whatsapp|support|helpdesk)\b|^(?:contact|call|human)[!.?]*$|संपर्क|सहायता/u', $text)) {
+            return self::accountHelp('support', $lang);
+        }
+
+        return null;
+    }
+
+    private static function accountLink(string $section, int $lang): array
+    {
+        if (!CustomerAuth::check()) {
+            return ['label' => ['Sign in', 'साइन इन करें', 'Sign in karein'][$lang], 'url' => url_base() . '/login'];
+        }
+        $support = $section === 'support';
+
+        return [
+            'label' => $support ? ['View support tickets', 'सहायता टिकट देखें', 'Support tickets dekhein'][$lang]
+                : ['View My Orders', 'मेरे ऑर्डर देखें', 'My Orders dekhein'][$lang],
+            'url' => url_base() . ($support ? '/my-support' : '/my-orders'),
+        ];
+    }
+
+    private static function accountHelp(string $section, int $lang): array
+    {
+        if ($section === 'support') {
+            $answer = [
+                'Sign in to open a support ticket or check replies to an existing complaint. You can also contact our team directly.',
+                'सहायता टिकट खोलने या अपनी शिकायत का जवाब देखने के लिए साइन इन करें। आप हमारी टीम से भी संपर्क कर सकते हैं।',
+                'Support ticket kholne ya complaint ka jawab dekhne ke liye sign in karein. Aap hamari team se seedha baat bhi kar sakte hain.',
+            ][$lang];
+            $topic = 'Support guidance';
+        } else {
+            $answer = [
+                'To check where your order is, sign in and open the order in My Orders. The order page shows the latest available delivery status.',
+                'ऑर्डर की स्थिति जानने के लिए साइन इन करके मेरे ऑर्डर में अपना ऑर्डर खोलें। वहाँ डिलीवरी की ताज़ा उपलब्ध जानकारी मिलेगी।',
+                'Order kahan hai dekhne ke liye sign in karein aur My Orders mein apna order kholein. Wahan latest available delivery status milega.',
+            ][$lang];
+            $topic = 'Order tracking guidance';
+        }
+
+        $link = self::accountLink($section, $lang);
+        if (CustomerAuth::check()) {
+            $answer = $section === 'support'
+                ? ['Open My Support to check replies to your complaint or start a new ticket.',
+                    'अपनी शिकायत का जवाब देखने या नया टिकट खोलने के लिए मेरी सहायता खोलें।',
+                    'Complaint ka jawab dekhne ya naya ticket kholne ke liye My Support kholein.'][$lang]
+                : ['Open your order in My Orders to see the latest available delivery status.',
+                    'डिलीवरी की ताज़ा उपलब्ध स्थिति देखने के लिए मेरे ऑर्डर में अपना ऑर्डर खोलें।',
+                    'Latest delivery status dekhne ke liye My Orders mein apna order kholein.'][$lang];
+        }
+
+        return self::result($answer, $topic, [], [$link, ...self::supportLinks()]) + ['notice' => 'support'];
     }
 
     private static function disabled(int $language, string $feature): array
@@ -191,13 +284,17 @@ final class AiSupportService
             && $settings['kitchen'] !== '1') {
             return self::disabled($language, 'kitchen');
         }
-        $productDetails = in_array($detail, ['lookup', 'ingredients', 'storage'], true)
+        $productDetails = in_array($detail, ['lookup', 'ingredients', 'storage', 'servings'], true)
             && (!$intent['cooking'] || $detail !== 'lookup');
         $budget = $intent['budget'] > 0 ? $intent['budget'] : null;
         if ($budget === null && preg_match('/(?:budget|बजट)/iu', $message)) {
             $ask = ['What is your budget and how many people are you shopping for?', 'आपका बजट कितना है और कितने लोगों के लिए खरीदारी करनी है?', 'Budget kitna hai aur kitne logon ke liye shopping karni hai?'];
 
             return self::result($ask[$language], 'Budget shopping') + ['suggestions' => ['₹150 for 4 people']];
+        }
+        if ($intent['nutrition'] !== '' && $intent['terms'] === [] && $budget === null && $intent['meal'] !== 'breakfast'
+            && !preg_match('/\b(?:buy|find|shop|products?|available|dikhao|mangwana)\b|दिखा|खरीद|उत्पाद/iu', $message)) {
+            return self::result(self::meal([], $intent, $language), 'Kitchen guidance');
         }
         if (($intent['nutrition'] !== '' || $intent['meal'] === 'breakfast') && $intent['terms'] === []) {
             $intent['terms'] = match (true) {
@@ -210,21 +307,50 @@ final class AiSupportService
         $slugs = $previous['slugs'] ?? [];
         $pageProduct = $previous['page'] ?? '';
         $readyBrowse = $intent['ready'] && !$productDetails && $detail !== 'recipe';
-        $reference = !$readyBrowse && ($intent['follow'] || $detail !== '') && ($slugs !== [] || $pageProduct !== '');
-        if ($reference && ($intent['terms'] === [] || $intent['follow'])) {
-            $explicitPage = $pageProduct !== '' && preg_match('/(?:this product|is product|is item|इस उत्पाद|इस प्रोडक्ट)/iu', $message);
+        $reference = !$readyBrowse && $intent['terms'] === [] && ($intent['follow'] || $detail !== '')
+            && ($slugs !== [] || $pageProduct !== '');
+        $explicitPage = $pageProduct !== '' && preg_match('/(?:this product|is product|is item|इस उत्पाद|इस प्रोडक्ट)/iu', $message);
+        if ($reference && !$explicitPage && count($slugs) > 1 && in_array($detail, ['recipe', 'ingredients', 'storage', 'servings'], true)) {
+            $answer = [
+                'Which product are you asking about? Ask again with the product name and I’ll check its pack information.',
+                'आप किस उत्पाद के बारे में पूछ रहे हैं? पैक की जानकारी के लिए उसका नाम जोड़कर सवाल पूछें।',
+                'Aap kis product ke baare mein pooch rahe hain? Naam batayein aur sawal dobara poochhein.',
+            ][$language];
+
+            return self::result($answer, 'Product clarification');
+        }
+        if (!$reference && $intent['terms'] === [] && in_array($detail, ['recipe', 'lookup', 'ingredients', 'storage', 'servings'], true) && !$readyBrowse) {
+            $answer = ['Which product or dish do you mean?', 'आप किस उत्पाद या व्यंजन के बारे में पूछ रहे हैं?', 'Aap kis product ya dish ke baare mein pooch rahe hain?'][$language];
+
+            return self::result($answer, 'Product clarification');
+        }
+        if ($reference) {
             $selected = $explicitPage ? [$pageProduct] : ($intent['follow'] && $slugs !== []
                 ? ($detail !== '' ? array_slice($slugs, 0, 1) : $slugs)
                 : ($pageProduct !== '' ? [$pageProduct] : array_slice($slugs, 0, 1)));
             $candidates = AiSupportPublicData::bySlugs($selected);
-            if ($detail !== '' || $intent['follow']) {
-                $intent['terms'] = [];
-            }
         } else {
-            $browse = $intent['cooking'] || $budget !== null || (bool) preg_match('/\b(find|show|buy|shop)\b/iu', $message);
-            $candidates = AiSupportPublicData::products($intent['terms'], $browse, $productDetails ? null : $budget, $readyBrowse);
+            $catalogueIntent = $intent['cooking'] || $detail !== '' || $budget !== null
+                || preg_match('/\b(?:find|show|buy|shop|recommend|suggest|dikhao|kharidna|mangwana|order karna|chahiye)\b|दिखा|खरीद|सुझाव/iu', $message);
+            if (!$catalogueIntent && !preg_match('/^\p{L}[\p{L}\p{M}\d-]*(?:\s+[\p{L}\p{M}\d-]+){0,3}[?!.]*$/uD', $message)) {
+                return self::fallback($settings, $language);
+            }
+            $candidates = AiSupportPublicData::products(AiSupportKitchen::focusedTerms($intent['terms']), $catalogueIntent, $productDetails ? null : $budget, $readyBrowse);
+            if (!$catalogueIntent) {
+                $label = preg_quote(rtrim(mb_strtolower($message), '?!.'), '~');
+                $candidates = array_filter($candidates, static fn ($card) => preg_match('~(?<![\p{L}\p{M}])' . $label . '(?![\p{L}\p{M}])~iu', $card['name']));
+            }
         }
         $cards = AiSupportKitchen::rank($candidates, $intent, $productDetails);
+        if ($detail === 'recipe' && $cards === []) {
+            $answer = [
+                'I couldn’t find preparation directions for that dish. Tell me the pack name and I’ll check its catalogue details.',
+                'मुझे उस व्यंजन की विधि नहीं मिली। पैक का नाम बताएं, मैं कैटलॉग में उसकी जानकारी देखूँगा।',
+                'Mujhe us dish ki recipe nahi mili. Pack ka naam batayein, main catalogue mein uski jaankari dekhunga.',
+            ][$language];
+
+            return self::result($answer, 'Recipe lookup');
+        }
         if ($productDetails) {
             if ($cards === []) {
                 return self::result(self::COPY['no_products'][$language], 'Product lookup', [], [
@@ -238,7 +364,7 @@ final class AiSupportService
         }
 
         if (!$intent['cooking'] && $budget === null && $cards === []) {
-            return self::fallback($settings, $language, true);
+            return self::fallback($settings, $language);
         }
         if ($settings['shopping'] !== '1') {
             if (!$intent['cooking']) {
@@ -273,7 +399,7 @@ final class AiSupportService
         $priority = reset($cards)['priority'];
         $options = array_slice(array_filter($cards, static fn ($card) => $card['priority'] === $priority), 0, 8, true);
         $system = self::modelInstructions($settings['instructions']);
-        $messages = self::modelPayload($options, [['products' => $slugs]], $modelIntent, $language);
+        $messages = self::modelPayload($options, $reference ? [['products' => $slugs]] : [], $modelIntent, $language);
         $estimate = AiSupportProvider::tokenReservation($system, $messages, (int) $settings['max_tokens']);
         if (!AiSupportStore::reserveApi($date, (int) $settings['daily_limit'], (int) $settings['daily_tokens'], $estimate)) {
             return $result;
@@ -313,23 +439,38 @@ final class AiSupportService
         foreach ($cards as $slug => $card) {
             $context['quantities'][$slug] = $card['suggested'] ?? $card['packs'][0]['minimum'];
         }
-        $suggestions = $settings['kitchen'] === '1' && $cards !== [] ? [
+        $showProducts = !in_array($intent['detail'], ['recipe', 'ingredients', 'storage', 'servings'], true);
+        $suggestions = $settings['kitchen'] === '1' && $cards !== [] && $showProducts ? [
             ['How to prepare this?', 'What are the ingredients in this?'],
             ['इसे कैसे बनाएं?', 'इसमें क्या सामग्री है?'],
             ['Iski recipe batao', 'Isme kya ingredients hain?'],
         ][$language] : [];
-        if ($settings['cart_actions'] === '1' && $cards !== [] && !$intent['ready']) {
+        if ($settings['cart_actions'] === '1' && $cards !== [] && !$intent['ready'] && $showProducts) {
             $suggestions[] = ['View my cart', 'मेरा कार्ट देखें', 'Mera cart dikhao'][$language];
         }
 
         return self::result($answer, $topic . ($cards === [] ? '' : ' · ' . reset($cards)['name']),
-            AiSupportPublicData::cards($cards)) + ['context' => $context, 'suggestions' => $suggestions,
+            $showProducts ? AiSupportPublicData::cards($cards) : []) + ['context' => $context, 'suggestions' => $suggestions,
             'bundle' => count($cards) > 1 && !$intent['ready'] && ($intent['cooking'] || $intent['budget'] > 0) && $intent['detail'] === ''];
     }
 
     private static function detail(array $card, string $detail, int $lang): string
     {
         $name = $card['name'];
+        if ($detail === 'servings') {
+            if (preg_match('/\b(?:serves|feeds)\s+(\d{1,2}(?:\s*[-–]\s*\d{1,2})?)\b|\b(\d{1,2}(?:\s*[-–]\s*\d{1,2})?)\s+(?:people|servings|portions)\b/iu',
+                $card['description'] . ' ' . $card['details'] . ' ' . $card['preparation'], $match)) {
+                $count = $match[1] ?: $match[2];
+
+                return ['The catalogue lists ' . $count . ' servings for ' . $name . '.',
+                    $name . ' के लिए कैटलॉग में ' . $count . ' सर्विंग दी गई हैं।',
+                    $name . ' ke liye catalogue mein ' . $count . ' servings di gayi hain.'][$lang];
+            }
+
+            return ['The catalogue doesn’t list a serving size for ' . $name . '. Check the pack or ask our team.',
+                $name . ' की सर्विंग संख्या कैटलॉग में नहीं है। पैक देखें या हमारी टीम से पूछें।',
+                $name . ' ki serving size catalogue mein nahi di gayi hai. Pack dekhein ya hamari team se poochhein.'][$lang];
+        }
         if ($detail === 'ingredients') {
             $lists = [];
             foreach ($card['packs'] as $pack) {

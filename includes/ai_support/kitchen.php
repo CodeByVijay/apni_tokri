@@ -23,18 +23,18 @@ final class AiSupportKitchen
     public static function understand(string $message, array $previous): array
     {
         $text = mb_strtolower(strtr($message, ['०'=>'0','१'=>'1','२'=>'2','३'=>'3','४'=>'4','५'=>'5','६'=>'6','७'=>'7','८'=>'8','९'=>'9']));
-        $follow = self::matches($text, '~\b(?:this|that|these|those|it|both|same|iski|iska|isme|iss?|inme|dono|unhe|ye|aur|ab|mere paas|instead|without|cheaper)\b|इसकी|इसमें|इसके|इसे|इनमें|दोनों|मेरे पास~u');
+        $follow = self::matches($text, '~\b(?:this|that|these|those|it|its|both|same|iski|iska|iske|isme|ismein|isi|inme|inmein|dono|unhe|ye|yeh|mere paas|instead|cheaper)\b|इसकी|इसमें|इसके|इसे|इनमें|दोनों|मेरे पास~u');
         $meal = match (true) {
             self::matches($text, '~\b(?:breakfast|nashta|naashta)\b|नाश्त~u') => 'breakfast',
             self::matches($text, '~\b(?:dinner|diner|raat)\b|रात~u') => 'dinner',
             self::matches($text, '~\b(?:lunch|dopehar)\b|दोपहर~u') => 'lunch',
-            default => $follow ? ($previous['meal'] ?? '') : '',
+            default => '',
         };
         $diet = match (true) {
             self::matches($text, '~\b(?:jain)\b|जैन~u') => 'jain',
             self::matches($text, '~(?:without|no|bina|avoid|बिना).{0,36}(?:onion|garlic|pya?az|lehsun|प्याज|प्याज़|लहसुन)~u') => 'no_alliums',
             self::matches($text, '~\b(?:veg|vegetarian|shakahari)\b|शाकाहारी~u') => 'vegetarian',
-            default => $previous['diet'] ?? 'vegetarian',
+            default => '',
         };
         $nutrition = match (true) {
             self::matches($text, '~\b(?:protein|protien)\b|प्रोटीन~u') => 'protein',
@@ -44,6 +44,7 @@ final class AiSupportKitchen
             default => '',
         };
         $detail = match (true) {
+            self::matches($text, '~\b(?:how many (?:people|servings|portions)|serving size|kitne log(?:on)?|kitni servings)\b|कितने लोग|कितनी सर्विंग~u') => 'servings',
             self::matches($text, '~\b(?:ingredients?|ingridients|contents|contains|composition)\b|सामग्री|क्या.क्या~u') => 'ingredients',
             self::matches($text, '~\b(?:storage|store|fridge|freshness|shelf life|kitne din)\b|ताज़ा|ताजा|रखें|रखे~u') => 'storage',
             self::matches($text, '~\b(?:recipe|recip[ei]|cook it|how (?:to|do i) (?:cook|make|prepare)|banane ka tarika|kaise bana)\b|रेसिपी|विधि|कैसे बना~u') => 'recipe',
@@ -57,22 +58,36 @@ final class AiSupportKitchen
             ?: self::number($text, '/\b(\d{2,5})\s*(?:rupees|rs|rupaye|रुपये|रुपए)\b/u', 20000);
         $people = self::number($text, '/\b(\d{1,2})\s*(?:people|persons|servings|log(?:on)?|members|जन|लोगों|लोग)/u', 20);
         $minutes = self::number($text, '/\b(\d{1,3})\s*(?:min(?:ute)?s?|मिनट)/u', 180);
-        $budget = $budget ?: ($follow ? ($previous['budget'] ?? 0) : 0);
-        $people = $people ?: ($follow ? ($previous['people'] ?? 0) : 0);
-        $minutes = $minutes ?: ($follow ? ($previous['minutes'] ?? 0) : 0);
         $searchText = $ready ? (string) preg_replace('~' . self::READY_MARKER . '~u', ' ', $text) : $text;
         $words = preg_split('/[^\p{L}\p{M}]+/u', $searchText, -1, PREG_SPLIT_NO_EMPTY) ?: [];
         $stop = explode(' ', 'aaj aj what when which how where can you your please want need some show find price selling cost prices fresh suggest recommend products product ingredients for with are from have there available any good under below budget within about this these those give tell buy shop hai hain kya kaise kitna kitni chahiye mujhe dikhao batao mein wala wali hoga ki ka ke liye karu karun order banau banayein banaye banane mere paas sirf minute minutes ek karo karna bana banaye banayen dinner diner lunch breakfast healthy protein protien vegetarian jain without bina sabzi recipe iski iska isme product nahi dono week weekly meal plan logon log people light fibre fiber ready cook today quick kya bana do क्या मुझे चाहिए बताओ कितने कितना कीमत दाम लोग लिए आपके मेरे पास सुझाव बना दो रेसिपी सब्जी मिनट और बिना');
         if ($ready) {
             $stop = [...$stop, 'rtc', 'premix', 'mix', 'mixes', 'kit', 'kits', 'items', 'options', 'list', 'pack', 'packs', 'rupees', 'rupaye', 'रेडी', 'उपलब्ध', 'विकल्प', 'प्रोडक्ट'];
         }
+        $stop = [...$stop, 'the', 'its', 'you', 'our', 'now', 'same', 'both', 'instead', 'cheaper', 'more', 'thanks', 'okay',
+            'prepare', 'preparation', 'make', 'making', 'banani', 'tarika', 'tarike', 'cooking', 'store', 'storage', 'keep', 'many',
+            'serve', 'serves', 'serving', 'servings', 'portion', 'portions', 'size', 'persons', 'pack', 'packs', 'gram', 'grams',
+            'kilo', 'kilos', 'kilogram', 'kilograms', 'ismein', 'iske', 'isi', 'inme', 'inmein', 'yeh', 'hain', 'sakte', 'sakti', 'saaman', 'saman', 'samagri', 'kitne', 'kha', 'खाने', 'ग्राम', 'किलो', 'किलोग्राम',
+            'इसे', 'इसमें', 'इसकी', 'इसके', 'इनमें', 'सामग्री', 'कितने', 'कितनी', 'लोग', 'लोगों', 'सर्विंग', 'खा', 'सकते', 'सकती', 'हैं', 'सामान',
+            'बनाना', 'बनानी', 'बनाएं', 'सब्ज़ी', 'दिखाओ', 'दिखाएं', 'भोजन', 'प्रोडक्ट', 'उत्पाद', 'उपलब्ध', 'availability', 'stock', 'rate', 'variant', 'variants'];
         $terms = [];
         foreach (array_diff($words, $stop) as $word) {
-            if (mb_strlen($word) >= 3 && !($diet !== 'vegetarian' && in_array(self::WORDS[$word] ?? $word, ['onion', 'garlic'], true))) {
+            if (mb_strlen($word) >= 3 && !(in_array($diet, ['jain', 'no_alliums'], true)
+                && in_array(self::WORDS[$word] ?? $word, ['onion', 'garlic'], true))) {
                 $terms[] = self::WORDS[$word] ?? $word;
+                $terms[] = $word;
             }
         }
         $terms = array_slice(array_values(array_unique($terms)), 0, 8);
+        $follow = $follow && $terms === [];
+        if ($follow) {
+            $meal = $meal ?: ($previous['meal'] ?? '');
+            $diet = $diet ?: ($previous['diet'] ?? '');
+            $budget = $budget ?: ($previous['budget'] ?? 0);
+            $people = $people ?: ($previous['people'] ?? 0);
+            $minutes = $minutes ?: ($previous['minutes'] ?? 0);
+        }
+        $diet = $diet ?: 'vegetarian';
         $cooking = $detail === 'recipe' || $weekly || $dayPlan || $meal !== '' || $minutes > 0 || $ready || $nutrition !== ''
             || self::matches($text, '~\b(?:cook|sabzi|tarkari|banau|banayein|meal|recipe)\b|सब्ज|बनाए~u');
 
@@ -104,9 +119,15 @@ final class AiSupportKitchen
 
     public static function rank(array $cards, array $intent, bool $lookup): array
     {
+        $terms = self::focusedTerms($intent['terms']);
         $scores = [];
+        $nameMatches = [];
         foreach ($cards as $slug => $card) {
             $name = mb_strtolower($card['name']);
+            if (!$lookup && $terms === [] && in_array($intent['meal'], ['lunch', 'dinner'], true)
+                && preg_match('/\b(?:poha|chilla|oats)\b|पोहा|चीला/u', $name)) {
+                continue;
+            }
             $description = mb_strtolower($card['description'] . ' ' . $card['details'] . ' ' . $card['category']
                 . ' ' . ($card['category_slug'] ?? '') . ' ' . $card['tags']);
             $packs = $lookup ? $card['packs'] : array_values(array_filter($card['packs'], static fn ($pack) => $pack['available']));
@@ -129,9 +150,10 @@ final class AiSupportKitchen
                 continue;
             }
             $score = 0;
-            foreach ($intent['terms'] as $word) {
+            foreach ($terms as $word) {
                 if (str_contains($name . ' ' . $slug, $word)) {
                     $score += 16;
+                    $nameMatches[$slug] = true;
                 } elseif (str_contains($description . ' ' . $label, $word)) {
                     $score += 6;
                 } elseif (preg_match('/^[a-z]{5,}$/D', $word)) {
@@ -139,12 +161,13 @@ final class AiSupportKitchen
                         $singular = self::WORDS[$part] ?? (strlen($part) > 4 && str_ends_with($part, 's') ? substr($part, 0, -1) : $part);
                         if (abs(strlen($singular) - strlen($word)) <= 1 && levenshtein($singular, $word) <= 1) {
                             $score += 10;
+                            $nameMatches[$slug] = true;
                             break;
                         }
                     }
                 }
             }
-            if ($score === 0 && $intent['terms'] !== []) {
+            if ($score === 0 && $terms !== []) {
                 continue;
             }
             $priority = 0;
@@ -161,6 +184,9 @@ final class AiSupportKitchen
             }
             $scores[$slug] = [$priority, $score, $packs];
         }
+        if ($lookup && array_intersect_key($scores, $nameMatches) !== []) {
+            $scores = array_intersect_key($scores, $nameMatches);
+        }
         uasort($scores, static fn ($a, $b) => [$b[0], $b[1]] <=> [$a[0], $a[1]]);
         $ordered = [];
         foreach (array_slice($scores, 0, 6, true) as $slug => [$priority, $score, $packs]) {
@@ -168,6 +194,14 @@ final class AiSupportKitchen
         }
 
         return $ordered;
+    }
+
+    public static function focusedTerms(array $terms): array
+    {
+        // Generic pack words alone cannot qualify a match when the customer named something more specific.
+        $namedTerms = array_values(array_diff($terms, ['masala', 'mix', 'mixes', 'premix', 'combo', 'combos', 'kit', 'kits']));
+
+        return $namedTerms ?: $terms;
     }
 
     public static function set(array $cards, array $intent): array

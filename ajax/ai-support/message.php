@@ -85,6 +85,15 @@ try {
         if ($category !== null) {
             $incident = AiSupportModeration::incident($owner, $category, (int) $settings['abuse_threshold'], (int) $settings['cooldown_minutes']);
             $response = AiSupportModeration::reply($category, $incident['outcome'], $incident['seconds'], $language);
+            if ($category === 'complaint' && $incident['seconds'] === 0) {
+                try {
+                    $state = AiSupportMemory::begin($owner, $retention);
+                    AiSupportMemory::save($owner, $state, $retention, $history, $language,
+                        $response + ['question' => 'Support guidance', 'links' => [], 'products' => [], 'error' => false]);
+                } catch (Throwable $e) {
+                    error_log('AI support: could not save support conversation state.');
+                }
+            }
             if ($nonce !== '') {
                 $_SESSION['ai_support_last_message'] = [
                     'owner' => $owner, 'nonce' => $nonce, 'response' => $response,
@@ -133,9 +142,10 @@ if ($current) {
                 $details = AiSupportKitchen::understand($message, []);
                 $details['terms'] = array_values(array_diff($details['terms'], ['add', 'cart', 'basket', 'tokri', 'onto',
                     'dono', 'item', 'items', 'products', 'daal', 'kar', 'both', 'pack', 'packs', 'डालें', 'कार्ट', 'दोनों']));
-                if (!$details['follow'] && $details['terms'] !== []) {
-                    $selected = AiSupportKitchen::rank(AiSupportPublicData::products($details['terms'], false, null), $details, false);
-                    $context['slugs'] = array_keys(array_slice($selected, 0, 3, true));
+                if ($details['terms'] !== []) {
+                    $terms = AiSupportKitchen::focusedTerms($details['terms']);
+                    $selected = AiSupportKitchen::rank(AiSupportPublicData::products($terms, false, null), $details, true);
+                    $context['slugs'] = array_keys($selected);
                 }
             }
             $result['confirmation'] = AiSupportShopping::stage($owner, $result['action'], $context, $message);
@@ -154,7 +164,7 @@ if ($current) {
         $current = false;
     }
 }
-$public = array_intersect_key($result, array_flip(['answer', 'products', 'links', 'error', 'retry', 'panel', 'confirmation', 'suggestions', 'bundle']));
+$public = array_intersect_key($result, array_flip(['answer', 'products', 'links', 'error', 'retry', 'panel', 'confirmation', 'suggestions', 'bundle', 'notice']));
 if ($current && $nonce !== '') {
     $_SESSION['ai_support_last_message'] = ['owner' => $owner, 'nonce' => $nonce, 'response' => $public];
 }

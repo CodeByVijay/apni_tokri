@@ -75,15 +75,22 @@ final class AiSupportMemory
         if ($language !== null) {
             $summary['language'] = $language;
         }
-        if (isset($result['context'])) {
-            $summary['context'] = $result['context'];
-        }
+        $summary['context'] = $result['context'] ?? [];
         if (empty($result['sensitive']) && !$result['error']) {
+            $displayedPacks = [];
+            if (str_contains($result['answer'], '₹')) {
+                foreach ($result['products'] as $card) {
+                    $displayedPacks[$card['slug']] = self::displayedPack($card['packs'][0]);
+                }
+            }
             $summary['turns'][] = [
                 'question' => $result['question'], 'reply' => $result['answer'],
                 'products' => array_column($result['products'], 'slug'),
                 'links' => $result['links'], 'suggestions' => $result['suggestions'] ?? [], 'at' => time(),
                 'bundle' => !empty($result['bundle']), 'quantities' => $result['context']['quantities'] ?? [],
+                'displayed_packs' => $displayedPacks,
+                'panel' => ($result['panel'] ?? null) === 'delivery' ? 'delivery' : null,
+                'notice' => ($result['notice'] ?? null) === 'support' ? 'support' : null,
                 'language' => $language ?? 0,
             ];
         }
@@ -135,29 +142,48 @@ final class AiSupportMemory
         foreach ($turns as $turn) {
             $slugs = array_merge($slugs, $turn['products']);
         }
-        $products = $settings['shopping'] === '1' ? AiSupportPublicData::bySlugs(array_values(array_unique($slugs))) : [];
+        $products = [];
+        if ($settings['shopping'] === '1') {
+            foreach (array_chunk(array_unique($slugs), 36) as $batch) {
+                $products += AiSupportPublicData::bySlugs($batch);
+            }
+        }
         foreach ($turns as &$turn) {
-            $selected = array_intersect_key($products, array_flip($turn['products']));
-            foreach ($selected as $slug => &$card) {
+            $selected = [];
+            $displayedPacks = [];
+            foreach ($turn['products'] as $slug) {
+                if (!isset($products[$slug])) {
+                    continue;
+                }
+                $card = $products[$slug];
                 $pack = $card['packs'][0];
                 $card['suggested'] = max($pack['minimum'], min($pack['maximum'], (int) ($turn['quantities'][$slug] ?? 1)));
+                $displayedPacks[$slug] = self::displayedPack($pack);
+                $selected[$slug] = $card;
             }
-            unset($card);
             $hadProducts = $turn['products'] !== [];
             $turn['products'] = AiSupportPublicData::cards($selected);
             $turn['answer'] = $turn['reply'];
-            if ($hadProducts && $selected === [] && $settings['shopping'] === '1') {
-                $turn['answer'] = ['Your earlier product choices are no longer listed.', 'आपके पिछले उत्पाद विकल्प अब सूची में नहीं हैं।',
-                    'Aapke pehle ke product options ab catalogue mein nahi hain.'][$turn['language'] ?? 0];
-            } elseif ($hadProducts && str_contains($turn['answer'], '₹')) {
+            if ($hadProducts && $selected === []) {
+                $turn['answer'] = ['Your earlier product choices are unavailable in chat.', 'आपके पिछले उत्पाद विकल्प अब चैट में उपलब्ध नहीं हैं।',
+                    'Aapke pehle ke product options ab chat mein available nahi hain.'][$turn['language'] ?? 0];
+                $turn['suggestions'] = [];
+                $turn['bundle'] = false;
+            } elseif ($hadProducts && str_contains($turn['answer'], '₹')
+                && $displayedPacks !== ($turn['displayed_packs'] ?? [])) {
                 $turn['answer'] = ['Your earlier product results with today’s pack prices and availability.',
                     'आपके पिछले उत्पाद परिणाम, मौजूदा पैक कीमतों और उपलब्धता के साथ।',
                     'Aapke pehle ke product results, current pack prices aur availability ke saath.'][$turn['language'] ?? 0];
             }
-            unset($turn['reply'], $turn['at'], $turn['quantities'], $turn['language']);
+            unset($turn['reply'], $turn['at'], $turn['quantities'], $turn['language'], $turn['displayed_packs']);
         }
         unset($turn);
 
         return $turns;
+    }
+
+    private static function displayedPack(array $pack): array
+    {
+        return [$pack['label'], (int) round((float) $pack['price'] * 100), (bool) $pack['available'], (int) $pack['maximum']];
     }
 }

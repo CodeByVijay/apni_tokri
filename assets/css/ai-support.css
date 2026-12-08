@@ -209,6 +209,9 @@
 .at-ai-quick-end { margin-left: auto; color: #62806f; }
 .at-ai-quick-end svg { width: 13px; height: 13px; }
 .at-ai-messages { display: grid; gap: 18px; }
+.at-ai-exchange { display: grid; gap: 12px; min-width: 0; }
+.at-ai-exchange > .at-ai-quick { margin-top: 0; }
+.at-ai-exchange-separator { width: 100%; margin: 4px 0 0; border: 0; border-top: 1px solid var(--ai-line); }
 .at-ai-turn { min-width: 0; overflow-wrap: anywhere; }
 .at-ai-turn.is-customer { display: grid; justify-items: end; gap: 3px; }
 .at-ai-bubble { margin: 0; color: var(--ai-ink); }

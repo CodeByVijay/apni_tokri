@@ -41,11 +41,20 @@ final class AiSupportShopping
         $selected = $context['slugs'] ?? [];
         if ($intent === 'add') {
             $cards = AiSupportPublicData::bySlugs($selected);
-            if (preg_match('/\b(?:both|dono)\b|दोनों/iu', $message) && count($cards) !== 2) {
+            $both = preg_match('/\b(?:both|dono)\b|दोनों/iu', $message);
+            if ($both && count($cards) !== 2) {
                 return null;
             }
+            $weight = self::packWeight($message);
             foreach ($cards as $card) {
                 $available = array_filter($card['packs'], static fn ($p) => $p['available']);
+                if ($weight !== null) {
+                    $available = array_filter($available, static fn ($p) =>
+                        abs(($p['weight_kg'] ?: self::packWeight($p['label']) ?: 0) - $weight) < 0.0001);
+                    if (count($available) !== 1) {
+                        continue;
+                    }
+                }
                 $explicit = array_filter($available, static fn ($p) => $p['label'] !== ''
                     && str_contains(mb_strtolower($message), mb_strtolower($p['label'])));
                 $pack = current($explicit ?: $available);
@@ -54,6 +63,9 @@ final class AiSupportShopping
                         ? (int) $match[1] : (int) ($context['quantities'][$card['slug']] ?? 1);
                     $changes[] = self::addRow($card, $pack, max($pack['minimum'], $qty));
                 }
+            }
+            if (count($changes) !== ($both ? 2 : 1)) {
+                return null;
             }
         } else {
             $matched = [];
@@ -106,6 +118,16 @@ final class AiSupportShopping
                 'change' => $line['kind'] === 'add' ? '+' . $line['qty'] . ' · ' . catalogue_format_price($line['price']) . ' each'
                     : $line['before'] . ' → ' . $line['qty']], $changes),
         ];
+    }
+
+    private static function packWeight(string $text): ?float
+    {
+        if (!preg_match('/(?<![\p{L}\p{M}\d.])(\d+(?:\.\d+)?)\s*(kg|kilos?|kilograms?|g|gms?|grams?|किलो(?:ग्राम)?|ग्राम)(?![\p{L}\p{M}])/iu',
+            $text, $match)) {
+            return null;
+        }
+
+        return preg_match('/^(?:g|ग्राम)/iu', $match[2]) ? (float) $match[1] / 1000 : (float) $match[1];
     }
 
     private static function addRow(array $card, array $pack, int $qty): array

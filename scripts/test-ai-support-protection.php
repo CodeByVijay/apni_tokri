@@ -131,6 +131,18 @@ foreach (['Show ready-to-cook options', 'रेडी-टू-कुक विक
     $intent = AiSupportKitchen::understand($text, []);
     aiSupportCheck($intent['ready'] && $intent['terms'] === [], 'generic ready-to-cook wording allows full catalogue search');
 }
+$earlier = ['slugs' => ['bhindi-masala-kit'], 'budget' => 80, 'meal' => 'lunch', 'diet' => 'jain'];
+$intent = AiSupportKitchen::understand('Iski recipe batao.', $earlier);
+aiSupportCheck($intent['follow'] && $intent['detail'] === 'recipe' && $intent['terms'] === [],
+    'an explicit reference keeps the relevant product context for a recipe');
+$intent = AiSupportKitchen::understand('Ab paneer ki sabzi banani hai.', $earlier);
+aiSupportCheck(!$intent['follow'] && $intent['terms'] === ['paneer'] && $intent['budget'] === 0.0
+    && $intent['meal'] === '' && $intent['diet'] === 'vegetarian', 'a named new dish starts with the current question');
+$intent = AiSupportKitchen::understand('Isme kitne log kha sakte hain?', $earlier);
+aiSupportCheck($intent['follow'] && $intent['detail'] === 'servings' && $intent['terms'] === [],
+    'a serving-size follow-up checks the previous selection');
+aiSupportCheck(AiSupportKitchen::focusedTerms(['okra', 'bhindi', 'masala', 'kit']) === ['okra', 'bhindi'],
+    'a generic kit label does not qualify an unrelated product');
 foreach ([
     $valid + ['action' => ['type' => 'update_price']],
     $valid + ['price' => 1],

@@ -646,7 +646,7 @@
     return { title: 'Veggie Tokri', icon: 'leaf' };
   }
 
-  function append(panel, message, customer, historic) {
+  function append(panel, message, customer, historic, group, onRetry) {
     var turn = el('article', 'at-ai-turn' + (customer ? ' is-customer' : ''));
     var actionArea = null;
     if (customer) {
@@ -686,19 +686,15 @@
         });
         if (links.childElementCount) turn.appendChild(links);
       }
-      if (message.retry && message.original) {
+      if (message.retry && onRetry) {
         var retry = button('Retry', 'at-ai-button at-ai-retry', 'refresh');
-        retry.addEventListener('click', function () {
-          if (busy) return;
-          retry.remove();
-          send(message.original, true);
-        });
+        retry.addEventListener('click', onRetry);
         turn.appendChild(retry);
       }
     }
-    panel.querySelector('[data-ai-messages]').appendChild(turn);
+    (group || panel.querySelector('[data-ai-messages]')).appendChild(turn);
     if (!actionArea) return;
-    if (panel === modal || (panel === floating ? !panel.hidden : !floating || floating.hidden)) {
+    if (!historic && (panel === modal || (panel === floating ? !panel.hidden : !floating || floating.hidden))) {
       return showShopping(actionArea, message.panel, panel);
     }
     var openAction = button(shopPanels[message.panel].button, 'at-ai-button', shopPanels[message.panel].icon);
@@ -724,8 +720,8 @@
     return config.shopping || !/ready.to.cook|\bbudget\b|find vegetables|recommend products/i.test(question);
   }
 
-  function quickStarts(panel, questions, welcome) {
-    var quick = panel.querySelector('[data-ai-quick]');
+  function quickStarts(panel, questions, welcome, quick) {
+    quick = quick || panel.querySelector('[data-ai-quick]');
     quick.textContent = '';
     questions = questions.filter(supported);
     quick.hidden = questions.length === 0;
@@ -749,6 +745,21 @@
     });
   }
 
+  function startExchange(panel, text, historic) {
+    var group = el('div', 'at-ai-exchange');
+    panel.querySelector('[data-ai-messages]').appendChild(group);
+    append(panel, { answer: text }, true, historic, group);
+    return group;
+  }
+
+  function finishExchange(panel, group, message, historic, onRetry) {
+    append(panel, message, false, historic, group, onRetry);
+    var quick = el('div', 'at-ai-quick');
+    quickStarts(panel, message.suggestions || [], false, quick);
+    if (!quick.hidden) group.appendChild(quick);
+    group.appendChild(el('hr', 'at-ai-exchange-separator'));
+  }
+
   function reset() {
     panels.forEach(function (panel) {
       panel.querySelector('[data-ai-messages]').textContent = '';
@@ -768,11 +779,10 @@
           updateThread(panel, function () {
             panel.querySelector('[data-ai-welcome]').hidden = true;
             panel.querySelector('[data-ai-messages]').appendChild(el('p', 'at-ai-history-label', 'Earlier conversation'));
+            quickStarts(panel, []);
             result.turns.forEach(function (turn) {
-              append(panel, { answer: turn.question }, true, true);
-              append(panel, turn, false, true);
+              finishExchange(panel, startExchange(panel, turn.question, true), turn, true);
             });
-            quickStarts(panel, result.turns[result.turns.length - 1].suggestions || []);
           }, true);
         });
       }).catch(function () { resumed = null; });
@@ -796,18 +806,24 @@
     });
   }
 
-  function send(value, retry) {
+  function send(value, retryGroups) {
     var text = value.trim();
     if (!text || busy) return;
     var id = nonce();
+    var groups = retryGroups || new Map();
     setBusy(true);
     resume().then(function () {
       panels.forEach(function (panel) {
         updateThread(panel, function () {
           panel.querySelector('[data-ai-welcome]').hidden = true;
           quickStarts(panel, []);
-          if (!retry) append(panel, { answer: text }, true);
-        }, true);
+          if (retryGroups) {
+            var group = groups.get(panel);
+            group.replaceChildren(group.firstElementChild);
+          } else {
+            groups.set(panel, startExchange(panel, text, false));
+          }
+        }, !retryGroups);
       });
       return request(config.endpoint, { message: text, nonce: id, product: config.product });
     }).catch(function (error) {
@@ -821,12 +837,10 @@
     }).then(function (message) {
       // Keep the previous scroll offset untouched while someone is reading older turns.
       busy = false;
-      if (message.retry) message.original = text;
       panels.forEach(function (panel) {
         updateThread(panel, function () {
           panel.querySelector('[data-ai-typing]').hidden = true;
-          append(panel, message, false);
-          quickStarts(panel, message.suggestions || []);
+          finishExchange(panel, groups.get(panel), message, false, function () { send(text, groups); });
         });
       });
       setBusy(false);
