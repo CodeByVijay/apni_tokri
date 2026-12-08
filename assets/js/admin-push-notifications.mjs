@@ -6,6 +6,7 @@ const SDK = '13.2.0';
 const LS_FID = 'at_admin_push_fid';
 const LS_CFG = 'at_admin_push_cfg_version';
 const LS_DIAG = 'at_admin_push_diag';
+const LS_DELIVERY = 'at_admin_push_delivery_track';
 
 function maskFid(fid) {
     if (!fid || typeof fid !== 'string') {
@@ -120,17 +121,81 @@ function applyCapabilityUi() {
     return cap;
 }
 
+function deliveryKeyFromPayload(payload) {
+    const data = payload?.data || {};
+    const key = data.job_id || data.push_trace_id;
+    return key ? String(key) : '';
+}
+
+function loadDeliveryTrack() {
+    try {
+        const raw = localStorage.getItem(LS_DELIVERY);
+        if (!raw) {
+            return { jobs: {}, order: [] };
+        }
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') {
+            return { jobs: {}, order: [] };
+        }
+        parsed.jobs = parsed.jobs && typeof parsed.jobs === 'object' ? parsed.jobs : {};
+        parsed.order = Array.isArray(parsed.order) ? parsed.order : [];
+        return parsed;
+    } catch (_e) {
+        return { jobs: {}, order: [] };
+    }
+}
+
+function saveDeliveryTrack(state) {
+    try {
+        while (state.order.length > 120) {
+            const drop = state.order.shift();
+            if (drop && state.jobs[drop]) {
+                delete state.jobs[drop];
+            }
+        }
+        localStorage.setItem(LS_DELIVERY, JSON.stringify(state));
+    } catch (_e) {
+        // ignore
+    }
+}
+
+function recordDeliveryPhase(jobKey, phase, detail) {
+    if (!jobKey) {
+        return;
+    }
+    const state = loadDeliveryTrack();
+    if (!state.jobs[jobKey]) {
+        state.jobs[jobKey] = { phases: {} };
+        state.order.push(jobKey);
+    }
+    state.jobs[jobKey].phases[phase] = {
+        t: new Date().toISOString(),
+        detail: sanitizeDiagDetail(detail ?? null),
+    };
+    state.jobs[jobKey].updated = new Date().toISOString();
+    saveDeliveryTrack(state);
+    pushDiag('delivery_' + phase, { jobKey, detail: sanitizeDiagDetail(detail ?? null) });
+}
+
+function recordFcmAccepted(jobKey, detail) {
+    if (!jobKey) {
+        return;
+    }
+    recordDeliveryPhase(jobKey, 'fcm_accepted', detail);
+}
+
 function notificationTag(payload) {
     const data = payload?.data || {};
     if (data.job_id) {
         return 'at-push-job-' + String(data.job_id);
     }
+    if (data.push_trace_id) {
+        return 'at-push-trace-' + String(data.push_trace_id);
+    }
     if (data.event_id) {
         return 'at-push-ev-' + String(data.event_id);
     }
-    const title = (payload?.notification && payload.notification.title) || '';
-    const body = (payload?.notification && payload.notification.body) || '';
-    return 'at-push-' + title + '|' + body;
+    return 'at-push-ephemeral-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
 }
 
 function buildShowOptions(payload, defaultIcon) {
@@ -155,13 +220,21 @@ function buildShowOptions(payload, defaultIcon) {
 }
 
 async function showForegroundNotification(payload) {
+    const jobKey = deliveryKeyFromPayload(payload);
     pushDiag('foreground_onMessage', {
         hasNotification: !!(payload && payload.notification),
-        jobId: payload?.data?.job_id ?? null,
+        jobKey: jobKey || null,
+        dataKeys: payload?.data ? Object.keys(payload.data) : [],
         visible: document.visibilityState,
     });
+    if (jobKey) {
+        recordDeliveryPhase(jobKey, 'fg_received', { visible: document.visibilityState });
+    }
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
         pushDiag('display_skip', 'permission_not_granted');
+        if (jobKey) {
+            recordDeliveryPhase(jobKey, 'display_skip', { reason: 'permission' });
+        }
         return;
     }
     const defaultIcon = window.__atAdminPushDefaultIcon || '';
@@ -171,18 +244,30 @@ async function showForegroundNotification(payload) {
         try {
             const reg = await navigator.serviceWorker.ready;
             await reg.showNotification(title, options);
-            pushDiag('display_ok', { path: 'registration' });
+            pushDiag('display_ok', { path: 'registration', jobKey: jobKey || null, tag: options.tag });
+            if (jobKey) {
+                recordDeliveryPhase(jobKey, 'display_ok', { path: 'registration', tag: options.tag });
+            }
             return;
         } catch (e) {
-            pushDiag('display_registration_failed', String(e));
+            pushDiag('display_registration_failed', { error: String(e), jobKey: jobKey || null });
+            if (jobKey) {
+                recordDeliveryPhase(jobKey, 'display_fail', { path: 'registration', error: String(e) });
+            }
         }
     }
 
     try {
         new Notification(title, options);
-        pushDiag('display_ok', { path: 'notification_api' });
+        pushDiag('display_ok', { path: 'notification_api', jobKey: jobKey || null });
+        if (jobKey) {
+            recordDeliveryPhase(jobKey, 'display_ok', { path: 'notification_api' });
+        }
     } catch (e) {
-        pushDiag('display_failed', String(e));
+        pushDiag('display_failed', { error: String(e), jobKey: jobKey || null });
+        if (jobKey) {
+            recordDeliveryPhase(jobKey, 'display_fail', { path: 'notification_api', error: String(e) });
+        }
     }
 }
 
@@ -415,9 +500,20 @@ function bindButtons() {
     }
 }
 
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', (event) => {
+        const data = event.data || {};
+        if (data.type === 'AT_PUSH_DELIVERY' && data.jobKey) {
+            recordDeliveryPhase(data.jobKey, data.phase, data.detail);
+        }
+    });
+}
+
 applyCapabilityUi();
 bindButtons();
-passiveAdminPushInit();
+
+const adminPushInitPromise = passiveAdminPushInit();
+window.__atAdminPushInitPromise = adminPushInitPromise;
 
 if (typeof window !== 'undefined') {
     window.ATAdminPushDiag = () => {
@@ -429,4 +525,6 @@ if (typeof window !== 'undefined') {
     };
     window.ATAdminPushMaskFid = maskFid;
     window.ATAdminPushCapabilities = detectPushCapabilities;
+    window.ATAdminPushDeliveryTrack = () => loadDeliveryTrack();
+    window.ATAdminPushRecordFcmAccepted = recordFcmAccepted;
 }

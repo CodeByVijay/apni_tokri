@@ -131,20 +131,45 @@ function payloadIcon(payload) {
     );
 }
 
+function payloadDeliveryKey(payload) {
+    const data = (payload && payload.data) || {};
+    const key = data.job_id || data.push_trace_id;
+    return key ? String(key) : '';
+}
+
 function notificationTag(payload) {
     const data = payload.data || {};
     if (data.job_id) {
         return 'at-push-job-' + String(data.job_id);
     }
+    if (data.push_trace_id) {
+        return 'at-push-trace-' + String(data.push_trace_id);
+    }
     if (data.event_id) {
         return 'at-push-ev-' + String(data.event_id);
     }
-    const title = (payload.notification && payload.notification.title) || '';
-    const body = (payload.notification && payload.notification.body) || '';
-    return 'at-push-' + title + '|' + body;
+    return 'at-push-ephemeral-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+}
+
+function notifyClientsDelivery(phase, payload, detail) {
+    const jobKey = payloadDeliveryKey(payload);
+    if (!jobKey || !self.clients || !self.clients.matchAll) {
+        return;
+    }
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+        list.forEach((client) => {
+            client.postMessage({
+                type: 'AT_PUSH_DELIVERY',
+                phase,
+                jobKey,
+                detail: detail || null,
+            });
+        });
+    });
 }
 
 function showBackgroundNotification(payload) {
+    const jobKey = payloadDeliveryKey(payload);
     const title = (payload.notification && payload.notification.title) || 'Veggie Tokri';
     const options = {
         body: (payload.notification && payload.notification.body) || '',
@@ -153,10 +178,16 @@ function showBackgroundNotification(payload) {
         tag: notificationTag(payload),
         renotify: true,
     };
-    pushSwDiag('show_attempt', { source: 'fcm_background', tag: options.tag, title });
+    pushSwDiag('show_attempt', { source: 'fcm_background', tag: options.tag, jobKey, title });
     return self.registration.showNotification(title, options).then(
-        () => pushSwDiag('show_ok', { tag: options.tag }),
-        (err) => pushSwDiag('show_failed', { tag: options.tag, error: String(err) })
+        () => {
+            pushSwDiag('show_ok', { tag: options.tag, jobKey });
+            notifyClientsDelivery('sw_show_ok', payload, { tag: options.tag });
+        },
+        (err) => {
+            pushSwDiag('show_failed', { tag: options.tag, jobKey, error: String(err) });
+            notifyClientsDelivery('sw_show_failed', payload, { error: String(err) });
+        }
     );
 }
 
@@ -166,10 +197,13 @@ function attachBackgroundHandler() {
     }
     backgroundHandlerAttached = true;
     messaging.onBackgroundMessage((payload) => {
+        const jobKey = payloadDeliveryKey(payload);
         pushSwDiag('background_onMessage', {
             hasNotification: !!(payload && payload.notification),
-            jobId: payload && payload.data ? payload.data.job_id : null,
+            jobKey,
+            dataKeys: payload && payload.data ? Object.keys(payload.data) : [],
         });
+        notifyClientsDelivery('bg_received', payload, {});
         return showBackgroundNotification(payload);
     });
 }
@@ -246,8 +280,12 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-    pushSwDiag('push_event', {});
-    event.waitUntil(ensureMessagingReady());
+    pushSwDiag('push_event', { hasData: !!(event && event.data) });
+    event.waitUntil(
+        ensureMessagingReady().then((ready) => {
+            pushSwDiag('push_after_ready', { ready: !!ready, handler: backgroundHandlerAttached });
+        })
+    );
 });
 
 self.addEventListener('message', (event) => {

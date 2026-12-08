@@ -4,7 +4,11 @@
 const LS_FID = 'at_admin_push_fid';
 const LS_CFG = 'at_admin_push_cfg_version';
 const LS_PAGE_DIAG = 'at_admin_push_diag';
+const LS_BURST = 'at_admin_push_last_burst';
 const SDK = '13.2.0';
+
+/** @type {string[]} */
+let lastBurstTraceIds = [];
 
 function csrf() {
     const el = document.querySelector('meta[name="csrf-token"]');
@@ -93,6 +97,105 @@ function lastEventByName(events, names) {
         }
     }
     return null;
+}
+
+function loadDeliveryTrack() {
+    if (typeof window.ATAdminPushDeliveryTrack === 'function') {
+        return window.ATAdminPushDeliveryTrack();
+    }
+    try {
+        return JSON.parse(localStorage.getItem('at_admin_push_delivery_track') || '{"jobs":{},"order":[]}');
+    } catch (_e) {
+        return { jobs: {}, order: [] };
+    }
+}
+
+function recordFcmAccepted(traceId, detail) {
+    if (typeof window.ATAdminPushRecordFcmAccepted === 'function') {
+        window.ATAdminPushRecordFcmAccepted(traceId, detail);
+    }
+}
+
+function phaseHit(job, names) {
+    if (!job || !job.phases) {
+        return false;
+    }
+    return names.some((n) => !!job.phases[n]);
+}
+
+function phaseErrors(job) {
+    if (!job || !job.phases) {
+        return '';
+    }
+    const err = [];
+    for (const [name, val] of Object.entries(job.phases)) {
+        if (/fail|skip|error/i.test(name)) {
+            err.push(name);
+        } else if (val && val.detail && val.detail.error) {
+            err.push(name + ':' + val.detail.error);
+        }
+    }
+    return err.join('; ');
+}
+
+function renderDeliveryMatrix(traceIds) {
+    const tbody = document.getElementById('at-push-diag-matrix-body');
+    const summaryEl = document.getElementById('at-push-diag-matrix-summary');
+    if (!tbody) {
+        return;
+    }
+    const track = loadDeliveryTrack();
+    const ids =
+        traceIds && traceIds.length
+            ? traceIds
+            : (() => {
+                  try {
+                      const saved = JSON.parse(localStorage.getItem(LS_BURST) || '[]');
+                      return Array.isArray(saved) ? saved : [];
+                  } catch (_e) {
+                      return [];
+                  }
+              })();
+    if (!ids.length) {
+        tbody.innerHTML =
+            '<tr><td class="p-2 text-at-muted" colspan="6">No burst session yet. Use Run 10× Firebase Burst Test.</td></tr>';
+        if (summaryEl) {
+            summaryEl.textContent = '';
+        }
+        return;
+    }
+    let fcmOk = 0;
+    let recvOk = 0;
+    let dispOk = 0;
+    const rows = ids.map((traceId, idx) => {
+        const job = track.jobs[traceId];
+        const fcm = phaseHit(job, ['fcm_accepted']);
+        const recv = phaseHit(job, ['fg_received', 'bg_received']);
+        const disp = phaseHit(job, ['display_ok', 'sw_show_ok']);
+        if (fcm) {
+            fcmOk += 1;
+        }
+        if (recv) {
+            recvOk += 1;
+        }
+        if (disp) {
+            dispOk += 1;
+        }
+        const shortId = traceId.length > 28 ? traceId.slice(0, 14) + '…' + traceId.slice(-8) : traceId;
+        const errs = phaseErrors(job);
+        return `<tr class="border-t">
+          <td class="p-2">${idx + 1}</td>
+          <td class="p-2 font-mono">${shortId}</td>
+          <td class="p-2">${fcm ? '✓' : '—'}</td>
+          <td class="p-2">${recv ? '✓' : '—'}</td>
+          <td class="p-2">${disp ? '✓' : '—'}</td>
+          <td class="p-2 text-amber-900">${errs || '—'}</td>
+        </tr>`;
+    });
+    tbody.innerHTML = rows.join('');
+    if (summaryEl) {
+        summaryEl.textContent = `Summary: FCM accepted ${fcmOk}/${ids.length}, received ${recvOk}/${ids.length}, displayed ${dispOk}/${ids.length} (on this browser only).`;
+    }
 }
 
 function formatEventLine(entry) {
@@ -323,6 +426,7 @@ function renderDiagnostics(data) {
     if (logEl) {
         logEl.textContent = merged.join('\n') || 'No events yet.';
     }
+    renderDeliveryMatrix(lastBurstTraceIds);
 }
 
 async function refreshDiagnostics() {
@@ -409,10 +513,17 @@ async function testFirebaseNotification() {
         if (!json || !json.success) {
             throw new Error((json && json.message) || 'Server rejected the test send.');
         }
+        const payload = json.data || {};
+        if (payload.push_trace_id) {
+            recordFcmAccepted(payload.push_trace_id, {
+                provider_message_id: payload.provider_message_id || null,
+            });
+        }
         if (resultEl) {
             resultEl.textContent =
                 (json.message || 'FCM accepted.') +
-                ' Watch for foreground_onMessage / background_onMessage in the log below.';
+                (payload.push_trace_id ? ' Trace: ' + payload.push_trace_id + '.' : '') +
+                ' Watch delivery matrix / event log for receipt vs display.';
         }
     } catch (e) {
         if (resultEl) {
@@ -426,16 +537,116 @@ async function testFirebaseNotification() {
     }
 }
 
+async function waitForPushInit() {
+    const p = window.__atAdminPushInitPromise;
+    if (p && typeof p.then === 'function') {
+        try {
+            await p;
+        } catch (_e) {
+            // logged in page diag
+        }
+    }
+    await new Promise((r) => setTimeout(r, 400));
+}
+
+async function testBurstFirebase() {
+    const btn = document.getElementById('at-push-diag-burst');
+    const resultEl = document.getElementById('at-push-diag-action-result');
+    if (btn) {
+        btn.disabled = true;
+    }
+    const fid = localStorage.getItem(LS_FID) || '';
+    try {
+        if (!fid) {
+            throw new Error('No local FID. Enable notifications on this device first.');
+        }
+        if (resultEl) {
+            resultEl.textContent = 'Waiting for Firebase / service worker init…';
+        }
+        await waitForPushInit();
+        if (resultEl) {
+            resultEl.textContent = 'Sending 10 FCM messages (this device only)…';
+        }
+        const res = await fetch((window.AT_BASE || '') + '/ajax/push-admin-burst-test.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': csrf(),
+            },
+            body: JSON.stringify({ fid, count: 10 }),
+        });
+        const json = await res.json();
+        if (!json || !json.success) {
+            throw new Error((json && json.message) || 'Burst test failed.');
+        }
+        const data = json.data || {};
+        const results = Array.isArray(data.results) ? data.results : [];
+        lastBurstTraceIds = results.map((r) => r.push_trace_id).filter(Boolean);
+        try {
+            localStorage.setItem(LS_BURST, JSON.stringify(lastBurstTraceIds));
+        } catch (_e) {
+            // ignore
+        }
+        for (const row of results) {
+            if (row.ok && row.push_trace_id) {
+                recordFcmAccepted(row.push_trace_id, {
+                    provider_message_id: row.provider_message_id || null,
+                    burst_index: row.index,
+                });
+            }
+        }
+        const accepted = results.filter((r) => r.ok).length;
+        if (resultEl) {
+            resultEl.textContent =
+                `Burst complete: FCM accepted ${accepted}/${results.length} on server. ` +
+                'Watching this browser for receipt/display for 60s…';
+        }
+        renderDeliveryMatrix(lastBurstTraceIds);
+        let ticks = 0;
+        const poll = setInterval(() => {
+            renderDeliveryMatrix(lastBurstTraceIds);
+            refreshDiagnostics();
+            ticks += 1;
+            if (ticks >= 12) {
+                clearInterval(poll);
+                if (resultEl) {
+                    resultEl.textContent += ' Polling finished — re-run Refresh Diagnostics or compare matrix.';
+                }
+            }
+        }, 5000);
+    } catch (e) {
+        if (resultEl) {
+            resultEl.textContent = 'Burst test failed: ' + (e instanceof Error ? e.message : String(e));
+        }
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+        }
+    }
+}
+
 function wireDiagnostics() {
     const panel = document.getElementById('at-admin-push-diagnostics');
     if (!panel) {
         return;
+    }
+    try {
+        const saved = JSON.parse(localStorage.getItem(LS_BURST) || '[]');
+        if (Array.isArray(saved)) {
+            lastBurstTraceIds = saved;
+        }
+    } catch (_e) {
+        // ignore
     }
     document.getElementById('at-push-diag-refresh')?.addEventListener('click', () => refreshDiagnostics());
     document.getElementById('at-push-diag-test-local')?.addEventListener('click', () => testLocalNotification());
     document.getElementById('at-push-diag-test-firebase')?.addEventListener('click', () =>
         testFirebaseNotification()
     );
+    document.getElementById('at-push-diag-burst')?.addEventListener('click', () => testBurstFirebase());
     panel.addEventListener('toggle', () => {
         if (panel.open) {
             refreshDiagnostics();

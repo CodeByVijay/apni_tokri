@@ -25,9 +25,22 @@ $fid = trim((string) ($body['fid'] ?? ''));
 $title = trim((string) ($body['title'] ?? 'Veggie Tokri diagnostics'));
 $bodyText = trim((string) ($body['body'] ?? 'Firebase test to this device only.'));
 
-$result = PushNotificationService::sendAdminTestToOwnWebDevice($fid, $title, $bodyText);
+$traceId = trim((string) ($body['push_trace_id'] ?? ''));
+$result = PushNotificationService::sendAdminTestToOwnWebDevice(
+    $fid,
+    $title,
+    $bodyText,
+    $traceId !== '' ? $traceId : null
+);
 if (empty($result['ok'])) {
     Ajax::error((string) ($result['message'] ?? 'Send failed'), 422);
 }
 
-Ajax::success(['sent' => true], (string) ($result['message'] ?? 'Sent.'));
+Ajax::success(
+    [
+        'sent' => true,
+        'push_trace_id' => (string) ($result['push_trace_id'] ?? ''),
+        'provider_message_id' => $result['provider_message_id'] ?? null,
+    ],
+    (string) ($result['message'] ?? 'Sent.')
+);

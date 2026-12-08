@@ -85,9 +85,29 @@ firebase_admin_subnav('settings');
         <div class="flex flex-wrap gap-2">
             <button type="button" id="at-push-diag-test-local" class="at-btn at-btn--secondary at-btn--sm at-focusable">Test Local Notification</button>
             <button type="button" id="at-push-diag-test-firebase" class="at-btn at-btn--secondary at-btn--sm at-focusable">Test Firebase Notification</button>
+            <button type="button" id="at-push-diag-burst" class="at-btn at-btn--secondary at-btn--sm at-focusable">Run 10× Firebase Burst Test</button>
             <button type="button" id="at-push-diag-refresh" class="at-btn at-btn--primary at-btn--sm at-focusable">Refresh Diagnostics</button>
         </div>
+        <p class="text-xs at-muted">Burst test sends ten FCM messages to <strong>this device only</strong>, each with a unique <code>job_id</code> / trace (450ms apart). Compare FCM accepted vs message received vs display — not the same as “Sent” in admin logs alone.</p>
         <p id="at-push-diag-action-result" class="text-xs at-muted" role="status"></p>
+        <div class="overflow-x-auto border rounded">
+            <table class="min-w-full text-xs" id="at-push-diag-matrix">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="p-2 text-left">#</th>
+                        <th class="p-2 text-left">Job / trace</th>
+                        <th class="p-2 text-left">FCM accepted</th>
+                        <th class="p-2 text-left">Received (fg/bg)</th>
+                        <th class="p-2 text-left">Displayed</th>
+                        <th class="p-2 text-left">Errors</th>
+                    </tr>
+                </thead>
+                <tbody id="at-push-diag-matrix-body">
+                    <tr><td class="p-2 text-at-muted" colspan="6">Run a burst test or refresh after queue/cron sends.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p id="at-push-diag-matrix-summary" class="text-xs font-semibold"></p>
         <div>
             <h4 class="font-semibold text-xs mb-1">Event log (page + service worker)</h4>
             <pre id="at-push-diag-log" class="text-xs at-muted bg-gray-50 border rounded p-2 overflow-auto max-h-56 whitespace-pre-wrap">Open this panel and tap Refresh Diagnostics.</pre>

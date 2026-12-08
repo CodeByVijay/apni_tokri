@@ -266,8 +266,12 @@ final class PushNotificationService
      *
      * @return array{ok: bool, message?: string}
      */
-    public static function sendAdminTestToOwnWebDevice(string $fid, string $title, string $body): array
-    {
+    public static function sendAdminTestToOwnWebDevice(
+        string $fid,
+        string $title,
+        string $body,
+        ?string $pushTraceId = null
+    ): array {
         if (!Permission::can('push.admin.receive')) {
             return ['ok' => false, 'message' => 'Forbidden'];
         }
@@ -280,14 +284,19 @@ final class PushNotificationService
             return ['ok' => false, 'message' => 'This browser is not registered to your admin account.'];
         }
 
-        return self::executeAdminTestFcm('web', $fid, $title, $body);
+        return self::executeAdminTestFcm('web', $fid, $title, $body, $pushTraceId);
     }
 
     /**
-     * @return array{ok: bool, message?: string}
+     * @return array{ok: bool, message?: string, push_trace_id?: string, provider_message_id?: string|null}
      */
-    private static function executeAdminTestFcm(string $platform, string $fcmToken, string $title, string $body): array
-    {
+    private static function executeAdminTestFcm(
+        string $platform,
+        string $fcmToken,
+        string $title,
+        string $body,
+        ?string $pushTraceId = null
+    ): array {
         if (!PushSettings::recordManualSendAttempt()) {
             return [
                 'ok' => false,
@@ -316,6 +325,11 @@ final class PushNotificationService
         if (empty($oauth['access_token'])) {
             return ['ok' => false, 'message' => 'Could not obtain access token.'];
         }
+        if ($pushTraceId === null || trim($pushTraceId) === '') {
+            $pushTraceId = 'diag-' . bin2hex(random_bytes(8));
+        } else {
+            $pushTraceId = trim($pushTraceId);
+        }
         $targetType = strtolower($platform) === 'web' ? 'fid' : 'fcm_token';
         $message = self::buildMessage(
             $fcmToken,
@@ -324,7 +338,12 @@ final class PushNotificationService
             $title !== '' ? $title : 'Test',
             $body !== '' ? $body : 'Test notification from admin.',
             SeoUrl::homepageCanonicalUrl(),
-            ['notification_type' => 'admin.test', 'diag' => 'settings_device_test']
+            [
+                'notification_type' => 'admin.test',
+                'diag' => 'settings_device_test',
+                'push_trace_id' => $pushTraceId,
+                'job_id' => $pushTraceId,
+            ]
         );
         $result = FirebaseFcmClient::send(
             (string) $project['firebase_project_id'],
@@ -338,6 +357,8 @@ final class PushNotificationService
         return [
             'ok' => true,
             'message' => 'Test message accepted by FCM (device display not confirmed).',
+            'push_trace_id' => $pushTraceId,
+            'provider_message_id' => self::sanitizeFcmMessageId($result['message_name'] ?? null),
         ];
     }
 
