@@ -121,30 +121,23 @@ final class PushAdminQueueProcessor
         $accessToken = (string) $oauth['access_token'];
         $firebaseProjectId = (string) $project['firebase_project_id'];
         $attemptNum = (int) ($job['attempts'] ?? 0) + 1;
-        $sent = 0;
-        $hardFail = false;
+        $fcmAccepted = 0;
+        $permanentFailures = 0;
+        $retryableFailures = 0;
+        $deviceCount = count($devices);
+        $resolvedDevices = 0;
 
         foreach ($devices as $dev) {
             $regId = (int) $dev['id'];
             $adminId = (int) $dev['admin_user_id'];
             $idem = 'push_admin:job:' . $jobId . ':dev:' . $regId . ':try:' . $attemptNum;
             if (self::deviceIdempotencyExists($idem)) {
+                ++$resolvedDevices;
+                ++$fcmAccepted;
                 continue;
             }
-            $result = PushNotificationService::sendRawToDevice(
-                $dev,
-                $title,
-                $body,
-                $clickUrl,
-                [
-                    'notification_type' => $eventType,
-                    'job_id' => (string) $jobId,
-                ],
-                $accessToken,
-                $firebaseProjectId,
-                (int) $project['id']
-            );
-            self::logDeviceAttempt(
+            $platform = (string) ($dev['platform'] ?? 'web');
+            $logId = PushAdminDelivery::createPendingLog(
                 $idem,
                 $eventType,
                 $adminId,
@@ -152,29 +145,76 @@ final class PushAdminQueueProcessor
                 $jobId,
                 $attemptNum,
                 $title,
-                $result
+                (int) $project['id'],
+                $platform
             );
+            $dataPayload = [
+                'notification_type' => $eventType,
+                'job_id' => (string) $jobId,
+                'push_trace_id' => (string) $jobId,
+            ];
+            $orderId = (int) ($payload['meta']['order_id'] ?? ($vars['order_id'] ?? 0));
+            if ($orderId > 0) {
+                $dataPayload['order_id'] = (string) $orderId;
+                $dataPayload['business_event_id'] = $eventType . ':order:' . $orderId;
+            } else {
+                $dataPayload['business_event_id'] = $eventType . ':queue:' . $jobId;
+            }
+            if ($logId !== null && $logId > 0) {
+                $dataPayload['delivery_log_id'] = (string) $logId;
+                $ackToken = PushAdminDelivery::ackTokenForLog($logId);
+                if ($ackToken !== null) {
+                    $dataPayload['ack_token'] = $ackToken;
+                }
+            }
+
+            $result = PushNotificationService::sendRawToDevice(
+                $dev,
+                $title,
+                $body,
+                $clickUrl,
+                $dataPayload,
+                $accessToken,
+                $firebaseProjectId,
+                (int) $project['id']
+            );
+            if ($logId !== null && $logId > 0) {
+                PushAdminDelivery::finalizeLogAfterFcm($logId, $result);
+            } else {
+                self::logDeviceAttempt($idem, $eventType, $adminId, $regId, $jobId, $attemptNum, $title, $result);
+            }
+            ++$resolvedDevices;
             if (!empty($result['ok'])) {
-                ++$sent;
+                ++$fcmAccepted;
             } elseif (!empty($result['retryable'])) {
-                $hardFail = true;
+                ++$retryableFailures;
+            } else {
+                ++$permanentFailures;
             }
         }
 
         if ($eventType === PushAdminNotificationService::EVENT_PENDING_PROCESSING) {
             $orderId = (int) ($payload['meta']['order_id'] ?? ($vars['order_id'] ?? 0));
-            if ($orderId > 0 && $sent > 0) {
+            if ($orderId > 0 && $fcmAccepted > 0) {
                 self::incrementReminderSent($orderId);
             }
         }
 
-        if ($sent > 0) {
+        $allDevicesResolved = $deviceCount > 0 && $resolvedDevices >= $deviceCount;
+        $noneRetryPending = $retryableFailures === 0;
+
+        if ($allDevicesResolved && $noneRetryPending) {
             return NotificationQueueService::markSentWithLease($jobId, $leaseToken)
                 ? ['ok' => true]
                 : ['ok' => false, 'error' => 'lease_lost'];
         }
-        if ($hardFail) {
+        if ($retryableFailures > 0) {
             return ['ok' => false, 'error' => 'fcm_failed', 'retryable' => true];
+        }
+        if ($fcmAccepted > 0 && $permanentFailures > 0 && $noneRetryPending) {
+            return NotificationQueueService::markSentWithLease($jobId, $leaseToken)
+                ? ['ok' => true]
+                : ['ok' => false, 'error' => 'lease_lost'];
         }
 
         return ['ok' => false, 'error' => 'fcm_no_delivery', 'retryable' => $devices !== []];

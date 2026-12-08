@@ -399,6 +399,16 @@ final class PushNotificationService
      * @param array<string, string> $data
      * @return array<string, mixed>
      */
+    private static function isAdminWebPush(array $data, string $platform): bool
+    {
+        if ($platform !== 'web') {
+            return false;
+        }
+        $type = (string) ($data['notification_type'] ?? '');
+
+        return str_starts_with($type, 'admin.');
+    }
+
     private static function buildMessage(
         string $target,
         string $platform,
@@ -409,6 +419,8 @@ final class PushNotificationService
         array $data
     ): array {
         $data = array_map(static fn ($v) => (string) $v, $data);
+        $data['title'] = $title;
+        $data['body'] = $body;
         if ($clickUrl !== null) {
             $data['click_url'] = $clickUrl;
         }
@@ -416,13 +428,19 @@ final class PushNotificationService
         if ($iconUrl !== '') {
             $data['icon'] = $iconUrl;
         }
-        $msg = [
-            'notification' => [
-                'title' => $title,
-                'body' => $body,
-            ],
-            'data' => $data,
-        ];
+        $adminWeb = self::isAdminWebPush($data, $platform);
+        if ($adminWeb) {
+            // Data-only web push: always routed through onMessage / onBackgroundMessage (no OS auto-display conflict).
+            $msg = ['data' => $data];
+        } else {
+            $msg = [
+                'notification' => [
+                    'title' => $title,
+                    'body' => $body,
+                ],
+                'data' => $data,
+            ];
+        }
         if ($targetType === 'fid' || $platform === 'web') {
             $msg['fid'] = $target;
         } else {
@@ -437,16 +455,29 @@ final class PushNotificationService
             ];
         }
         if ($platform === 'web') {
-            $webpush = [];
+            $webpush = [
+                'headers' => [
+                    'Urgency' => 'high',
+                    'TTL' => '86400',
+                ],
+            ];
             if ($clickUrl !== null) {
                 $webpush['fcm_options'] = ['link' => $clickUrl];
             }
-            if ($iconUrl !== '') {
-                $webpush['notification'] = ['icon' => $iconUrl];
+            if (!$adminWeb) {
+                $webNotif = [];
+                if ($iconUrl !== '') {
+                    $webNotif['icon'] = $iconUrl;
+                }
+                $dedupeKey = trim((string) ($data['job_id'] ?? $data['push_trace_id'] ?? ''));
+                if ($dedupeKey !== '') {
+                    $webNotif['tag'] = 'at-push-job-' . $dedupeKey;
+                }
+                if ($webNotif !== []) {
+                    $webpush['notification'] = $webNotif;
+                }
             }
-            if ($webpush !== []) {
-                $msg['webpush'] = $webpush;
-            }
+            $msg['webpush'] = $webpush;
         }
 
         return $msg;

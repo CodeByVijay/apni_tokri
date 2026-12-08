@@ -34,6 +34,8 @@ function adminPushOk(bool $cond, string $label): void
 $pdo = Database::pdo();
 
 adminPushOk(PushSchema::columnReady('device_push_registrations', 'admin_user_id'), 'admin_user_id column');
+adminPushOk(PushSchema::columnReady('push_notification_logs', 'delivery_stage'), 'delivery_stage column');
+adminPushOk(PushSchema::columnReady('push_notification_logs', 'ack_token'), 'ack_token column');
 adminPushOk(NotificationQueueService::tableReady(), 'notification_queue ready');
 
 AppSettings::set(PushAdminSettings::KEY_ENABLED, '1');

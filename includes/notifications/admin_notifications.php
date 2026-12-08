@@ -7,6 +7,8 @@ final class AdminNotificationService
     public const EVENT_SUPPORT_TICKET_CREATED = 'admin.support.ticket_created';
     public const EVENT_SUPPORT_CUSTOMER_REPLY = 'admin.support.ticket_customer_reply';
     public const EVENT_ORDER_CANCEL_REFUND = 'admin.order_cancel.refund_required';
+    public const EVENT_ORDER_CONFIRMED = 'admin.order.confirmed';
+    public const EVENT_ORDER_CANCELLED = 'admin.order.cancelled';
 
     public static function tableReady(): bool
     {
@@ -29,7 +31,98 @@ final class AdminNotificationService
     public static function viewerCanAccess(): bool
     {
         return AdminAuth::check()
-            && (AdminDemoPerms::can('support') || AdminDemoPerms::can('refunds'));
+            && (
+                AdminDemoPerms::can('support')
+                || AdminDemoPerms::can('refunds')
+                || AdminDemoPerms::can('orders')
+                || Permission::can('push.admin.receive')
+            );
+    }
+
+    public static function notifyOrderConfirmed(int $orderId): void
+    {
+        if (!self::tableReady() || $orderId <= 0) {
+            return;
+        }
+        try {
+            Install::ensureConnection();
+            $stmt = Database::pdo()->prepare(
+                'SELECT o.id, o.order_number, o.grand_total, o.payment_status,
+                        (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS item_count
+                 FROM orders o WHERE o.id = ? LIMIT 1'
+            );
+            $stmt->execute([$orderId]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$row) {
+                return;
+            }
+            $orderNumber = (string) ($row['order_number'] ?? '');
+            $itemCount = (int) ($row['item_count'] ?? 0);
+            $total = catalogue_format_price((float) ($row['grand_total'] ?? 0));
+            $paymentStatus = (string) ($row['payment_status'] ?? '');
+            $paymentLabel = $paymentStatus === 'paid' ? 'Paid' : ucwords(str_replace('_', ' ', $paymentStatus));
+            $title = 'New order received';
+            $body = sprintf(
+                'Order #%s · %s · %d item%s · %s',
+                $orderNumber,
+                $total,
+                $itemCount,
+                $itemCount === 1 ? '' : 's',
+                $paymentLabel
+            );
+            self::insert(
+                self::EVENT_ORDER_CONFIRMED,
+                $title,
+                $body,
+                [
+                    'order_id' => $orderId,
+                    'order_number' => $orderNumber,
+                    'item_count' => $itemCount,
+                    'order_total' => (float) ($row['grand_total'] ?? 0),
+                    'payment_label' => $paymentLabel,
+                ],
+                'admin:order.confirmed:' . $orderId,
+                false
+            );
+        } catch (Throwable $e) {
+            error_log('AdminNotificationService::notifyOrderConfirmed');
+        }
+    }
+
+    public static function notifyOrderCancelled(int $orderId): void
+    {
+        if (!self::tableReady() || $orderId <= 0) {
+            return;
+        }
+        try {
+            Install::ensureConnection();
+            $stmt = Database::pdo()->prepare(
+                'SELECT id, order_number, grand_total FROM orders WHERE id = ? LIMIT 1'
+            );
+            $stmt->execute([$orderId]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$row) {
+                return;
+            }
+            $orderNumber = (string) ($row['order_number'] ?? '');
+            $total = catalogue_format_price((float) ($row['grand_total'] ?? 0));
+            $title = 'Order cancelled';
+            $body = sprintf('Order #%s (%s) was cancelled.', $orderNumber, $total);
+            self::insert(
+                self::EVENT_ORDER_CANCELLED,
+                $title,
+                $body,
+                [
+                    'order_id' => $orderId,
+                    'order_number' => $orderNumber,
+                    'order_total' => (float) ($row['grand_total'] ?? 0),
+                ],
+                'admin:order.cancelled:' . $orderId,
+                false
+            );
+        } catch (Throwable $e) {
+            error_log('AdminNotificationService::notifyOrderCancelled');
+        }
     }
 
     public static function notifyOrderCancellationRefundRequired(int $refundRequestId): void
@@ -177,7 +270,8 @@ final class AdminNotificationService
         string $title,
         string $body,
         array $context,
-        string $idempotencyKey
+        string $idempotencyKey,
+        bool $enqueuePush = true
     ): void {
         $json = json_encode($context, JSON_UNESCAPED_UNICODE);
         if ($json === false) {
@@ -192,7 +286,9 @@ final class AdminNotificationService
                 'INSERT INTO admin_notifications (event_type, ticket_id, title, body, context_json, idempotency_key)
                  VALUES (?, ?, ?, ?, ?, ?)'
             )->execute([$eventType, $ticketId, $title, $body, $json, $idempotencyKey]);
-            self::enqueueAdminPushForEvent($eventType, $context);
+            if ($enqueuePush) {
+                self::enqueueAdminPushForEvent($eventType, $context);
+            }
         } catch (PDOException $e) {
             if ((int) ($e->errorInfo[1] ?? 0) !== 1062) {
                 throw $e;
@@ -452,6 +548,12 @@ final class AdminNotificationService
         if ($eventType === self::EVENT_ORDER_CANCEL_REFUND) {
             return 'refund_required';
         }
+        if ($eventType === self::EVENT_ORDER_CONFIRMED) {
+            return 'order_confirmed';
+        }
+        if ($eventType === self::EVENT_ORDER_CANCELLED) {
+            return 'order_cancelled';
+        }
 
         return 'generic';
     }
@@ -491,6 +593,10 @@ final class AdminNotificationService
     /** @param array<string, mixed> $ctx */
     private static function notificationHref(string $eventType, array $ctx): string
     {
+        $orderId = (int) ($ctx['order_id'] ?? 0);
+        if ($orderId > 0 && ($eventType === self::EVENT_ORDER_CONFIRMED || $eventType === self::EVENT_ORDER_CANCELLED)) {
+            return url_base() . '/admin/orders/view.php?id=' . $orderId;
+        }
         $refundId = (int) ($ctx['refund_request_id'] ?? 0);
         if ($eventType === self::EVENT_ORDER_CANCEL_REFUND && $refundId > 0) {
             return url_base() . '/admin/refunds/index.php?id=' . $refundId;

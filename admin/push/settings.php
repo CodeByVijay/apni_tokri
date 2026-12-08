@@ -86,6 +86,7 @@ firebase_admin_subnav('settings');
             <button type="button" id="at-push-diag-test-local" class="at-btn at-btn--secondary at-btn--sm at-focusable">Test Local Notification</button>
             <button type="button" id="at-push-diag-test-firebase" class="at-btn at-btn--secondary at-btn--sm at-focusable">Test Firebase Notification</button>
             <button type="button" id="at-push-diag-burst" class="at-btn at-btn--secondary at-btn--sm at-focusable">Run 10× Firebase Burst Test</button>
+            <button type="button" id="at-push-diag-queue-burst" class="at-btn at-btn--secondary at-btn--sm at-focusable">Run 10× Queue Burst Test</button>
             <button type="button" id="at-push-diag-refresh" class="at-btn at-btn--primary at-btn--sm at-focusable">Refresh Diagnostics</button>
         </div>
         <p class="text-xs at-muted">Burst test sends ten FCM messages to <strong>this device only</strong>, each with a unique <code>job_id</code> / trace (450ms apart). Compare FCM accepted vs message received vs display — not the same as “Sent” in admin logs alone.</p>

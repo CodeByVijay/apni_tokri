@@ -298,7 +298,7 @@ final class NotificationQueueService
      */
     public static function claimAndProcessByIdempotencyKey(string $channel, string $idempotencyKey): array
     {
-        if (!self::tableReady() || $idempotencyKey === '' || !in_array($channel, ['email', 'sms', 'in_app'], true)) {
+        if (!self::tableReady() || $idempotencyKey === '' || !in_array($channel, ['email', 'sms', 'in_app', 'push_admin'], true)) {
             return ['ok' => false, 'error' => 'invalid_request'];
         }
 

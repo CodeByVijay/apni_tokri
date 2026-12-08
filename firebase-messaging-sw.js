@@ -168,20 +168,56 @@ function notifyClientsDelivery(phase, payload, detail) {
     });
 }
 
+function extractPushContent(payload) {
+    const n = (payload && payload.notification) || {};
+    const d = (payload && payload.data) || {};
+    return {
+        title: n.title || d.title || 'Veggie Tokri',
+        body: n.body || d.body || '',
+    };
+}
+
+function pushAckUrl() {
+    const scope = self.registration?.scope || new URL('./', self.location.href).href;
+    return new URL('ajax/push-ack-admin.php', scope).href;
+}
+
+function postServerAck(payload, stage) {
+    const data = (payload && payload.data) || {};
+    const logId = parseInt(data.delivery_log_id, 10);
+    const token = data.ack_token;
+    if (!logId || !token) {
+        return;
+    }
+    fetch(pushAckUrl(), {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+            delivery_log_id: logId,
+            ack_token: token,
+            stage: stage,
+        }),
+    }).catch(() => {});
+}
+
 function showBackgroundNotification(payload) {
     const jobKey = payloadDeliveryKey(payload);
-    const title = (payload.notification && payload.notification.title) || 'Veggie Tokri';
+    const content = extractPushContent(payload);
+    const title = content.title;
     const options = {
-        body: (payload.notification && payload.notification.body) || '',
+        body: content.body,
         data: payload.data || {},
         icon: payloadIcon(payload),
         tag: notificationTag(payload),
         renotify: true,
     };
+    postServerAck(payload, 'device_received');
     pushSwDiag('show_attempt', { source: 'fcm_background', tag: options.tag, jobKey, title });
     return self.registration.showNotification(title, options).then(
         () => {
             pushSwDiag('show_ok', { tag: options.tag, jobKey });
+            postServerAck(payload, 'display_ok');
             notifyClientsDelivery('sw_show_ok', payload, { tag: options.tag });
         },
         (err) => {
@@ -214,14 +250,22 @@ function applyPushConfig(data) {
         return Promise.resolve(false);
     }
     const nextVersion = data.configVersion || '';
-    if (nextVersion && nextVersion === currentConfigVersion && messaging) {
-        defaultNotificationIcon = data.notificationIcon || defaultNotificationIcon;
+    defaultNotificationIcon = data.notificationIcon || defaultNotificationIcon;
+
+    // Config unchanged and Firebase handler already live — no app().delete() (that breaks later pushes).
+    if (nextVersion !== '' && nextVersion === currentConfigVersion && firebase.apps.length && messaging) {
+        if (!backgroundHandlerAttached) {
+            attachBackgroundHandler();
+            pushSwDiag('handler_reattach', { configVersion: currentConfigVersion });
+        }
         return Promise.resolve(true);
     }
+
     currentConfigVersion = nextVersion;
-    defaultNotificationIcon = data.notificationIcon || defaultNotificationIcon;
     backgroundHandlerAttached = false;
     messagingReadyPromise = null;
+    messaging = null;
+
     if (firebase.apps.length) {
         return firebase
             .app()
@@ -246,8 +290,19 @@ function ensureMessagingReady() {
     if (messaging && backgroundHandlerAttached) {
         return Promise.resolve(true);
     }
+    if (firebase.apps.length && messaging && !backgroundHandlerAttached) {
+        attachBackgroundHandler();
+        if (backgroundHandlerAttached) {
+            return Promise.resolve(true);
+        }
+    }
     if (!messagingReadyPromise) {
-        messagingReadyPromise = loadConfigFromNetwork();
+        messagingReadyPromise = loadConfigFromNetwork().then((ok) => {
+            if (!ok) {
+                messagingReadyPromise = null;
+            }
+            return ok;
+        });
     }
     return messagingReadyPromise;
 }
@@ -279,19 +334,18 @@ self.addEventListener('activate', (event) => {
     event.waitUntil(Promise.all([self.clients.claim(), ensureMessagingReady()]).then(() => undefined));
 });
 
-self.addEventListener('push', (event) => {
-    pushSwDiag('push_event', { hasData: !!(event && event.data) });
-    event.waitUntil(
-        ensureMessagingReady().then((ready) => {
-            pushSwDiag('push_after_ready', { ready: !!ready, handler: backgroundHandlerAttached });
-        })
-    );
-});
-
 self.addEventListener('message', (event) => {
     const data = event.data || {};
     if (data.type === 'PUSH_INIT' && data.firebase && data.vapidKey) {
-        applyPushConfig(data);
+        event.waitUntil(
+            applyPushConfig(data).then((ok) => {
+                pushSwDiag('push_init_applied', {
+                    ok: !!ok,
+                    handler: backgroundHandlerAttached,
+                    configVersion: currentConfigVersion,
+                });
+            })
+        );
         return;
     }
     if (data.type === 'GET_SW_DIAG') {

@@ -192,15 +192,51 @@ function notificationTag(payload) {
     if (data.push_trace_id) {
         return 'at-push-trace-' + String(data.push_trace_id);
     }
+    if (data.business_event_id) {
+        return 'at-push-biz-' + String(data.business_event_id);
+    }
     if (data.event_id) {
         return 'at-push-ev-' + String(data.event_id);
     }
     return 'at-push-ephemeral-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
 }
 
+function extractPushContent(payload) {
+    const n = payload?.notification || {};
+    const d = payload?.data || {};
+    return {
+        title: n.title || d.title || 'Veggie Tokri',
+        body: n.body || d.body || '',
+    };
+}
+
+async function postServerAck(payload, stage) {
+    const data = payload?.data || {};
+    const logId = parseInt(data.delivery_log_id, 10);
+    const token = data.ack_token;
+    if (!logId || !token) {
+        return;
+    }
+    try {
+        await fetch((window.AT_BASE || '') + '/ajax/push-ack-admin.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+                delivery_log_id: logId,
+                ack_token: token,
+                stage,
+            }),
+        });
+    } catch (_e) {
+        // ignore
+    }
+}
+
 function buildShowOptions(payload, defaultIcon) {
-    const title = (payload?.notification && payload.notification.title) || 'Veggie Tokri';
-    const body = (payload?.notification && payload.notification.body) || '';
+    const content = extractPushContent(payload);
+    const title = content.title;
+    const body = content.body;
     const icon =
         (payload?.notification && payload.notification.icon) ||
         (payload?.data && payload.data.icon) ||
@@ -230,6 +266,7 @@ async function showForegroundNotification(payload) {
     if (jobKey) {
         recordDeliveryPhase(jobKey, 'fg_received', { visible: document.visibilityState });
     }
+    postServerAck(payload, 'device_received');
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
         pushDiag('display_skip', 'permission_not_granted');
         if (jobKey) {
@@ -248,6 +285,7 @@ async function showForegroundNotification(payload) {
             if (jobKey) {
                 recordDeliveryPhase(jobKey, 'display_ok', { path: 'registration', tag: options.tag });
             }
+            postServerAck(payload, 'display_ok');
             return;
         } catch (e) {
             pushDiag('display_registration_failed', { error: String(e), jobKey: jobKey || null });
@@ -263,6 +301,7 @@ async function showForegroundNotification(payload) {
         if (jobKey) {
             recordDeliveryPhase(jobKey, 'display_ok', { path: 'notification_api' });
         }
+        postServerAck(payload, 'display_ok');
     } catch (e) {
         pushDiag('display_failed', { error: String(e), jobKey: jobKey || null });
         if (jobKey) {
@@ -305,15 +344,21 @@ async function loadMessagingApi() {
     };
 }
 
-function postPushInit(reg, cfg) {
+async function postPushInit(reg, cfg) {
+    await navigator.serviceWorker.ready;
     const target = reg.active || reg.waiting || reg.installing;
-    target?.postMessage({
+    if (!target) {
+        pushDiag('push_init_skip', 'no_sw_client');
+        return;
+    }
+    target.postMessage({
         type: 'PUSH_INIT',
         firebase: cfg.firebase,
         vapidKey: cfg.vapidKey,
         configVersion: cfg.configVersion,
         notificationIcon: cfg.notificationIcon || '',
     });
+    pushDiag('push_init_sent', { configVersion: cfg.configVersion || '' });
 }
 
 async function sendFidToServer(cfg, fid, permission) {
@@ -386,8 +431,7 @@ async function ensureMessaging(cfg) {
     }
     window.__atAdminPushDefaultIcon = cfg.notificationIcon || '';
     const reg = await navigator.serviceWorker.register(cfg.serviceWorkerUrl, { scope: '/' });
-    await navigator.serviceWorker.ready;
-    postPushInit(reg, cfg);
+    await postPushInit(reg, cfg);
     pushDiag('messaging_ready', {
         configVersion: cfg.configVersion || '',
         fidLocal: (localStorage.getItem(LS_FID) || '').slice(0, 8),
@@ -507,6 +551,18 @@ if ('serviceWorker' in navigator) {
             recordDeliveryPhase(data.jobKey, data.phase, data.detail);
         }
     });
+    if (!window.__atAdminPushControllerHook) {
+        window.__atAdminPushControllerHook = true;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+            pushDiag('sw_controllerchange', null);
+            if (Notification.permission !== 'granted') {
+                return;
+            }
+            fetchConfig()
+                .then((cfg) => (cfg && cfg.enabled ? ensureMessaging(cfg) : null))
+                .catch((e) => pushDiag('sw_controllerchange_init_failed', String(e)));
+        });
+    }
 }
 
 applyCapabilityUi();

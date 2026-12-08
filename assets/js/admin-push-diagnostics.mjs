@@ -5,6 +5,7 @@ const LS_FID = 'at_admin_push_fid';
 const LS_CFG = 'at_admin_push_cfg_version';
 const LS_PAGE_DIAG = 'at_admin_push_diag';
 const LS_BURST = 'at_admin_push_last_burst';
+const LS_QUEUE_BURST = 'at_admin_push_last_queue_burst';
 const SDK = '13.2.0';
 
 /** @type {string[]} */
@@ -549,6 +550,82 @@ async function waitForPushInit() {
     await new Promise((r) => setTimeout(r, 400));
 }
 
+async function testBurstQueue() {
+    const btn = document.getElementById('at-push-diag-queue-burst');
+    const resultEl = document.getElementById('at-push-diag-action-result');
+    if (btn) {
+        btn.disabled = true;
+    }
+    try {
+        if (resultEl) {
+            resultEl.textContent = 'Waiting for Firebase / service worker init…';
+        }
+        await waitForPushInit();
+        if (resultEl) {
+            resultEl.textContent = 'Enqueueing and processing 10 admin queue jobs (all registered admin devices)…';
+        }
+        const res = await fetch((window.AT_BASE || '') + '/ajax/push-admin-queue-burst-test.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': csrf(),
+            },
+            body: JSON.stringify({ count: 10 }),
+        });
+        const json = await res.json();
+        if (!json || !json.success) {
+            throw new Error((json && json.message) || 'Queue burst test failed.');
+        }
+        const data = json.data || {};
+        const results = Array.isArray(data.results) ? data.results : [];
+        const jobIds = results.map((r) => r.job_id).filter(Boolean);
+        lastBurstTraceIds = jobIds;
+        try {
+            localStorage.setItem(LS_QUEUE_BURST, JSON.stringify(jobIds));
+        } catch (_e) {
+            // ignore
+        }
+        for (const row of results) {
+            if (row.processed && row.job_id) {
+                recordFcmAccepted(String(row.job_id), {
+                    source: 'queue_burst',
+                    burst_index: row.index,
+                });
+            }
+        }
+        const processed = results.filter((r) => r.processed).length;
+        if (resultEl) {
+            resultEl.textContent =
+                `Queue burst: ${processed}/${results.length} jobs processed on server. ` +
+                'Watching this browser for receipt/display for 60s…';
+        }
+        renderDeliveryMatrix(lastBurstTraceIds);
+        let ticks = 0;
+        const poll = setInterval(() => {
+            renderDeliveryMatrix(lastBurstTraceIds);
+            refreshDiagnostics();
+            ticks += 1;
+            if (ticks >= 12) {
+                clearInterval(poll);
+                if (resultEl) {
+                    resultEl.textContent += ' Polling finished — re-run Refresh Diagnostics or compare matrix.';
+                }
+            }
+        }, 5000);
+    } catch (e) {
+        if (resultEl) {
+            resultEl.textContent = 'Queue burst failed: ' + (e instanceof Error ? e.message : String(e));
+        }
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+        }
+    }
+}
+
 async function testBurstFirebase() {
     const btn = document.getElementById('at-push-diag-burst');
     const resultEl = document.getElementById('at-push-diag-action-result');
@@ -634,9 +711,12 @@ function wireDiagnostics() {
         return;
     }
     try {
-        const saved = JSON.parse(localStorage.getItem(LS_BURST) || '[]');
-        if (Array.isArray(saved)) {
-            lastBurstTraceIds = saved;
+        const savedQueue = JSON.parse(localStorage.getItem(LS_QUEUE_BURST) || '[]');
+        const savedFcm = JSON.parse(localStorage.getItem(LS_BURST) || '[]');
+        if (Array.isArray(savedQueue) && savedQueue.length > 0) {
+            lastBurstTraceIds = savedQueue;
+        } else if (Array.isArray(savedFcm)) {
+            lastBurstTraceIds = savedFcm;
         }
     } catch (_e) {
         // ignore
@@ -647,6 +727,7 @@ function wireDiagnostics() {
         testFirebaseNotification()
     );
     document.getElementById('at-push-diag-burst')?.addEventListener('click', () => testBurstFirebase());
+    document.getElementById('at-push-diag-queue-burst')?.addEventListener('click', () => testBurstQueue());
     panel.addEventListener('toggle', () => {
         if (panel.open) {
             refreshDiagnostics();
