@@ -13,6 +13,18 @@ let backgroundHandlerAttached = false;
 /** @type {Promise<boolean>|null} */
 let messagingReadyPromise = null;
 
+/** @type {Map<string, number>} */
+const recentNotificationKeys = new Map();
+const DEDUPE_MS = 10000;
+
+function pushSwDiag(event, detail) {
+    try {
+        console.info('[AT_PUSH_SW]', event, detail || '');
+    } catch (_e) {
+        // ignore
+    }
+}
+
 function pushConfigUrl() {
     const scope = self.registration?.scope || new URL('./', self.location.href).href;
     return new URL('ajax/push-config.php', scope).href;
@@ -27,14 +39,59 @@ function payloadIcon(payload) {
     );
 }
 
-function showBackgroundNotification(payload) {
+function notificationTag(payload) {
+    const data = payload.data || {};
+    if (data.job_id) {
+        return 'at-push-job-' + String(data.job_id);
+    }
+    if (data.event_id) {
+        return 'at-push-ev-' + String(data.event_id);
+    }
+    const title = (payload.notification && payload.notification.title) || '';
+    const body = (payload.notification && payload.notification.body) || '';
+    return 'at-push-' + title + '|' + body;
+}
+
+function shouldSkipDuplicate(key) {
+    const now = Date.now();
+    const last = recentNotificationKeys.get(key);
+    if (last !== undefined && now - last < DEDUPE_MS) {
+        return true;
+    }
+    recentNotificationKeys.set(key, now);
+    if (recentNotificationKeys.size > 40) {
+        recentNotificationKeys.forEach((ts, k) => {
+            if (now - ts > DEDUPE_MS * 2) {
+                recentNotificationKeys.delete(k);
+            }
+        });
+    }
+    return false;
+}
+
+function showPushNotification(payload, source) {
+    const tag = notificationTag(payload);
+    if (shouldSkipDuplicate(tag)) {
+        pushSwDiag('show_skipped_duplicate', { source, tag });
+        return Promise.resolve();
+    }
     const title = (payload.notification && payload.notification.title) || 'Veggie Tokri';
     const options = {
         body: (payload.notification && payload.notification.body) || '',
         data: payload.data || {},
         icon: payloadIcon(payload),
+        tag,
+        renotify: true,
     };
-    return self.registration.showNotification(title, options);
+    pushSwDiag('show_attempt', { source, tag, title });
+    return self.registration
+        .showNotification(title, options)
+        .then(() => {
+            pushSwDiag('show_ok', { source, tag });
+        })
+        .catch((err) => {
+            pushSwDiag('show_failed', { source, tag, error: String(err) });
+        });
 }
 
 function attachBackgroundHandler() {
@@ -42,7 +99,10 @@ function attachBackgroundHandler() {
         return;
     }
     backgroundHandlerAttached = true;
-    messaging.onBackgroundMessage((payload) => showBackgroundNotification(payload));
+    messaging.onBackgroundMessage((payload) => {
+        pushSwDiag('background_onMessage', { hasNotification: !!(payload && payload.notification) });
+        return showPushNotification(payload, 'fcm_background');
+    });
 }
 
 function applyPushConfig(data) {
@@ -117,6 +177,10 @@ self.addEventListener('message', (event) => {
     const data = event.data || {};
     if (data.type === 'PUSH_INIT' && data.firebase && data.vapidKey) {
         applyPushConfig(data);
+        return;
+    }
+    if (data.type === 'SHOW_PUSH' && data.payload) {
+        event.waitUntil(showPushNotification(data.payload, data.source || 'page'));
     }
 });
 

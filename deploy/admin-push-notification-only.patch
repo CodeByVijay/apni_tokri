@@ -1,5 +1,5 @@
 diff --git a/admin/push/logs.php b/admin/push/logs.php
-index d313550..cacf3bb 100755
+index 0b9a636..cacf3bb 100755
 --- a/admin/push/logs.php
 +++ b/admin/push/logs.php
 @@ -21,7 +21,7 @@ $list = PushAdminList::logs($listQ, $filterStatus, $listPage, $listPerPage);
@@ -21,6 +21,246 @@ index d313550..cacf3bb 100755
      $idem = (string) $r['idempotency_key'];
    if (strlen($idem) > 36) {
          $idem = substr($idem, 0, 18) . '…' . substr($idem, -8);
+@@ -60,7 +63,9 @@ foreach ($list['rows'] as $r) {
+         'when' => Security::escape((string) $r['created_at']),
+         'type' => Security::escape((string) $r['notification_type']),
+         'status' => $statusCell,
+-        'customer' => $r['customer_id'] !== null ? (string) (int) $r['customer_id'] : '—',
++        'recipient' => !empty($r['admin_user_id'])
++            ? 'Admin #' . (int) $r['admin_user_id']
++            : ($r['customer_id'] !== null ? 'Customer #' . (int) $r['customer_id'] : '—'),
+         'title' => Security::escape((string) ($r['title_redacted'] ?? '')),
+         'idempotency' => '<code class="text-xs" title="' . Security::escape((string) $r['idempotency_key']) . '">' . Security::escape($idem) . '</code>',
+     ];
+@@ -69,7 +74,7 @@ $columns = [
+     ['label' => 'When', 'key' => 'when'],
+     ['label' => 'Type', 'key' => 'type'],
+     ['label' => 'Status', 'key' => 'status', 'raw' => true],
+-    ['label' => 'Customer', 'key' => 'customer', 'align' => 'num'],
++    ['label' => 'Recipient', 'key' => 'recipient', 'align' => 'num'],
+     ['label' => 'Title', 'key' => 'title', 'class' => 'max-w-[12rem] truncate'],
+     ['label' => 'Idempotency', 'key' => 'idempotency', 'raw' => true],
+ ];
+diff --git a/admin/push/settings.php b/admin/push/settings.php
+index 636f536..4ee9da3 100755
+--- a/admin/push/settings.php
++++ b/admin/push/settings.php
+@@ -9,63 +9,185 @@ AdminDemoPerms::denyIfCannot('firebase');
+ 
+ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+     Csrf::requireValid();
+-    $save = PushSettings::saveFromRequest($_POST);
+-    admin_flash_set(
+-        (string) ($save['message'] ?? ($save['ok'] ? 'Saved.' : 'Could not save.')),
+-        !empty($save['ok']) ? 'success' : 'error'
+-    );
++    $global = PushSettings::saveFromRequest($_POST);
++    $admin = PushAdminSettings::saveFromRequest($_POST);
++    $ok = !empty($global['ok']) && !empty($admin['ok']);
++    $errors = array_merge($global['errors'] ?? [], $admin['errors'] ?? []);
++    $message = $ok
++        ? 'Push settings saved.'
++        : implode(' ', $errors !== [] ? $errors : [(string) ($admin['message'] ?? $global['message'] ?? 'Could not save.')]);
++    admin_flash_set($message, $ok ? 'success' : 'error');
+     header('Location: ' . url_base() . '/admin/push/settings.php', true, 302);
+     exit;
+ }
+ 
+ $form = PushSettings::adminFormValues();
++$adminForm = PushAdminSettings::adminFormValues();
+ $rollbackName = '';
+ if ($form['rollback_project_id'] > 0) {
+     $rb = FirebaseProjectManager::findById((int) $form['rollback_project_id']);
+     $rollbackName = $rb ? (string) $rb['name'] : '';
+ }
+ 
++$roles = [];
++$admins = [];
++if (Install::isSchemaReady()) {
++    Install::ensureConnection();
++    $roles = Database::pdo()->query('SELECT id, name FROM admin_roles ORDER BY name')->fetchAll(PDO::FETCH_ASSOC) ?: [];
++    $admins = Database::pdo()->query('SELECT id, name, email FROM admin_users WHERE is_active = 1 ORDER BY name')->fetchAll(PDO::FETCH_ASSOC) ?: [];
++}
++
+ admin_layout_start(['pageTitle' => 'Push settings', 'activeAdminNav' => 'firebase']);
+ $pageHeading = 'Push notification settings';
+-$pageDescription = 'Operational flags only — Firebase credentials are managed under Firebase projects.';
++$pageDescription = 'Admin and customer push controls, events, recipients, and queue health.';
+ require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
+ firebase_admin_subnav('settings');
+ ?>
+ 
+-<form method="post" class="at-admin-card at-firebase-form-wrap">
+-    <div class="at-admin-card__body space-y-4">
++<?php if (Permission::can('push.admin.receive') && FirebaseProjectManager::publicWebConfig() !== null): ?>
++<div class="at-admin-card mb-6 max-w-3xl">
++    <div class="at-admin-card__body space-y-3">
++        <h3 class="font-bold">This device</h3>
++        <p class="text-sm at-muted">Enable browser notifications for this phone, tablet, or desktop. Requires HTTPS (or localhost).</p>
++        <div class="flex flex-wrap gap-2">
++            <button type="button" id="at-admin-push-enable" class="at-btn at-btn--primary at-btn--sm at-focusable">Enable notifications on this device</button>
++            <button type="button" id="at-admin-push-disable" class="at-btn at-btn--secondary at-btn--sm at-focusable">Disable on this device</button>
++        </div>
++        <p id="at-admin-push-capability" class="text-xs text-amber-800" hidden role="status"></p>
++        <p id="at-admin-push-status" class="text-xs at-muted"></p>
++        <p class="text-xs at-muted">Supported environments: Chromium-based desktop/mobile browsers, Firefox, and installed (Home Screen) web apps where the browser exposes Push. Delivery when the browser is fully closed depends on the OS.</p>
++    </div>
++</div>
++<?php endif; ?>
++
++<form method="post" class="at-admin-card at-firebase-form-wrap max-w-3xl space-y-6">
++    <div class="at-admin-card__body space-y-6">
+         <?= Csrf::field() ?>
+-        <p class="text-sm"><span class="at-muted">Environment</span><br><strong><?= Security::escape($form['environment']) ?></strong></p>
++        <section>
++            <h3 class="font-bold mb-2">Queue health</h3>
++            <p class="text-sm">Environment: <strong><?= Security::escape($adminForm['environment']) ?></strong></p>
++            <p class="text-sm">Pending admin push jobs: <strong><?= (int) $adminForm['pending_push_queue'] ?></strong>
++                <?php if (NotificationQueueService::tableReady()): ?>
++                    · <a class="at-link text-sm" href="<?= Security::escape(url_base() . '/admin/notifications/delivery-logs.php?channel=push_admin') ?>">Retry failed queue jobs</a>
++                <?php endif; ?>
++            </p>
++            <p class="text-sm text-xs at-muted">Last cron run: <?= $adminForm['cron_last_run'] !== '' ? Security::escape($adminForm['cron_last_run']) : '—' ?></p>
++            <?php if ($adminForm['cron_last_stats'] !== ''): ?>
++                <pre class="text-xs at-muted overflow-auto"><?= Security::escape($adminForm['cron_last_stats']) ?></pre>
++            <?php endif; ?>
++        </section>
+ 
+-        <div>
++        <section>
++            <h3 class="font-bold mb-2">Customer push (phase 2)</h3>
+             <label class="flex items-center gap-2">
+-                <input type="checkbox" name="push_enabled" value="1" <?= $form['enabled'] === '1' ? 'checked' : '' ?>>
+-                <span>Enable push sending</span>
++                <input type="checkbox" name="push_customer_enabled" value="1" <?= $adminForm['customer_enabled'] === '1' ? 'checked' : '' ?>>
++                <span>Enable customer push sending</span>
+             </label>
+-            <p class="text-xs at-muted mt-1 ml-6">
+-                When off, automated and manual pushes are skipped (no FCM calls). On production, default is off until you enable it here.
+-                Example: enable after migration <code>1.39.0</code> and a successful credential test on the active Firebase project.
+-            </p>
+-        </div>
++            <p class="text-xs at-muted ml-6">Leave off until customer notifications are launched. Does not affect admin push.</p>
++        </section>
+ 
+-        <div>
++        <section>
++            <h3 class="font-bold mb-2">Global FCM flags (customer path)</h3>
+             <label class="flex items-center gap-2">
++                <input type="checkbox" name="push_enabled" value="1" <?= $form['enabled'] === '1' ? 'checked' : '' ?>>
++                <span>Enable push sending (customer pipeline)</span>
++            </label>
++            <label class="flex items-center gap-2 mt-2">
+                 <input type="checkbox" name="push_dry_run" value="1" <?= $form['dry_run'] === '1' ? 'checked' : '' ?>>
+-                <span>Dry-run mode</span>
++                <span>Customer dry-run</span>
+             </label>
+-            <p class="text-xs at-muted mt-1 ml-6">
+-                <strong>Dry-run</strong> records push attempts in <code>push_notification_logs</code> with status <code>dry_run</code> but does <strong>not</strong> call the FCM HTTP API —
+-                customers receive nothing. Use while testing templates, idempotency, and admin flows on staging.
+-                Turn off dry-run only when you intend to deliver real notifications (production go-live).
+-            </p>
+-        </div>
++        </section>
++
++        <section>
++            <h3 class="font-bold mb-2">Admin push</h3>
++            <label class="flex items-center gap-2">
++                <input type="checkbox" name="push_admin_enabled" value="1" <?= $adminForm['admin_enabled'] === '1' ? 'checked' : '' ?>>
++                <span>Enable admin push notifications</span>
++            </label>
++            <label class="flex items-center gap-2 mt-2">
++                <input type="checkbox" name="push_admin_dry_run" value="1" <?= $adminForm['admin_dry_run'] === '1' ? 'checked' : '' ?>>
++                <span>Admin dry-run (log only, no FCM HTTP)</span>
++            </label>
++        </section>
++
++        <section>
++            <h3 class="font-bold mb-2">Admin events</h3>
++            <div class="grid sm:grid-cols-2 gap-2 text-sm">
++                <?php foreach (PushAdminSettings::KNOWN_EVENTS as $ev):
++                    if ($ev === 'admin.test') {
++                        continue;
++                    }
++                    $field = 'event_' . str_replace('.', '_', $ev);
++                    ?>
++                <label class="flex items-center gap-2">
++                    <input type="checkbox" name="<?= Security::escape($field) ?>" value="1"
++                        <?= !empty($adminForm['events'][$ev]) ? 'checked' : '' ?>>
++                    <span><?= Security::escape($ev) ?></span>
++                </label>
++                <?php endforeach; ?>
++            </div>
++        </section>
++
++        <section>
++            <h3 class="font-bold mb-2">Admin recipients</h3>
++            <?php $rec = $adminForm['recipients']; ?>
++            <label class="at-label" for="recipient_mode">Selection mode</label>
++            <select id="recipient_mode" name="recipient_mode" class="at-input at-focusable mb-2">
++                <option value="permission" <?= $rec['mode'] === 'permission' ? 'selected' : '' ?>>By permission slugs</option>
++                <option value="all_receive_permission" <?= $rec['mode'] === 'all_receive_permission' ? 'selected' : '' ?>>All with push.admin.receive</option>
++                <option value="roles" <?= $rec['mode'] === 'roles' ? 'selected' : '' ?>>By role</option>
++                <option value="admins" <?= $rec['mode'] === 'admins' ? 'selected' : '' ?>>Specific admin users</option>
++            </select>
++            <label class="at-label" for="recipient_permission_slugs">Permission slugs (comma-separated)</label>
++            <input class="at-input at-focusable w-full mb-2" id="recipient_permission_slugs" name="recipient_permission_slugs"
++                   value="<?= Security::escape(implode(', ', $rec['permission_slugs'])) ?>">
++            <label class="at-label">Roles</label>
++            <div class="max-h-32 overflow-y-auto border rounded p-2 mb-2 space-y-1">
++                <?php foreach ($roles as $role): ?>
++                <label class="flex items-center gap-2 text-sm">
++                    <input type="checkbox" name="recipient_role_ids[]" value="<?= (int) $role['id'] ?>"
++                        <?= in_array((int) $role['id'], $rec['role_ids'], true) ? 'checked' : '' ?>>
++                    <?= Security::escape((string) $role['name']) ?>
++                </label>
++                <?php endforeach; ?>
++            </div>
++            <label class="at-label">Admin users</label>
++            <div class="max-h-40 overflow-y-auto border rounded p-2 space-y-1">
++                <?php foreach ($admins as $a): ?>
++                <label class="flex items-center gap-2 text-sm">
++                    <input type="checkbox" name="recipient_admin_ids[]" value="<?= (int) $a['id'] ?>"
++                        <?= in_array((int) $a['id'], $rec['admin_user_ids'], true) ? 'checked' : '' ?>>
++                    <?= Security::escape((string) $a['name']) ?> — <?= Security::escape((string) $a['email']) ?>
++                </label>
++                <?php endforeach; ?>
++            </div>
++            <p class="text-xs at-muted mt-1">Devices must still belong to an admin with <code>push.admin.receive</code>.</p>
++        </section>
++
++        <section class="grid sm:grid-cols-3 gap-4">
++            <div>
++                <label class="at-label" for="pending_reminder_interval">Pending processing reminder (minutes)</label>
++                <input class="at-input at-focusable w-full" type="number" min="15" id="pending_reminder_interval" name="pending_reminder_interval"
++                       value="<?= Security::escape($adminForm['pending_interval']) ?>">
++            </div>
++            <div>
++                <label class="at-label" for="pending_reminder_max">Max reminders per order</label>
++                <input class="at-input at-focusable w-full" type="number" min="0" max="10" id="pending_reminder_max" name="pending_reminder_max"
++                       value="<?= Security::escape($adminForm['pending_max']) ?>">
++            </div>
++            <div>
++                <label class="at-label" for="queue_max_attempts">Queue max attempts</label>
++                <input class="at-input at-focusable w-full" type="number" min="1" max="10" id="queue_max_attempts" name="queue_max_attempts"
++                       value="<?= Security::escape($adminForm['queue_max_attempts']) ?>">
++            </div>
++        </section>
+ 
+-        <p class="text-xs at-muted">Manual sends: up to <?= (int) PushSettings::MANUAL_SEND_DAILY_MAX ?> per admin per day. Remaining today: <?= (int) PushSettings::manualSendRemainingToday() ?>.</p>
+         <?php if ($form['rollback_project_id'] > 0 && $rollbackName !== ''): ?>
+-            <p class="text-sm at-muted">Rollback target after last project switch: <strong><?= Security::escape($rollbackName) ?></strong> (ID <?= (int) $form['rollback_project_id'] ?>). Use the rollback control on the Firebase projects list.</p>
++            <p class="text-sm at-muted">Rollback target: <strong><?= Security::escape($rollbackName) ?></strong></p>
+         <?php endif; ?>
+-        <button type="submit" class="at-btn at-btn--primary">Save</button>
++
++        <button type="submit" class="at-btn at-btn--primary">Save settings</button>
+     </div>
+ </form>
+ 
+-<?php admin_layout_end(); ?>
++<?php admin_layout_end();
+\ No newline at end of file
 diff --git a/ajax/push-config.php b/ajax/push-config.php
 index a7a1fdb..0621fba 100755
 --- a/ajax/push-config.php
@@ -32,17 +272,92 @@ index a7a1fdb..0621fba 100755
 +    'notificationIcon' => PushNotificationService::publicNotificationIconUrl(),
  ], 'OK');
 diff --git a/assets/js/admin-push-notifications.mjs b/assets/js/admin-push-notifications.mjs
-index 32cd1f6..94e5004 100644
---- a/assets/js/admin-push-notifications.mjs
+new file mode 100644
+index 0000000..32554a6
+--- /dev/null
 +++ b/assets/js/admin-push-notifications.mjs
-@@ -23,13 +23,44 @@ async function loadMessagingApi() {
-     const { initializeApp, getApp, getApps } = await import(
-         `https://www.gstatic.com/firebasejs/${SDK}/firebase-app.js`
-     );
--    const { getMessaging, register, onRegistered, onUnregistered, unregister } = await import(
--        `https://www.gstatic.com/firebasejs/${SDK}/firebase-messaging.js`
--    );
--    return { initializeApp, getApp, getApps, getMessaging, register, onRegistered, onUnregistered, unregister };
+@@ -0,0 +1,322 @@
++/**
++ * Admin web push — FID registration (server session identifies admin).
++ */
++import {
++    capabilitySummary,
++    detectPushCapabilities,
++    displayPushViaServiceWorker,
++} from './push-display-utils.mjs';
++
++const SDK = '13.2.0';
++const LS_FID = 'at_admin_push_fid';
++const LS_CFG = 'at_admin_push_cfg_version';
++const LS_DIAG = 'at_admin_push_diag';
++
++function csrf() {
++    const el = document.querySelector('meta[name="csrf-token"]');
++    return el ? el.getAttribute('content') : '';
++}
++
++function pushDiag(event, detail) {
++    const entry = {
++        t: new Date().toISOString(),
++        event,
++        detail: detail ?? null,
++    };
++    try {
++        console.info('[AT_ADMIN_PUSH]', entry);
++    } catch (_e) {
++        // ignore
++    }
++    try {
++        const arr = JSON.parse(sessionStorage.getItem(LS_DIAG) || '[]');
++        arr.push(entry);
++        while (arr.length > 25) {
++            arr.shift();
++        }
++        sessionStorage.setItem(LS_DIAG, JSON.stringify(arr));
++    } catch (_e) {
++        // ignore
++    }
++}
++
++function applyCapabilityUi() {
++    const cap = detectPushCapabilities();
++    const capEl = document.getElementById('at-admin-push-capability');
++    const enableBtn = document.getElementById('at-admin-push-enable');
++    const statusEl = document.getElementById('at-admin-push-status');
++    const summary = capabilitySummary(cap);
++
++    if (capEl) {
++        if (summary) {
++            capEl.textContent = summary;
++            capEl.hidden = false;
++        } else {
++            capEl.hidden = true;
++            capEl.textContent = '';
++        }
++    }
++    if (!cap.supported && enableBtn) {
++        enableBtn.disabled = true;
++        if (statusEl && summary) {
++            statusEl.textContent = 'Push is not available in this browser.';
++        }
++    }
++    pushDiag('capabilities', { supported: cap.supported, issues: cap.issues.map((i) => i.code) });
++    return cap;
++}
++
++async function fetchConfig() {
++    const res = await fetch((window.AT_BASE || '') + '/ajax/push-config.php', {
++        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
++        credentials: 'same-origin',
++    });
++    const json = await res.json();
++    return json && json.success ? json.data : null;
++}
++
++async function loadMessagingApi() {
++    const { initializeApp, getApp, getApps } = await import(
++        `https://www.gstatic.com/firebasejs/${SDK}/firebase-app.js`
++    );
 +    const {
 +        getMessaging,
 +        register,
@@ -73,88 +388,94 @@ index 32cd1f6..94e5004 100644
 +        configVersion: cfg.configVersion,
 +        notificationIcon: cfg.notificationIcon || '',
 +    });
- }
- 
- async function sendFidToServer(cfg, fid, permission) {
++}
++
++async function sendFidToServer(cfg, fid, permission) {
 +    const prevFid = localStorage.getItem(LS_FID);
 +    const prevCfg = localStorage.getItem(LS_CFG);
 +    if (prevFid === fid && prevCfg === (cfg.configVersion || '')) {
 +        return;
 +    }
-     await fetch((window.AT_BASE || '') + '/ajax/push-register-admin.php', {
-         method: 'POST',
-         credentials: 'same-origin',
-@@ -45,7 +76,7 @@ async function sendFidToServer(cfg, fid, permission) {
-     localStorage.setItem(LS_CFG, cfg.configVersion || '');
- }
- 
--async function removeFidFromServer(cfg, fid) {
-+async function removeFidFromServer(fid) {
-     if (!fid) return;
-     await fetch((window.AT_BASE || '') + '/ajax/push-unregister-admin.php', {
-         method: 'POST',
-@@ -62,12 +93,33 @@ async function removeFidFromServer(cfg, fid) {
- 
- let messagingApi = null;
- let messagingInstance = null;
-+let lastPostedConfigVersion = '';
-+
-+function showForegroundNotification(payload) {
-+    const title = (payload.notification && payload.notification.title) || 'Veggie Tokri';
-+    const body = (payload.notification && payload.notification.body) || '';
-+    const fallbackIcon = window.__atAdminPushDefaultIcon || '';
-+    const icon =
-+        (payload.notification && payload.notification.icon) ||
-+        (payload.data && payload.data.icon) ||
-+        fallbackIcon ||
-+        '';
-+    if (Notification.permission !== 'granted') {
-+        return;
-+    }
-+    const options = { body, data: payload.data || {} };
-+    if (icon) {
-+        options.icon = icon;
-+    }
-+    new Notification(title, options);
++    await fetch((window.AT_BASE || '') + '/ajax/push-register-admin.php', {
++        method: 'POST',
++        credentials: 'same-origin',
++        headers: {
++            'Content-Type': 'application/json',
++            Accept: 'application/json',
++            'X-Requested-With': 'XMLHttpRequest',
++            'X-CSRF-Token': csrf(),
++        },
++        body: JSON.stringify({ fid, platform: 'web', target_type: 'fid', permission }),
++    });
++    localStorage.setItem(LS_FID, fid);
++    localStorage.setItem(LS_CFG, cfg.configVersion || '');
++    pushDiag('fid_registered_server', { fidPrefix: fid.slice(0, 8) });
 +}
- 
- async function ensureMessaging(cfg) {
-     if (!messagingApi) {
-         messagingApi = await loadMessagingApi();
-     }
--    const { initializeApp, getApp, getApps, getMessaging, onRegistered, onUnregistered } = messagingApi;
++
++async function removeFidFromServer(fid) {
++    if (!fid) return;
++    await fetch((window.AT_BASE || '') + '/ajax/push-unregister-admin.php', {
++        method: 'POST',
++        credentials: 'same-origin',
++        headers: {
++            'Content-Type': 'application/json',
++            Accept: 'application/json',
++            'X-Requested-With': 'XMLHttpRequest',
++            'X-CSRF-Token': csrf(),
++        },
++        body: JSON.stringify({ fid, platform: 'web', target_type: 'fid' }),
++    });
++}
++
++let messagingApi = null;
++let messagingInstance = null;
++
++async function showForegroundNotification(payload) {
++    pushDiag('foreground_onMessage', {
++        hasNotification: !!(payload && payload.notification),
++        jobId: payload?.data?.job_id ?? null,
++        visible: typeof document !== 'undefined' ? document.visibilityState : null,
++    });
++    const defaultIcon = window.__atAdminPushDefaultIcon || '';
++    await displayPushViaServiceWorker(payload, defaultIcon, pushDiag);
++}
++
++async function ensureMessaging(cfg) {
++    if (!messagingApi) {
++        messagingApi = await loadMessagingApi();
++    }
 +    const { initializeApp, getApp, getApps, getMessaging, onRegistered, onUnregistered, onMessage } =
 +        messagingApi;
-     if (!getApps().length) {
-         initializeApp(cfg.firebase);
-     }
-@@ -80,18 +132,40 @@ async function ensureMessaging(cfg) {
-             await sendFidToServer(cfg, fid, Notification.permission);
-         });
-         onUnregistered(messagingInstance, async (fid) => {
--            await removeFidFromServer(cfg, fid);
++    if (!getApps().length) {
++        initializeApp(cfg.firebase);
++    }
++    if (!messagingInstance) {
++        messagingInstance = getMessaging(getApp());
++    }
++    if (!window.__atAdminPushHandlers) {
++        window.__atAdminPushHandlers = true;
++        onRegistered(messagingInstance, async (fid) => {
++            await sendFidToServer(cfg, fid, Notification.permission);
++        });
++        onUnregistered(messagingInstance, async (fid) => {
 +            await removeFidFromServer(fid);
-             localStorage.removeItem(LS_FID);
++            localStorage.removeItem(LS_FID);
 +            localStorage.removeItem(LS_CFG);
 +        });
 +        onMessage(messagingInstance, (payload) => {
-+            showForegroundNotification(payload);
-         });
-     }
--    const reg = await navigator.serviceWorker.register(cfg.serviceWorkerUrl);
--    reg.active?.postMessage({
--        type: 'PUSH_INIT',
--        firebase: cfg.firebase,
++            showForegroundNotification(payload).catch((e) => {
++                pushDiag('foreground_handler_error', String(e));
++            });
++        });
++    }
 +    window.__atAdminPushDefaultIcon = cfg.notificationIcon || '';
 +    const reg = await navigator.serviceWorker.register(cfg.serviceWorkerUrl, { scope: '/' });
 +    await navigator.serviceWorker.ready;
-+    const cfgVer = cfg.configVersion || '';
-+    if (cfgVer !== lastPostedConfigVersion) {
-+        postPushInit(reg, cfg);
-+        lastPostedConfigVersion = cfgVer;
-+    } else {
-+        postPushInit(reg, cfg);
-+    }
++    postPushInit(reg, cfg);
++    pushDiag('messaging_ready', {
++        configVersion: cfg.configVersion || '',
++        fidLocal: (localStorage.getItem(LS_FID) || '').slice(0, 8),
++    });
 +    return messagingInstance;
 +}
 +
@@ -168,36 +489,45 @@ index 32cd1f6..94e5004 100644
 +    }
 +    const { register } = messagingApi;
 +    await register(messaging, {
-         vapidKey: cfg.vapidKey,
--        configVersion: cfg.configVersion,
++        vapidKey: cfg.vapidKey,
 +        serviceWorkerRegistration: await navigator.serviceWorker.ready,
-     });
--    return messagingInstance;
- }
- 
- export async function enableAdminPush() {
-@@ -105,7 +179,10 @@ export async function enableAdminPush() {
-     }
-     const messaging = await ensureMessaging(cfg);
-     const { register } = messagingApi;
--    await register(messaging, { vapidKey: cfg.vapidKey, serviceWorkerRegistration: await navigator.serviceWorker.ready });
++    });
++}
++
++export async function enableAdminPush() {
++    const cap = detectPushCapabilities();
++    if (!cap.supported) {
++        throw new Error(capabilitySummary(cap) || 'This browser cannot receive web push notifications.');
++    }
++    const cfg = await fetchConfig();
++    if (!cfg || !cfg.enabled) {
++        throw new Error('Push is not configured. Add and activate a Firebase project first.');
++    }
++    const perm = await Notification.requestPermission();
++    if (perm !== 'granted') {
++        throw new Error('Notification permission was not granted.');
++    }
++    const messaging = await ensureMessaging(cfg);
++    const { register } = messagingApi;
 +    await register(messaging, {
 +        vapidKey: cfg.vapidKey,
 +        serviceWorkerRegistration: await navigator.serviceWorker.ready,
 +    });
- }
- 
- export async function disableAdminPush() {
-@@ -114,12 +191,33 @@ export async function disableAdminPush() {
-     const messaging = await ensureMessaging(cfg);
-     const { unregister } = messagingApi;
-     await unregister(messaging);
++}
++
++export async function disableAdminPush() {
++    const cfg = await fetchConfig();
++    if (!cfg) return;
++    const messaging = await ensureMessaging(cfg);
++    const { unregister } = messagingApi;
++    await unregister(messaging);
 +    localStorage.removeItem(LS_FID);
 +    localStorage.removeItem(LS_CFG);
 +}
 +
 +async function passiveAdminPushInit() {
-+    if (!('Notification' in window) || !('serviceWorker' in navigator)) {
++    const cap = applyCapabilityUi();
++    if (!cap.supported) {
 +        return;
 +    }
 +    if (Notification.permission !== 'granted') {
@@ -210,53 +540,322 @@ index 32cd1f6..94e5004 100644
 +    try {
 +        const messaging = await ensureMessaging(cfg);
 +        await syncRegistrationIfNeeded(cfg, messaging);
-+    } catch (_e) {
-+        // Permission or network edge cases — do not block admin UI.
++    } catch (e) {
++        pushDiag('passive_init_failed', String(e));
 +    }
- }
- 
- function bindButtons() {
-     const enableBtn = document.getElementById('at-admin-push-enable');
-     const disableBtn = document.getElementById('at-admin-push-disable');
--  const statusEl = document.getElementById('at-admin-push-status');
++}
++
++function bindButtons() {
++    const enableBtn = document.getElementById('at-admin-push-enable');
++    const disableBtn = document.getElementById('at-admin-push-disable');
 +    const statusEl = document.getElementById('at-admin-push-status');
-     if (enableBtn) {
-         enableBtn.addEventListener('click', async () => {
-             enableBtn.disabled = true;
-@@ -127,7 +225,10 @@ function bindButtons() {
-                 await enableAdminPush();
-                 if (statusEl) statusEl.textContent = 'Notifications enabled on this device.';
-             } catch (e) {
--                if (statusEl) statusEl.textContent = e instanceof Error ? e.message : 'Could not enable notifications.';
++    if (enableBtn) {
++        enableBtn.addEventListener('click', async () => {
++            enableBtn.disabled = true;
++            try {
++                await enableAdminPush();
++                if (statusEl) statusEl.textContent = 'Notifications enabled on this device.';
++            } catch (e) {
 +                if (statusEl) {
 +                    statusEl.textContent =
 +                        e instanceof Error ? e.message : 'Could not enable notifications.';
 +                }
-             } finally {
-                 enableBtn.disabled = false;
-             }
-@@ -139,7 +240,7 @@ function bindButtons() {
-             try {
-                 await disableAdminPush();
-                 if (statusEl) statusEl.textContent = 'Notifications disabled on this device.';
--            } catch (e) {
++            } finally {
++                enableBtn.disabled = false;
++                applyCapabilityUi();
++            }
++        });
++    }
++    if (disableBtn) {
++        disableBtn.addEventListener('click', async () => {
++            disableBtn.disabled = true;
++            try {
++                await disableAdminPush();
++                if (statusEl) statusEl.textContent = 'Notifications disabled on this device.';
 +            } catch (_e) {
-                 if (statusEl) statusEl.textContent = 'Could not disable notifications.';
-             } finally {
-                 disableBtn.disabled = false;
-@@ -148,4 +249,5 @@ function bindButtons() {
-     }
- }
- 
--bindButtons();
-\ No newline at end of file
++                if (statusEl) statusEl.textContent = 'Could not disable notifications.';
++            } finally {
++                disableBtn.disabled = false;
++            }
++        });
++    }
++    if (statusEl) {
++        statusEl.title =
++            'Diagnostics: DevTools console → filter AT_ADMIN_PUSH; or ATAdminPushDiag() in console.';
++    }
++}
++
++applyCapabilityUi();
 +bindButtons();
 +passiveAdminPushInit();
++
++if (typeof window !== 'undefined') {
++    window.ATAdminPushDiag = () => {
++        try {
++            return JSON.parse(sessionStorage.getItem(LS_DIAG) || '[]');
++        } catch (_e) {
++            return [];
++        }
++    };
++    window.ATAdminPushCapabilities = detectPushCapabilities;
++}
+\ No newline at end of file
+diff --git a/assets/js/push-display-utils.mjs b/assets/js/push-display-utils.mjs
+new file mode 100644
+index 0000000..e371fab
+--- /dev/null
++++ b/assets/js/push-display-utils.mjs
+@@ -0,0 +1,210 @@
++/**
++ * Shared web push display + capability detection (admin + customer modules).
++ * Uses feature detection only — no browser-name branching.
++ */
++
++const DEDUPE_CHANNEL = 'at-push-display-dedupe';
++
++/**
++ * @returns {{ supported: boolean, issues: Array<{ code: string, message: string }>, hints: string[] }}
++ */
++export function detectPushCapabilities() {
++    const issues = [];
++    const hints = [];
++
++    if (typeof window === 'undefined') {
++        issues.push({ code: 'no_window', message: 'Not running in a browser.' });
++        return { supported: false, issues, hints };
++    }
++    if (!window.isSecureContext) {
++        issues.push({
++            code: 'insecure',
++            message: 'Push requires HTTPS (or localhost). Open the admin site over a secure connection.',
++        });
++    }
++    if (!('serviceWorker' in navigator)) {
++        issues.push({
++            code: 'no_service_worker',
++            message: 'This browser does not support service workers, which are required for web push.',
++        });
++    }
++    if (!('Notification' in window)) {
++        issues.push({
++            code: 'no_notification',
++            message: 'This browser does not expose the Notifications API.',
++        });
++    }
++    if (!('PushManager' in window)) {
++        issues.push({
++            code: 'no_push_manager',
++            message: 'Web Push is not available in this browser context.',
++        });
++        if (navigator.maxTouchPoints > 0 && typeof window.matchMedia === 'function') {
++            const standalone =
++                window.matchMedia('(display-mode: standalone)').matches ||
++                window.matchMedia('(display-mode: fullscreen)').matches ||
++                navigator.standalone === true;
++            if (!standalone) {
++                hints.push(
++                    'On some mobile devices you must install the site to your home screen (PWA) before push works.'
++                );
++            }
++        }
++    }
++
++    const supported = issues.length === 0;
++    return { supported, issues, hints };
++}
++
++export function capabilitySummary(cap) {
++    if (cap.supported) {
++        return '';
++    }
++    const lines = cap.issues.map((i) => i.message);
++    if (cap.hints.length) {
++        lines.push(...cap.hints);
++    }
++    return lines.join(' ');
++}
++
++export function notificationTagFromPayload(payload) {
++    const data = payload?.data || {};
++    if (data.job_id) {
++        return 'at-push-job-' + String(data.job_id);
++    }
++    if (data.event_id) {
++        return 'at-push-ev-' + String(data.event_id);
++    }
++    const title = (payload?.notification && payload.notification.title) || '';
++    const body = (payload?.notification && payload.notification.body) || '';
++    return 'at-push-' + title + '|' + body;
++}
++
++/**
++ * @returns {{ title: string, options: NotificationOptions }}
++ */
++export function buildNotificationShowOptions(payload, defaultIcon) {
++    const title = (payload?.notification && payload.notification.title) || 'Veggie Tokri';
++    const body = (payload?.notification && payload.notification.body) || '';
++    const icon =
++        (payload?.notification && payload.notification.icon) ||
++        (payload?.data && payload.data.icon) ||
++        defaultIcon ||
++        undefined;
++    const data = payload?.data && typeof payload.data === 'object' ? { ...payload.data } : {};
++    const options = {
++        body,
++        data,
++        tag: notificationTagFromPayload(payload),
++        renotify: true,
++    };
++    if (icon) {
++        options.icon = icon;
++    }
++    return { title, options };
++}
++
++function markTabDedupe(tag) {
++    try {
++        if (typeof BroadcastChannel === 'undefined') {
++            return false;
++        }
++        const ch = new BroadcastChannel(DEDUPE_CHANNEL);
++        ch.postMessage({ tag, t: Date.now() });
++        ch.close();
++    } catch (_e) {
++        // ignore
++    }
++    return false;
++}
++
++let lastLocalTag = '';
++let lastLocalTagAt = 0;
++
++function shouldSkipTabDedupe(tag) {
++    const now = Date.now();
++    if (lastLocalTag === tag && now - lastLocalTagAt < 8000) {
++        return true;
++    }
++    lastLocalTag = tag;
++    lastLocalTagAt = now;
++    return false;
++}
++
++if (typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined') {
++    try {
++        const listen = new BroadcastChannel(DEDUPE_CHANNEL);
++        listen.onmessage = (ev) => {
++            const tag = ev?.data?.tag;
++            if (typeof tag === 'string') {
++                lastLocalTag = tag;
++                lastLocalTagAt = Date.now();
++            }
++        };
++    } catch (_e) {
++        // ignore
++    }
++}
++
++async function waitForActiveWorker(reg, timeoutMs = 5000) {
++    if (reg.active) {
++        return reg.active;
++    }
++    const start = Date.now();
++    while (Date.now() - start < timeoutMs) {
++        if (reg.active) {
++            return reg.active;
++        }
++        await new Promise((r) => setTimeout(r, 50));
++    }
++    return reg.active || reg.waiting || reg.installing || null;
++}
++
++/**
++ * Show a push via the service worker (required for Android foreground + cross-tab dedupe).
++ * Never uses page-level `new Notification()`.
++ *
++ * @param {object} payload FCM payload
++ * @param {string} defaultIcon absolute icon URL
++ * @param {(event: string, detail?: unknown) => void} [diag]
++ */
++export async function displayPushViaServiceWorker(payload, defaultIcon, diag) {
++    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
++        diag?.('display_skip', 'permission_not_granted');
++        return { ok: false, reason: 'permission' };
++    }
++    if (!('serviceWorker' in navigator)) {
++        diag?.('display_skip', 'no_service_worker');
++        return { ok: false, reason: 'no_sw' };
++    }
++
++    const tag = notificationTagFromPayload(payload);
++    if (shouldSkipTabDedupe(tag)) {
++        diag?.('display_skip', 'tab_dedupe');
++        return { ok: true, skipped: true, reason: 'tab_dedupe' };
++    }
++    markTabDedupe(tag);
++
++    const { title, options } = buildNotificationShowOptions(payload, defaultIcon);
++    const reg = await navigator.serviceWorker.ready;
++    const worker = await waitForActiveWorker(reg);
++
++    if (worker) {
++        try {
++            worker.postMessage({ type: 'SHOW_PUSH', payload, source: 'page_foreground' });
++            diag?.('display_delegated_sw', { tag });
++            return { ok: true, path: 'sw_message' };
++        } catch (e) {
++            diag?.('display_postMessage_failed', String(e));
++        }
++    }
++
++    try {
++        await reg.showNotification(title, options);
++        diag?.('display_ok', 'registration_fallback');
++        return { ok: true, path: 'registration_fallback' };
++    } catch (e) {
++        diag?.('display_failed', String(e));
++        return { ok: false, reason: String(e) };
++    }
++}
 \ No newline at end of file
 diff --git a/assets/js/push-notifications.mjs b/assets/js/push-notifications.mjs
-index 12347ec..e8f60d5 100755
+index 12347ec..600c21e 100755
 --- a/assets/js/push-notifications.mjs
 +++ b/assets/js/push-notifications.mjs
+@@ -2,6 +2,8 @@
+  * Web push — Firebase Installation ID (FID) registration.
+  * @see https://firebase.google.com/docs/cloud-messaging/js/client
+  */
++import { capabilitySummary, detectPushCapabilities, displayPushViaServiceWorker } from './push-display-utils.mjs';
++
+ const SDK = '13.2.0';
+ const LS_DENIED = 'at_push_denied_v2';
+ const LS_FID = 'at_push_fid_v2';
+@@ -97,20 +99,18 @@ async function ensureMessaging(cfg) {
+             }
+         });
+         onMessage(messagingInstance, (payload) => {
+-            const title = (payload.notification && payload.notification.title) || 'Veggie Tokri';
+-            const body = (payload.notification && payload.notification.body) || '';
+-            if (Notification.permission === 'granted') {
+-                new Notification(title, { body, data: payload.data || {} });
+-            }
++            displayPushViaServiceWorker(payload, window.__atPushDefaultIcon || '').catch(() => {});
+         });
+         fidHandlersReady = true;
+     }
++    window.__atPushDefaultIcon = cfg.notificationIcon || '';
+     return messagingApi;
+ }
+ 
+ async function enablePush(btn) {
+-    if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+-        alert('This browser does not support push notifications.');
++    const cap = detectPushCapabilities();
++    if (!cap.supported) {
++        alert(capabilitySummary(cap) || 'This browser does not support push notifications.');
+         return;
+     }
+     if (Notification.permission === 'denied' || localStorage.getItem(LS_DENIED) === '1') {
 @@ -133,6 +133,7 @@ async function enablePush(btn) {
          firebase: cfg.firebase,
          vapidKey: cfg.vapidKey,
@@ -266,10 +865,10 @@ index 12347ec..e8f60d5 100755
      const api = await ensureMessaging(cfg);
      await api.register(messagingInstance, {
 diff --git a/firebase-messaging-sw.js b/firebase-messaging-sw.js
-index 7c853ea..cfab24f 100755
+index 7c853ea..2024323 100755
 --- a/firebase-messaging-sw.js
 +++ b/firebase-messaging-sw.js
-@@ -1,32 +1,122 @@
+@@ -1,32 +1,186 @@
  /* eslint-disable no-undef */
  /**
   * Firebase Cloud Messaging service worker (Web Push).
@@ -286,6 +885,18 @@ index 7c853ea..cfab24f 100755
 +/** @type {Promise<boolean>|null} */
 +let messagingReadyPromise = null;
 +
++/** @type {Map<string, number>} */
++const recentNotificationKeys = new Map();
++const DEDUPE_MS = 10000;
++
++function pushSwDiag(event, detail) {
++    try {
++        console.info('[AT_PUSH_SW]', event, detail || '');
++    } catch (_e) {
++        // ignore
++    }
++}
++
 +function pushConfigUrl() {
 +    const scope = self.registration?.scope || new URL('./', self.location.href).href;
 +    return new URL('ajax/push-config.php', scope).href;
@@ -300,14 +911,59 @@ index 7c853ea..cfab24f 100755
 +    );
 +}
 +
-+function showBackgroundNotification(payload) {
++function notificationTag(payload) {
++    const data = payload.data || {};
++    if (data.job_id) {
++        return 'at-push-job-' + String(data.job_id);
++    }
++    if (data.event_id) {
++        return 'at-push-ev-' + String(data.event_id);
++    }
++    const title = (payload.notification && payload.notification.title) || '';
++    const body = (payload.notification && payload.notification.body) || '';
++    return 'at-push-' + title + '|' + body;
++}
++
++function shouldSkipDuplicate(key) {
++    const now = Date.now();
++    const last = recentNotificationKeys.get(key);
++    if (last !== undefined && now - last < DEDUPE_MS) {
++        return true;
++    }
++    recentNotificationKeys.set(key, now);
++    if (recentNotificationKeys.size > 40) {
++        recentNotificationKeys.forEach((ts, k) => {
++            if (now - ts > DEDUPE_MS * 2) {
++                recentNotificationKeys.delete(k);
++            }
++        });
++    }
++    return false;
++}
++
++function showPushNotification(payload, source) {
++    const tag = notificationTag(payload);
++    if (shouldSkipDuplicate(tag)) {
++        pushSwDiag('show_skipped_duplicate', { source, tag });
++        return Promise.resolve();
++    }
 +    const title = (payload.notification && payload.notification.title) || 'Veggie Tokri';
 +    const options = {
 +        body: (payload.notification && payload.notification.body) || '',
 +        data: payload.data || {},
 +        icon: payloadIcon(payload),
++        tag,
++        renotify: true,
 +    };
-+    return self.registration.showNotification(title, options);
++    pushSwDiag('show_attempt', { source, tag, title });
++    return self.registration
++        .showNotification(title, options)
++        .then(() => {
++            pushSwDiag('show_ok', { source, tag });
++        })
++        .catch((err) => {
++            pushSwDiag('show_failed', { source, tag, error: String(err) });
++        });
 +}
 +
 +function attachBackgroundHandler() {
@@ -315,7 +971,10 @@ index 7c853ea..cfab24f 100755
 +        return;
 +    }
 +    backgroundHandlerAttached = true;
-+    messaging.onBackgroundMessage((payload) => showBackgroundNotification(payload));
++    messaging.onBackgroundMessage((payload) => {
++        pushSwDiag('background_onMessage', { hasNotification: !!(payload && payload.notification) });
++        return showPushNotification(payload, 'fcm_background');
++    });
 +}
 +
 +function applyPushConfig(data) {
@@ -405,10 +1064,14 @@ index 7c853ea..cfab24f 100755
 -            self.registration.showNotification(title, options);
 -        });
 +        applyPushConfig(data);
++        return;
++    }
++    if (data.type === 'SHOW_PUSH' && data.payload) {
++        event.waitUntil(showPushNotification(data.payload, data.source || 'page'));
      }
  });
  
-@@ -49,3 +139,5 @@ self.addEventListener('notificationclick', (event) => {
+@@ -49,3 +203,5 @@ self.addEventListener('notificationclick', (event) => {
          })
      );
  });
@@ -440,65 +1103,478 @@ index 9c90bff..e6909a9 100755
                                  echo Security::escape($cell);
                              endif;
 diff --git a/includes/push/admin_list.php b/includes/push/admin_list.php
-index 3c74c30..f55613a 100755
+index 68eebdb..f55613a 100755
 --- a/includes/push/admin_list.php
 +++ b/includes/push/admin_list.php
-@@ -160,7 +160,7 @@ final class PushAdminList
-         $adminCol = PushSchema::columnReady('push_notification_logs', 'admin_user_id')
-             ? ', admin_user_id, device_registration_id, attempt_number' : '';
-         $sql = "SELECT id, event_id, platform, customer_id{$adminCol}, notification_type, status, http_status,
+@@ -59,7 +59,7 @@ final class PushAdminList
+     /**
+      * @return array{rows: list<array<string, mixed>>, total: int, page: int, per_page: int, total_pages: int}
+      */
+-    public static function devices(string $q, string $platform, string $status, int $page, int $perPage): array
++    public static function devices(string $q, string $platform, string $status, int $page, int $perPage, string $owner = ''): array
+     {
+         if (!PushSchema::tableReady('device_push_registrations')) {
+             return self::emptyPage($page, $perPage);
+@@ -68,6 +68,14 @@ final class PushAdminList
+         $pdo = Database::pdo();
+         $where = '1=1';
+         $params = [];
++        $hasAdminCol = PushSchema::columnReady('device_push_registrations', 'admin_user_id');
++        if ($owner === 'admin' && $hasAdminCol) {
++            $where .= ' AND d.admin_user_id IS NOT NULL';
++        } elseif ($owner === 'customer') {
++            $where .= ' AND d.customer_id IS NOT NULL';
++        } elseif ($owner === 'guest') {
++            $where .= ' AND d.customer_id IS NULL' . ($hasAdminCol ? ' AND d.admin_user_id IS NULL' : '');
++        }
+         if ($platform !== '' && in_array($platform, ['web', 'android'], true)) {
+             $where .= ' AND d.platform = ?';
+             $params[] = $platform;
+@@ -79,11 +87,20 @@ final class PushAdminList
+         if ($q !== '') {
+             $like = '%' . AdminServerList::escapeLike($q) . '%';
+             if (ctype_digit($q)) {
+-                $where .= ' AND (d.customer_id = ? OR d.id = ? OR p.name LIKE ? OR d.fcm_token LIKE ?)';
+-                $params[] = (int) $q;
+-                $params[] = (int) $q;
+-                $params[] = $like;
+-                $params[] = $like;
++                if ($hasAdminCol) {
++                    $where .= ' AND (d.customer_id = ? OR d.admin_user_id = ? OR d.id = ? OR p.name LIKE ? OR d.fcm_token LIKE ?)';
++                    $params[] = (int) $q;
++                    $params[] = (int) $q;
++                    $params[] = (int) $q;
++                    $params[] = $like;
++                    $params[] = $like;
++                } else {
++                    $where .= ' AND (d.customer_id = ? OR d.id = ? OR p.name LIKE ? OR d.fcm_token LIKE ?)';
++                    $params[] = (int) $q;
++                    $params[] = (int) $q;
++                    $params[] = $like;
++                    $params[] = $like;
++                }
+             } else {
+                 $where .= ' AND (p.name LIKE ? OR d.fcm_token LIKE ?)';
+                 $params[] = $like;
+@@ -98,7 +115,8 @@ final class PushAdminList
+         $total = (int) $countStmt->fetchColumn();
+         $page = self::clampPage($page, $total, $perPage);
+         $offset = ($page - 1) * $perPage;
+-        $sql = "SELECT d.id, d.customer_id, d.platform, d.target_type, d.status, d.permission_status,
++        $adminSelect = $hasAdminCol ? ', d.admin_user_id' : ', NULL AS admin_user_id';
++        $sql = "SELECT d.id, d.customer_id{$adminSelect}, d.platform, d.target_type, d.status, d.permission_status,
+                        d.last_refresh_at, d.created_at, LEFT(d.fcm_token, 12) AS token_prefix,
+                        p.name AS project_name, p.is_active_global
+                 FROM device_push_registrations d
+@@ -139,8 +157,10 @@ final class PushAdminList
+         $total = (int) $countStmt->fetchColumn();
+         $page = self::clampPage($page, $total, $perPage);
+         $offset = ($page - 1) * $perPage;
+-        $sql = "SELECT id, event_id, platform, customer_id, notification_type, status, http_status,
 -                       failure_category, idempotency_key, title_redacted, created_at
++        $adminCol = PushSchema::columnReady('push_notification_logs', 'admin_user_id')
++            ? ', admin_user_id, device_registration_id, attempt_number' : '';
++        $sql = "SELECT id, event_id, platform, customer_id{$adminCol}, notification_type, status, http_status,
 +                       failure_category, provider_message_id, idempotency_key, title_redacted, created_at
                  FROM push_notification_logs WHERE {$where}
                  ORDER BY id DESC
                  LIMIT " . (int) $perPage . ' OFFSET ' . (int) $offset;
+@@ -230,7 +250,7 @@ final class PushAdminList
+     /** Build redirect query preserving list filters (exclude page for post-action clamp). */
+     public static function listRedirectQuery(array $get, ?int $pageOverride = null): string
+     {
+-        $keep = ['q', 'platform', 'status', 'active', 'per_page', 'page', 'edit', 'create'];
++        $keep = ['q', 'platform', 'status', 'owner', 'active', 'per_page', 'page', 'edit', 'create'];
+         $out = [];
+         foreach ($keep as $k) {
+             if (!isset($get[$k]) || (string) $get[$k] === '') {
 diff --git a/includes/push/push_admin_queue_processor.php b/includes/push/push_admin_queue_processor.php
-index e85e946..ccc5a67 100644
---- a/includes/push/push_admin_queue_processor.php
+new file mode 100644
+index 0000000..ccc5a67
+--- /dev/null
 +++ b/includes/push/push_admin_queue_processor.php
-@@ -177,9 +177,7 @@ final class PushAdminQueueProcessor
-             return ['ok' => false, 'error' => 'fcm_failed', 'retryable' => true];
-         }
- 
--        return NotificationQueueService::markSentWithLease($jobId, $leaseToken)
--            ? ['ok' => true, 'skipped' => true]
--            : ['ok' => false, 'error' => 'lease_lost'];
+@@ -0,0 +1,306 @@
++<?php
++
++declare(strict_types=1);
++
++final class PushAdminQueueProcessor
++{
++    /**
++     * @param array<string, mixed> $job
++     * @return array{ok: bool, error?: string, retryable?: bool, permanent?: bool, skipped?: bool}
++     */
++    public static function processJob(array $job): array
++    {
++        $jobId = (int) ($job['id'] ?? 0);
++        $leaseToken = (string) ($job['lease_token'] ?? '');
++        $eventType = (string) ($job['event_type'] ?? '');
++        $templateKey = (string) ($job['template_key'] ?? '');
++
++        if ($jobId <= 0 || $leaseToken === '') {
++            return ['ok' => false, 'error' => 'invalid_job', 'permanent' => true];
++        }
++
++        if ($eventType === PushAdminNotificationService::EVENT_PENDING_PROCESSING) {
++            $orderId = (int) (json_decode((string) ($job['payload_json'] ?? '{}'), true)['meta']['order_id'] ?? 0);
++            if ($orderId > 0 && !PushAdminNotificationService::orderStillNeedsProcessingReminder($orderId)) {
++                NotificationQueueService::markCancelledWithLease(
++                    $jobId,
++                    $leaseToken,
++                    'order_no_longer_pending',
++                    'Order no longer needs processing reminder.'
++                );
++                PushAdminNotificationService::clearPendingProcessingReminder($orderId);
++
++                return ['ok' => true, 'skipped' => true];
++            }
++        }
++
++        if (!PushAdminSettings::adminPushEnabled()) {
++            NotificationQueueService::markCancelledWithLease(
++                $jobId,
++                $leaseToken,
++                'admin_push_disabled',
++                'Admin push disabled.'
++            );
++
++            return ['ok' => true, 'skipped' => true];
++        }
++
++        if ($eventType !== 'admin.test' && !PushAdminSettings::eventEnabled($eventType)) {
++            NotificationQueueService::markCancelledWithLease(
++                $jobId,
++                $leaseToken,
++                'event_disabled',
++                'Event disabled in settings.'
++            );
++
++            return ['ok' => true, 'skipped' => true];
++        }
++
++        $payload = [];
++        try {
++            $decoded = json_decode((string) ($job['payload_json'] ?? '{}'), true, 512, JSON_THROW_ON_ERROR);
++            $payload = is_array($decoded) ? $decoded : [];
++        } catch (Throwable $e) {
++            return ['ok' => false, 'error' => 'malformed_payload', 'permanent' => true];
++        }
++
++        /** @var array<string, string|int|float|null> $vars */
++        $vars = is_array($payload['vars'] ?? null) ? $payload['vars'] : [];
++        $tplKey = $templateKey !== '' ? $templateKey : (string) ($payload['template_key'] ?? '');
++        $tpl = PushTemplateRepository::findActive($tplKey);
++        if ($tpl === null) {
++            return ['ok' => false, 'error' => 'missing_template', 'permanent' => true];
++        }
++
++        $adminIds = PushAdminRecipients::eligibleAdminUserIds($eventType);
++        $devices = PushAdminRecipients::activeDevicesForAdmins($adminIds);
++        if ($devices === []) {
++            NotificationQueueService::markCancelledWithLease(
++                $jobId,
++                $leaseToken,
++                'no_devices',
++                'No active admin devices.'
++            );
++
++            return ['ok' => true, 'skipped' => true];
++        }
++
++        if (PushAdminSettings::adminDryRunOnly()) {
++            self::logDryRunSummary($jobId, $eventType, $tplKey, $devices);
++
++            return NotificationQueueService::markSentWithLease($jobId, $leaseToken)
++                ? ['ok' => true, 'skipped' => true]
++                : ['ok' => false, 'error' => 'lease_lost'];
++        }
++
++        $title = PushTemplateRepository::renderField((string) $tpl['title_template'], $vars);
++        $body = PushTemplateRepository::renderField((string) $tpl['body_template'], $vars);
++        $body = str_replace('\n', "\n", $body);
++        $clickUrl = PushUrlValidator::resolveClickUrl((string) ($tpl['click_url_template'] ?? ''), $vars);
++        if ($clickUrl !== null && str_starts_with($clickUrl, '/admin')) {
++            $clickUrl = url_base() . $clickUrl;
++        } elseif ($clickUrl !== null && !str_contains($clickUrl, '/admin/')) {
++            $adminPath = (string) ($vars['click_url_admin'] ?? '');
++            if ($adminPath !== '' && str_starts_with($adminPath, '/admin')) {
++                $clickUrl = url_base() . $adminPath;
++            }
++        }
++
++        $project = FirebaseProjectManager::activeProject(true);
++        if ($project === null) {
++            return ['ok' => false, 'error' => 'no_firebase_project', 'retryable' => true];
++        }
++        $sa = FirebaseCredentialManager::decryptStored($project['service_account_encrypted'] ?? null);
++        if ($sa === null) {
++            return ['ok' => false, 'error' => 'missing_credentials', 'retryable' => true];
++        }
++        $oauth = FirebaseOAuth::obtainAccessToken($sa, (int) $project['id']);
++        if (empty($oauth['access_token'])) {
++            return ['ok' => false, 'error' => 'oauth_failed', 'retryable' => true];
++        }
++        $accessToken = (string) $oauth['access_token'];
++        $firebaseProjectId = (string) $project['firebase_project_id'];
++        $attemptNum = (int) ($job['attempts'] ?? 0) + 1;
++        $sent = 0;
++        $hardFail = false;
++
++        foreach ($devices as $dev) {
++            $regId = (int) $dev['id'];
++            $adminId = (int) $dev['admin_user_id'];
++            $idem = 'push_admin:job:' . $jobId . ':dev:' . $regId . ':try:' . $attemptNum;
++            if (self::deviceIdempotencyExists($idem)) {
++                continue;
++            }
++            $result = PushNotificationService::sendRawToDevice(
++                $dev,
++                $title,
++                $body,
++                $clickUrl,
++                [
++                    'notification_type' => $eventType,
++                    'job_id' => (string) $jobId,
++                ],
++                $accessToken,
++                $firebaseProjectId,
++                (int) $project['id']
++            );
++            self::logDeviceAttempt(
++                $idem,
++                $eventType,
++                $adminId,
++                $regId,
++                $jobId,
++                $attemptNum,
++                $title,
++                $result
++            );
++            if (!empty($result['ok'])) {
++                ++$sent;
++            } elseif (!empty($result['retryable'])) {
++                $hardFail = true;
++            }
++        }
++
++        if ($eventType === PushAdminNotificationService::EVENT_PENDING_PROCESSING) {
++            $orderId = (int) ($payload['meta']['order_id'] ?? ($vars['order_id'] ?? 0));
++            if ($orderId > 0 && $sent > 0) {
++                self::incrementReminderSent($orderId);
++            }
++        }
++
++        if ($sent > 0) {
++            return NotificationQueueService::markSentWithLease($jobId, $leaseToken)
++                ? ['ok' => true]
++                : ['ok' => false, 'error' => 'lease_lost'];
++        }
++        if ($hardFail) {
++            return ['ok' => false, 'error' => 'fcm_failed', 'retryable' => true];
++        }
++
 +        return ['ok' => false, 'error' => 'fcm_no_delivery', 'retryable' => $devices !== []];
-     }
- 
-     /**
-@@ -235,8 +233,8 @@ final class PushAdminQueueProcessor
-                 'INSERT INTO push_notification_logs
-                  (event_id, firebase_project_id, platform, customer_id, admin_user_id, device_registration_id,
-                   notification_queue_id, notification_type, status, http_status, failure_category,
--                  attempt_number, idempotency_key, title_redacted)
--                 VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
++    }
++
++    /**
++     * @param list<array<string, mixed>> $devices
++     */
++    private static function logDryRunSummary(int $jobId, string $eventType, string $tplKey, array $devices): void
++    {
++        $idem = 'push_admin:dry_run:job:' . $jobId;
++        if (self::deviceIdempotencyExists($idem)) {
++            return;
++        }
++        $tplRow = PushTemplateRepository::findActive($tplKey);
++        $dryTitle = is_array($tplRow) ? (string) ($tplRow['title_template'] ?? 'dry_run') : 'dry_run';
++        self::logDeviceAttempt(
++            $idem,
++            $eventType,
++            null,
++            null,
++            $jobId,
++            1,
++            $dryTitle,
++            ['ok' => true, 'dry_run' => true, 'platform' => 'web', 'devices' => count($devices)]
++        );
++    }
++
++    /**
++     * @param array<string, mixed> $result
++     */
++    private static function logDeviceAttempt(
++        string $idempotencyKey,
++        string $eventType,
++        ?int $adminUserId,
++        ?int $deviceRegId,
++        int $queueId,
++        int $attemptNum,
++        string $title,
++        array $result
++    ): void {
++        if (!PushSchema::tableReady('push_notification_logs')) {
++            return;
++        }
++        $status = 'failed';
++        if (!empty($result['dry_run'])) {
++            $status = 'dry_run';
++        } elseif (!empty($result['ok'])) {
++            $status = 'sent';
++        } elseif (!empty($result['skipped'])) {
++            $status = 'skipped';
++        }
++        try {
++            Install::ensureConnection();
++            Database::pdo()->prepare(
++                'INSERT INTO push_notification_logs
++                 (event_id, firebase_project_id, platform, customer_id, admin_user_id, device_registration_id,
++                  notification_queue_id, notification_type, status, http_status, failure_category,
 +                  provider_message_id, attempt_number, idempotency_key, title_redacted)
 +                 VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-             )->execute([
-                 self::uuid(),
-                 $result['firebase_project_id'] ?? null,
-@@ -248,6 +246,7 @@ final class PushAdminQueueProcessor
-                 $status,
-                 $result['http_status'] ?? null,
-                 $result['failure_category'] ?? null,
++            )->execute([
++                self::uuid(),
++                $result['firebase_project_id'] ?? null,
++                $result['platform'] ?? 'mixed',
++                $adminUserId,
++                $deviceRegId,
++                $queueId,
++                $eventType,
++                $status,
++                $result['http_status'] ?? null,
++                $result['failure_category'] ?? null,
 +                $result['provider_message_id'] ?? null,
-                 $attemptNum,
-                 $idempotencyKey,
-                 mb_substr($title, 0, 191),
++                $attemptNum,
++                $idempotencyKey,
++                mb_substr($title, 0, 191),
++            ]);
++        } catch (Throwable $e) {
++            if ((int) ($e->errorInfo[1] ?? 0) !== 1062) {
++                error_log('PushAdminQueueProcessor::logDeviceAttempt');
++            }
++        }
++    }
++
++    private static function deviceIdempotencyExists(string $key): bool
++    {
++        try {
++            Install::ensureConnection();
++            $stmt = Database::pdo()->prepare(
++                'SELECT id FROM push_notification_logs WHERE idempotency_key = ? LIMIT 1'
++            );
++            $stmt->execute([$key]);
++
++            return (bool) $stmt->fetchColumn();
++        } catch (Throwable $e) {
++            return false;
++        }
++    }
++
++    private static function incrementReminderSent(int $orderId): void
++    {
++        if (!PushSchema::tableReady('push_admin_reminder_state')) {
++            return;
++        }
++        try {
++            Install::ensureConnection();
++            $pdo = Database::pdo();
++            $pdo->prepare(
++                'UPDATE push_admin_reminder_state
++                 SET reminders_sent = reminders_sent + 1, last_reminder_at = NOW(),
++                     next_reminder_at = DATE_ADD(NOW(), INTERVAL ? MINUTE), updated_at = NOW()
++                 WHERE reminder_kind = ? AND subject_id = ?'
++            )->execute([
++                PushAdminSettings::pendingReminderIntervalMinutes(),
++                'order_processing',
++                $orderId,
++            ]);
++        } catch (Throwable $e) {
++        }
++    }
++
++    private static function uuid(): string
++    {
++        $data = random_bytes(16);
++        $data[6] = chr((ord($data[6]) & 0x0f) | 0x40);
++        $data[8] = chr((ord($data[8]) & 0x3f) | 0x80);
++
++        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($data), 4));
++    }
++}
+\ No newline at end of file
 diff --git a/includes/push/push_notification_service.php b/includes/push/push_notification_service.php
-index 7a62ab9..c32b9b5 100755
+index 5b432d7..c32b9b5 100755
 --- a/includes/push/push_notification_service.php
 +++ b/includes/push/push_notification_service.php
-@@ -243,6 +243,7 @@ final class PushNotificationService
-             'retryable' => $retryable,
-             'http_status' => (int) ($result['status'] ?? 0),
-             'failure_category' => $ok ? null : (string) ($result['error_code'] ?? 'fcm_send_failed'),
+@@ -9,6 +9,9 @@ final class PushNotificationService
+         if (!PushSchema::ready()) {
+             return false;
+         }
++        if (!PushAdminSettings::customerPushEnabled()) {
++            return false;
++        }
+         if (AppEnvironment::isProduction()) {
+             return trim((string) AppSettings::get('push.enabled', '0')) === '1';
+         }
+@@ -194,6 +197,58 @@ final class PushNotificationService
+         return ['ok' => $sent > 0, 'sent' => $sent];
+     }
+ 
++    /**
++     * @return array{ok: bool, message?: string}
++     */
++    /**
++     * Low-level device send (admin queue worker).
++     *
++     * @param array<string, mixed> $deviceRow
++     * @param array<string, string> $dataPayload
++     * @return array{ok: bool, retryable?: bool, http_status?: int, failure_category?: string, platform?: string, firebase_project_id?: int}
++     */
++    public static function sendRawToDevice(
++        array $deviceRow,
++        string $title,
++        string $body,
++        ?string $clickUrl,
++        array $dataPayload,
++        string $accessToken,
++        string $firebaseProjectId,
++        int $firebaseProjectRowId
++    ): array {
++        $platform = (string) ($deviceRow['platform'] ?? 'web');
++        $targetType = (string) ($deviceRow['target_type'] ?? 'fcm_token');
++        if ($platform === 'web') {
++            $targetType = 'fid';
++        }
++        $message = self::buildMessage(
++            (string) $deviceRow['fcm_token'],
++            $platform,
++            $targetType,
++            $title,
++            $body,
++            $clickUrl,
++            $dataPayload
++        );
++        $result = FirebaseFcmClient::send($firebaseProjectId, $accessToken, $message);
++        if (!empty($result['token_invalid'])) {
++            PushTokenService::markInvalid((int) $deviceRow['id']);
++        }
++        $ok = !empty($result['ok']);
++        $retryable = !$ok && empty($result['token_invalid']);
++
++        return [
++            'ok' => $ok,
++            'retryable' => $retryable,
++            'http_status' => (int) ($result['status'] ?? 0),
++            'failure_category' => $ok ? null : (string) ($result['error_code'] ?? 'fcm_send_failed'),
 +            'provider_message_id' => $ok ? self::sanitizeFcmMessageId($result['message_name'] ?? null) : null,
-             'platform' => $platform,
-             'firebase_project_id' => $firebaseProjectRowId,
-         ];
-@@ -266,8 +267,11 @@ final class PushNotificationService
++            'platform' => $platform,
++            'firebase_project_id' => $firebaseProjectRowId,
++        ];
++    }
++
+     /**
+      * @return array{ok: bool, message?: string}
+      */
+@@ -212,8 +267,11 @@ final class PushNotificationService
          if ($fcmToken === '') {
              return ['ok' => false, 'message' => 'Token required.'];
          }
@@ -512,7 +1588,7 @@ index 7a62ab9..c32b9b5 100755
          }
          $project = FirebaseProjectManager::activeProject(true);
          if ($project === null) {
-@@ -300,7 +304,43 @@ final class PushNotificationService
+@@ -246,7 +304,43 @@ final class PushNotificationService
              return ['ok' => false, 'message' => 'FCM rejected the message (' . (string) ($result['error_code'] ?? '') . ').'];
          }
  
@@ -557,7 +1633,7 @@ index 7a62ab9..c32b9b5 100755
      }
  
      /**
-@@ -320,6 +360,10 @@ final class PushNotificationService
+@@ -266,6 +360,10 @@ final class PushNotificationService
          if ($clickUrl !== null) {
              $data['click_url'] = $clickUrl;
          }
@@ -568,7 +1644,7 @@ index 7a62ab9..c32b9b5 100755
          $msg = [
              'notification' => [
                  'title' => $title,
-@@ -340,10 +384,17 @@ final class PushNotificationService
+@@ -286,10 +384,17 @@ final class PushNotificationService
                  ],
              ];
          }

@@ -2,6 +2,8 @@
  * Web push — Firebase Installation ID (FID) registration.
  * @see https://firebase.google.com/docs/cloud-messaging/js/client
  */
+import { capabilitySummary, detectPushCapabilities, displayPushViaServiceWorker } from './push-display-utils.mjs';
+
 const SDK = '13.2.0';
 const LS_DENIED = 'at_push_denied_v2';
 const LS_FID = 'at_push_fid_v2';
@@ -97,20 +99,18 @@ async function ensureMessaging(cfg) {
             }
         });
         onMessage(messagingInstance, (payload) => {
-            const title = (payload.notification && payload.notification.title) || 'Veggie Tokri';
-            const body = (payload.notification && payload.notification.body) || '';
-            if (Notification.permission === 'granted') {
-                new Notification(title, { body, data: payload.data || {} });
-            }
+            displayPushViaServiceWorker(payload, window.__atPushDefaultIcon || '').catch(() => {});
         });
         fidHandlersReady = true;
     }
+    window.__atPushDefaultIcon = cfg.notificationIcon || '';
     return messagingApi;
 }
 
 async function enablePush(btn) {
-    if (!('Notification' in window) || !('serviceWorker' in navigator)) {
-        alert('This browser does not support push notifications.');
+    const cap = detectPushCapabilities();
+    if (!cap.supported) {
+        alert(capabilitySummary(cap) || 'This browser does not support push notifications.');
         return;
     }
     if (Notification.permission === 'denied' || localStorage.getItem(LS_DENIED) === '1') {

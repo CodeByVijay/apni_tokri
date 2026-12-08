@@ -1,13 +1,69 @@
 /**
  * Admin web push — FID registration (server session identifies admin).
  */
+import {
+    capabilitySummary,
+    detectPushCapabilities,
+    displayPushViaServiceWorker,
+} from './push-display-utils.mjs';
+
 const SDK = '13.2.0';
 const LS_FID = 'at_admin_push_fid';
 const LS_CFG = 'at_admin_push_cfg_version';
+const LS_DIAG = 'at_admin_push_diag';
 
 function csrf() {
     const el = document.querySelector('meta[name="csrf-token"]');
     return el ? el.getAttribute('content') : '';
+}
+
+function pushDiag(event, detail) {
+    const entry = {
+        t: new Date().toISOString(),
+        event,
+        detail: detail ?? null,
+    };
+    try {
+        console.info('[AT_ADMIN_PUSH]', entry);
+    } catch (_e) {
+        // ignore
+    }
+    try {
+        const arr = JSON.parse(sessionStorage.getItem(LS_DIAG) || '[]');
+        arr.push(entry);
+        while (arr.length > 25) {
+            arr.shift();
+        }
+        sessionStorage.setItem(LS_DIAG, JSON.stringify(arr));
+    } catch (_e) {
+        // ignore
+    }
+}
+
+function applyCapabilityUi() {
+    const cap = detectPushCapabilities();
+    const capEl = document.getElementById('at-admin-push-capability');
+    const enableBtn = document.getElementById('at-admin-push-enable');
+    const statusEl = document.getElementById('at-admin-push-status');
+    const summary = capabilitySummary(cap);
+
+    if (capEl) {
+        if (summary) {
+            capEl.textContent = summary;
+            capEl.hidden = false;
+        } else {
+            capEl.hidden = true;
+            capEl.textContent = '';
+        }
+    }
+    if (!cap.supported && enableBtn) {
+        enableBtn.disabled = true;
+        if (statusEl && summary) {
+            statusEl.textContent = 'Push is not available in this browser.';
+        }
+    }
+    pushDiag('capabilities', { supported: cap.supported, issues: cap.issues.map((i) => i.code) });
+    return cap;
 }
 
 async function fetchConfig() {
@@ -74,6 +130,7 @@ async function sendFidToServer(cfg, fid, permission) {
     });
     localStorage.setItem(LS_FID, fid);
     localStorage.setItem(LS_CFG, cfg.configVersion || '');
+    pushDiag('fid_registered_server', { fidPrefix: fid.slice(0, 8) });
 }
 
 async function removeFidFromServer(fid) {
@@ -93,25 +150,15 @@ async function removeFidFromServer(fid) {
 
 let messagingApi = null;
 let messagingInstance = null;
-let lastPostedConfigVersion = '';
 
-function showForegroundNotification(payload) {
-    const title = (payload.notification && payload.notification.title) || 'Veggie Tokri';
-    const body = (payload.notification && payload.notification.body) || '';
-    const fallbackIcon = window.__atAdminPushDefaultIcon || '';
-    const icon =
-        (payload.notification && payload.notification.icon) ||
-        (payload.data && payload.data.icon) ||
-        fallbackIcon ||
-        '';
-    if (Notification.permission !== 'granted') {
-        return;
-    }
-    const options = { body, data: payload.data || {} };
-    if (icon) {
-        options.icon = icon;
-    }
-    new Notification(title, options);
+async function showForegroundNotification(payload) {
+    pushDiag('foreground_onMessage', {
+        hasNotification: !!(payload && payload.notification),
+        jobId: payload?.data?.job_id ?? null,
+        visible: typeof document !== 'undefined' ? document.visibilityState : null,
+    });
+    const defaultIcon = window.__atAdminPushDefaultIcon || '';
+    await displayPushViaServiceWorker(payload, defaultIcon, pushDiag);
 }
 
 async function ensureMessaging(cfg) {
@@ -137,19 +184,19 @@ async function ensureMessaging(cfg) {
             localStorage.removeItem(LS_CFG);
         });
         onMessage(messagingInstance, (payload) => {
-            showForegroundNotification(payload);
+            showForegroundNotification(payload).catch((e) => {
+                pushDiag('foreground_handler_error', String(e));
+            });
         });
     }
     window.__atAdminPushDefaultIcon = cfg.notificationIcon || '';
     const reg = await navigator.serviceWorker.register(cfg.serviceWorkerUrl, { scope: '/' });
     await navigator.serviceWorker.ready;
-    const cfgVer = cfg.configVersion || '';
-    if (cfgVer !== lastPostedConfigVersion) {
-        postPushInit(reg, cfg);
-        lastPostedConfigVersion = cfgVer;
-    } else {
-        postPushInit(reg, cfg);
-    }
+    postPushInit(reg, cfg);
+    pushDiag('messaging_ready', {
+        configVersion: cfg.configVersion || '',
+        fidLocal: (localStorage.getItem(LS_FID) || '').slice(0, 8),
+    });
     return messagingInstance;
 }
 
@@ -169,6 +216,10 @@ async function syncRegistrationIfNeeded(cfg, messaging) {
 }
 
 export async function enableAdminPush() {
+    const cap = detectPushCapabilities();
+    if (!cap.supported) {
+        throw new Error(capabilitySummary(cap) || 'This browser cannot receive web push notifications.');
+    }
     const cfg = await fetchConfig();
     if (!cfg || !cfg.enabled) {
         throw new Error('Push is not configured. Add and activate a Firebase project first.');
@@ -196,7 +247,8 @@ export async function disableAdminPush() {
 }
 
 async function passiveAdminPushInit() {
-    if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+    const cap = applyCapabilityUi();
+    if (!cap.supported) {
         return;
     }
     if (Notification.permission !== 'granted') {
@@ -209,8 +261,8 @@ async function passiveAdminPushInit() {
     try {
         const messaging = await ensureMessaging(cfg);
         await syncRegistrationIfNeeded(cfg, messaging);
-    } catch (_e) {
-        // Permission or network edge cases — do not block admin UI.
+    } catch (e) {
+        pushDiag('passive_init_failed', String(e));
     }
 }
 
@@ -231,6 +283,7 @@ function bindButtons() {
                 }
             } finally {
                 enableBtn.disabled = false;
+                applyCapabilityUi();
             }
         });
     }
@@ -247,7 +300,23 @@ function bindButtons() {
             }
         });
     }
+    if (statusEl) {
+        statusEl.title =
+            'Diagnostics: DevTools console → filter AT_ADMIN_PUSH; or ATAdminPushDiag() in console.';
+    }
 }
 
+applyCapabilityUi();
 bindButtons();
 passiveAdminPushInit();
+
+if (typeof window !== 'undefined') {
+    window.ATAdminPushDiag = () => {
+        try {
+            return JSON.parse(sessionStorage.getItem(LS_DIAG) || '[]');
+        } catch (_e) {
+            return [];
+        }
+    };
+    window.ATAdminPushCapabilities = detectPushCapabilities;
+}

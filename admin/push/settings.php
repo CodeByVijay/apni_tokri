@@ -53,8 +53,9 @@ firebase_admin_subnav('settings');
             <button type="button" id="at-admin-push-enable" class="at-btn at-btn--primary at-btn--sm at-focusable">Enable notifications on this device</button>
             <button type="button" id="at-admin-push-disable" class="at-btn at-btn--secondary at-btn--sm at-focusable">Disable on this device</button>
         </div>
+        <p id="at-admin-push-capability" class="text-xs text-amber-800" hidden role="status"></p>
         <p id="at-admin-push-status" class="text-xs at-muted"></p>
-        <p class="text-xs at-muted">iOS: add the admin site to the Home Screen and enable notifications in Safari settings — delivery is not guaranteed when the browser is fully closed.</p>
+        <p class="text-xs at-muted">Supported environments: Chromium-based desktop/mobile browsers, Firefox, and installed (Home Screen) web apps where the browser exposes Push. Delivery when the browser is fully closed depends on the OS.</p>
     </div>
 </div>
 <?php endif; ?>
