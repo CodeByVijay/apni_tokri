@@ -1,6 +1,6 @@
 # cPanel — notification queue cron
 
-Veggie Tokri processes the notification queue via a **PHP CLI** script. This worker delivers **email**, **SMS**, **in-app**, and **admin push** (`push_admin`) jobs. This document is for typical **shared cPanel** hosting (limited CPU/memory). It has **not** been verified on every host; run the checks below on **your** account before relying on production cron.
+Veggie Tokri processes the notification queue via a **PHP CLI** script. This worker delivers **email**, **SMS**, **in-app**, **Firebase Push**, and **Telegram** jobs. This document is for typical **shared cPanel** hosting (limited CPU/memory). It has **not** been verified on every host; run the checks below on **your** account before relying on production cron.
 
 ## PHP CLI requirement
 
@@ -135,3 +135,52 @@ Admin **order processing** and **upcoming delivery** reminders are enqueued by `
 - Redis, Supervisor, persistent workers, `pcntl`, or VPS-only services.
 - Public HTTP cron endpoints.
 - A duplicate worker for `notification_queue`.
+
+## Deploy Telegram and Admin Email
+
+The release uses the existing `process_notification_queue.php` and `process_admin_push_reminders.php` commands and schedules. The reminder entry is required when either reminder event is enabled.
+
+1. **Back up the target database and verify the installed schema.** From the application directory on the target host, replace the database name, user, and backup path, then run the following with the application's database account. MySQL prompts for the password.
+
+   ```bash
+   VEGGIE_DB_NAME='your_cpanel_database'
+   VEGGIE_DB_USER='your_cpanel_database_user'
+   mysqldump -u "$VEGGIE_DB_USER" -p --single-transaction "$VEGGIE_DB_NAME" > /path/outside/public_html/veggie-before-1.64.sql
+   mysql -u "$VEGGIE_DB_USER" -p "$VEGGIE_DB_NAME" <<'SQL'
+   SELECT setting_value FROM settings WHERE setting_key = 'schema_version';
+   SHOW COLUMNS FROM notification_queue LIKE 'channel';
+   SHOW INDEX FROM notification_queue WHERE Key_name = 'uk_notification_idempotency';
+   SHOW TABLES LIKE 'notification_templates';
+   SHOW TABLES LIKE 'push_admin_reminder_state';
+   SHOW COLUMNS FROM device_push_registrations LIKE 'admin_user_id';
+   SHOW COLUMNS FROM push_notification_logs LIKE 'notification_queue_id';
+   SHOW COLUMNS FROM push_notification_logs LIKE 'delivery_stage';
+   SHOW COLUMNS FROM push_notification_logs LIKE 'client_displayed_at';
+   SQL
+   ```
+
+   The queue must already accept `push_admin`, and the reminder table, admin device ownership, and delivery-stage columns must be present. If the preflight fails, first stage the missing upgrades through [1.62.0](../database/migrations/1.62.0_admin_push_notifications.sql) and [1.63.0](../database/migrations/1.63.0_admin_push_delivery_stages.sql) in their documented order on a copy of the database. Review [the migration sequence](../scripts/build-apni-tokri-production-sql.php) and compare the target's actual tables and columns. The `1.62.0` seed updates existing Firebase settings and templates on conflict, so retain existing settings and template edits when resolving a partially applied migration.
+
+2. **Apply the forward migration to the existing site.** Transfer the release files to a staging location on the host first so the SQL file is available before activating the PHP release.
+
+   ```bash
+   mysql -u "$VEGGIE_DB_USER" -p "$VEGGIE_DB_NAME" < database/migrations/1.64.0_admin_notification_channels.sql
+   mysql -u "$VEGGIE_DB_USER" -p "$VEGGIE_DB_NAME" <<'SQL'
+   SHOW COLUMNS FROM notification_queue LIKE 'channel';
+   SELECT setting_value FROM settings WHERE setting_key = 'schema_version';
+   SELECT COUNT(*) AS admin_email_templates FROM notification_templates
+   WHERE channel = 'email' AND event_type IN (
+     'admin.order.confirmed', 'admin.order.cancelled', 'admin.support.ticket_created',
+     'admin.support.customer_reply', 'admin.refund.approval_required',
+     'admin.delivery.upcoming', 'admin.order.pending_processing'
+   );
+   SQL
+   ```
+
+   Expect `telegram_admin` at the end of the channel enum, `1.64.0-admin-notification-channels`, and seven templates. For an **empty database only**, import `database/production/apni_tokri_production.sql` in place of the upgrade steps.
+
+3. **Activate the PHP release.** Open **Firebase → Settings**. Telegram and Admin Email start disabled. Save the Bot Token and Chat ID, then use **Test Telegram notification** with a bot that can post to the chat. Save the approved admin addresses and use **Test Email notification** with each address that needs verification. The email channel uses **Settings → SMTP**. Confirm receipt in the chat and inbox independently of the acceptance message.
+4. **Enable the desired channel and events.** Verify a new approved staging or production test event in **Notifications → Delivery logs**. Filter by **Firebase Push**, **Telegram**, or **Admin Email**. Check results after the next existing queue tick, including a reminder if applicable. Confirm the existing cron logs continue advancing. Older due jobs share priority with Firebase and Telegram requests have an eight-second timeout. Staff with notification access can retry failed rows after correcting configuration.
+5. **If the PHP release must be reverted**, first disable Telegram and Admin Email and cancel their pending rows in Delivery Logs. Let any processing rows finish before switching releases. The additive queue enum and template rows can remain; this preserves delivery history and custom templates.
+
+A successful queue row represents provider acceptance. Firebase device display is recorded separately when the client acknowledges it. A crash after provider acceptance and before queue completion can still produce a duplicate external message.

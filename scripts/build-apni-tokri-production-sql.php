@@ -18,7 +18,7 @@ require_once dirname(__DIR__) . '/includes/bootstrap.php';
 require_once __DIR__ . '/includes/disposable_db_runner.php';
 
 /** Target schema label after full migration chain (must match last migration UPDATE). */
-const PRODUCTION_INSTALL_SCHEMA_VERSION = '1.62.0-admin-push';
+const PRODUCTION_INSTALL_SCHEMA_VERSION = '1.64.0-admin-notification-channels';
 
 /**
  * Canonical forward migration order (see database/README.md + 1.8.0 delivery track).
@@ -116,6 +116,8 @@ function production_migration_sequence(): array
         'database/migrations/1.60.0_ai_support_protection.sql',
         'database/migrations/1.61.0_ai_support_transcript.sql',
         'database/migrations/1.62.0_admin_push_notifications.sql',
+        'database/migrations/1.63.0_admin_push_delivery_stages.sql',
+        'database/migrations/1.64.0_admin_notification_channels.sql',
     ];
 }
 
@@ -294,6 +296,10 @@ HDR;
     $header = str_replace('PRODUCTION_INSTALL_SCHEMA_VERSION', PRODUCTION_INSTALL_SCHEMA_VERSION, $header);
 
     $schemaBody = (string) file_get_contents($schemaTmp);
+    // Let the importing cPanel account own the AI support views.
+    $schemaBody = preg_replace('/^\/\*!50013 DEFINER=`[^`]+`@`[^`]+` /m', '/*!50013 ', $schemaBody) ?? $schemaBody;
+    $schemaBody = preg_replace('/[ 	]+$/m', '', $schemaBody) ?? $schemaBody;
+
     $dataBody = "\n-- ---------------------------------------------------------------------------\n"
         . "-- Reference / system seed data\n"
         . "-- ---------------------------------------------------------------------------\n\n"

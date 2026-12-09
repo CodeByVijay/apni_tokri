@@ -194,7 +194,7 @@ $smSenderOk = SmsSettingsService::validateSaveFields(
     SmsSettingsService::PROVIDER_STARTMESSAGING,
     StartMessagingSmsService::DEFAULT_BASE_URL,
     '',
-    ''
+    'fixture-key-for-validation-only'
 ) === [];
 echo ($smSenderOk ? 'OK' : 'FAIL') . ": StartMessaging save validation allows empty Sender ID\n";
 if (!$smSenderOk) {

@@ -18,7 +18,7 @@ See also [cpanel-notification-cron.md](../cpanel-notification-cron.md) for PHP C
 
 ### 2. Admin push reminders (optional second job)
 
-Enqueues due **pending processing** and **upcoming delivery** reminder jobs only. FCM is still sent by the queue worker above.
+Enqueues due **pending processing** and **upcoming delivery** reminders for the enabled channels. The queue worker delivers them.
 
 Run on the **same schedule** as the queue worker (every minute when supported):
 
@@ -38,7 +38,7 @@ Adjust `USERNAME`, project path, and PHP binary (`which php` / MultiPHP CLI path
 
 **End-to-end:** about **under 2 minutes** with a one-minute cron; about **1–6 minutes** with a five-minute cron.
 
-The queue worker prioritizes `push_admin` jobs ahead of email when claiming batches.
+The queue worker prioritizes Firebase Push and gives other jobs equal priority after they have been due for one minute.
 
 ## Health in admin
 

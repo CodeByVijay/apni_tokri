@@ -7,8 +7,70 @@ require_once APNI_TOKRI_ROOT . '/includes/partials/admin/firebase-ui.php';
 
 AdminDemoPerms::denyIfCannot('firebase');
 
+$notificationSettingsUrl = url_base() . '/admin/push/settings.php';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     Csrf::requireValid();
+    $channel = (string) ($_POST['notification_channel'] ?? '');
+    if (in_array($channel, ['telegram', 'email'], true)) {
+        AdminDemoPerms::denyIfCannot('settings');
+        $ok = false;
+        $message = 'Invalid notification settings action.';
+        $action = (string) ($_POST['notification_action'] ?? '');
+        try {
+            if ($action === 'save') {
+                $error = AdminNotificationChannels::save($channel, $_POST);
+                $ok = $error === null;
+                $message = $error ?? 'Notification settings saved.';
+            } elseif ($action === 'test') {
+                $nonce = (string) ($_SESSION['admin_notification_test_nonce'][$channel] ?? '');
+                $submitted = (string) ($_POST['test_nonce'] ?? '');
+                if ($nonce === '' || !hash_equals($nonce, $submitted)
+                    || (int) ($_SESSION['admin_notification_test_after'][$channel] ?? 0) > time()) {
+                    $message = 'Wait a moment before sending another test.';
+                } else {
+                    unset($_SESSION['admin_notification_test_nonce'][$channel]);
+                    $_SESSION['admin_notification_test_after'][$channel] = time() + 15;
+                    $sample = NotificationTemplateVariables::samplePreviewPayload('admin.order.confirmed');
+                    if ($channel === 'telegram') {
+                        $sample['title'] = 'Test notification';
+                        $test = AdminNotificationChannels::sendTelegram(
+                            AdminNotificationChannels::chatId(), AdminNotificationChannels::telegramText($sample)
+                        );
+                        $ok = !empty($test['ok']);
+                        if (!empty($test['retry_after'])) {
+                            $_SESSION['admin_notification_test_after'][$channel] = time() + max(15, (int) $test['retry_after']);
+                        }
+                        $message = $ok
+                            ? 'Telegram accepted the test message. Check the configured chat.'
+                            : NotificationQueueService::publicErrorMessage((string) ($test['error'] ?? 'send_failed'));
+                    } else {
+                        $recipient = (string) ($_POST['test_recipient'] ?? '');
+                        $message = 'Choose a saved admin email recipient.';
+                        if (in_array($recipient, AdminNotificationChannels::emailRecipients(), true)) {
+                            $test = NotificationTemplateAdminService::sendTestEmail(
+                                'admin.order.confirmed.email', $recipient, null, null, $sample
+                            );
+                            $ok = !empty($test['ok']);
+                            $message = $ok
+                                ? 'The SMTP server accepted the test email. Check the recipient inbox.'
+                                : (string) ($test['message'] ?? 'Test email failed.');
+                        }
+                    }
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('Admin notification settings action failed');
+            $message = 'The notification settings action could not be completed.';
+        }
+        $_SESSION['admin_notification_channel_flash'][$channel] = ['ok' => $ok, 'message' => $message];
+        header('Location: ' . $notificationSettingsUrl . '#' . $channel, true, 303);
+        exit;
+    }
+    if ($channel !== '') {
+        http_response_code(400);
+        exit;
+    }
+
     $global = PushSettings::saveFromRequest($_POST);
     $admin = PushAdminSettings::saveFromRequest($_POST);
     $ok = !empty($global['ok']) && !empty($admin['ok']);
@@ -17,10 +79,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ? 'Push settings saved.'
         : implode(' ', $errors !== [] ? $errors : [(string) ($admin['message'] ?? $global['message'] ?? 'Could not save.')]);
     admin_flash_set($message, $ok ? 'success' : 'error');
-    header('Location: ' . url_base() . '/admin/push/settings.php', true, 302);
+    header('Location: ' . $notificationSettingsUrl, true, 302);
     exit;
 }
 
+$canManageChannels = AdminDemoPerms::can('settings');
+$eventTypes = array_diff(PushAdminSettings::KNOWN_EVENTS, ['admin.test']);
 $form = PushSettings::adminFormValues();
 $adminForm = PushAdminSettings::adminFormValues();
 $rollbackName = '';
@@ -37,12 +101,20 @@ if (Install::isSchemaReady()) {
     $admins = Database::pdo()->query('SELECT id, name, email FROM admin_users WHERE is_active = 1 ORDER BY name')->fetchAll(PDO::FETCH_ASSOC) ?: [];
 }
 
-admin_layout_start(['pageTitle' => 'Push settings', 'activeAdminNav' => 'firebase']);
-$pageHeading = 'Push notification settings';
-$pageDescription = 'Admin and customer push controls, events, recipients, and queue health.';
+admin_layout_start(['pageTitle' => 'Notification settings', 'activeAdminNav' => 'firebase']);
+$pageHeading = 'Notification settings';
+$pageDescription = 'Choose how Veggie Tokri sends admin alerts and which events each channel receives.';
 require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
 firebase_admin_subnav('settings');
 ?>
+<nav aria-label="Notification channels" class="flex flex-wrap gap-2 mb-5">
+    <a class="at-btn at-btn--secondary at-btn--sm at-focusable" href="#firebase">Firebase Push</a>
+    <?php if ($canManageChannels): ?>
+        <a class="at-btn at-btn--secondary at-btn--sm at-focusable" href="#telegram">Telegram</a>
+        <a class="at-btn at-btn--secondary at-btn--sm at-focusable" href="#email">Admin Email</a>
+    <?php endif; ?>
+</nav>
+
 
 <?php if (Permission::can('push.admin.receive') && FirebaseProjectManager::publicWebConfig() !== null): ?>
 <div class="at-admin-card mb-6 max-w-3xl">
@@ -117,9 +189,13 @@ firebase_admin_subnav('settings');
 </details>
 <?php endif; ?>
 
-<form method="post" class="at-admin-card at-firebase-form-wrap max-w-3xl space-y-6">
+<form method="post" id="firebase" class="at-admin-card at-firebase-form-wrap max-w-3xl space-y-6">
     <div class="at-admin-card__body space-y-6">
         <?= Csrf::field() ?>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-lg font-bold">Firebase Push</h2>
+            <a class="at-btn at-btn--secondary at-btn--sm at-focusable" href="<?= Security::escape(url_base() . '/admin/push/send.php') ?>">Test Firebase notification</a>
+        </div>
         <section>
             <h3 class="font-bold mb-2">Queue health</h3>
             <p class="text-sm">Environment: <strong><?= Security::escape($adminForm['environment']) ?></strong></p>
@@ -170,16 +246,13 @@ firebase_admin_subnav('settings');
         <section>
             <h3 class="font-bold mb-2">Admin events</h3>
             <div class="grid sm:grid-cols-2 gap-2 text-sm">
-                <?php foreach (PushAdminSettings::KNOWN_EVENTS as $ev):
-                    if ($ev === 'admin.test') {
-                        continue;
-                    }
+                <?php foreach ($eventTypes as $ev):
                     $field = 'event_' . str_replace('.', '_', $ev);
                     ?>
                 <label class="flex items-center gap-2">
                     <input type="checkbox" name="<?= Security::escape($field) ?>" value="1"
                         <?= !empty($adminForm['events'][$ev]) ? 'checked' : '' ?>>
-                    <span><?= Security::escape($ev) ?></span>
+                    <span><?= Security::escape(AdminNotificationChannels::eventLabel($ev)) ?></span>
                 </label>
                 <?php endforeach; ?>
             </div>
@@ -243,9 +316,110 @@ firebase_admin_subnav('settings');
             <p class="text-sm at-muted">Rollback target: <strong><?= Security::escape($rollbackName) ?></strong></p>
         <?php endif; ?>
 
-        <button type="submit" class="at-btn at-btn--primary">Save settings</button>
+        <button type="submit" class="at-btn at-btn--primary">Save Firebase settings</button>
     </div>
 </form>
+
+<?php if ($canManageChannels): ?>
+<div class="space-y-5 mt-5 max-w-3xl mx-auto">
+    <?php foreach (['telegram' => 'Telegram', 'email' => 'Admin Email'] as $channel => $label):
+        $telegram = $channel === 'telegram';
+        $enabled = AdminNotificationChannels::enabled($channel);
+        $events = AdminNotificationChannels::events($channel);
+        $chat = $telegram ? AdminNotificationChannels::chatId() : '';
+        $hasToken = $telegram && AdminNotificationChannels::hasBotToken();
+        $recipients = $telegram ? [] : AdminNotificationChannels::emailRecipients();
+        $configured = $telegram ? $hasToken && $chat !== '' : $recipients !== [] && SmtpSettingsService::readinessError() === null;
+        $nonce = $_SESSION['admin_notification_test_nonce'][$channel] ??= Security::randomToken(16);
+        $flash = $_SESSION['admin_notification_channel_flash'][$channel] ?? null;
+        unset($_SESSION['admin_notification_channel_flash'][$channel]);
+        ?>
+        <section class="at-admin-card" id="<?= $channel ?>" aria-labelledby="<?= $channel ?>-heading">
+            <div class="at-admin-card__body space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 id="<?= $channel ?>-heading" class="text-lg font-bold"><?= $label ?></h2>
+                    <span class="text-sm at-muted"><?= $configured ? 'Configured' : 'Setup required' ?> · <?= $enabled ? 'Enabled' : 'Disabled' ?></span>
+                </div>
+                <?php if ($flash !== null): ?>
+                    <p class="at-alert <?= $flash['ok'] ? 'at-alert--success' : 'at-alert--error' ?>" role="status"><?= Security::escape($flash['message']) ?></p>
+                <?php endif; ?>
+                <form method="post" class="space-y-4">
+                    <?= Csrf::field() ?>
+                    <input type="hidden" name="notification_channel" value="<?= $channel ?>">
+                    <input type="hidden" name="notification_action" value="save">
+                    <label class="flex items-center gap-2">
+                        <input type="checkbox" name="enabled" value="1" <?= $enabled ? 'checked' : '' ?>>
+                        <span>Enable <?= $label ?> notifications</span>
+                    </label>
+                    <?php if ($telegram): ?>
+                        <div class="grid sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="at-label" for="telegram-bot-token">Bot Token</label>
+                                <input class="at-input at-focusable w-full" id="telegram-bot-token" type="password" name="bot_token"
+                                       autocomplete="new-password" maxlength="150" placeholder="<?= $hasToken ? '••••••••••••' : 'Enter a Bot Token' ?>"
+                                       aria-describedby="telegram-token-help">
+                                <p id="telegram-token-help" class="text-xs at-muted mt-1"><?= $hasToken ? 'Leave blank to keep the saved token.' : 'Use the token issued to your Telegram bot.' ?></p>
+                            </div>
+                            <div>
+                                <label class="at-label" for="telegram-chat">Chat ID or Group ID</label>
+                                <input class="at-input at-focusable w-full" id="telegram-chat" name="chat_id"
+                                       pattern="-?[0-9]{1,16}" maxlength="17" value="<?= Security::escape($chat) ?>">
+                            </div>
+                        </div>
+                    <?php else: ?>
+                        <div>
+                            <label class="at-label" for="admin-email-recipients">Recipient email addresses</label>
+                            <textarea class="at-input at-focusable w-full" id="admin-email-recipients" name="recipients" rows="3"
+                                      aria-describedby="admin-email-help"><?= Security::escape(implode("
+", $recipients)) ?></textarea>
+                            <p id="admin-email-help" class="text-xs at-muted mt-1">Enter one address per line. Sends use the shared <a class="at-link" href="<?= Security::escape(url_base() . '/admin/settings/smtp.php') ?>">SMTP settings</a>.</p>
+                        </div>
+                    <?php endif; ?>
+                    <fieldset>
+                        <legend class="font-semibold mb-2">Events</legend>
+                        <div class="grid sm:grid-cols-2 gap-2 text-sm">
+                            <?php foreach ($eventTypes as $event): ?>
+                                <label class="flex items-center gap-2">
+                                    <input type="checkbox" name="events[<?= Security::escape($event) ?>]" value="1" <?= !empty($events[$event]) ? 'checked' : '' ?>>
+                                    <span><?= Security::escape(AdminNotificationChannels::eventLabel($event)) ?></span>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                    </fieldset>
+                    <button type="submit" class="at-btn at-btn--primary at-focusable">Save <?= $label ?> settings</button>
+                </form>
+                <form method="post" class="flex flex-wrap items-end gap-3 border-t pt-4" data-notification-test>
+                    <?= Csrf::field() ?>
+                    <input type="hidden" name="notification_channel" value="<?= $channel ?>">
+                    <input type="hidden" name="notification_action" value="test">
+                    <input type="hidden" name="test_nonce" value="<?= Security::escape($nonce) ?>">
+                    <?php if (!$telegram && $recipients !== []): ?>
+                        <div class="min-w-0">
+                            <label class="at-label" for="admin-email-test-recipient">Test recipient</label>
+                            <select id="admin-email-test-recipient" name="test_recipient" class="at-input at-focusable w-full">
+                                <?php foreach ($recipients as $address): ?>
+                                    <option value="<?= Security::escape($address) ?>"><?= Security::escape($address) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    <?php endif; ?>
+                    <button type="submit" class="at-btn at-btn--secondary at-focusable" <?= $configured ? '' : 'disabled' ?>>Test <?= $telegram ? 'Telegram' : 'Email' ?> notification</button>
+                </form>
+            </div>
+        </section>
+    <?php endforeach; ?>
+</div>
+<script>
+    document.querySelectorAll('[data-notification-test]').forEach((form) => {
+        form.addEventListener('submit', () => {
+            const button = form.querySelector('button[type="submit"]');
+            button.disabled = true;
+            button.textContent = 'Sending test…';
+            form.setAttribute('aria-busy', 'true');
+        });
+    });
+</script>
+<?php endif; ?>
 
 <?php
 if (Permission::can('push.admin.receive') && FirebaseProjectManager::publicWebConfig() !== null) {

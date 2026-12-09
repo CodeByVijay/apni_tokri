@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Enqueue admin push jobs (never blocks checkout — queue processed by cron/CLI).
+ * Build admin event context and enqueue notifications for the CLI worker.
  */
 final class PushAdminNotificationService
 {
@@ -25,57 +25,75 @@ final class PushAdminNotificationService
         array $vars,
         string $idempotencyKey,
         array $meta = []
-    ): void {
-        if ($idempotencyKey === '' || !NotificationQueueService::tableReady() || !PushSchema::ready()) {
-            return;
-        }
+    ): bool {
         if ($eventType !== 'admin.test' && !PushAdminSettings::eventEnabled($eventType)) {
-            return;
-        }
-        if (!PushAdminSettings::adminPushEnabled() && $eventType !== 'admin.test') {
-            return;
+            return true;
         }
         try {
-            $payload = [
-                'push_kind' => 'admin',
-                'event_type' => $eventType,
-                'template_key' => $templateKey,
-                'vars' => $vars,
-                'meta' => $meta,
-            ];
-            NotificationQueueService::enqueue(
+            $job = NotificationQueueService::enqueue(
                 $eventType,
                 'push_admin',
                 'admins:broadcast',
                 null,
                 $templateKey,
-                $payload,
+                [
+                    'push_kind' => 'admin',
+                    'event_type' => $eventType,
+                    'template_key' => $templateKey,
+                    'vars' => $vars,
+                    'meta' => $meta,
+                ],
                 $idempotencyKey,
                 null,
                 PushAdminSettings::queueMaxAttempts()
             );
+            return !empty($job['ok']);
         } catch (Throwable $e) {
             error_log('PushAdminNotificationService::enqueue');
+            return false;
         }
     }
 
-    public static function enqueueOrderConfirmed(int $orderId): void
+    private static function enqueueEvent(
+        string $event, string $pushTemplate, array $vars, string $occurrenceKey, array $meta
+    ): bool {
+        $push = self::enqueue($event, $pushTemplate, $vars, 'push_admin:' . $occurrenceKey, $meta);
+        try {
+            $external = AdminNotificationChannels::enqueue($event, $vars, $occurrenceKey);
+            return $push && $external;
+        } catch (Throwable $e) {
+            error_log('PushAdminNotificationService::enqueueEvent');
+            return false;
+        }
+    }
+
+    private static function eventEnabled(string $event): bool
     {
-        if ($orderId <= 0 || !OrderEmailContext::isOrderPaidAndCaptured($orderId)) {
-            return;
+        return PushAdminSettings::eventEnabled($event)
+            || AdminNotificationChannels::eventEnabled('telegram', $event)
+            || AdminNotificationChannels::eventEnabled('email', $event);
+    }
+
+    public static function enqueueOrderConfirmed(int $orderId): bool
+    {
+        if ($orderId <= 0) {
+            return false;
         }
         $ctx = self::orderVars($orderId);
-        if ($ctx === null) {
-            return;
+        if ($ctx === null || $ctx['was_confirmed'] !== '1') {
+            return false;
         }
-        self::enqueue(
+        self::enqueueEvent(
             self::EVENT_ORDER_CONFIRMED,
             'admin.order.new.push',
             $ctx,
-            'push_admin:order.confirmed:order:' . $orderId,
+            'order.confirmed:order:' . $orderId,
             ['order_id' => $orderId]
         );
-        self::schedulePendingProcessingReminder($orderId);
+        if (self::needsProcessingReminder($ctx['order_status_code'])) {
+            self::schedulePendingProcessingReminder($orderId);
+        }
+        return true;
     }
 
     public static function enqueueOrderCancelled(int $orderId): void
@@ -87,11 +105,11 @@ final class PushAdminNotificationService
         if ($ctx === null) {
             return;
         }
-        self::enqueue(
+        self::enqueueEvent(
             self::EVENT_ORDER_CANCELLED,
             'admin.order.cancelled.push',
             $ctx,
-            'push_admin:order.cancelled:order:' . $orderId,
+            'order.cancelled:order:' . $orderId,
             ['order_id' => $orderId]
         );
         self::clearPendingProcessingReminder($orderId);
@@ -106,11 +124,11 @@ final class PushAdminNotificationService
         if ($ctx === null) {
             return;
         }
-        self::enqueue(
+        self::enqueueEvent(
             self::EVENT_SUPPORT_TICKET,
             'admin.support.ticket_new.push',
             $ctx,
-            'push_admin:support.ticket:' . $ticketId,
+            'support.ticket:' . $ticketId,
             ['ticket_id' => $ticketId]
         );
     }
@@ -124,11 +142,11 @@ final class PushAdminNotificationService
         if ($ctx === null) {
             return;
         }
-        self::enqueue(
+        self::enqueueEvent(
             self::EVENT_SUPPORT_REPLY,
             'admin.support.reply.push',
             $ctx,
-            'push_admin:support.reply:' . $ticketId . ':msg:' . $messageId,
+            'support.reply:' . $ticketId . ':msg:' . $messageId,
             ['ticket_id' => $ticketId, 'message_id' => $messageId]
         );
     }
@@ -158,11 +176,11 @@ final class PushAdminNotificationService
                 'order_id' => (string) (int) $row['order_id'],
                 'refund_amount' => number_format(RefundRequestService::displayAmountInr($row), 2, '.', ''),
             ];
-            self::enqueue(
+            self::enqueueEvent(
                 self::EVENT_REFUND_REQUIRED,
                 'admin.refund.required.push',
                 $vars,
-                'push_admin:refund.required:' . $refundRequestId,
+                'refund.required:' . $refundRequestId,
                 ['refund_request_id' => $refundRequestId]
             );
         } catch (Throwable $e) {
@@ -172,39 +190,40 @@ final class PushAdminNotificationService
 
     public static function processUpcomingDeliveries(): int
     {
-        if (!PushAdminSettings::eventEnabled(self::EVENT_DELIVERY_UPCOMING)) {
+        if (!self::eventEnabled(self::EVENT_DELIVERY_UPCOMING) || !PushSchema::tableReady('subscription_delivery_days')) {
             return 0;
         }
-        if (!PushSchema::tableReady('subscription_delivery_days')) {
-            return 0;
-        }
+
         $tomorrow = date('Y-m-d', strtotime('+1 day'));
         $count = 0;
         try {
             Install::ensureConnection();
-            $stmt = Database::pdo()->prepare(
-                "SELECT id, delivery_date FROM subscription_delivery_days
-                 WHERE status = 'scheduled' AND delivery_date = ?
-                 LIMIT 100"
+            $pdo = Database::pdo();
+            $days = $pdo->prepare(
+                "SELECT id FROM subscription_delivery_days
+                 WHERE status = 'scheduled' AND delivery_date = ? AND id > ?
+                 ORDER BY id LIMIT 100"
             );
-            $stmt->execute([$tomorrow]);
-            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-                $dayId = (int) $row['id'];
-                if ($dayId <= 0) {
-                    continue;
+            $lastId = 0;
+            do {
+                $days->execute([$tomorrow, $lastId]);
+                $ids = $days->fetchAll(PDO::FETCH_COLUMN);
+                foreach ($ids as $id) {
+                    $lastId = (int) $id;
+                    Database::transaction(static function () use ($tomorrow, $lastId): void {
+                        if (!self::enqueueEvent(
+                            self::EVENT_DELIVERY_UPCOMING,
+                            'admin.delivery.upcoming.push',
+                            ['delivery_date' => $tomorrow, 'delivery_day_id' => (string) $lastId],
+                            'delivery.upcoming:day:' . $lastId . ':' . $tomorrow,
+                            ['delivery_day_id' => $lastId]
+                        )) {
+                            throw new RuntimeException('Could not queue upcoming delivery reminder.');
+                        }
+                    });
+                    ++$count;
                 }
-                self::enqueue(
-                    self::EVENT_DELIVERY_UPCOMING,
-                    'admin.delivery.upcoming.push',
-                    [
-                        'delivery_date' => (string) $row['delivery_date'],
-                        'delivery_day_id' => (string) $dayId,
-                    ],
-                    'push_admin:delivery.upcoming:day:' . $dayId . ':' . $tomorrow,
-                    ['delivery_day_id' => $dayId]
-                );
-                ++$count;
-            }
+            } while (count($ids) === 100);
         } catch (Throwable $e) {
             error_log('PushAdminNotificationService::processUpcomingDeliveries');
         }
@@ -214,7 +233,7 @@ final class PushAdminNotificationService
 
     public static function processDueProcessingReminders(): int
     {
-        if (!PushSchema::tableReady('push_admin_reminder_state') || !PushAdminSettings::eventEnabled(self::EVENT_PENDING_PROCESSING)) {
+        if (!PushSchema::tableReady('push_admin_reminder_state') || !self::eventEnabled(self::EVENT_PENDING_PROCESSING)) {
             return 0;
         }
         $max = PushAdminSettings::pendingReminderMaxCount();
@@ -224,35 +243,59 @@ final class PushAdminNotificationService
         $count = 0;
         try {
             Install::ensureConnection();
-            $stmt = Database::pdo()->query(
-                "SELECT subject_id, reminders_sent FROM push_admin_reminder_state
-                 WHERE reminder_kind = 'order_processing'
-                   AND next_reminder_at IS NOT NULL AND next_reminder_at <= NOW()
-                 LIMIT 50"
-            );
-            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-                $orderId = (int) $row['subject_id'];
-                $sent = (int) ($row['reminders_sent'] ?? 0);
-                if ($orderId <= 0 || $sent >= $max) {
-                    self::clearPendingProcessingReminder($orderId);
-                    continue;
+            $pdo = Database::pdo();
+            $ids = $pdo->query(
+                "SELECT subject_id FROM push_admin_reminder_state
+                 WHERE reminder_kind = 'order_processing' AND next_reminder_at <= NOW()
+                 ORDER BY next_reminder_at, subject_id LIMIT 50"
+            )->fetchAll(PDO::FETCH_COLUMN);
+            foreach ($ids as $id) {
+                try {
+                    $queued = Database::transaction(static function () use ($pdo, $max, $id): bool {
+                        $lock = $pdo->prepare(
+                            "SELECT reminders_sent FROM push_admin_reminder_state
+                             WHERE reminder_kind = 'order_processing' AND subject_id = ? AND next_reminder_at <= NOW()
+                             FOR UPDATE"
+                        );
+                        $lock->execute([$id]);
+                        $occurrences = $lock->fetchColumn();
+                        if ($occurrences === false) {
+                            return false;
+                        }
+
+                        $orderId = (int) $id;
+                        $eligible = (int) $occurrences < $max && self::orderStillNeedsProcessingReminder($orderId);
+                        $next = null;
+                        if ($eligible) {
+                            $ctx = self::orderVars($orderId);
+                            if ($ctx === null || !self::enqueueEvent(
+                                self::EVENT_PENDING_PROCESSING,
+                                'admin.order.pending_reminder.push',
+                                $ctx,
+                                'order.pending_processing:order:' . $orderId . ':n' . ((int) $occurrences + 1),
+                                ['order_id' => $orderId]
+                            )) {
+                                throw new RuntimeException('Could not queue processing reminder.');
+                            }
+                            ++$occurrences;
+                            if ((int) $occurrences < $max) {
+                                $next = date('Y-m-d H:i:s', time() + PushAdminSettings::pendingReminderIntervalMinutes() * 60);
+                            }
+                        }
+
+                        // The existing counter tracks queued occurrences, independent of channel delivery.
+                        $pdo->prepare(
+                            "UPDATE push_admin_reminder_state
+                             SET reminders_sent = ?, last_reminder_at = IF(?, NOW(), last_reminder_at), next_reminder_at = ?
+                             WHERE reminder_kind = 'order_processing' AND subject_id = ?"
+                        )->execute([$occurrences, (int) $eligible, $next, $id]);
+
+                        return $eligible;
+                    });
+                    $count += (int) $queued;
+                } catch (Throwable $e) {
+                    error_log('PushAdminNotificationService::processDueProcessingReminders order');
                 }
-                if (!self::orderStillNeedsProcessingReminder($orderId)) {
-                    self::clearPendingProcessingReminder($orderId);
-                    continue;
-                }
-                $ctx = self::orderVars($orderId);
-                if ($ctx === null) {
-                    continue;
-                }
-                self::enqueue(
-                    self::EVENT_PENDING_PROCESSING,
-                    'admin.order.pending_reminder.push',
-                    $ctx,
-                    'push_admin:order.pending_processing:order:' . $orderId . ':n' . ($sent + 1),
-                    ['order_id' => $orderId]
-                );
-                ++$count;
             }
         } catch (Throwable $e) {
             error_log('PushAdminNotificationService::processDueProcessingReminders');
@@ -293,9 +336,15 @@ final class PushAdminNotificationService
         try {
             Install::ensureConnection();
             $stmt = Database::pdo()->prepare(
-                'SELECT o.id, o.order_number, o.grand_total, o.payment_status,
-                        (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS item_count
-                 FROM orders o WHERE o.id = ? LIMIT 1'
+                "SELECT o.id, o.order_number, o.grand_total, o.payment_status, o.status, o.order_source,
+                        (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS item_count,
+                        (SELECT p.gateway FROM payments p WHERE p.order_id = o.id
+                         ORDER BY (p.status = 'captured') DESC, p.id DESC LIMIT 1) AS gateway,
+                        (o.status = 'confirmed' OR EXISTS (
+                            SELECT 1 FROM order_status_history h
+                            WHERE h.order_id = o.id AND h.status IN ('confirmed', 'Order placed')
+                        )) AS was_confirmed
+                 FROM orders o WHERE o.id = ? LIMIT 1"
             );
             $stmt->execute([$orderId]);
             $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -304,6 +353,14 @@ final class PushAdminNotificationService
             }
             $paymentStatus = (string) ($row['payment_status'] ?? '');
             $paymentLabel = $paymentStatus === 'paid' ? 'Paid' : ucwords(str_replace('_', ' ', $paymentStatus));
+            $status = (string) $row['status'];
+            $gateway = strtolower((string) ($row['gateway'] ?? ''));
+            $paymentMode = match (true) {
+                $row['order_source'] === 'subscription' => 'Prepaid subscription',
+                in_array($gateway, ['cod', 'cash_on_delivery'], true) => 'Cash on delivery',
+                $gateway !== '' => OrderEmailContext::gatewayDisplayName($gateway),
+                default => 'Payment method unavailable',
+            };
 
             return [
                 'order_id' => (string) $orderId,
@@ -311,6 +368,10 @@ final class PushAdminNotificationService
                 'order_total' => number_format((float) $row['grand_total'], 2, '.', ''),
                 'item_count' => (string) (int) ($row['item_count'] ?? 0),
                 'payment_label' => $paymentLabel,
+                'payment_mode' => $paymentMode,
+                'order_status' => ucwords(str_replace('_', ' ', $status)),
+                'order_status_code' => $status,
+                'was_confirmed' => (string) $row['was_confirmed'],
             ];
         } catch (Throwable $e) {
             return null;
@@ -325,7 +386,7 @@ final class PushAdminNotificationService
         try {
             Install::ensureConnection();
             $stmt = Database::pdo()->prepare(
-                'SELECT id, ticket_number, category FROM support_tickets WHERE id = ? LIMIT 1'
+                'SELECT id, ticket_number, category, status FROM support_tickets WHERE id = ? LIMIT 1'
             );
             $stmt->execute([$ticketId]);
             $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -337,6 +398,7 @@ final class PushAdminNotificationService
                 'ticket_id' => (string) $ticketId,
                 'ticket_number' => (string) $row['ticket_number'],
                 'category_label' => SupportTicketService::categoryLabel((string) ($row['category'] ?? '')),
+                'ticket_status' => ucwords(str_replace('_', ' ', (string) $row['status'])),
             ];
         } catch (Throwable $e) {
             return null;
@@ -353,35 +415,15 @@ final class PushAdminNotificationService
             if ($status === '') {
                 return false;
             }
-            $normalized = OrderEmailContext::normalizeOrderStatus($status);
-
-            return in_array($normalized, [OrderStatus::CONFIRMED, 'accepted', 'processing'], true);
+            return self::needsProcessingReminder($status);
         } catch (Throwable $e) {
             return false;
         }
     }
 
-    /**
-     * @return array<string, mixed>|null
-     */
-    private static function reminderState(string $kind, int $subjectId): ?array
+    private static function needsProcessingReminder(string $status): bool
     {
-        if (!PushSchema::tableReady('push_admin_reminder_state')) {
-            return null;
-        }
-        try {
-            Install::ensureConnection();
-            $stmt = Database::pdo()->prepare(
-                'SELECT reminders_sent, next_reminder_at FROM push_admin_reminder_state
-                 WHERE reminder_kind = ? AND subject_id = ? LIMIT 1'
-            );
-            $stmt->execute([$kind, $subjectId]);
-            $row = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            return $row ?: null;
-        } catch (Throwable $e) {
-            return null;
-        }
+        return in_array(OrderEmailContext::normalizeOrderStatus($status), [OrderStatus::CONFIRMED, 'accepted', 'processing'], true);
     }
 
     private static function upsertReminderSchedule(string $kind, int $subjectId, string $nextAt): void
@@ -394,7 +436,7 @@ final class PushAdminNotificationService
             Database::pdo()->prepare(
                 'INSERT INTO push_admin_reminder_state (reminder_kind, subject_id, next_reminder_at)
                  VALUES (?, ?, ?)
-                 ON DUPLICATE KEY UPDATE next_reminder_at = VALUES(next_reminder_at), updated_at = NOW()'
+                 ON DUPLICATE KEY UPDATE subject_id = VALUES(subject_id)'
             )->execute([$kind, $subjectId, $nextAt]);
         } catch (Throwable $e) {
         }

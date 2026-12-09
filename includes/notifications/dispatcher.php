@@ -19,6 +19,7 @@ final class NotificationDispatcher
             return;
         }
         if (!OrderEmailContext::shouldSendPendingPaymentEmail($orderId)) {
+            self::orderConfirmed($orderId);
             return;
         }
         try {
@@ -62,16 +63,7 @@ final class NotificationDispatcher
         } catch (Throwable $e) {
             error_log('NotificationDispatcher::orderPaymentSuccess push');
         }
-        try {
-            PushAdminNotificationService::enqueueOrderConfirmed($orderId);
-        } catch (Throwable $e) {
-            error_log('NotificationDispatcher::orderPaymentSuccess admin push');
-        }
-        try {
-            AdminNotificationService::notifyOrderConfirmed($orderId);
-        } catch (Throwable $e) {
-            error_log('NotificationDispatcher::orderPaymentSuccess admin in-app');
-        }
+        self::orderConfirmed($orderId);
         NotificationQueueService::cancelPendingByIdempotencyKey(
             'order.placed:order:' . $orderId . ':email',
             'payment_captured'
@@ -188,6 +180,18 @@ final class NotificationDispatcher
         }
     }
 
+    /** Queue the admin event after the order has been committed as confirmed. */
+    public static function orderConfirmed(int $orderId): void
+    {
+        try {
+            if (PushAdminNotificationService::enqueueOrderConfirmed($orderId)) {
+                AdminNotificationService::notifyOrderConfirmed($orderId);
+            }
+        } catch (Throwable $e) {
+            error_log('NotificationDispatcher::orderConfirmed');
+        }
+    }
+
     public static function orderStatusChanged(int $orderId, string $fromStatus, string $toStatus): void
     {
         if (!NotificationQueueService::tableReady() || $orderId <= 0) {
@@ -195,6 +199,9 @@ final class NotificationDispatcher
         }
         $fromStatus = OrderEmailContext::normalizeOrderStatus($fromStatus);
         $toStatus = OrderEmailContext::normalizeOrderStatus($toStatus);
+        if ($fromStatus !== $toStatus && $toStatus === OrderStatus::CONFIRMED) {
+            self::orderConfirmed($orderId);
+        }
         if (!OrderEmailContext::shouldNotifyStatusTransition($fromStatus, $toStatus)) {
             return;
         }

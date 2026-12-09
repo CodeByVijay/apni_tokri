@@ -88,6 +88,21 @@ final class NotificationTemplateDefaults
     /** @return array{event_type: string, channel: string, subject: string, body_html: string, body_text: string}|null */
     public static function forKey(string $templateKey): ?array
     {
+        $event = substr($templateKey, 0, -strlen('.email'));
+        if ($templateKey === $event . '.email' && $event !== 'admin.test'
+            && in_array($event, PushAdminSettings::KNOWN_EVENTS, true)) {
+            return [
+                'event_type' => $event,
+                'channel' => 'email',
+                'subject' => '{{title}} — {{reference}}',
+                'body_html' => '<h1 style="margin:0 0 12px;font-size:22px;">{{title}}</h1>'
+                    . '<p style="margin:0 0 8px;"><strong>{{reference}}</strong></p>'
+                    . '<p style="margin:0 0 8px;">{{details}}</p><p style="margin:0 0 20px;color:#475569;">{{event_date}}</p>'
+                    . '<p style="margin:0;"><a style="display:inline-block;background:#2d7048;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;" href="{{details_url}}">View details in admin</a></p>',
+                'body_text' => "{{title}}\n{{reference}}\n{{details}}\n{{event_date}}\nView details in admin: {{details_url}}",
+            ];
+        }
+
         $all = self::all();
 
         return $all[$templateKey] ?? null;

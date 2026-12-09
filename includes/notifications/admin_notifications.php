@@ -81,8 +81,7 @@ final class AdminNotificationService
                     'order_total' => (float) ($row['grand_total'] ?? 0),
                     'payment_label' => $paymentLabel,
                 ],
-                'admin:order.confirmed:' . $orderId,
-                false
+                'admin:order.confirmed:' . $orderId
             );
         } catch (Throwable $e) {
             error_log('AdminNotificationService::notifyOrderConfirmed');
@@ -117,8 +116,7 @@ final class AdminNotificationService
                     'order_number' => $orderNumber,
                     'order_total' => (float) ($row['grand_total'] ?? 0),
                 ],
-                'admin:order.cancelled:' . $orderId,
-                false
+                'admin:order.cancelled:' . $orderId
             );
         } catch (Throwable $e) {
             error_log('AdminNotificationService::notifyOrderCancelled');
@@ -127,7 +125,15 @@ final class AdminNotificationService
 
     public static function notifyOrderCancellationRefundRequired(int $refundRequestId): void
     {
-        if (!self::tableReady() || $refundRequestId <= 0) {
+        if ($refundRequestId <= 0) {
+            return;
+        }
+        try {
+            PushAdminNotificationService::enqueueRefundRequired($refundRequestId);
+        } catch (Throwable $e) {
+            error_log('AdminNotificationService::enqueueRefundRequired');
+        }
+        if (!self::tableReady()) {
             return;
         }
         try {
@@ -177,7 +183,15 @@ final class AdminNotificationService
 
     public static function notifySupportTicketCreated(int $ticketId): void
     {
-        if (!self::tableReady() || $ticketId <= 0) {
+        if ($ticketId <= 0) {
+            return;
+        }
+        try {
+            PushAdminNotificationService::enqueueSupportTicket($ticketId);
+        } catch (Throwable $e) {
+            error_log('AdminNotificationService::enqueueSupportTicket');
+        }
+        if (!self::tableReady()) {
             return;
         }
         try {
@@ -222,7 +236,15 @@ final class AdminNotificationService
 
     public static function notifySupportCustomerReply(int $ticketId, int $messageId): void
     {
-        if (!self::tableReady() || $ticketId <= 0 || $messageId <= 0) {
+        if ($ticketId <= 0 || $messageId <= 0) {
+            return;
+        }
+        try {
+            PushAdminNotificationService::enqueueSupportReply($ticketId, $messageId);
+        } catch (Throwable $e) {
+            error_log('AdminNotificationService::enqueueSupportReply');
+        }
+        if (!self::tableReady()) {
             return;
         }
         try {
@@ -270,8 +292,7 @@ final class AdminNotificationService
         string $title,
         string $body,
         array $context,
-        string $idempotencyKey,
-        bool $enqueuePush = true
+        string $idempotencyKey
     ): void {
         $json = json_encode($context, JSON_UNESCAPED_UNICODE);
         if ($json === false) {
@@ -286,9 +307,6 @@ final class AdminNotificationService
                 'INSERT INTO admin_notifications (event_type, ticket_id, title, body, context_json, idempotency_key)
                  VALUES (?, ?, ?, ?, ?, ?)'
             )->execute([$eventType, $ticketId, $title, $body, $json, $idempotencyKey]);
-            if ($enqueuePush) {
-                self::enqueueAdminPushForEvent($eventType, $context);
-            }
         } catch (PDOException $e) {
             if ((int) ($e->errorInfo[1] ?? 0) !== 1062) {
                 throw $e;
@@ -556,38 +574,6 @@ final class AdminNotificationService
         }
 
         return 'generic';
-    }
-
-    /** @param array<string, mixed> $context */
-    private static function enqueueAdminPushForEvent(string $eventType, array $context): void
-    {
-        try {
-            if ($eventType === self::EVENT_SUPPORT_TICKET_CREATED) {
-                $ticketId = (int) ($context['ticket_id'] ?? 0);
-                if ($ticketId > 0) {
-                    PushAdminNotificationService::enqueueSupportTicket($ticketId);
-                }
-
-                return;
-            }
-            if ($eventType === self::EVENT_SUPPORT_CUSTOMER_REPLY) {
-                $ticketId = (int) ($context['ticket_id'] ?? 0);
-                $messageId = (int) ($context['message_id'] ?? 0);
-                if ($ticketId > 0 && $messageId > 0) {
-                    PushAdminNotificationService::enqueueSupportReply($ticketId, $messageId);
-                }
-
-                return;
-            }
-            if ($eventType === self::EVENT_ORDER_CANCEL_REFUND) {
-                $refundId = (int) ($context['refund_request_id'] ?? 0);
-                if ($refundId > 0) {
-                    PushAdminNotificationService::enqueueRefundRequired($refundId);
-                }
-            }
-        } catch (Throwable $e) {
-            error_log('AdminNotificationService::enqueueAdminPushForEvent');
-        }
     }
 
     /** @param array<string, mixed> $ctx */

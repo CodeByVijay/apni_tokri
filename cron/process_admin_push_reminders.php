@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Enqueues due admin push reminders (order processing, upcoming subscription deliveries).
+ * Enqueues due admin reminders (order processing, upcoming subscription deliveries).
  * Run after notification queue worker on the same cPanel cron schedule.
  */
 
@@ -12,12 +12,10 @@ CronCliOnly::rejectHttp();
 
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
 
-if (!Install::isSchemaReady() || !PushSchema::ready()) {
-    fwrite(STDERR, "Push schema not ready.\n");
+if (!Install::isSchemaReady() || !NotificationQueueService::tableReady()) {
+    fwrite(STDERR, "Notification queue not ready.\n");
     exit(1);
 }
-
-define('APNI_TOKRI_PUSH_SYSTEM', true);
 
 $processing = PushAdminNotificationService::processDueProcessingReminders();
 $upcoming = PushAdminNotificationService::processUpcomingDeliveries();

@@ -15,7 +15,7 @@ if (!NotificationTemplateRepository::tableReady()) {
 
 admin_layout_start(['pageTitle' => 'Email templates', 'activeAdminNav' => 'settings']);
 $pageHeading = 'Email templates';
-$pageDescription = 'Customer notification emails (payment, orders, refunds). Branded wrapper is applied automatically.';
+$pageDescription = 'Customer and admin notification emails with the Veggie Tokri layout.';
 $breadcrumbs = [
     ['label' => 'Settings', 'href' => url_base() . '/admin/settings/index.php'],
     ['label' => 'Email templates'],

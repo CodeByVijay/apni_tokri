@@ -46,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && Install::isSchemaReady()) {
 admin_layout_start(['pageTitle' => 'Notification delivery logs', 'activeAdminNav' => 'notifications']);
 
 $pageHeading = 'Notification delivery logs';
-$pageDescription = 'Email, SMS, and customer in-app delivery queue. Recipients such as customer:1 are storefront customers — not admin bell alerts.';
+$pageDescription = 'Track admin and customer notifications. Telegram and email show provider acceptance. Firebase job details show dry-run, acceptance, and device display.';
 $breadcrumbs = [
     ['label' => 'Notifications', 'href' => url_base() . '/admin/notifications/index.php'],
     ['label' => 'Delivery logs'],
@@ -60,13 +60,21 @@ if (!Install::isSchemaReady() || !NotificationQueueService::tableReady()) {
 }
 
 $counts = NotificationQueueService::countsByStatus();
+$channels = [
+    'push_admin' => 'Firebase Push',
+    'telegram_admin' => 'Telegram',
+    'admin_email' => 'Admin Email',
+    'email' => 'All email',
+    'sms' => 'SMS',
+    'in_app' => 'In-app',
+];
 ?>
 <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 mb-5">
     <?php
     $statuses = ['pending', 'processing', 'sent', 'failed', 'cancelled'];
     foreach ($statuses as $st):
         $total = 0;
-        foreach (['email', 'sms', 'in_app', 'push_admin'] as $ch) {
+        foreach (['email', 'sms', 'in_app', 'push_admin', 'telegram_admin'] as $ch) {
             $total += (int) ($counts[$st . ':' . $ch] ?? 0);
         }
         ?>
@@ -90,8 +98,8 @@ $counts = NotificationQueueService::countsByStatus();
         <label class="text-sm">Channel
             <select name="channel" class="at-select at-focusable">
                 <option value="">All</option>
-                <?php foreach (['email', 'sms', 'in_app', 'push_admin'] as $ch): ?>
-                    <option value="<?= Security::escape($ch) ?>" <?= $channelFilter === $ch ? 'selected' : '' ?>><?= Security::escape($ch) ?></option>
+                <?php foreach ($channels as $ch => $label): ?>
+                    <option value="<?= Security::escape($ch) ?>" <?= $channelFilter === $ch ? 'selected' : '' ?>><?= Security::escape($label) ?></option>
                 <?php endforeach; ?>
             </select>
         </label>
@@ -130,12 +138,15 @@ foreach ($list['rows'] as $job) {
     $rows[] = [
         'id' => (string) ($job['id'] ?? ''),
         'event' => (string) ($job['event_type'] ?? ''),
-        'channel' => (string) ($job['channel'] ?? ''),
+        'channel' => NotificationQueueAdminDetailService::channelLabel($job),
         'recipient' => Security::escape((string) ($job['recipient'] ?? '')),
-        'status' => (string) ($job['status'] ?? ''),
+        'status' => $job['channel'] === 'push_admin' && $job['status'] === 'sent' ? 'completed' : (string) $job['status'],
         'attempts' => (string) (($job['attempts'] ?? 0) . '/' . ($job['max_attempts'] ?? 0)),
-        'error' => Security::escape((string) ($job['error_code'] ?? '')),
-        'created' => (string) ($job['created_at'] ?? ''),
+        'error' => ($job['error_code'] ?? '') !== '' ? NotificationQueueService::publicErrorMessage((string) $job['error_code']) : '',
+        'created' => customer_format_datetime($job['created_at']),
+        'processed' => $job['processed_at'] !== null ? customer_format_datetime($job['processed_at']) : '',
+        'next_retry' => $job['status'] === 'pending' && $job['next_retry_at'] !== null
+            ? customer_format_datetime($job['next_retry_at']) : '',
         '_job_id' => $jobId,
         '_action' => $action,
         '_view_href' => $viewHref,
@@ -146,7 +157,7 @@ foreach ($list['rows'] as $job) {
     <table class="at-admin-table at-admin-table--dense">
         <thead>
             <tr>
-                <th>ID</th><th>Event</th><th>Channel</th><th>Recipient</th><th>Status</th><th class="is-num">Attempts</th><th>Error</th><th>Created</th><th class="is-actions">Actions</th>
+                <th>ID</th><th>Event</th><th>Channel</th><th>Recipient</th><th>Status</th><th class="is-num">Attempts</th><th>Error</th><th>Created</th><th>Processed</th><th>Next retry</th><th class="is-actions">Actions</th>
             </tr>
         </thead>
         <tbody>
@@ -158,8 +169,10 @@ foreach ($list['rows'] as $job) {
                 <td><?= $r['recipient'] ?></td>
                 <td><?= admin_status_badge($r['status']) ?></td>
                 <td class="is-num"><?= Security::escape($r['attempts']) ?></td>
-                <td><?= $r['error'] ?></td>
+                <td><?= Security::escape($r['error']) ?></td>
                 <td class="is-nowrap"><?= Security::escape($r['created']) ?></td>
+                <td class="is-nowrap"><?= Security::escape($r['processed'] ?: '—') ?></td>
+                <td class="is-nowrap"><?= Security::escape($r['next_retry'] ?: '—') ?></td>
                 <td class="is-actions">
                     <section class="flex flex-wrap gap-2 items-center justify-end">
                         <a href="<?= Security::escape((string) ($r['_view_href'] ?? '#')) ?>" class="at-btn at-btn--sm at-btn--ghost at-focusable">View</a>
@@ -183,7 +196,7 @@ foreach ($list['rows'] as $job) {
             </tr>
         <?php endforeach; ?>
         <?php if ($rows === []): ?>
-            <tr><td colspan="9" class="at-muted p-4">No delivery jobs match this filter.</td></tr>
+            <tr><td colspan="11" class="at-muted p-4">No delivery jobs match this filter.</td></tr>
         <?php endif; ?>
         </tbody>
     </table>

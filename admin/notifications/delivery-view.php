@@ -46,6 +46,8 @@ $preview = $model['preview'] ?? null;
 $email = $model['email'] ?? null;
 $sms = $model['sms'] ?? null;
 $inApp = $model['in_app'] ?? null;
+$telegram = $model['telegram'] ?? null;
+$pushDelivery = $model['push_delivery'] ?? null;
 $relations = $model['relations'] ?? [];
 $emailLogs = $model['delivery_email_logs'] ?? [];
 $limitations = $model['limitations'] ?? [];
@@ -64,7 +66,8 @@ $attemptNotes = $model['attempt_notes'] ?? [];
                 <div><dt class="at-dl__dt">Attempts</dt><dd><?= (int) ($overview['attempts'] ?? 0) ?> / <?= (int) ($overview['max_attempts'] ?? 0) ?></dd></div>
                 <div><dt class="at-dl__dt">Created</dt><dd><?= Security::escape(customer_format_datetime((string) ($overview['created_at'] ?? ''))) ?></dd></div>
                 <div><dt class="at-dl__dt">Last attempted</dt><dd><?= ($overview['last_attempt_at'] ?? '') !== '' ? Security::escape(customer_format_datetime((string) $overview['last_attempt_at'])) : '—' ?></dd></div>
-                <div><dt class="at-dl__dt">Sent</dt><dd><?= ($overview['sent_at'] ?? '') !== '' ? Security::escape(customer_format_datetime((string) $overview['sent_at'])) : '—' ?></dd></div>
+                <div><dt class="at-dl__dt">Sent / queue completed</dt><dd><?= ($overview['sent_at'] ?? '') !== '' ? Security::escape(customer_format_datetime((string) $overview['sent_at'])) : '—' ?></dd></div>
+                <div><dt class="at-dl__dt">Next retry</dt><dd><?= ($overview['status'] ?? '') === 'pending' && ($overview['next_retry_at'] ?? '') !== '' ? Security::escape(customer_format_datetime($overview['next_retry_at'])) : '—' ?></dd></div>
                 <div><dt class="at-dl__dt">Cancelled</dt><dd><?= ($overview['cancelled_at'] ?? '') !== '' ? Security::escape(customer_format_datetime((string) $overview['cancelled_at'])) : '—' ?></dd></div>
                 <div class="sm:col-span-2"><dt class="at-dl__dt">Template</dt><dd class="font-mono text-sm"><?= Security::escape((string) ($overview['template_key'] ?? '')) ?></dd></div>
                 <?php if (($overview['error_message'] ?? '') !== ''): ?>
@@ -76,6 +79,32 @@ $attemptNotes = $model['attempt_notes'] ?? [];
             </dl>
         </div>
     </section>
+
+    <?php if ($pushDelivery !== null): ?>
+        <section class="at-card">
+            <div class="at-card__body">
+                <h2 class="font-semibold mb-2">Firebase delivery</h2>
+                <?php if (!empty($pushDelivery['dry_run'])): ?>
+                    <p>A dry-run was recorded for this job.</p>
+                <?php endif; ?>
+                <p>Accepted by Firebase for <?= (int) $pushDelivery['accepted'] ?> device(s).</p>
+                <?php if ($pushDelivery['displayed'] !== null): ?>
+                    <p>Display confirmed by <?= (int) $pushDelivery['displayed'] ?> device(s).</p>
+                <?php endif; ?>
+            </div>
+        </section>
+    <?php elseif (($overview['status'] ?? '') === 'sent' && ($email !== null || $telegram !== null)): ?>
+        <p class="text-sm at-muted"><?= $telegram !== null ? 'Telegram accepted the message.' : 'The SMTP server accepted the email. Inbox delivery is unverified.' ?></p>
+    <?php endif; ?>
+
+    <?php if ($telegram !== null): ?>
+        <section class="at-card">
+            <div class="at-card__body">
+                <h2 class="font-semibold mb-2">Telegram message</h2>
+                <pre class="text-sm whitespace-pre-wrap break-words"><?= Security::escape($telegram) ?></pre>
+            </div>
+        </section>
+    <?php endif; ?>
 
     <?php if ($preview !== null && !empty($preview['notice'])): ?>
         <div class="at-alert at-alert--info">

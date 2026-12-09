@@ -46,10 +46,18 @@ final class NotificationQueueAdminDetailService
         $relations = self::resolveRelations($job, $payload);
         $emailLogs = self::deliveryEmailLogsForQueue($jobId);
         $smtpFrom = self::smtpFromLabel();
+        $telegram = null;
+        if ($channel === AdminNotificationChannels::TELEGRAM
+            && isset($payload['title'], $payload['reference'], $payload['details'], $payload['event_date'], $payload['details_url'])) {
+            $telegram = AdminNotificationChannels::telegramText($payload);
+        }
+        $pushDelivery = $channel === 'push_admin' ? self::pushDeliverySummary($jobId) : null;
 
         return [
             'job_id' => (int) $job['id'],
             'overview' => self::overviewBlock($job),
+            'telegram' => $telegram,
+            'push_delivery' => $pushDelivery,
             'email' => $channel === 'email' ? self::emailBlock($job, $preview, $smtpFrom, $relations) : null,
             'sms' => $channel === 'sms' ? self::smsBlock($job, $preview) : null,
             'in_app' => $channel === 'in_app' ? self::inAppBlock($job, $preview) : null,
@@ -72,15 +80,17 @@ final class NotificationQueueAdminDetailService
             ? (string) ($job['processed_at'] ?? '')
             : null;
         $lastAttemptAt = (string) ($job['processing_started_at'] ?? '');
-        if ($lastAttemptAt === '' && $status === NotificationQueueService::STATUS_FAILED) {
+        if ($lastAttemptAt === '' && in_array($status, [NotificationQueueService::STATUS_FAILED, NotificationQueueService::STATUS_SENT], true)) {
             $lastAttemptAt = (string) ($job['processed_at'] ?? '');
+        } elseif ($lastAttemptAt === '' && (int) ($job['attempts'] ?? 0) > 0) {
+            $lastAttemptAt = (string) ($job['updated_at'] ?? '');
         }
 
         return [
             'id' => (int) ($job['id'] ?? 0),
             'event_type' => (string) ($job['event_type'] ?? ''),
             'channel' => (string) ($job['channel'] ?? ''),
-            'channel_label' => self::channelLabel((string) ($job['channel'] ?? '')),
+            'channel_label' => self::channelLabel($job),
             'recipient' => (string) ($job['recipient'] ?? ''),
             'recipient_ref' => (string) ($job['recipient_ref'] ?? ''),
             'status' => $status,
@@ -402,17 +412,39 @@ final class NotificationQueueAdminDetailService
         return str_contains($lower, 'password')
             || str_contains($lower, 'api_key')
             || str_contains($lower, 'authorization')
-            || str_contains($lower, 'bearer ');
+            || str_contains($lower, 'bearer ')
+            || str_contains($lower, 'api.telegram.org/bot')
+            || preg_match('/[0-9]{4,}:[a-z0-9_-]{20,}/i', $msg) === 1;
     }
 
-    private static function channelLabel(string $channel): string
+    public static function channelLabel(array $job): string
     {
+        $channel = (string) ($job['channel'] ?? '');
         return match ($channel) {
-            'email' => 'Email',
+            'email' => ($job['recipient_ref'] ?? '') === AdminNotificationChannels::EMAIL_RECIPIENT_REF ? 'Admin Email' : 'Email',
             'sms' => 'SMS',
             'in_app' => 'In-app',
+            'push_admin' => 'Firebase Push',
+            AdminNotificationChannels::TELEGRAM => 'Telegram',
             default => $channel !== '' ? ucfirst($channel) : '—',
         };
+    }
+
+    private static function pushDeliverySummary(int $jobId): ?array
+    {
+        if (!PushSchema::columnReady('push_notification_logs', 'notification_queue_id')) {
+            return null;
+        }
+        $displayed = PushSchema::columnReady('push_notification_logs', 'client_displayed_at')
+            ? 'COUNT(DISTINCT CASE WHEN client_displayed_at IS NOT NULL THEN device_registration_id END)' : 'NULL';
+        $stmt = Database::pdo()->prepare(
+            "SELECT COUNT(DISTINCT CASE WHEN status = 'sent' THEN device_registration_id END) AS accepted,
+                    {$displayed} AS displayed, SUM(status = 'dry_run') AS dry_run
+             FROM push_notification_logs WHERE notification_queue_id = ?"
+        );
+        $stmt->execute([$jobId]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
     private static function smtpFromLabel(): ?string

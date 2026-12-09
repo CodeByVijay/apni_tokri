@@ -93,7 +93,7 @@ final class SubscriptionFulfilmentService
         $idempotencyKey = self::IDEMPOTENCY_PREFIX . $dayId;
 
         try {
-            return Database::transaction(static function () use ($dayId, $runId, $idempotencyKey, $now): array {
+            $result = Database::transaction(static function () use ($dayId, $runId, $idempotencyKey, $now): array {
                 $pdo = Database::pdo();
                 $stmt = $pdo->prepare(
                     'SELECT d.*, cs.id AS sub_id, cs.subscription_number, cs.customer_id, cs.plan_snapshot_json,
@@ -359,7 +359,7 @@ final class SubscriptionFulfilmentService
 
                 self::notifyOrderGenerated((int) $day['customer_id'], $dayId, $orderNumber, $deliveryDate);
 
-                return ['ok' => true, 'order_number' => $orderNumber];
+                return ['ok' => true, 'order_number' => $orderNumber, 'order_id' => $orderId];
             });
         } catch (Throwable $e) {
             try {
@@ -377,6 +377,12 @@ final class SubscriptionFulfilmentService
 
             return ['ok' => false, 'message' => $e->getMessage()];
         }
+        if (isset($result['order_id'])) {
+            NotificationDispatcher::orderConfirmed((int) $result['order_id']);
+            unset($result['order_id']);
+        }
+
+        return $result;
     }
 
     public static function idempotencyKeyForDay(int $dayId): string

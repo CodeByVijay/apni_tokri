@@ -7,6 +7,9 @@ final class NotificationTemplateVariables
     /** @return list<string> */
     public static function allowedForEventType(string $eventType): array
     {
+        if (str_starts_with($eventType, 'admin.')) {
+            return ['title', 'reference', 'details', 'event_date', 'details_url'];
+        }
         $common = ['customer_name', 'site_name'];
         $order = ['order_number', 'amount', 'gateway_name', 'payment_reference', 'payment_retry_url', 'order_url', 'orders_url', 'paid_at', 'event_date'];
         $status = ['status_label', 'status_from'];
@@ -55,6 +58,30 @@ final class NotificationTemplateVariables
     /** @return array<string, string> */
     public static function samplePreviewPayload(string $eventType): array
     {
+        if (str_starts_with($eventType, 'admin.')) {
+            [$reference, $details, $path] = match ($eventType) {
+                'admin.support.ticket_created', 'admin.support.customer_reply' => [
+                    'TK-SAMPLE-001', 'Order support · Status open', '/admin/support/index.php',
+                ],
+                'admin.refund.approval_required' => [
+                    'RF-SAMPLE-001', 'Order AT-SAMPLE-001 · Refund ₹250.00 · Awaiting approval', '/admin/refunds/index.php',
+                ],
+                'admin.delivery.upcoming' => [
+                    'Delivery #101', 'Scheduled for ' . date('d M Y', strtotime('+1 day')), '/admin/subscriptions/deliveries.php',
+                ],
+                default => [
+                    'AT-SAMPLE-001', 'Order total ₹499.00 · 3 line items · Cashfree (Paid)', '/admin/orders/index.php',
+                ],
+            };
+
+            return [
+                'title' => AdminNotificationChannels::eventLabel($eventType),
+                'reference' => $reference,
+                'details' => $details,
+                'event_date' => date('d M Y, h:i A T'),
+                'details_url' => SeoUrl::absolute($path),
+            ];
+        }
         $sampleOrder = 'AT-SAMPLE-001';
         $payload = [
             'customer_name' => 'Sample Customer',

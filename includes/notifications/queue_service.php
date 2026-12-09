@@ -17,6 +17,8 @@ final class NotificationQueueService
     public const STATUS_FAILED = 'failed';
     public const STATUS_CANCELLED = 'cancelled';
 
+    private const CHANNELS = ['email', 'sms', 'in_app', 'push_admin', AdminNotificationChannels::TELEGRAM];
+
     /** Lease must exceed worst-case transport time plus recovery margin (see recommendedLeaseSeconds). */
     public const LEASE_SECONDS = 180;
     public const DEFAULT_MAX_ATTEMPTS = 5;
@@ -60,7 +62,7 @@ final class NotificationQueueService
         if (!self::tableReady()) {
             return ['ok' => false];
         }
-        if (!in_array($channel, ['email', 'sms', 'in_app', 'push_admin'], true)) {
+        if (!in_array($channel, self::CHANNELS, true)) {
             return ['ok' => false];
         }
         if ($recipient === '' || $templateKey === '' || $idempotencyKey === '') {
@@ -129,36 +131,58 @@ final class NotificationQueueService
             return [];
         }
 
-        return Database::transaction(static function () use ($limit): array {
-            $pdo = Database::pdo();
-            self::recoverStaleProcessing();
-            $stmt = $pdo->prepare(
-                "SELECT id FROM notification_queue
-                 WHERE status = ?
-                   AND (scheduled_at IS NULL OR scheduled_at <= NOW())
-                   AND (next_retry_at IS NULL OR next_retry_at <= NOW())
-                 ORDER BY CASE channel WHEN 'push_admin' THEN 0 ELSE 1 END, id ASC
-                 LIMIT " . (int) $limit . ' FOR UPDATE'
-            );
-            $stmt->execute([self::STATUS_PENDING]);
-            $ids = [];
-            $leaseSec = self::recommendedLeaseSeconds();
-            $upd = $pdo->prepare(
-                "UPDATE notification_queue SET status = ?, lease_token = ?, lease_expires_at = ?, processing_started_at = NOW()
-                 WHERE id = ? AND status = ?"
-            );
-            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-                $id = (int) $row['id'];
-                $token = Security::randomToken(16);
-                $expires = date('Y-m-d H:i:s', time() + $leaseSec);
-                $upd->execute([self::STATUS_PROCESSING, $token, $expires, $id, self::STATUS_PENDING]);
-                if ($upd->rowCount() === 1) {
-                    $ids[] = $id;
+        self::recoverStaleProcessing();
+        $pdo = Database::pdo();
+        $candidates = $pdo->prepare(
+            "SELECT id FROM notification_queue
+             WHERE status = ?
+               AND (scheduled_at IS NULL OR scheduled_at <= NOW())
+               AND (next_retry_at IS NULL OR next_retry_at <= NOW())
+             ORDER BY CASE WHEN channel = 'push_admin'
+                              OR COALESCE(next_retry_at, scheduled_at, created_at) <= NOW() - INTERVAL 1 MINUTE
+                         THEN 0 ELSE 1 END,
+                      COALESCE(next_retry_at, scheduled_at, created_at), id
+             LIMIT " . max(1, min(self::MAX_BATCH, $limit))
+        );
+        $ids = [];
+        // Concurrent workers may select the same row. The conditional update lets only one claim it.
+        for ($pass = 0; $pass < 3 && count($ids) < $limit; ++$pass) {
+            $candidates->execute([self::STATUS_PENDING]);
+            $dueIds = $candidates->fetchAll(PDO::FETCH_COLUMN);
+            if ($dueIds === []) {
+                break;
+            }
+            foreach ($dueIds as $id) {
+                if (self::claimPendingJob((int) $id)) {
+                    $ids[] = (int) $id;
+                    if (count($ids) >= $limit) {
+                        break;
+                    }
                 }
             }
+        }
 
-            return $ids;
-        });
+        return $ids;
+    }
+
+    private static function claimPendingJob(int $id): bool
+    {
+        $stmt = Database::pdo()->prepare(
+            'UPDATE notification_queue
+             SET status = ?, lease_token = ?, lease_expires_at = ?, processing_started_at = NOW()
+             WHERE id = ? AND status = ?
+               AND (scheduled_at IS NULL OR scheduled_at <= NOW())
+               AND (next_retry_at IS NULL OR next_retry_at <= NOW())'
+        );
+        $stmt->execute([
+            self::STATUS_PROCESSING,
+            Security::randomToken(16),
+            date('Y-m-d H:i:s', time() + self::recommendedLeaseSeconds()),
+            $id,
+            self::STATUS_PENDING,
+        ]);
+
+        return $stmt->rowCount() === 1;
     }
 
     public static function resolveBatchSize(?int $override = null): int
@@ -200,7 +224,7 @@ final class NotificationQueueService
             $smtp = 120;
         }
 
-        return max($smtp, SmsHttpResponsePolicy::timeoutSeconds());
+        return max($smtp, SmsHttpResponsePolicy::timeoutSeconds(), AdminNotificationChannels::TELEGRAM_TIMEOUT);
     }
 
     /** Do not start another job unless at least this many seconds remain in the worker budget. */
@@ -257,12 +281,14 @@ final class NotificationQueueService
             foreach ($ids as $id) {
                 $claimed++;
                 $result = self::processJob((int) $id);
-                if (!empty($result['ok'])) {
-                    $sent++;
-                } elseif (!empty($result['permanent'])) {
-                    $failed++;
-                } else {
-                    $retryScheduled++;
+                if (empty($result['skipped'])) {
+                    if (!empty($result['ok'])) {
+                        $sent++;
+                    } elseif (!empty($result['permanent'])) {
+                        $failed++;
+                    } else {
+                        $retryScheduled++;
+                    }
                 }
 
                 if ($claimed >= $batchLimit) {
@@ -298,41 +324,18 @@ final class NotificationQueueService
      */
     public static function claimAndProcessByIdempotencyKey(string $channel, string $idempotencyKey): array
     {
-        if (!self::tableReady() || $idempotencyKey === '' || !in_array($channel, ['email', 'sms', 'in_app', 'push_admin'], true)) {
+        if (!self::tableReady() || $idempotencyKey === '' || !in_array($channel, self::CHANNELS, true)) {
             return ['ok' => false, 'error' => 'invalid_request'];
         }
 
         try {
-            $jobId = Database::transaction(static function () use ($channel, $idempotencyKey): int {
-                $pdo = Database::pdo();
-                $stmt = $pdo->prepare(
-                    'SELECT id FROM notification_queue
-                     WHERE channel = ? AND idempotency_key = ? AND status = ?
-                       AND (scheduled_at IS NULL OR scheduled_at <= NOW())
-                       AND (next_retry_at IS NULL OR next_retry_at <= NOW())
-                     LIMIT 1 FOR UPDATE'
-                );
-                $stmt->execute([$channel, $idempotencyKey, self::STATUS_PENDING]);
-                $row = $stmt->fetch(PDO::FETCH_ASSOC);
-                if (!$row) {
-                    return 0;
-                }
-                $id = (int) $row['id'];
-                $token = Security::randomToken(16);
-                $expires = date('Y-m-d H:i:s', time() + self::recommendedLeaseSeconds());
-                $upd = $pdo->prepare(
-                    'UPDATE notification_queue SET status = ?, lease_token = ?, lease_expires_at = ?, processing_started_at = NOW()
-                     WHERE id = ? AND status = ?'
-                );
-                $upd->execute([self::STATUS_PROCESSING, $token, $expires, $id, self::STATUS_PENDING]);
-                if ($upd->rowCount() !== 1) {
-                    return 0;
-                }
-
-                return $id;
-            });
-
-            if ($jobId <= 0) {
+            Install::ensureConnection();
+            $stmt = Database::pdo()->prepare(
+                'SELECT id FROM notification_queue WHERE channel = ? AND idempotency_key = ? AND status = ? LIMIT 1'
+            );
+            $stmt->execute([$channel, $idempotencyKey, self::STATUS_PENDING]);
+            $jobId = (int) $stmt->fetchColumn();
+            if ($jobId <= 0 || !self::claimPendingJob($jobId)) {
                 return ['ok' => true, 'processed' => false, 'duplicate' => true];
             }
 
@@ -385,12 +388,17 @@ final class NotificationQueueService
 
         $channelEarly = (string) ($job['channel'] ?? '');
         if ($channelEarly === 'push_admin') {
-            $pushResult = PushAdminQueueProcessor::processJob($job);
+            try {
+                $pushResult = PushAdminQueueProcessor::processJob($job);
+            } catch (Throwable $e) {
+                error_log('NotificationQueueService::processJob Firebase transport error');
+                $pushResult = ['ok' => false, 'error' => 'fcm_failed', 'retryable' => true];
+            }
             if (!empty($pushResult['ok'])) {
                 return $pushResult;
             }
             if (empty($pushResult['permanent']) && !empty($pushResult['retryable'])) {
-                self::markFailed(
+                $pushResult['permanent'] = self::markFailed(
                     $jobId,
                     $leaseToken,
                     (string) ($pushResult['error'] ?? 'push_failed'),
@@ -422,7 +430,28 @@ final class NotificationQueueService
             }
         }
 
-        if ($eventType === 'cart.recovery' && !empty($payload['recovery_html'])) {
+        $telegram = $channelEarly === AdminNotificationChannels::TELEGRAM;
+        $adminEmail = $channelEarly === 'email' && ($job['recipient_ref'] ?? '') === AdminNotificationChannels::EMAIL_RECIPIENT_REF;
+        if ($telegram || $adminEmail) {
+            AppSettings::resetCache();
+            if (!AdminNotificationChannels::permitsRecipient($telegram ? 'telegram' : 'email', $eventType, (string) $job['recipient'])) {
+                self::markCancelledWithLease($jobId, $leaseToken, 'admin_delivery_disabled', self::publicErrorMessage('admin_delivery_disabled'));
+                return ['ok' => true, 'skipped' => true];
+            }
+            if ($eventType === PushAdminNotificationService::EVENT_PENDING_PROCESSING
+                && !PushAdminNotificationService::orderStillNeedsProcessingReminder((int) ($payload['order_id'] ?? 0))) {
+                self::markCancelledWithLease($jobId, $leaseToken, 'order_no_longer_pending', 'Order no longer needs processing.');
+                return ['ok' => true, 'skipped' => true];
+            }
+        }
+
+        if ($telegram) {
+            if (!isset($payload['title'], $payload['reference'], $payload['details'], $payload['event_date'], $payload['details_url'])) {
+                self::markFailed($jobId, $leaseToken, 'malformed_payload', self::publicErrorMessage('malformed_payload'), true);
+                return ['ok' => false, 'permanent' => true];
+            }
+            $rendered = ['text' => AdminNotificationChannels::telegramText($payload)];
+        } elseif ($eventType === 'cart.recovery' && !empty($payload['recovery_html'])) {
             $reminderId = (int) ($payload['reminder_id'] ?? 0);
             if ($reminderId > 0 && !self::revalidateCartRecoveryBeforeSend($reminderId, $job, $jobId, $leaseToken)) {
                 return ['ok' => true, 'skipped' => true];
@@ -458,7 +487,9 @@ final class NotificationQueueService
         $channel = (string) ($job['channel'] ?? '');
 
         try {
-            if ($channel === 'email') {
+            if ($telegram) {
+                $result = AdminNotificationChannels::sendTelegram((string) $job['recipient'], $rendered['text']);
+            } elseif ($channel === 'email') {
                 $result = self::sendEmail($job, $rendered);
             } elseif ($channel === 'sms') {
                 $result = self::sendSms($job, $rendered);
@@ -475,7 +506,7 @@ final class NotificationQueueService
         }
 
         if (!empty($result['ok'])) {
-            if (self::markSentWithLease($jobId, $leaseToken)) {
+            if (self::markSentWithLease($jobId, $leaseToken, $telegram || $adminEmail)) {
                 if ($eventType === 'cart.recovery') {
                     self::markCartRecoveryReminderSent($payload, $jobId);
                 }
@@ -488,12 +519,13 @@ final class NotificationQueueService
 
         $retryable = !empty($result['retryable']);
         $permanent = !empty($result['permanent']) || !$retryable;
-        self::markFailed(
+        $terminal = self::markFailed(
             $jobId,
             $leaseToken,
             (string) ($result['error'] ?? 'send_failed'),
             self::publicErrorMessage((string) ($result['error'] ?? '')),
-            $permanent
+            $permanent,
+            (int) ($result['retry_after'] ?? 0)
         );
         if ($eventType === 'cart.recovery' && $permanent) {
             CartRecoveryReminderPolicy::syncReminderAfterQueueFailure(
@@ -503,22 +535,22 @@ final class NotificationQueueService
             );
         }
 
-        return ['ok' => false, 'permanent' => $permanent];
+        return ['ok' => false, 'permanent' => $terminal];
     }
 
     /** Fence completion so a stale worker cannot overwrite a newer claim. */
-    public static function markSentWithLease(int $jobId, string $leaseToken): bool
+    public static function markSentWithLease(int $jobId, string $leaseToken, bool $countAttempt = false): bool
     {
         if ($leaseToken === '') {
             return false;
         }
         Install::ensureConnection();
         $stmt = Database::pdo()->prepare(
-            "UPDATE notification_queue SET status = ?, sent_at = NOW(), processed_at = NOW(),
+            "UPDATE notification_queue SET status = ?, sent_at = NOW(), processed_at = NOW(), attempts = LEAST(255, attempts + ?),
              error_code = NULL, error_message = NULL, lease_token = NULL, lease_expires_at = NULL, processing_started_at = NULL
              WHERE id = ? AND status = ? AND lease_token = ?"
         );
-        $stmt->execute([self::STATUS_SENT, $jobId, self::STATUS_PROCESSING, $leaseToken]);
+        $stmt->execute([self::STATUS_SENT, (int) $countAttempt, $jobId, self::STATUS_PROCESSING, $leaseToken]);
 
         return $stmt->rowCount() === 1;
     }
@@ -582,8 +614,11 @@ final class NotificationQueueService
      */
     private static function sendEmail(array $job, array $rendered): array
     {
+        $adminEmail = ($job['recipient_ref'] ?? '') === AdminNotificationChannels::EMAIL_RECIPIENT_REF;
         if (SmtpSettingsService::readinessError() !== null) {
-            return ['ok' => false, 'error' => 'smtp_disabled', 'retryable' => true];
+            return $adminEmail
+                ? ['ok' => false, 'error' => 'admin_smtp_not_ready']
+                : ['ok' => false, 'error' => 'smtp_disabled', 'retryable' => true];
         }
         $to = trim((string) ($job['recipient'] ?? ''));
         if (!Validation::email($to)) {
@@ -611,7 +646,17 @@ final class NotificationQueueService
             $extraHeaders
         );
         if (empty($send['ok'])) {
-            return ['ok' => false, 'error' => (string) ($send['error'] ?? 'smtp_failed'), 'retryable' => true];
+            $error = (string) ($send['error'] ?? 'smtp_failed');
+            if ($adminEmail) {
+                if ($error === 'auth_failed') {
+                    return ['ok' => false, 'error' => 'admin_smtp_auth'];
+                }
+                if (preg_match('/^smtp_rejected_5[0-9]{2}$/D', $error) === 1) {
+                    return ['ok' => false, 'error' => 'admin_smtp_rejected'];
+                }
+                return ['ok' => false, 'error' => 'admin_smtp_unavailable', 'retryable' => true];
+            }
+            return ['ok' => false, 'error' => $error, 'retryable' => true];
         }
 
         return ['ok' => true];
@@ -661,10 +706,10 @@ final class NotificationQueueService
         return ['ok' => true];
     }
 
-    private static function markFailed(int $jobId, string $leaseToken, string $code, string $message, bool $permanent): void
+    private static function markFailed(int $jobId, string $leaseToken, string $code, string $message, bool $permanent, int $retryAfter = 0): bool
     {
         if ($leaseToken === '') {
-            return;
+            return false;
         }
         Install::ensureConnection();
         $pdo = Database::pdo();
@@ -674,15 +719,15 @@ final class NotificationQueueService
         $stmt->execute([$jobId, self::STATUS_PROCESSING, $leaseToken]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$row) {
-            return;
+            return false;
         }
-        $attempts = (int) ($row['attempts'] ?? 0) + 1;
+        $attempts = min(255, (int) ($row['attempts'] ?? 0) + 1);
         $max = (int) ($row['max_attempts'] ?? self::DEFAULT_MAX_ATTEMPTS);
         $sanitized = mb_substr($message, 0, 255);
 
         if (!$permanent && $attempts < $max) {
-            $delaySec = min(3600, (int) pow(2, max(1, $attempts)) * 60);
-            $next = date('Y-m-d H:i:s', time() + $delaySec);
+            $delaySec = max($retryAfter, min(3600, (2 ** min(6, $attempts)) * 60));
+            $next = date('Y-m-d H:i:s', time() + min($delaySec, max(0, 2147483647 - time())));
             $upd = $pdo->prepare(
                 "UPDATE notification_queue SET status = ?, attempts = ?, next_retry_at = ?, scheduled_at = ?,
                  error_code = ?, error_message = ?, lease_token = NULL, lease_expires_at = NULL, processing_started_at = NULL
@@ -700,29 +745,41 @@ final class NotificationQueueService
                 $leaseToken,
             ]);
 
-            return;
+            return false;
         }
 
         $pdo->prepare(
-            "UPDATE notification_queue SET status = ?, attempts = ?, processed_at = NOW(),
+            "UPDATE notification_queue SET status = ?, attempts = ?, processed_at = NOW(), next_retry_at = NULL,
              error_code = ?, error_message = ?, lease_token = NULL, lease_expires_at = NULL, processing_started_at = NULL
              WHERE id = ? AND status = ? AND lease_token = ?"
         )->execute([self::STATUS_FAILED, $attempts, $code, $sanitized, $jobId, self::STATUS_PROCESSING, $leaseToken]);
+
+        return true;
     }
 
     public static function publicErrorMessage(string $code): string
     {
-        if ($code === 'missing_template') {
-            return 'Template missing.';
-        }
-        if ($code === 'malformed_payload') {
-            return 'Invalid payload.';
-        }
-        if ($code === 'missing_unsubscribe') {
-            return 'Unsubscribe link could not be generated.';
-        }
-
-        return 'Delivery failed.';
+        return match ($code) {
+            'missing_template' => 'Template missing.',
+            'malformed_payload' => 'Invalid payload.',
+            'missing_unsubscribe' => 'Unsubscribe link could not be generated.',
+            'telegram_credentials' => 'Telegram rejected the Bot Token. Update the saved token.',
+            'telegram_chat' => 'Telegram could not post to this chat. Check the Chat ID and bot access.',
+            'telegram_rate_limited' => 'Telegram rate limit reached. The next attempt follows the provider wait time.',
+            'telegram_unavailable' => 'Telegram could not be reached or could not process the message.',
+            'admin_smtp_not_ready' => 'Check the shared SMTP settings before retrying.',
+            'admin_smtp_auth' => 'The SMTP server rejected authentication.',
+            'admin_smtp_rejected' => 'The SMTP server permanently rejected the recipient or message.',
+            'admin_smtp_unavailable' => 'The SMTP server is temporarily unavailable.',
+            'admin_delivery_disabled' => 'The channel, event, or recipient is disabled or no longer configured.',
+            'order_no_longer_pending' => 'The order no longer needs a processing reminder.',
+            'admin_push_disabled' => 'Admin push was disabled before delivery.',
+            'event_disabled' => 'The event was disabled before delivery.',
+            'no_devices' => 'There are no active devices for eligible admins.',
+            'fcm_failed' => 'Firebase delivery failed for at least one device.',
+            'fcm_rejected' => 'Firebase rejected delivery to all eligible devices.',
+            default => 'Delivery failed.',
+        };
     }
 
     private static function customerIdFromRecipientRef(string $recipientRef): int
@@ -769,7 +826,11 @@ final class NotificationQueueService
             $where[] = 'status = ?';
             $params[] = $status;
         }
-        if ($channel !== null && $channel !== '') {
+        if ($channel === 'admin_email') {
+            $where[] = 'channel = ? AND recipient_ref = ?';
+            $params[] = 'email';
+            $params[] = AdminNotificationChannels::EMAIL_RECIPIENT_REF;
+        } elseif ($channel !== null && $channel !== '') {
             $where[] = 'channel = ?';
             $params[] = $channel;
         }
@@ -784,7 +845,7 @@ final class NotificationQueueService
         $offset = max(0, ($page - 1) * $perPage);
         $listStmt = $pdo->prepare(
             "SELECT id, event_type, channel, recipient, recipient_ref, template_key, status, attempts, max_attempts,
-                    error_code, error_message, created_at, updated_at, sent_at, processed_at
+                    error_code, error_message, created_at, updated_at, sent_at, processed_at, next_retry_at
              FROM notification_queue {$sqlWhere} ORDER BY id DESC LIMIT " . (int) $perPage . ' OFFSET ' . (int) $offset
         );
         $listStmt->execute($params);

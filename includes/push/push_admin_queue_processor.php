@@ -19,6 +19,7 @@ final class PushAdminQueueProcessor
             return ['ok' => false, 'error' => 'invalid_job', 'permanent' => true];
         }
 
+        AppSettings::resetCache();
         if ($eventType === PushAdminNotificationService::EVENT_PENDING_PROCESSING) {
             $orderId = (int) (json_decode((string) ($job['payload_json'] ?? '{}'), true)['meta']['order_id'] ?? 0);
             if ($orderId > 0 && !PushAdminNotificationService::orderStillNeedsProcessingReminder($orderId)) {
@@ -28,7 +29,6 @@ final class PushAdminQueueProcessor
                     'order_no_longer_pending',
                     'Order no longer needs processing reminder.'
                 );
-                PushAdminNotificationService::clearPendingProcessingReminder($orderId);
 
                 return ['ok' => true, 'skipped' => true];
             }
@@ -74,7 +74,13 @@ final class PushAdminQueueProcessor
 
         $adminIds = PushAdminRecipients::eligibleAdminUserIds($eventType);
         $devices = PushAdminRecipients::activeDevicesForAdmins($adminIds);
+        $accepted = self::acceptedDeviceIds($jobId);
+        $devices = array_filter($devices, static fn (array $device): bool => !isset($accepted[(int) $device['id']]));
         if ($devices === []) {
+            if ($accepted !== []) {
+                return NotificationQueueService::markSentWithLease($jobId, $leaseToken)
+                    ? ['ok' => true] : ['ok' => false, 'error' => 'lease_lost'];
+            }
             NotificationQueueService::markCancelledWithLease(
                 $jobId,
                 $leaseToken,
@@ -121,21 +127,13 @@ final class PushAdminQueueProcessor
         $accessToken = (string) $oauth['access_token'];
         $firebaseProjectId = (string) $project['firebase_project_id'];
         $attemptNum = (int) ($job['attempts'] ?? 0) + 1;
-        $fcmAccepted = 0;
-        $permanentFailures = 0;
+        $fcmAccepted = count($accepted);
         $retryableFailures = 0;
-        $deviceCount = count($devices);
-        $resolvedDevices = 0;
 
         foreach ($devices as $dev) {
             $regId = (int) $dev['id'];
             $adminId = (int) $dev['admin_user_id'];
             $idem = 'push_admin:job:' . $jobId . ':dev:' . $regId . ':try:' . $attemptNum;
-            if (self::deviceIdempotencyExists($idem)) {
-                ++$resolvedDevices;
-                ++$fcmAccepted;
-                continue;
-            }
             $platform = (string) ($dev['platform'] ?? 'web');
             $logId = PushAdminDelivery::createPendingLog(
                 $idem,
@@ -183,41 +181,23 @@ final class PushAdminQueueProcessor
             } else {
                 self::logDeviceAttempt($idem, $eventType, $adminId, $regId, $jobId, $attemptNum, $title, $result);
             }
-            ++$resolvedDevices;
             if (!empty($result['ok'])) {
                 ++$fcmAccepted;
             } elseif (!empty($result['retryable'])) {
                 ++$retryableFailures;
-            } else {
-                ++$permanentFailures;
             }
         }
 
-        if ($eventType === PushAdminNotificationService::EVENT_PENDING_PROCESSING) {
-            $orderId = (int) ($payload['meta']['order_id'] ?? ($vars['order_id'] ?? 0));
-            if ($orderId > 0 && $fcmAccepted > 0) {
-                self::incrementReminderSent($orderId);
-            }
-        }
-
-        $allDevicesResolved = $deviceCount > 0 && $resolvedDevices >= $deviceCount;
-        $noneRetryPending = $retryableFailures === 0;
-
-        if ($allDevicesResolved && $noneRetryPending) {
-            return NotificationQueueService::markSentWithLease($jobId, $leaseToken)
-                ? ['ok' => true]
-                : ['ok' => false, 'error' => 'lease_lost'];
-        }
         if ($retryableFailures > 0) {
             return ['ok' => false, 'error' => 'fcm_failed', 'retryable' => true];
         }
-        if ($fcmAccepted > 0 && $permanentFailures > 0 && $noneRetryPending) {
-            return NotificationQueueService::markSentWithLease($jobId, $leaseToken)
-                ? ['ok' => true]
-                : ['ok' => false, 'error' => 'lease_lost'];
+        if ($fcmAccepted === 0) {
+            return ['ok' => false, 'error' => 'fcm_rejected', 'permanent' => true];
         }
 
-        return ['ok' => false, 'error' => 'fcm_no_delivery', 'retryable' => $devices !== []];
+        return NotificationQueueService::markSentWithLease($jobId, $leaseToken, true)
+            ? ['ok' => true]
+            : ['ok' => false, 'error' => 'lease_lost'];
     }
 
     /**
@@ -226,9 +206,6 @@ final class PushAdminQueueProcessor
     private static function logDryRunSummary(int $jobId, string $eventType, string $tplKey, array $devices): void
     {
         $idem = 'push_admin:dry_run:job:' . $jobId;
-        if (self::deviceIdempotencyExists($idem)) {
-            return;
-        }
         $tplRow = PushTemplateRepository::findActive($tplKey);
         $dryTitle = is_array($tplRow) ? (string) ($tplRow['title_template'] ?? 'dry_run') : 'dry_run';
         self::logDeviceAttempt(
@@ -274,7 +251,9 @@ final class PushAdminQueueProcessor
                  (event_id, firebase_project_id, platform, customer_id, admin_user_id, device_registration_id,
                   notification_queue_id, notification_type, status, http_status, failure_category,
                   provider_message_id, attempt_number, idempotency_key, title_redacted)
-                 VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                 VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE status = VALUES(status), http_status = VALUES(http_status),
+                    failure_category = VALUES(failure_category), provider_message_id = VALUES(provider_message_id)'
             )->execute([
                 self::uuid(),
                 $result['firebase_project_id'] ?? null,
@@ -298,41 +277,16 @@ final class PushAdminQueueProcessor
         }
     }
 
-    private static function deviceIdempotencyExists(string $key): bool
+    /** IDs already accepted by Firebase for this occurrence, across all its attempts. */
+    private static function acceptedDeviceIds(int $jobId): array
     {
-        try {
-            Install::ensureConnection();
-            $stmt = Database::pdo()->prepare(
-                'SELECT id FROM push_notification_logs WHERE idempotency_key = ? LIMIT 1'
-            );
-            $stmt->execute([$key]);
+        Install::ensureConnection();
+        $stmt = Database::pdo()->prepare(
+            "SELECT device_registration_id FROM push_notification_logs WHERE notification_queue_id = ? AND status = 'sent'"
+        );
+        $stmt->execute([$jobId]);
 
-            return (bool) $stmt->fetchColumn();
-        } catch (Throwable $e) {
-            return false;
-        }
-    }
-
-    private static function incrementReminderSent(int $orderId): void
-    {
-        if (!PushSchema::tableReady('push_admin_reminder_state')) {
-            return;
-        }
-        try {
-            Install::ensureConnection();
-            $pdo = Database::pdo();
-            $pdo->prepare(
-                'UPDATE push_admin_reminder_state
-                 SET reminders_sent = reminders_sent + 1, last_reminder_at = NOW(),
-                     next_reminder_at = DATE_ADD(NOW(), INTERVAL ? MINUTE), updated_at = NOW()
-                 WHERE reminder_kind = ? AND subject_id = ?'
-            )->execute([
-                PushAdminSettings::pendingReminderIntervalMinutes(),
-                'order_processing',
-                $orderId,
-            ]);
-        } catch (Throwable $e) {
-        }
+        return array_fill_keys($stmt->fetchAll(PDO::FETCH_COLUMN), true);
     }
 
     private static function uuid(): string
