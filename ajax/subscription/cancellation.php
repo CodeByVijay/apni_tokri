@@ -40,7 +40,7 @@ if ($action === 'estimate') {
     $st = Database::pdo()->prepare(
         "SELECT id FROM subscription_payments WHERE customer_subscription_id = ? AND status = 'captured' ORDER BY id DESC LIMIT 1"
     );
-    $st->execute([(int) $sub['id']);
+    $st->execute([(int) $sub['id']]);
     $payId = (int) ($st->fetchColumn() ?: 0);
     $prior = SubscriptionTerminationRefundCalculator::priorRefundsOnSubscriptionPayment($payId);
     $estimate = SubscriptionTerminationRefundCalculator::estimate($sub, $snapshot, $delivered, $prior);
