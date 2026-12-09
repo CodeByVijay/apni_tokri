@@ -66,6 +66,12 @@ final class PushAdminQueueProcessor
 
         /** @var array<string, string|int|float|null> $vars */
         $vars = is_array($payload['vars'] ?? null) ? $payload['vars'] : [];
+        $orderId = (int) ($payload['meta']['order_id'] ?? ($vars['order_id'] ?? 0));
+        $paymentPending = $eventType === PushAdminNotificationService::EVENT_PAYMENT_PENDING;
+        if ($paymentPending && !PushAdminNotificationService::orderStillAwaitsPayment($orderId)) {
+            return self::cancelPaymentPendingJob($jobId, $leaseToken);
+        }
+
         $tplKey = $templateKey !== '' ? $templateKey : (string) ($payload['template_key'] ?? '');
         $tpl = PushTemplateRepository::findActive($tplKey);
         if ($tpl === null) {
@@ -131,6 +137,10 @@ final class PushAdminQueueProcessor
         $retryableFailures = 0;
 
         foreach ($devices as $dev) {
+            // Payment can change during OAuth or between device sends.
+            if ($paymentPending && !PushAdminNotificationService::orderStillAwaitsPayment($orderId)) {
+                return self::cancelPaymentPendingJob($jobId, $leaseToken);
+            }
             $regId = (int) $dev['id'];
             $adminId = (int) $dev['admin_user_id'];
             $idem = 'push_admin:job:' . $jobId . ':dev:' . $regId . ':try:' . $attemptNum;
@@ -151,7 +161,6 @@ final class PushAdminQueueProcessor
                 'job_id' => (string) $jobId,
                 'push_trace_id' => (string) $jobId,
             ];
-            $orderId = (int) ($payload['meta']['order_id'] ?? ($vars['order_id'] ?? 0));
             if ($orderId > 0) {
                 $dataPayload['order_id'] = (string) $orderId;
                 $dataPayload['business_event_id'] = $eventType . ':order:' . $orderId;
@@ -198,6 +207,15 @@ final class PushAdminQueueProcessor
         return NotificationQueueService::markSentWithLease($jobId, $leaseToken, true)
             ? ['ok' => true]
             : ['ok' => false, 'error' => 'lease_lost'];
+    }
+
+    private static function cancelPaymentPendingJob(int $jobId, string $leaseToken): array
+    {
+        NotificationQueueService::markCancelledWithLease(
+            $jobId, $leaseToken, 'payment_no_longer_pending', NotificationQueueService::publicErrorMessage('payment_no_longer_pending')
+        );
+
+        return ['ok' => true, 'skipped' => true];
     }
 
     /**

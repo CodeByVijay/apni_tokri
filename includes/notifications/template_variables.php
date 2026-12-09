@@ -7,6 +7,9 @@ final class NotificationTemplateVariables
     /** @return list<string> */
     public static function allowedForEventType(string $eventType): array
     {
+        if ($eventType === PushAdminNotificationService::EVENT_PAYMENT_PENDING) {
+            return ['title', 'reference', 'details', 'event_date', 'warning', 'details_url'];
+        }
         if (str_starts_with($eventType, 'admin.')) {
             return ['title', 'reference', 'details', 'event_date', 'details_url'];
         }
@@ -58,6 +61,16 @@ final class NotificationTemplateVariables
     /** @return array<string, string> */
     public static function samplePreviewPayload(string $eventType): array
     {
+        if ($eventType === PushAdminNotificationService::EVENT_PAYMENT_PENDING) {
+            return [
+                'title' => PushAdminNotificationService::PAYMENT_PENDING_TITLE,
+                'reference' => 'AT-SAMPLE-001',
+                'details' => 'Amount ₹499.00 · Payment mode Cashfree · Payment status Pending · Order status Pending payment',
+                'event_date' => date('j M Y, g:i A'),
+                'warning' => PushAdminNotificationService::PAYMENT_PENDING_WARNING,
+                'details_url' => SeoUrl::absolute('/admin/orders/view.php?id=101'),
+            ];
+        }
         if (str_starts_with($eventType, 'admin.')) {
             [$reference, $details, $path] = match ($eventType) {
                 'admin.support.ticket_created', 'admin.support.customer_reply' => [

@@ -14,6 +14,7 @@ final class AdminNotificationChannels
     {
         return match ($event) {
             'admin.order.confirmed' => 'Order confirmed',
+            PushAdminNotificationService::EVENT_PAYMENT_PENDING => 'Payment pending',
             'admin.order.cancelled' => 'Order cancelled',
             'admin.support.ticket_created' => 'New support ticket',
             'admin.support.customer_reply' => 'Customer reply',
@@ -170,6 +171,20 @@ final class AdminNotificationChannels
         $details = '';
         $orderPath = '/admin/orders/view.php?id=' . (int) ($vars['order_id'] ?? 0);
         $ticketPath = '/admin/support/index.php?id=' . (int) ($vars['ticket_id'] ?? 0);
+        if ($event === PushAdminNotificationService::EVENT_PAYMENT_PENDING) {
+            return [
+                'title' => PushAdminNotificationService::PAYMENT_PENDING_TITLE,
+                'reference' => (string) $vars['order_number'],
+                'order_id' => (int) $vars['order_id'],
+                'details' => sprintf(
+                    'Amount %s · Payment mode %s · Payment status %s · Order status %s',
+                    $vars['order_total'], $vars['payment_mode'], $vars['payment_label'], $vars['order_status']
+                ),
+                'event_date' => (string) $vars['order_created_at'],
+                'warning' => PushAdminNotificationService::PAYMENT_PENDING_WARNING,
+                'details_url' => SeoUrl::absolute($orderPath),
+            ];
+        }
         switch ($event) {
             case 'admin.order.confirmed':
             case 'admin.order.cancelled':
@@ -211,6 +226,14 @@ final class AdminNotificationChannels
 
     public static function telegramText(array $payload): string
     {
+        if (isset($payload['warning'])) {
+            return '⚠️ ' . $payload['title'] . "\n"
+                . $payload['warning'] . "\n\n"
+                . 'Order ' . $payload['reference'] . "\n" . $payload['details'] . "\n"
+                . 'Order created: ' . $payload['event_date'] . "\n\n"
+                . 'View Pending Order: ' . $payload['details_url'];
+        }
+
         return 'Veggie Tokri · ' . $payload['title'] . "\n"
             . $payload['reference'] . "\n" . $payload['details'] . "\n" . $payload['event_date']
             . "\n\nView details: " . $payload['details_url'];

@@ -193,7 +193,7 @@ final class PaymentSlotHoldService
     }
 
     /** @param array<string, mixed> $payment */
-    private static function sessionExpiryFromPaymentMetadata(array $payment): ?DateTimeInterface
+    public static function sessionExpiryFromPaymentMetadata(array $payment): ?DateTimeInterface
     {
         $raw = (string) ($payment['metadata_json'] ?? '');
         if ($raw === '') {

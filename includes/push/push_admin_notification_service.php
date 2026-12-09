@@ -8,12 +8,30 @@ declare(strict_types=1);
 final class PushAdminNotificationService
 {
     public const EVENT_ORDER_CONFIRMED = 'admin.order.confirmed';
+    public const EVENT_PAYMENT_PENDING = 'admin.order.payment_pending';
+    public const PAYMENT_PENDING_TITLE = 'ORDER PENDING – PAYMENT AWAITED';
+    public const PAYMENT_PENDING_WARNING = 'Do not start order preparation. Payment has not been confirmed.';
+
     public const EVENT_ORDER_CANCELLED = 'admin.order.cancelled';
     public const EVENT_SUPPORT_TICKET = 'admin.support.ticket_created';
     public const EVENT_SUPPORT_REPLY = 'admin.support.customer_reply';
     public const EVENT_REFUND_REQUIRED = 'admin.refund.approval_required';
     public const EVENT_DELIVERY_UPCOMING = 'admin.delivery.upcoming';
     public const EVENT_PENDING_PROCESSING = 'admin.order.pending_processing';
+
+    private const PAYMENT_PENDING_ORDERS = "
+        FROM orders o
+        INNER JOIN payments p ON p.id = (
+            SELECT latest.id FROM payments latest WHERE latest.order_id = o.id ORDER BY latest.id DESC LIMIT 1
+        )
+        WHERE o.status = 'pending_payment' AND o.payment_status = 'pending'
+          AND o.order_source IN ('storefront', 'admin_assisted')
+          AND o.grand_total > 0 AND o.payment_expires_at > NOW()
+          AND p.amount > 0 AND p.gateway IN ('razorpay', 'cashfree', 'simulate') AND p.status = 'pending'
+          AND NOT EXISTS (
+              SELECT 1 FROM payments settled WHERE settled.order_id = o.id
+                AND settled.status IN ('captured', 'reconciliation_required')
+          )";
 
     /**
      * @param array<string, string|int|float|null> $vars
@@ -186,6 +204,108 @@ final class PushAdminNotificationService
         } catch (Throwable $e) {
             error_log('PushAdminNotificationService::enqueueRefundRequired');
         }
+    }
+
+    public static function processPaymentPendingOrders(): int
+    {
+        if (!AdminNotificationService::tableReady() || !UnpaidOrderExpiryService::columnReady()) {
+            return 0;
+        }
+
+        $count = 0;
+        try {
+            Install::ensureConnection();
+            $pdo = Database::pdo();
+            $candidates = $pdo->prepare('SELECT o.id ' . self::PAYMENT_PENDING_ORDERS . "
+                AND o.created_at <= DATE_SUB(NOW(), INTERVAL ? MINUTE)
+                AND o.id > ?
+                AND NOT EXISTS (
+                    SELECT 1 FROM admin_notifications n
+                    WHERE n.idempotency_key = CONCAT('admin:order.payment_pending:', o.id)
+                )
+                ORDER BY o.id LIMIT 50");
+            $lastId = 0;
+            $delay = PushAdminSettings::paymentPendingDelayMinutes();
+            do {
+                $candidates->execute([$delay, $lastId]);
+                $orders = $candidates->fetchAll(PDO::FETCH_COLUMN);
+                foreach ($orders as $orderId) {
+                    $lastId = (int) $orderId;
+                    try {
+                        $queued = Database::transaction(static function () use ($lastId): bool {
+                            $order = self::paymentPendingOrder($lastId);
+                            if ($order === null) {
+                                return false;
+                            }
+                            $vars = [
+                                'order_id' => (string) $lastId,
+                                'order_number' => (string) $order['order_number'],
+                                'order_total' => ($order['currency'] === 'INR' ? '₹' : $order['currency'] . ' ')
+                                    . number_format((float) $order['grand_total'], 2, '.', ''),
+                                'payment_mode' => OrderEmailContext::gatewayDisplayName((string) $order['gateway']),
+                                'payment_label' => 'Pending',
+                                'order_status' => 'Pending payment',
+                                'order_created_at' => customer_format_datetime((string) $order['created_at']),
+                                'payment_warning' => self::PAYMENT_PENDING_WARNING,
+                            ];
+                            // The inbox row claims this occurrence. It commits together with the outbound jobs.
+                            if (!AdminNotificationService::notifyOrderPaymentPending($vars)) {
+                                return false;
+                            }
+                            if (!self::enqueueEvent(
+                                self::EVENT_PAYMENT_PENDING,
+                                'admin.order.payment_pending.push',
+                                $vars,
+                                'order.payment_pending:order:' . $lastId,
+                                ['order_id' => $lastId]
+                            )) {
+                                throw new RuntimeException('Could not queue payment pending alert.');
+                            }
+
+                            return true;
+                        });
+                        $count += (int) $queued;
+                    } catch (Throwable $e) {
+                        error_log('PushAdminNotificationService::processPaymentPendingOrders order');
+                    }
+                    if ($count >= 50) {
+                        return $count;
+                    }
+                }
+            } while (count($orders) === 50);
+        } catch (Throwable $e) {
+            error_log('PushAdminNotificationService::processPaymentPendingOrders');
+        }
+
+        return $count;
+    }
+
+    public static function orderStillAwaitsPayment(int $orderId): bool
+    {
+        return self::paymentPendingOrder($orderId) !== null;
+    }
+
+    private static function paymentPendingOrder(int $orderId): ?array
+    {
+        if ($orderId <= 0) {
+            return null;
+        }
+        Install::ensureConnection();
+        $stmt = Database::pdo()->prepare(
+            'SELECT o.order_number, o.grand_total, o.currency, o.created_at, p.gateway, p.metadata_json '
+            . self::PAYMENT_PENDING_ORDERS . ' AND o.id = ?'
+        );
+        $stmt->execute([$orderId]);
+        $order = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$order || PaymentCompletionExceptionService::openForOrderId($orderId) !== null) {
+            return null;
+        }
+        $sessionExpires = PaymentSlotHoldService::sessionExpiryFromPaymentMetadata($order);
+        if ($sessionExpires !== null && $sessionExpires <= DeliveryConfig::now()) {
+            return null;
+        }
+
+        return $order;
     }
 
     public static function processUpcomingDeliveries(): int

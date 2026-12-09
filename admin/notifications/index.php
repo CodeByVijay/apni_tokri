@@ -9,7 +9,7 @@ if (!AdminNotificationService::viewerCanAccess()) {
 }
 
 $filter = isset($_GET['filter']) ? trim((string) $_GET['filter']) : 'all';
-$allowedFilters = ['all', 'unread', 'read', 'ticket_created', 'customer_reply', 'refund_required'];
+$allowedFilters = ['all', 'unread', 'read', 'ticket_created', 'customer_reply', 'refund_required', 'payment_pending'];
 if (!in_array($filter, $allowedFilters, true)) {
     $filter = 'all';
 }
@@ -90,6 +90,7 @@ if (!AdminNotificationService::tableReady()) {
             'ticket_created' => 'Support tickets',
             'customer_reply' => 'Customer replies',
             'refund_required' => 'Refund required',
+            'payment_pending' => 'Payment pending',
         ];
         foreach ($filterLabels as $key => $label):
             $qs = http_build_query(array_filter(['filter' => $key !== 'all' ? $key : null]));

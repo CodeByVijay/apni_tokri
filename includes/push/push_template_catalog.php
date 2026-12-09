@@ -10,6 +10,7 @@ final class PushTemplateCatalog
     /** @var list<string> */
     public const SYSTEM_TEMPLATE_KEYS = [
         'admin.order.new.push',
+        'admin.order.payment_pending.push',
         'admin.order.cancelled.push',
         'admin.support.ticket_new.push',
         'admin.support.reply.push',
@@ -54,6 +55,10 @@ final class PushTemplateCatalog
                 'click_url',
             ],
             'admin.order.confirmed' => ['order_number', 'order_total', 'item_count', 'payment_label', 'order_id'],
+            'admin.order.payment_pending' => [
+                'order_number', 'order_id', 'order_total', 'payment_mode', 'payment_label', 'order_status',
+                'order_created_at', 'payment_warning',
+            ],
             'admin.order.cancelled' => ['order_number', 'order_total', 'item_count', 'order_id'],
             'admin.support.ticket_created' => ['ticket_number', 'ticket_id', 'category_label'],
             'admin.support.customer_reply' => ['ticket_number', 'ticket_id'],

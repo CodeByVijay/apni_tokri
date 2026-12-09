@@ -6071,6 +6071,28 @@ html.at-admin-sidebar-hidden .at-admin-sidebar-toggle__icon--show {
   align-items: center;
   justify-content: center;
 }
+.at-admin-notif-card.is-payment-pending {
+  border-inline-start: 3px solid #b45309;
+  background: #fffaf0;
+}
+.at-admin-notif-card.is-payment-pending:hover,
+.at-admin-notif-card.is-payment-pending:focus-visible {
+  background: #ffefd2;
+}
+.at-admin-notif-card.is-payment-pending .at-admin-notif-card__icon {
+  background: #fef3c7;
+  color: #92400e;
+}
+.at-admin-notif-card__warning {
+  display: block;
+  margin-top: 0.35rem;
+  color: #92400e;
+  font-size: 0.8125rem;
+}
+.at-admin-notif-card__action {
+  color: #92400e;
+  font-weight: 700;
+}
 .at-admin-notif-card__icon svg {
   width: 1.25rem;
   height: 1.25rem;

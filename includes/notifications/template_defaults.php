@@ -88,6 +88,19 @@ final class NotificationTemplateDefaults
     /** @return array{event_type: string, channel: string, subject: string, body_html: string, body_text: string}|null */
     public static function forKey(string $templateKey): ?array
     {
+        if ($templateKey === 'admin.order.payment_pending.email') {
+            return [
+                'event_type' => PushAdminNotificationService::EVENT_PAYMENT_PENDING,
+                'channel' => 'email',
+                'subject' => '{{title}} — {{reference}}',
+                'body_html' => '<h1 style="margin:0 0 12px;font-size:22px;color:#92400e;">{{title}}</h1>'
+                    . '<p style="padding:12px 14px;background:#fef3c7;color:#78350f;border-left:4px solid #b45309;"><strong>{{warning}}</strong></p>'
+                    . '<p><strong>Order {{reference}}</strong></p><p>{{details}}</p><p>Order created: {{event_date}}</p>'
+                    . '<p><a href="{{details_url}}" style="display:inline-block;padding:10px 16px;background:#92400e;color:#fff;text-decoration:none;">View Pending Order</a></p>',
+                'body_text' => "{{title}}\n{{warning}}\n\nOrder {{reference}}\n{{details}}\nOrder created: {{event_date}}\nView Pending Order: {{details_url}}",
+            ];
+        }
+
         $event = substr($templateKey, 0, -strlen('.email'));
         if ($templateKey === $event . '.email' && $event !== 'admin.test'
             && in_array($event, PushAdminSettings::KNOWN_EVENTS, true)) {

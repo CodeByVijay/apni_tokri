@@ -87,7 +87,7 @@ $email = ['enabled' => '1', 'recipients' => "ops@example.test\nfinance@example.t
 $confirmed = PushAdminNotificationService::EVENT_ORDER_CONFIRMED;
 checkNotification(Install::installedSchemaVersion() === Install::SCHEMA_VERSION, 'Fresh installer schema version matches');
 checkNotification(!AdminNotificationChannels::enabled('telegram') && !AdminNotificationChannels::enabled('email'), 'Both new channels default to disabled');
-checkNotification((int) $pdo->query("SELECT COUNT(*) FROM notification_templates WHERE event_type LIKE 'admin.%' AND channel='email'")->fetchColumn() === 7, 'Seven editable admin email templates are seeded');
+checkNotification((int) $pdo->query("SELECT COUNT(*) FROM notification_templates WHERE event_type LIKE 'admin.%' AND channel='email'")->fetchColumn() === 8, 'Eight editable admin email templates are seeded');
 checkNotification(AdminNotificationChannels::save('telegram', $telegram) === null, 'Telegram settings save');
 $secret = $pdo->query("SELECT setting_value, is_encrypted FROM settings WHERE setting_key='notifications.admin.telegram.bot_token'")->fetch();
 checkNotification((int) $secret['is_encrypted'] === 1 && $secret['setting_value'] !== $telegram['bot_token'], 'Bot Token is encrypted at rest');
@@ -99,14 +99,18 @@ checkNotification(AdminNotificationChannels::save('email', array_replace($email,
 $customer = (int) $pdo->query('SELECT MIN(id) FROM customers')->fetchColumn();
 $address = (int) $pdo->query('SELECT MIN(id) FROM customer_addresses')->fetchColumn();
 $variant = (int) $pdo->query('SELECT MIN(id) FROM product_variants')->fetchColumn();
-$makeOrder = static function (string $number, string $status, string $gateway, string $paymentStatus = 'pending') use ($pdo, $customer, $address, $variant): int {
+$makeOrder = static function (
+    string $number, string $status, string $gateway, string $paymentStatus = 'pending', bool $createAttempt = true
+) use ($pdo, $customer, $address, $variant): int {
     $pdo->prepare('INSERT INTO orders (order_number, customer_id, customer_address_id, status, subtotal, grand_total, payment_status, placed_at)
         VALUES (?, ?, ?, ?, 100, 100, ?, NOW())')->execute([$number, $customer, $address, $status, $paymentStatus]);
     $id = (int) $pdo->lastInsertId();
     $pdo->prepare("INSERT INTO order_items (order_id, variant_id, product_name, variant_name, quantity, unit_price, line_total)
         VALUES (?, ?, 'Tomato', '500 g', 1, 100, 100)")->execute([$id, $variant]);
-    $pdo->prepare("INSERT INTO payments (order_id, gateway, amount, status, idempotency_key) VALUES (?, ?, 100, 'created', ?)")
-        ->execute([$id, $gateway, 'pay_' . $number]);
+    if ($createAttempt) {
+        $pdo->prepare("INSERT INTO payments (order_id, gateway, amount, status, idempotency_key) VALUES (?, ?, 100, 'created', ?)")
+            ->execute([$id, $gateway, 'pay_' . $number]);
+    }
     return $id;
 };
 
@@ -330,11 +334,211 @@ $pdo->exec('UPDATE notification_queue SET scheduled_at=NOW() - INTERVAL 2 MINUTE
 checkNotification(NotificationQueueService::claimBatch(1) === [(int) $telegramJob['id']],
     'An aged Telegram row gets a turn ahead of fresh Firebase jobs');
 
-$pdo->exec("UPDATE notification_templates SET subject='QA customized subject' WHERE template_key='admin.order.confirmed.email'");
-$migration = disposable_apply_migration_file($pdo, (string) App::config()['database']['name'], APNI_TOKRI_ROOT . '/database/migrations/1.64.0_admin_notification_channels.sql');
+$paymentPending = PushAdminNotificationService::EVENT_PAYMENT_PENDING;
+checkNotification(PushAdminSettings::paymentPendingDelayMinutes() === 2, 'Payment pending delay defaults to two minutes');
+$selectChannels = static function (array $channels) use ($telegram, $email, $paymentPending, $confirmed): void {
+    AppSettings::set(PushAdminSettings::KEY_ENABLED, in_array('push_admin', $channels, true) ? '1' : '0');
+    AppSettings::set(PushAdminSettings::KEY_EVENTS_JSON, json_encode([$paymentPending => true, $confirmed => true]));
+    AdminNotificationChannels::save('telegram', array_replace($telegram, [
+        'enabled' => in_array('telegram_admin', $channels, true), 'bot_token' => '',
+        'events' => [$paymentPending => true, $confirmed => true],
+    ]));
+    AdminNotificationChannels::save('email', array_replace($email, [
+        'enabled' => in_array('email', $channels, true), 'events' => [$paymentPending => true, $confirmed => true],
+    ]));
+};
+$newOnlineOrder = static function (string $number, int $ageSeconds, bool $publish = true) use ($pdo, $makeOrder): array {
+    $id = $makeOrder($number, 'pending_payment', 'simulate', 'pending', !$publish);
+    $pdo->prepare('UPDATE orders SET created_at=DATE_SUB(NOW(),INTERVAL ? SECOND), payment_expires_at=DATE_ADD(NOW(),INTERVAL 25 MINUTE) WHERE id=?')
+        ->execute([$ageSeconds, $id]);
+    if (!$publish) {
+        return [$id, 'pay_' . $number, null];
+    }
+    $init = PaymentService::initiateForOrder($id, $number, 100, '9700000001');
+    if (empty($init['ok'])) {
+        throw new RuntimeException('Online test attempt did not open: ' . ($init['error'] ?? 'unknown'));
+    }
+
+    return [$id, (string) $init['checkout']['idempotency_key'], (int) $init['payment_id']];
+};
+$captureForTest = static function (string $number, string $key): array {
+    $enabled = (string) AppSettings::get(SmtpSettingsService::KEY_ENABLED);
+    AppSettings::set(SmtpSettingsService::KEY_ENABLED, '0');
+    try {
+        return PaymentService::completePayment($number, 'simulate', 'p-' . $number, 'g-' . $number, 100, 'INR', $key);
+    } finally {
+        AppSettings::set(SmtpSettingsService::KEY_ENABLED, $enabled);
+    }
+};
+$inboxForPayment = $pdo->prepare('SELECT * FROM admin_notifications WHERE idempotency_key=?');
+$inboxRow = static function (int $id) use ($inboxForPayment): array|false {
+    $inboxForPayment->execute(['admin:order.payment_pending:' . $id]);
+    return $inboxForPayment->fetch(PDO::FETCH_ASSOC);
+};
+$telegramMessages = [];
+PaymentHttp::$testHandler = static function (string $method, string $url, array $body) use (&$telegramMessages): array {
+    if (str_starts_with($url, 'https://api.telegram.org/')) {
+        $telegramMessages[] = $body['text'];
+    }
+    return ['ok' => true, 'status' => 200, 'json' => ['ok' => true, 'result' => ['message_id' => 7]]];
+};
+$firebaseMessages = [];
+FirebaseFcmClient::$testHandler = static function (string $method, string $url, array $body) use (&$firebaseMessages): array {
+    $firebaseMessages[] = $body['message']['data'];
+    return ['status' => 200, 'json' => ['name' => 'projects/qa-adm-notifications/messages/456']];
+};
+
+$selectChannels(['telegram_admin']);
+[$earlyId, $earlyKey] = $newOnlineOrder('AT-PEND-EARLY', 60);
+PushAdminNotificationService::processPaymentPendingOrders();
+checkNotification($inboxRow($earlyId) === false, 'Payment pending alert waits for the two-minute threshold');
+$early = $captureForTest('AT-PEND-EARLY', $earlyKey);
+$pdo->exec('UPDATE orders SET created_at=DATE_SUB(NOW(),INTERVAL 4 MINUTE) WHERE id=' . $earlyId);
+PushAdminNotificationService::processPaymentPendingOrders();
+checkNotification(!empty($early['ok']) && count(adminChannelJobs($confirmed, 'AT-PEND-EARLY')) === 1
+    && adminChannelJobs($paymentPending, 'AT-PEND-EARLY') === [] && $inboxRow($earlyId) === false,
+    'Payment capture before the delay sends only the confirmed admin event');
+
+AppSettings::set(PushAdminSettings::KEY_PAYMENT_PENDING_DELAY, '4');
+[$lateId, $lateKey] = $newOnlineOrder('AT-PEND-LATE', 180);
+PushAdminNotificationService::processPaymentPendingOrders();
+checkNotification($inboxRow($lateId) === false, 'Configured four-minute delay applies before enqueue');
+AppSettings::set(PushAdminSettings::KEY_PAYMENT_PENDING_DELAY, '2');
+runNotificationCronsTogether('process_admin_push_reminders.php');
+$lateJobs = adminChannelJobs($paymentPending, 'AT-PEND-LATE');
+$inbox = $inboxRow($lateId);
+checkNotification(array_column($lateJobs, 'channel') === ['telegram_admin']
+    && ($inbox['title'] ?? '') === PushAdminNotificationService::PAYMENT_PENDING_TITLE
+    && str_contains((string) ($inbox['context_json'] ?? ''), PushAdminNotificationService::PAYMENT_PENDING_WARNING),
+    'Concurrent cron runs create one payment pending inbox alert and one Telegram job');
+$_SESSION['admin_user_id'] = $adminId;
+$inboxItems = AdminNotificationService::listFilteredForCurrentAdmin('payment_pending')['rows'];
+$recentItems = AdminNotificationService::recentForCurrentAdmin();
+unset($_SESSION['admin_user_id']);
+checkNotification(($inboxItems[0]['warning'] ?? '') === PushAdminNotificationService::PAYMENT_PENDING_WARNING
+    && ($recentItems[0]['event_kind'] ?? '') === 'payment_pending'
+    && str_ends_with($recentItems[0]['href'] ?? '', '/admin/orders/view.php?id=' . $lateId),
+    'Inbox and bell expose the warning and the authenticated order route');
+checkNotification((int) $pdo->query("SELECT COUNT(*) FROM push_admin_reminder_state WHERE subject_id={$lateId}")->fetchColumn() === 0,
+    'Pending payment never starts the processing reminder');
+processAdminChannelJob($lateJobs[0]);
+processAdminChannelJob($lateJobs[0]);
+checkNotification(count($telegramMessages) === 1 && str_contains($telegramMessages[0] ?? '', 'View Pending Order:')
+    && str_contains($telegramMessages[0] ?? '', PushAdminNotificationService::PAYMENT_PENDING_WARNING),
+    'Telegram sends the warning and order link once');
+$repeat = PaymentService::initiateForOrder($lateId, 'AT-PEND-LATE', 100, '9700000001');
+PushAdminNotificationService::processPaymentPendingOrders();
+$late = $captureForTest('AT-PEND-LATE', (string) ($repeat['checkout']['idempotency_key'] ?? $lateKey));
+$confirmedLate = adminChannelJobs($confirmed, 'AT-PEND-LATE');
+processAdminChannelJob($confirmedLate[0]);
+checkNotification(!empty($repeat['ok']) && !empty($late['ok'])
+    && count(adminChannelJobs($paymentPending, 'AT-PEND-LATE')) === 1 && count($confirmedLate) === 1
+    && str_contains($telegramMessages[1] ?? '', 'Order confirmed')
+    && !str_contains($telegramMessages[1] ?? '', PushAdminNotificationService::PAYMENT_PENDING_WARNING),
+    'A repeat payment attempt does not duplicate the pending alert and later capture still sends confirmation');
+
+$selectChannels(['email']);
+[$emailId] = $newOnlineOrder('AT-PEND-EMAIL', 180);
+PushAdminNotificationService::processPaymentPendingOrders();
+$emailPending = adminChannelJobs($paymentPending, 'AT-PEND-EMAIL');
+foreach ($emailPending as $job) {
+    processWithSmtpPeer($job, 'smtp_test_peer_success_dialog');
+}
+checkNotification(count($emailPending) === 2 && array_column($emailPending, 'channel') === ['email','email']
+    && NotificationQueueService::adminRow((int) $emailPending[0]['id'])['status'] === 'sent'
+    && NotificationQueueService::adminRow((int) $emailPending[1]['id'])['status'] === 'sent',
+    'Email-only mode sends one pending alert per configured address');
+$emailModel = NotificationQueueAdminDetailService::viewModel((int) $emailPending[0]['id']);
+checkNotification(str_contains($emailModel['email']['text'] ?? '', PushAdminNotificationService::PAYMENT_PENDING_WARNING)
+    && str_contains($emailModel['email']['html'] ?? '', '#fef3c7'), 'Email records the plain-text warning and amber HTML design');
+
+$selectChannels(['push_admin']);
+$pdo->exec("UPDATE device_push_registrations SET status='active' WHERE admin_user_id IS NOT NULL");
+[$firebaseId] = $newOnlineOrder('AT-PEND-FIREBASE', 180);
+PushAdminNotificationService::processPaymentPendingOrders();
+$pushPending = adminChannelJobs($paymentPending, 'AT-PEND-FIREBASE');
+processAdminChannelJob($pushPending[0]);
+checkNotification(array_column($pushPending, 'channel') === ['push_admin'] && count($firebaseMessages) === 2
+    && str_contains($firebaseMessages[0]['body'] ?? '', PushAdminNotificationService::PAYMENT_PENDING_WARNING)
+    && ($firebaseMessages[0]['title'] ?? '') === PushAdminNotificationService::PAYMENT_PENDING_TITLE
+    && ($firebaseMessages[0]['business_event_id'] ?? '') === $paymentPending . ':order:' . $firebaseId,
+    'Firebase-only mode uses a separate event identity and sends the warning per device');
+
+$selectChannels([]);
+[$inboxOnlyId] = $newOnlineOrder('AT-PEND-INBOX', 180);
+PushAdminNotificationService::processPaymentPendingOrders();
+checkNotification($inboxRow($inboxOnlyId) !== false && adminChannelJobs($paymentPending, 'AT-PEND-INBOX') === [],
+    'The inbox records pending payment even when all external event switches are off');
+
+$selectChannels(['push_admin','telegram_admin','email']);
+[$draft] = $newOnlineOrder('AT-PEND-DRAFT', 180, false);
+[$failedId, $failedKey] = $newOnlineOrder('AT-PEND-FAILED', 180);
+[$expiredId] = $newOnlineOrder('AT-PEND-EXPIRED', 180);
+[$cancelledId] = $newOnlineOrder('AT-PEND-CANCELLED', 180);
+[$settledId, $settledKey] = $newOnlineOrder('AT-PEND-SETTLED', 180);
+[$closedSessionId, , $closedPaymentId] = $newOnlineOrder('AT-PEND-CLOSED', 180);
+PushAdminNotificationService::processPaymentPendingOrders();
+checkNotification($inboxRow($draft) === false && adminChannelJobs($paymentPending, 'AT-PEND-DRAFT') === [],
+    'An unpublished gateway attempt produces no alert');
+$failure = PaymentService::markPaymentFailed('AT-PEND-FAILED', $failedKey, 'Test gateway decline');
+$cancel = AdminOrderService::updateStatus($cancelledId, 'cancelled', 'Test cancellation');
+$paid = $captureForTest('AT-PEND-SETTLED', $settledKey);
+$pdo->exec('UPDATE orders SET payment_expires_at=NOW() WHERE id=' . $expiredId);
+PaymentSlotHoldService::storeSessionExpiryOnPayment($pdo, $closedPaymentId, DeliveryConfig::now()->modify('-1 second'));
+checkNotification(!empty($failure['ok']) && !empty($cancel['ok']) && !empty($paid['ok']), 'Real failure, cancellation and capture paths succeed');
+foreach (['FAILED', 'EXPIRED', 'CANCELLED', 'SETTLED', 'CLOSED'] as $condition) {
+    $jobs = adminChannelJobs($paymentPending, 'AT-PEND-' . $condition);
+    $cancelled = 0;
+    foreach ($jobs as $job) {
+        processAdminChannelJob($job);
+        $row = NotificationQueueService::adminRow((int) $job['id']);
+        $cancelled += (int) ($row['status'] === 'cancelled' && $row['error_code'] === 'payment_no_longer_pending');
+    }
+    checkNotification($cancelled === 4, "Queued pending alert is cancelled across all destinations after {$condition}");
+}
+checkNotification(count($telegramMessages) === 2 && count($firebaseMessages) === 2,
+    'Suppressed jobs did not reach Telegram or Firebase transports');
+
+$previewDirectory = getenv('APNI_PENDING_PREVIEW_DIRECTORY');
+if (is_string($previewDirectory) && is_dir($previewDirectory)) {
+    $preview = NotificationTemplateVariables::samplePreviewPayload($paymentPending);
+    $preview['details_url'] = 'https://example.test/admin/orders/view.php?id=101';
+    $template = NotificationTemplateRepository::findByKey('admin.order.payment_pending.email');
+    $emailPreview = NotificationTemplateRenderer::renderForChannel($template, $preview);
+    file_put_contents($previewDirectory . '/email-preview.html', $emailPreview['html']);
+    file_put_contents($previewDirectory . '/telegram-preview.txt', AdminNotificationChannels::telegramText($preview) . PHP_EOL);
+    $firebasePreview = $firebaseMessages[0];
+    file_put_contents($previewDirectory . '/firebase-preview.txt',
+        $firebasePreview['title'] . "\n\n" . $firebasePreview['body'] . "\n" . $firebasePreview['click_url'] . "\n");
+    $item = [
+        'id' => 1, 'event_kind' => 'payment_pending', 'href' => $preview['details_url'],
+        'title' => $preview['title'], 'warning' => $preview['warning'],
+        'body' => 'Order ' . $preview['reference'] . ' · ' . $preview['details'] . ' · Created ' . $preview['event_date'],
+        'relative_time' => 'just now',
+    ];
+    ob_start();
+    require APNI_TOKRI_ROOT . '/includes/partials/admin/notification-card.php';
+    $card = ob_get_clean();
+    file_put_contents($previewDirectory . '/inbox-preview.html',
+        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+        . '<title>Admin inbox preview</title><link rel="stylesheet" href="../../assets/css/apni-tokri.css">'
+        . '<main style="max-width:42rem;margin:2rem auto;padding:1rem;"><h1>Admin inbox</h1>' . $card . '</main></html>');
+}
+
+$pdo->exec("UPDATE notification_templates SET subject='QA existing confirmation subject' WHERE template_key='admin.order.confirmed.email'");
+$previousMigration = disposable_apply_migration_file(
+    $pdo, (string) App::config()['database']['name'], APNI_TOKRI_ROOT . '/database/migrations/1.64.0_admin_notification_channels.sql'
+);
+checkNotification(!empty($previousMigration['ok'])
+    && NotificationTemplateRepository::findByKey('admin.order.confirmed.email')['subject'] === 'QA existing confirmation subject',
+    'The existing 1.64 migration still preserves the customized confirmed template');
+$pdo->exec("UPDATE notification_templates SET subject='QA customized subject' WHERE template_key='admin.order.payment_pending.email'");
+$migration = disposable_apply_migration_file($pdo, (string) App::config()['database']['name'], APNI_TOKRI_ROOT . '/database/migrations/1.65.0_admin_payment_pending_notification.sql');
 checkNotification(!empty($migration['ok']) && PushAdminSettings::adminPushEnabled() && AdminNotificationChannels::hasBotToken()
-    && NotificationTemplateRepository::findByKey('admin.order.confirmed.email')['subject'] === 'QA customized subject',
-    'Forward SQL preserves live settings, tokens, and custom templates on reapply');
+    && NotificationTemplateRepository::findByKey('admin.order.payment_pending.email')['subject'] === 'QA customized subject'
+    && NotificationTemplateRepository::findByKey('admin.order.confirmed.email')['subject'] === 'QA existing confirmation subject'
+    && Install::installedSchemaVersion() === Install::SCHEMA_VERSION,
+    'The 1.65 migration preserves settings, tokens, and customized pending and confirmed templates');
 
 echo "Admin notification channels passed={$passed} failed={$failed}\n";
 exit($failed === 0 ? 0 : 1);

@@ -48,15 +48,18 @@
       var html = '<ul>';
       items.forEach(function (it) {
         var unread = !it.is_read;
+        var paymentPending = it.event_kind === 'payment_pending';
         var icon = it.event_kind === 'customer_reply' ? chatSvg : bellSvg;
-        html += '<li><a class="at-admin-notif-card at-admin-notif-card--compact at-focusable' + (unread ? ' is-unread' : '') + '" href="' + esc(it.href || '#') + '" data-notification-id="' + (parseInt(it.id, 10) || '') + '">';
+        html += '<li><a class="at-admin-notif-card at-admin-notif-card--compact at-focusable' + (unread ? ' is-unread' : '') + (paymentPending ? ' is-payment-pending' : '') + '" href="' + esc(it.href || '#') + '" data-notification-id="' + (parseInt(it.id, 10) || '') + '">';
         html += '<span class="at-admin-notif-card__icon" aria-hidden="true">' + icon + '</span>';
         html += '<span class="at-admin-notif-card__body">';
         html += '<span class="at-admin-notif-card__title-row"><span class="at-admin-notif-card__title">' + esc(it.title) + '</span>';
         if (unread) html += '<span class="at-admin-notif-card__dot" aria-label="Unread"></span>';
         html += '</span>';
+        if (paymentPending) html += '<strong class="at-admin-notif-card__warning">' + esc(it.warning) + '</strong>';
         html += '<span class="at-admin-notif-card__desc">' + esc(it.body) + '</span>';
         html += '<span class="at-admin-notif-card__foot">';
+        if (paymentPending) html += '<span class="at-admin-notif-card__action">View Pending Order</span> · ';
         if (it.ticket_number) html += '<span class="font-mono">' + esc(it.ticket_number) + '</span> · ';
         if (it.customer_name) html += esc(it.customer_name) + ' · ';
         html += esc(it.relative_time || relativeTime(it.created_at || ''));

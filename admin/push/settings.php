@@ -11,6 +11,24 @@ $notificationSettingsUrl = url_base() . '/admin/push/settings.php';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     Csrf::requireValid();
     $channel = (string) ($_POST['notification_channel'] ?? '');
+    if ($channel === 'payment_pending_delay') {
+        AdminDemoPerms::denyIfCannot('settings');
+        $delay = filter_var($_POST['payment_pending_delay_minutes'] ?? null, FILTER_VALIDATE_INT, [
+            'options' => [
+                'min_range' => PushAdminSettings::MIN_PAYMENT_PENDING_DELAY,
+                'max_range' => PushAdminSettings::MAX_PAYMENT_PENDING_DELAY,
+            ],
+        ]);
+        if ($delay === false) {
+            admin_flash_set('Enter a payment pending delay between 2 and 120 minutes.', 'error');
+        } else {
+            AppSettings::set(PushAdminSettings::KEY_PAYMENT_PENDING_DELAY, (string) $delay);
+            admin_flash_set('Payment pending delay saved.', 'success');
+        }
+        header('Location: ' . $notificationSettingsUrl, true, 303);
+        exit;
+    }
+
     if (in_array($channel, ['telegram', 'email'], true)) {
         AdminDemoPerms::denyIfCannot('settings');
         $ok = false;
@@ -187,6 +205,27 @@ firebase_admin_subnav('settings');
         </div>
     </div>
 </details>
+<?php endif; ?>
+
+<?php if ($canManageChannels): ?>
+<section class="at-admin-card at-firebase-form-wrap max-w-3xl" style="margin-bottom: 1.25rem" aria-labelledby="payment-pending-settings-title">
+    <div class="at-admin-card__body">
+        <h2 class="font-bold mb-2" id="payment-pending-settings-title">Payment pending alerts</h2>
+        <p class="text-sm at-muted mb-3">This delay applies to the admin inbox and to every channel with the Payment pending event enabled.</p>
+        <form method="post" class="flex flex-wrap items-end gap-3">
+            <?= Csrf::field() ?>
+            <input type="hidden" name="notification_channel" value="payment_pending_delay">
+            <div>
+                <label class="at-label" for="payment_pending_delay_minutes">Delay after order creation (minutes)</label>
+                <input class="at-input at-focusable w-full" type="number" id="payment_pending_delay_minutes"
+                       name="payment_pending_delay_minutes" min="<?= PushAdminSettings::MIN_PAYMENT_PENDING_DELAY ?>"
+                       max="<?= PushAdminSettings::MAX_PAYMENT_PENDING_DELAY ?>" step="1"
+                       value="<?= PushAdminSettings::paymentPendingDelayMinutes() ?>" required>
+            </div>
+            <button type="submit" class="at-btn at-btn--secondary at-focusable">Save delay</button>
+        </form>
+    </div>
+</section>
 <?php endif; ?>
 
 <form method="post" id="firebase" class="at-admin-card at-firebase-form-wrap max-w-3xl space-y-6">

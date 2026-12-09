@@ -88,6 +88,21 @@ final class AdminNotificationService
         }
     }
 
+    public static function notifyOrderPaymentPending(array $vars): bool
+    {
+        return self::insert(
+            PushAdminNotificationService::EVENT_PAYMENT_PENDING,
+            PushAdminNotificationService::PAYMENT_PENDING_TITLE,
+            sprintf(
+                'Order %s · Amount %s · Payment mode %s · Payment status %s · Order status %s · Created %s',
+                $vars['order_number'], $vars['order_total'], $vars['payment_mode'],
+                $vars['payment_label'], $vars['order_status'], $vars['order_created_at']
+            ),
+            ['order_id' => (int) $vars['order_id'], 'warning' => PushAdminNotificationService::PAYMENT_PENDING_WARNING],
+            'admin:order.payment_pending:' . $vars['order_id']
+        );
+    }
+
     public static function notifyOrderCancelled(int $orderId): void
     {
         if (!self::tableReady() || $orderId <= 0) {
@@ -293,10 +308,10 @@ final class AdminNotificationService
         string $body,
         array $context,
         string $idempotencyKey
-    ): void {
+    ): bool {
         $json = json_encode($context, JSON_UNESCAPED_UNICODE);
         if ($json === false) {
-            return;
+            return false;
         }
         $ticketId = isset($context['ticket_id']) ? (int) $context['ticket_id'] : null;
         if ($ticketId !== null && $ticketId <= 0) {
@@ -307,10 +322,14 @@ final class AdminNotificationService
                 'INSERT INTO admin_notifications (event_type, ticket_id, title, body, context_json, idempotency_key)
                  VALUES (?, ?, ?, ?, ?, ?)'
             )->execute([$eventType, $ticketId, $title, $body, $json, $idempotencyKey]);
+
+            return true;
         } catch (PDOException $e) {
             if ((int) ($e->errorInfo[1] ?? 0) !== 1062) {
                 throw $e;
             }
+
+            return false;
         }
     }
 
@@ -352,36 +371,7 @@ final class AdminNotificationService
              LIMIT ' . (int) $limit
         );
         $stmt->execute([$adminId]);
-        $out = [];
-        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            $ctx = [];
-            if (!empty($row['context_json'])) {
-                try {
-                    $decoded = json_decode((string) $row['context_json'], true, 512, JSON_THROW_ON_ERROR);
-                    if (is_array($decoded)) {
-                        $ctx = $decoded;
-                    }
-                } catch (Throwable $e) {
-                    $ctx = [];
-                }
-            }
-            $eventType = (string) $row['event_type'];
-            $out[] = [
-                'id' => (int) $row['id'],
-                'event_type' => $eventType,
-                'event_kind' => self::eventKind($eventType),
-                'title' => (string) $row['title'],
-                'body' => (string) $row['body'],
-                'ticket_number' => (string) ($ctx['ticket_number'] ?? ''),
-                'customer_name' => (string) ($ctx['customer_name'] ?? ''),
-                'href' => self::notificationHref($eventType, $ctx),
-                'created_at' => (string) $row['created_at'],
-                'relative_time' => self::formatRelativeTime((string) ($row['created_at'] ?? '')),
-                'is_read' => !empty($row['is_read']),
-            ];
-        }
-
-        return $out;
+        return self::mapRows($stmt->fetchAll(PDO::FETCH_ASSOC) ?: []);
     }
 
     public static function markRead(int $notificationId, ?int $adminId = null): bool
@@ -501,6 +491,9 @@ final class AdminNotificationService
         } elseif ($filter === 'customer_reply') {
             $where = ' WHERE n.event_type = ?';
             $params[] = self::EVENT_SUPPORT_CUSTOMER_REPLY;
+        } elseif ($filter === 'payment_pending') {
+            $where = ' WHERE n.event_type = ?';
+            $params[] = PushAdminNotificationService::EVENT_PAYMENT_PENDING;
         } elseif ($filter === 'refund_required') {
             $where = ' WHERE n.event_type = ?';
             $params[] = self::EVENT_ORDER_CANCEL_REFUND;
@@ -566,6 +559,9 @@ final class AdminNotificationService
         if ($eventType === self::EVENT_ORDER_CANCEL_REFUND) {
             return 'refund_required';
         }
+        if ($eventType === PushAdminNotificationService::EVENT_PAYMENT_PENDING) {
+            return 'payment_pending';
+        }
         if ($eventType === self::EVENT_ORDER_CONFIRMED) {
             return 'order_confirmed';
         }
@@ -580,7 +576,9 @@ final class AdminNotificationService
     private static function notificationHref(string $eventType, array $ctx): string
     {
         $orderId = (int) ($ctx['order_id'] ?? 0);
-        if ($orderId > 0 && ($eventType === self::EVENT_ORDER_CONFIRMED || $eventType === self::EVENT_ORDER_CANCELLED)) {
+        if ($orderId > 0 && in_array($eventType, [
+            self::EVENT_ORDER_CONFIRMED, self::EVENT_ORDER_CANCELLED, PushAdminNotificationService::EVENT_PAYMENT_PENDING,
+        ], true)) {
             return url_base() . '/admin/orders/view.php?id=' . $orderId;
         }
         $refundId = (int) ($ctx['refund_request_id'] ?? 0);
@@ -620,6 +618,7 @@ final class AdminNotificationService
                 'event_kind' => self::eventKind($eventType),
                 'title' => (string) $row['title'],
                 'body' => (string) $row['body'],
+                'warning' => (string) ($ctx['warning'] ?? ''),
                 'ticket_number' => (string) ($ctx['ticket_number'] ?? ''),
                 'customer_name' => (string) ($ctx['customer_name'] ?? ''),
                 'href' => self::notificationHref($eventType, $ctx),

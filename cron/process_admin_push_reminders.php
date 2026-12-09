@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Enqueues due admin reminders (order processing, upcoming subscription deliveries).
+ * Enqueues due admin reminders (payment pending, order processing, upcoming subscription deliveries).
  * Run after notification queue worker on the same cPanel cron schedule.
  */
 
@@ -19,7 +19,8 @@ if (!Install::isSchemaReady() || !NotificationQueueService::tableReady()) {
 
 $processing = PushAdminNotificationService::processDueProcessingReminders();
 $upcoming = PushAdminNotificationService::processUpcomingDeliveries();
+$paymentPending = PushAdminNotificationService::processPaymentPendingOrders();
 
-echo sprintf("[%s] processing_reminders=%d upcoming_deliveries=%d\n", date('c'), $processing, $upcoming);
+echo sprintf("[%s] processing_reminders=%d upcoming_deliveries=%d payment_pending=%d\n", date('c'), $processing, $upcoming, $paymentPending);
 
 exit(0);

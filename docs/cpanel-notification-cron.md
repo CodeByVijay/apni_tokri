@@ -184,3 +184,28 @@ The release uses the existing `process_notification_queue.php` and `process_admi
 5. **If the PHP release must be reverted**, first disable Telegram and Admin Email and cancel their pending rows in Delivery Logs. Let any processing rows finish before switching releases. The additive queue enum and template rows can remain; this preserves delivery history and custom templates.
 
 A successful queue row represents provider acceptance. Firebase device display is recorded separately when the client acknowledges it. A crash after provider acceptance and before queue completion can still produce a duplicate external message.
+
+## Deploy the payment pending admin event
+
+Storefront checkout inserts an order before opening the gateway session. Admin-assisted orders can also open an online payment session. Payment initiation creates a payment row and marks it pending when the session is published. Verified capture records a paid order and dispatches the existing confirmation event. A failed attempt can leave the order in `pending_payment`, so the new reminder checks the latest payment attempt as well as the order. The unpaid-order expiry job uses the stored payment deadline and reconciles gateway state before cancelling an expired order. [Checkout](../includes/commerce/checkout.php) · [Payment service](../includes/payment/service.php) · [Expiry service](../includes/commerce/unpaid_order_expiry.php)
+
+1. Back up the target database and PHP. Verify the `1.64.0-admin-notification-channels` baseline, the `telegram_admin` queue channel, and `orders.payment_expires_at`. The existing queue and reminder cPanel entries keep their schedules and commands.
+2. Apply the forward migration with the same MySQL connection flags and database account as the preceding upgrade. It adds the admin email and Firebase templates and updates the schema version. It uses the existing tables and preserves existing template edits. [Migration](../database/migrations/1.65.0_admin_payment_pending_notification.sql)
+
+   ```bash
+   mysql --default-character-set=utf8mb4 -u "$VEGGIE_DB_USER" -p "$VEGGIE_DB_NAME" \
+     < database/migrations/1.65.0_admin_payment_pending_notification.sql
+   mysql --default-character-set=utf8mb4 -u "$VEGGIE_DB_USER" -p "$VEGGIE_DB_NAME" <<'SQL'
+   SELECT setting_value FROM settings WHERE setting_key = 'schema_version';
+   SELECT template_key, is_active FROM notification_templates
+     WHERE template_key = 'admin.order.payment_pending.email';
+   SELECT template_key, is_active FROM push_notification_templates
+     WHERE template_key = 'admin.order.payment_pending.push';
+   SQL
+   ```
+
+3. Deploy the changed admin pages, assets, and shared PHP from the release. Replace `cron/process_admin_push_reminders.php` last for an in-place deployment. The consolidated SQL is for fresh installations. Check that the reminder log includes `payment_pending=` after the next existing cron tick.
+4. In **Firebase → Settings**, review the **Payment pending alerts** delay. The default is two minutes after order creation. Enable **Payment pending** under the intended outbound channels. The inbox records eligible alerts independently of these switches, including orders whose online payment is still open when the new cron code first runs. Destinations are selected when the alert is created. The next configured cron ticks determine actual delivery time.
+5. Use approved test orders to verify the inbox and enabled channels. Confirm one order before the delay. Leave a second open past the delay, verify one pending alert per destination, then confirm it and verify the separate confirmed alert. For an expired or cancelled order, expect the worker to cancel any remaining pending alert jobs. Verify that unpaid orders have no processing reminders.
+
+For rollback, turn off the new event in the three outbound channels, then restore the previous reminder PHP first to stop creating new payment pending occurrences. Cancel any pending jobs for `admin.order.payment_pending` in Delivery Logs and wait for any processing jobs to finish before restoring the rest of the PHP and assets. Keep the additive migration, templates, and notification history.

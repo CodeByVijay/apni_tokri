@@ -487,6 +487,14 @@ final class NotificationQueueService
         $channel = (string) ($job['channel'] ?? '');
 
         try {
+            if (($telegram || $adminEmail) && $eventType === PushAdminNotificationService::EVENT_PAYMENT_PENDING
+                && !PushAdminNotificationService::orderStillAwaitsPayment((int) ($payload['order_id'] ?? 0))) {
+                self::markCancelledWithLease(
+                    $jobId, $leaseToken, 'payment_no_longer_pending', self::publicErrorMessage('payment_no_longer_pending')
+                );
+
+                return ['ok' => true, 'skipped' => true];
+            }
             if ($telegram) {
                 $result = AdminNotificationChannels::sendTelegram((string) $job['recipient'], $rendered['text']);
             } elseif ($channel === 'email') {
@@ -772,6 +780,7 @@ final class NotificationQueueService
             'admin_smtp_rejected' => 'The SMTP server permanently rejected the recipient or message.',
             'admin_smtp_unavailable' => 'The SMTP server is temporarily unavailable.',
             'admin_delivery_disabled' => 'The channel, event, or recipient is disabled or no longer configured.',
+            'payment_no_longer_pending' => 'This order no longer has a pending online payment.',
             'order_no_longer_pending' => 'The order no longer needs a processing reminder.',
             'admin_push_disabled' => 'Admin push was disabled before delivery.',
             'event_disabled' => 'The event was disabled before delivery.',

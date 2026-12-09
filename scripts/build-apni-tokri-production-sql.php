@@ -18,7 +18,7 @@ require_once dirname(__DIR__) . '/includes/bootstrap.php';
 require_once __DIR__ . '/includes/disposable_db_runner.php';
 
 /** Target schema label after full migration chain (must match last migration UPDATE). */
-const PRODUCTION_INSTALL_SCHEMA_VERSION = '1.64.0-admin-notification-channels';
+const PRODUCTION_INSTALL_SCHEMA_VERSION = '1.65.0-admin-payment-pending-notification';
 
 /**
  * Canonical forward migration order (see database/README.md + 1.8.0 delivery track).
@@ -118,6 +118,7 @@ function production_migration_sequence(): array
         'database/migrations/1.62.0_admin_push_notifications.sql',
         'database/migrations/1.63.0_admin_push_delivery_stages.sql',
         'database/migrations/1.64.0_admin_notification_channels.sql',
+        'database/migrations/1.65.0_admin_payment_pending_notification.sql',
     ];
 }
 

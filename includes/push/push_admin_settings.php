@@ -11,6 +11,9 @@ final class PushAdminSettings
     public const KEY_DRY_RUN = 'push.admin.dry_run';
     public const KEY_RECIPIENTS_JSON = 'push.admin.recipients_json';
     public const KEY_EVENTS_JSON = 'push.admin.events_json';
+    public const KEY_PAYMENT_PENDING_DELAY = 'notifications.admin.payment_pending_delay_minutes';
+    public const MIN_PAYMENT_PENDING_DELAY = 2;
+    public const MAX_PAYMENT_PENDING_DELAY = 120;
     public const KEY_PENDING_INTERVAL = 'push.admin.pending_reminder_interval_minutes';
     public const KEY_PENDING_MAX = 'push.admin.pending_reminder_max_count';
     public const KEY_QUEUE_MAX_ATTEMPTS = 'push.admin.queue_max_attempts';
@@ -21,6 +24,7 @@ final class PushAdminSettings
     /** @var list<string> */
     public const KNOWN_EVENTS = [
         'admin.order.confirmed',
+        PushAdminNotificationService::EVENT_PAYMENT_PENDING,
         'admin.order.cancelled',
         'admin.support.ticket_created',
         'admin.support.customer_reply',
@@ -74,6 +78,13 @@ final class PushAdminSettings
         $n = (int) (AppSettings::get(self::KEY_QUEUE_MAX_ATTEMPTS, '5') ?? '5');
 
         return max(1, min(10, $n));
+    }
+
+    public static function paymentPendingDelayMinutes(): int
+    {
+        $value = (int) AppSettings::get(self::KEY_PAYMENT_PENDING_DELAY, (string) self::MIN_PAYMENT_PENDING_DELAY);
+
+        return max(self::MIN_PAYMENT_PENDING_DELAY, min(self::MAX_PAYMENT_PENDING_DELAY, $value));
     }
 
     public static function pendingReminderIntervalMinutes(): int
