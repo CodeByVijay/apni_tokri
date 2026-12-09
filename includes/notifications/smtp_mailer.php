@@ -66,6 +66,12 @@ final class SmtpMailer
         }
 
         try {
+            $message = $this->buildMessage($fromEmail, $fromName, $to, $subject, $textBody, $htmlBody, $extraHeaders);
+            // SMTP allows 1000 octets per DATA line, including CRLF.
+            if (preg_match('/^[^\r\n]{999}/m', $message) === 1) {
+                return ['ok' => false, 'error' => 'invalid_headers'];
+            }
+
             $this->connect();
             $this->expectCode(220);
             $this->ehlo();
@@ -101,8 +107,8 @@ final class SmtpMailer
             $this->sendLine('DATA');
             $this->expectCode(354);
 
-            $message = $this->buildMessage($fromEmail, $fromName, $to, $subject, $textBody, $htmlBody, $extraHeaders);
-            $this->writeRaw($message);
+            // Apply SMTP dot-stuffing after MIME encoding, including on soft-wrapped lines.
+            $this->writeRaw(str_replace("\r\n.", "\r\n..", $message));
             $this->sendLine('.');
             $this->expectCode(250);
 
@@ -242,7 +248,8 @@ final class SmtpMailer
             ? self::encodeHeaderAddress($fromName, $fromEmail)
             : $fromEmail;
         $date = gmdate('D, d M Y H:i:s') . ' +0000';
-        $messageId = '<' . bin2hex(random_bytes(16)) . '@apnitokri.local>';
+        $senderDomain = strtolower(substr(strrchr($fromEmail, '@'), 1));
+        $messageId = '<' . bin2hex(random_bytes(16)) . '@' . $senderDomain . '>';
 
         $headers = [
             'Date: ' . $date,
@@ -261,17 +268,17 @@ final class SmtpMailer
             $headers[] = $h;
         }
 
+        $textType = 'Content-Type: text/plain; charset=UTF-8';
+        $textEncoding = 'Content-Transfer-Encoding: quoted-printable';
+        $encodedText = self::encodeTextBody($textBody);
         $altBody = null;
         if ($htmlBody !== null && $htmlBody !== '') {
             $boundary = 'at_' . bin2hex(random_bytes(12));
             $altBody = "--{$boundary}\r\n";
-            $altBody .= "Content-Type: text/plain; charset=UTF-8\r\n";
-            $altBody .= "Content-Transfer-Encoding: 8bit\r\n\r\n";
-            $altBody .= self::dotStuff($textBody) . "\r\n";
+            $altBody .= $textType . "\r\n" . $textEncoding . "\r\n\r\n" . $encodedText;
             $altBody .= "--{$boundary}\r\n";
             $altBody .= "Content-Type: text/html; charset=UTF-8\r\n";
-            $altBody .= "Content-Transfer-Encoding: 8bit\r\n\r\n";
-            $altBody .= self::dotStuff($htmlBody) . "\r\n";
+            $altBody .= $textEncoding . "\r\n\r\n" . self::encodeTextBody($htmlBody);
             $altBody .= "--{$boundary}--\r\n";
         }
         if ($this->attachments !== []) {
@@ -281,7 +288,7 @@ final class SmtpMailer
             if ($altBody !== null) {
                 $body .= 'Content-Type: multipart/alternative; boundary="' . $boundary . "\"\r\n\r\n" . $altBody;
             } else {
-                $body .= "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n" . self::dotStuff($textBody) . "\r\n";
+                $body .= $textType . "\r\n" . $textEncoding . "\r\n\r\n" . $encodedText;
             }
             foreach ($this->attachments as $att) {
                 $fn = preg_replace('/[^A-Za-z0-9._\-]+/', '_', (string) $att['filename']) ?: 'attachment';
@@ -296,9 +303,9 @@ final class SmtpMailer
             $headers[] = 'Content-Type: multipart/alternative; boundary="' . $boundary . '"';
             $body = $altBody;
         } else {
-            $headers[] = 'Content-Type: text/plain; charset=UTF-8';
-            $headers[] = 'Content-Transfer-Encoding: 8bit';
-            $body = self::dotStuff($textBody) . "\r\n";
+            $headers[] = $textType;
+            $headers[] = $textEncoding;
+            $body = $encodedText;
         }
 
         return implode("\r\n", $headers) . "\r\n\r\n" . $body;
@@ -306,29 +313,37 @@ final class SmtpMailer
 
     private static function encodeHeaderValue(string $value): string
     {
-        if (preg_match('/[^\x20-\x7E]/', $value)) {
-            return '=?UTF-8?B?' . base64_encode($value) . '?=';
+        if (strlen($value) <= 66 && !preg_match('/[^\x20-\x7E]/', $value)) {
+            return $value;
         }
 
-        return $value;
+        // 39 UTF-8 bytes produce a 64-character MIME encoded word, leaving room for the header name.
+        $words = [];
+        while ($value !== '') {
+            $chunk = mb_strcut($value, 0, 39, 'UTF-8');
+            $words[] = '=?UTF-8?B?' . base64_encode($chunk) . '?=';
+            $value = substr($value, strlen($chunk));
+        }
+
+        return implode("\r\n ", $words);
     }
 
     private static function encodeHeaderAddress(string $name, string $email): string
     {
-        return self::encodeHeaderValue($name) . ' <' . $email . '>';
-    }
-
-    private static function dotStuff(string $body): string
-    {
-        $body = str_replace(["\r\n", "\r"], "\n", $body);
-        $lines = explode("\n", $body);
-        foreach ($lines as $i => $line) {
-            if (isset($line[0]) && $line[0] === '.') {
-                $lines[$i] = '.' . $line;
-            }
+        $encodedName = self::encodeHeaderValue($name);
+        $address = ' <' . $email . '>';
+        if (strlen('Reply-To: ' . $encodedName . $address) > 76) {
+            return $encodedName . "\r\n" . $address;
         }
 
-        return implode("\r\n", $lines);
+        return $encodedName . $address;
+    }
+
+    private static function encodeTextBody(string $body): string
+    {
+        $body = str_replace(["\r\n", "\r"], "\n", $body);
+
+        return quoted_printable_encode(str_replace("\n", "\r\n", $body . "\n"));
     }
 
     private function sendLine(string $line): void
