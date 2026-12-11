@@ -100,6 +100,31 @@ final class PartnerAttributionService
             return true;
         }
 
+        // Also check previously registered contact details from partner.contact_changed audit logs
+        if ($custEmail !== '' || $custMob !== '') {
+            try {
+                $histStmt = $pdo->prepare(
+                    "SELECT payload_json FROM admin_audit_logs
+                     WHERE entity_type = 'partner_creator' AND entity_id = ? AND action = 'partner.contact_changed'
+                     ORDER BY id DESC LIMIT 20"
+                );
+                $histStmt->execute([(string) $creatorId]);
+                while ($pJson = $histStmt->fetchColumn()) {
+                    $payload = json_decode((string) $pJson, true);
+                    $prevEmail = self::normalizeEmail((string) ($payload['before']['email'] ?? ''));
+                    $prevMob = self::normalizeMobile((string) ($payload['before']['mobile'] ?? ''));
+                    if ($custEmail !== '' && $prevEmail !== '' && $custEmail === $prevEmail) {
+                        return true;
+                    }
+                    if ($custMob !== '' && $prevMob !== '' && $custMob === $prevMob) {
+                        return true;
+                    }
+                }
+            } catch (Throwable $e) {
+                // Keep self-referral check resilient if audit log table is unavailable
+            }
+        }
+
         return false;
     }
 

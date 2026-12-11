@@ -51,7 +51,7 @@ admin_flash_render();
 if (!$tablesReady):
 ?>
     <div class="at-alert at-alert--warn mb-4">
-        <strong>Step C database tables not detected.</strong>
+        <strong>Partner payout tables are not configured yet.</strong>
         Apply <code>database/migrations/1.68.0_partner_hub_step_c_commissions_payouts.sql</code> after owner approval.
     </div>
 <?php

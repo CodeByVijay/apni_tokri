@@ -94,7 +94,7 @@ admin_flash_render();
 if (!$tablesReady):
 ?>
     <div class="at-alert at-alert--warn mb-4">
-        <strong>Step B database tables not detected.</strong>
+        <strong>Partner coupon and referral tables are not configured yet.</strong>
         Apply <code>database/migrations/1.67.0_partner_hub_step_b_coupons_referrals.sql</code> after owner approval.
     </div>
 <?php

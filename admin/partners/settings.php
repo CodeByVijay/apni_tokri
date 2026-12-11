@@ -19,6 +19,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         (string) ($_POST['storefront_canonical_url'] ?? ''),
         (string) ($_POST['referral_validity_days'] ?? '0'),
         [
+            'partner_hub_base_url' => (string) ($_POST['partner_hub_base_url'] ?? ''),
+            'reconsideration_wait_days' => (string) ($_POST['reconsideration_wait_days'] ?? '15'),
             'commission_enabled' => !empty($_POST['commission_enabled']),
             'default_commission_percent' => (string) ($_POST['default_commission_percent'] ?? ''),
             'commission_holding_days' => (string) ($_POST['commission_holding_days'] ?? '7'),
@@ -46,7 +48,7 @@ $basicPlan = $settings['basic_plan'] ?? null;
 
 admin_layout_start(['pageTitle' => 'Partner Hub — Settings', 'activeAdminNav' => 'partners_settings']);
 $pageHeading = 'Partner Hub Settings';
-$pageDescription = 'Configure supported Step A registration and support settings. Commercial rules await Step B/C owner approval.';
+$pageDescription = 'Configure Partner Hub registration, URLs, referral tracking, commissions, payouts, and support details.';
 require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
 $partnerTab = 'settings';
 require APNI_TOKRI_ROOT . '/includes/partials/admin/partner-nav.php';
@@ -59,7 +61,7 @@ if (!$tablesReady) {
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
     <div class="lg:col-span-2">
         <form method="post" class="at-admin-card">
-            <div class="at-admin-card__head"><h3 class="font-bold">Supported MVP Settings</h3></div>
+            <div class="at-admin-card__head"><h3 class="font-bold">Program Settings</h3></div>
             <div class="at-admin-card__body space-y-4">
                 <?= Csrf::field() ?>
                 <div>
@@ -90,6 +92,20 @@ if (!$tablesReady) {
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-black/10 pt-4">
                     <div>
+                        <label class="at-label" for="partner_hub_base_url">Partner Hub Base URL</label>
+                        <input id="partner_hub_base_url" type="url" name="partner_hub_base_url" class="at-input at-focusable" maxlength="255"
+                               value="<?= Security::escape($settings['partner_hub_base_url'] ?? '') ?>" placeholder="https://veggietokri.com/Partner_Hub">
+                        <p class="text-xs at-muted mt-1">Used for dashboard, login, application status, and email CTA links. Must use HTTPS in production.</p>
+                    </div>
+                    <div>
+                        <label class="at-label" for="reconsideration_wait_days">Default Reconsideration Wait (Days)</label>
+                        <input id="reconsideration_wait_days" type="number" min="-1" max="365" name="reconsideration_wait_days" class="at-input at-focusable"
+                               value="<?= Security::escape($settings['reconsideration_wait_days'] ?? '15') ?>">
+                        <p class="text-xs at-muted mt-1">Default days before rejected partners can request reconsideration (<code>0</code> = immediate, <code>-1</code> = disallow).</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-black/10 pt-4">
+                    <div>
                         <label class="at-label" for="storefront_canonical_url">Canonical Storefront URL</label>
                         <input id="storefront_canonical_url" type="url" name="storefront_canonical_url" class="at-input at-focusable" maxlength="255"
                                value="<?= Security::escape($settings['storefront_canonical_url'] ?? '') ?>" placeholder="https://veggietokri.com">
@@ -103,7 +119,7 @@ if (!$tablesReady) {
                     </div>
                 </div>
                 <div class="border-t border-black/10 pt-4 space-y-4">
-                    <h4 class="font-bold text-sm">Commission &amp; Payout Rules (Step C)</h4>
+                    <h4 class="font-bold text-sm">Commission &amp; Payout Rules</h4>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <label class="flex items-center gap-2 text-sm">
                             <input type="checkbox" name="commission_enabled" value="1" class="at-checkbox"<?= ($settings['commission_enabled'] ?? '0') === '1' ? ' checked' : '' ?>>
@@ -203,18 +219,18 @@ if (!$tablesReady) {
                     <p>Type: <strong><?= Security::escape(ucfirst((string) $basicPlan['plan_type'])) ?></strong> (Free to join)</p>
                     <p>Status: <?= !empty($basicPlan['is_enabled']) ? admin_status_badge('active', 'Enabled') : admin_status_badge('disabled', 'Disabled') ?></p>
                 <?php else: ?>
-                    <p class="at-muted">Basic Plan row not found in <code>partner_membership_plans</code>. Apply migration <code>1.66.0_partner_hub_admin_mvp.sql</code>.</p>
+                    <p class="at-muted">Basic Plan configuration not found in <code>partner_membership_plans</code>. Please run the Partner Hub database setup.</p>
                 <?php endif; ?>
             </div>
         </div>
 
         <div class="at-admin-card">
-            <div class="at-admin-card__head"><h3 class="font-bold">Pending Owner Approval (Step B &amp; C)</h3></div>
+            <div class="at-admin-card__head"><h3 class="font-bold">Program Rules Overview</h3></div>
             <div class="at-admin-card__body text-sm space-y-2 at-muted">
-                <p><strong>Partner Coupon Rules:</strong> Discount type/value, min cart, usage limits (Step B).</p>
-                <p><strong>Referral Eligibility:</strong> Attribution window, self-referral rules (Step B).</p>
-                <p><strong>Commission Rules:</strong> Rate, basis, holding period, tax/GST handling (Step C).</p>
-                <p><strong>Payout Rules:</strong> Minimum payout threshold, payout schedule, manual settlement workflow (Step C).</p>
+                <p><strong>Partner Coupon Rules:</strong> Discount type/value, minimum order, and usage limits.</p>
+                <p><strong>Referral Eligibility:</strong> Attribution window and self-referral protection.</p>
+                <p><strong>Commission Rules:</strong> Default rate, partner overrides, holding period, and tax/GST review.</p>
+                <p><strong>Payout Rules:</strong> Minimum withdrawal threshold and manual settlement workflow.</p>
             </div>
         </div>
     </div>

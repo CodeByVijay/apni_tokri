@@ -133,7 +133,7 @@ final class PartnerStepCAdminService
     public static function savePartnerRateOverride(int $creatorId, string $percent, string $reason, ?int $adminUserId): array
     {
         if (!self::tablesReady()) {
-            return ['ok' => false, 'message' => 'Step C tables are not installed yet.'];
+            return ['ok' => false, 'message' => 'Partner commission and payout tables are not installed yet.'];
         }
         if ($creatorId <= 0) {
             return ['ok' => false, 'message' => 'Select a valid partner.'];

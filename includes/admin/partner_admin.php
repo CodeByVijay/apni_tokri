@@ -452,7 +452,8 @@ final class PartnerAdminService
         int $creatorId,
         string $targetStatus,
         string $reason,
-        ?int $actingAdminUserId = null
+        ?int $actingAdminUserId = null,
+        array $options = []
     ): array {
         if ($creatorId <= 0) {
             return ['ok' => false, 'message' => 'Invalid partner account ID.'];
@@ -471,7 +472,7 @@ final class PartnerAdminService
         }
 
         try {
-            $result = Database::transaction(static function (PDO $pdo) use ($creatorId, $targetStatus, $reason, $actingAdminUserId): array {
+            $result = Database::transaction(static function (PDO $pdo) use ($creatorId, $targetStatus, $reason, $actingAdminUserId, $options): array {
                 $lockStmt = $pdo->prepare(
                     'SELECT id, status, auth_version, approved_at
                      FROM partner_creators
@@ -525,6 +526,27 @@ final class PartnerAdminService
                          WHERE id = ?'
                     );
                     $upd->execute([$targetStatus, $newVersion, $creatorId]);
+                }
+
+                if ($targetStatus === 'rejected' && self::hasReconsiderationSchema($pdo)) {
+                    $partnerFeedback = trim((string) ($options['partner_feedback'] ?? ''));
+                    $sched = self::computeReconsiderationSchedule($pdo, $options);
+                    if (!$sched['ok']) {
+                        throw new RuntimeException($sched['message']);
+                    }
+                    $pdo->prepare(
+                        'UPDATE partner_creators
+                         SET rejection_feedback = ?,
+                             rejected_at = UTC_TIMESTAMP(),
+                             reconsideration_eligible_at = ?,
+                             reconsideration_blocked = ?
+                         WHERE id = ?'
+                    )->execute([
+                        $partnerFeedback !== '' ? $partnerFeedback : null,
+                        $sched['eligible_at'],
+                        $sched['blocked'],
+                        $creatorId,
+                    ]);
                 }
 
                 $assignedPlanKey = null;
@@ -600,6 +622,10 @@ final class PartnerAdminService
                 && class_exists('PartnerEmailRenderer')) {
                 PartnerEmailRenderer::enqueueApprovalWelcome($creatorId);
             }
+            if (!empty($result['ok']) && ($result['to_status'] ?? '') === 'rejected'
+                && class_exists('PartnerEmailRenderer')) {
+                PartnerEmailRenderer::enqueueRejectionNotice($creatorId);
+            }
 
             return $result;
         } catch (Throwable $e) {
@@ -624,6 +650,8 @@ final class PartnerAdminService
             'support_email' => '',
             'support_phone' => '',
             'storefront_canonical_url' => '',
+            'partner_hub_base_url' => '',
+            'reconsideration_wait_days' => '15',
             'referral_validity_days' => '0',
             'commission_enabled' => '0',
             'default_commission_percent' => '',
@@ -650,7 +678,8 @@ final class PartnerAdminService
              FROM partner_settings
              WHERE setting_key IN (
                'registration_status', 'terms_version', 'support_email', 'support_phone',
-               'storefront_canonical_url', 'referral_validity_days',
+               'storefront_canonical_url', 'partner_hub_base_url', 'reconsideration_wait_days',
+               'referral_validity_days',
                'commission_enabled', 'default_commission_percent', 'commission_holding_days',
                'payout_enabled', 'min_withdrawal_inr',
                'auto_coupon_enabled', 'auto_referral_enabled',
@@ -789,6 +818,24 @@ final class PartnerAdminService
                     $newValues[$ik] = $iv;
                 }
             }
+            if (array_key_exists('partner_hub_base_url', $stepCSettings)) {
+                $phUrl = rtrim(trim((string) $stepCSettings['partner_hub_base_url']), '/');
+                if ($phUrl !== '') {
+                    $phCheck = self::validatePartnerHubBaseUrl($phUrl, $storefrontCanonicalUrl);
+                    if (!$phCheck['ok']) {
+                        return ['ok' => false, 'message' => $phCheck['message']];
+                    }
+                    $phUrl = $phCheck['url'];
+                }
+                $newValues['partner_hub_base_url'] = $phUrl;
+            }
+            if (array_key_exists('reconsideration_wait_days', $stepCSettings)) {
+                $waitRaw = trim((string) $stepCSettings['reconsideration_wait_days']);
+                if ($waitRaw !== '-1' && (!ctype_digit($waitRaw) || (int) $waitRaw < 0 || (int) $waitRaw > 365)) {
+                    return ['ok' => false, 'message' => 'Default reconsideration waiting period must be between 0 and 365 days, or -1 to disallow further requests.'];
+                }
+                $newValues['reconsideration_wait_days'] = $waitRaw;
+            }
         }
 
         try {
@@ -818,6 +865,841 @@ final class PartnerAdminService
             return ['ok' => true, 'message' => 'Partner Hub settings saved.'];
         } catch (Throwable $e) {
             return ['ok' => false, 'message' => 'Failed to save settings: ' . $e->getMessage()];
+        }
+    }
+
+    public static function hasReconsiderationSchema(?PDO $pdo = null): bool
+    {
+        static $cached = null;
+        if ($cached !== null) {
+            return $cached;
+        }
+        try {
+            $db = $pdo ?? Database::pdo();
+            $hasTable = (bool) $db->query("SHOW TABLES LIKE 'partner_reconsideration_requests'")->fetchColumn();
+            $hasCol = (int) $db->query(
+                "SELECT COUNT(*) FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'partner_creators' AND COLUMN_NAME = 'reconsideration_eligible_at'"
+            )->fetchColumn() > 0;
+            $cached = $hasTable && $hasCol;
+        } catch (Throwable $e) {
+            $cached = false;
+        }
+
+        return $cached;
+    }
+
+    /**
+     * Compute UTC eligible timestamp / blocked flag from admin waiting-period options.
+     *
+     * @param array<string, mixed> $options
+     * @return array{ok: bool, message: string, blocked: int, eligible_at: ?string, mode: string}
+     */
+    public static function computeReconsiderationSchedule(PDO $pdo, array $options): array
+    {
+        $mode = trim((string) ($options['wait_mode'] ?? 'default'));
+        $nowUtc = time();
+
+        if ($mode === '' || $mode === 'default') {
+            $st = $pdo->prepare("SELECT setting_value FROM partner_settings WHERE setting_key = 'reconsideration_wait_days' LIMIT 1");
+            $st->execute();
+            $defDays = trim((string) ($st->fetchColumn() ?: '15'));
+            if ($defDays === '-1') {
+                return ['ok' => true, 'message' => '', 'blocked' => 1, 'eligible_at' => null, 'mode' => 'never'];
+            }
+            $days = max(0, min(365, (int) $defDays));
+            return [
+                'ok' => true,
+                'message' => '',
+                'blocked' => 0,
+                'eligible_at' => gmdate('Y-m-d H:i:s', $nowUtc + ($days * 86400)),
+                'mode' => 'default_' . $days . 'd',
+            ];
+        }
+
+        if ($mode === 'immediately') {
+            return ['ok' => true, 'message' => '', 'blocked' => 0, 'eligible_at' => gmdate('Y-m-d H:i:s', $nowUtc), 'mode' => 'immediately'];
+        }
+        if (in_array($mode, ['7d', '15d', '30d'], true)) {
+            $days = (int) rtrim($mode, 'd');
+            return ['ok' => true, 'message' => '', 'blocked' => 0, 'eligible_at' => gmdate('Y-m-d H:i:s', $nowUtc + ($days * 86400)), 'mode' => $mode];
+        }
+        if ($mode === 'custom_days') {
+            $daysRaw = trim((string) ($options['custom_days'] ?? ''));
+            if ($daysRaw === '' || !ctype_digit($daysRaw) || (int) $daysRaw < 0 || (int) $daysRaw > 365) {
+                return ['ok' => false, 'message' => 'Custom waiting days must be between 0 and 365.', 'blocked' => 0, 'eligible_at' => null, 'mode' => $mode];
+            }
+            $days = (int) $daysRaw;
+            return ['ok' => true, 'message' => '', 'blocked' => 0, 'eligible_at' => gmdate('Y-m-d H:i:s', $nowUtc + ($days * 86400)), 'mode' => 'custom_days_' . $days];
+        }
+        if ($mode === 'custom_datetime') {
+            $dtStr = trim((string) ($options['custom_datetime_ist'] ?? ''));
+            if ($dtStr === '') {
+                return ['ok' => false, 'message' => 'Enter a valid IST date and time for custom reconsideration eligibility.', 'blocked' => 0, 'eligible_at' => null, 'mode' => $mode];
+            }
+            try {
+                $dt = new DateTimeImmutable($dtStr, new DateTimeZone('Asia/Kolkata'));
+                $utcStr = $dt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+                return ['ok' => true, 'message' => '', 'blocked' => 0, 'eligible_at' => $utcStr, 'mode' => 'custom_datetime'];
+            } catch (Throwable $e) {
+                return ['ok' => false, 'message' => 'Invalid custom date and time format.', 'blocked' => 0, 'eligible_at' => null, 'mode' => $mode];
+            }
+        }
+        if ($mode === 'never') {
+            return ['ok' => true, 'message' => '', 'blocked' => 1, 'eligible_at' => null, 'mode' => 'never'];
+        }
+
+        return ['ok' => false, 'message' => 'Invalid reconsideration waiting period option.', 'blocked' => 0, 'eligible_at' => null, 'mode' => $mode];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public static function reconsiderationHistory(int $creatorId): array
+    {
+        if ($creatorId <= 0 || !self::hasReconsiderationSchema()) {
+            return [];
+        }
+        $stmt = Database::pdo()->prepare(
+            'SELECT r.*, u.name AS reviewed_by_name, u.email AS reviewed_by_email
+             FROM partner_reconsideration_requests r
+             LEFT JOIN admin_users u ON u.id = r.reviewed_by_admin_id
+             WHERE r.creator_id = ?
+             ORDER BY r.id DESC'
+        );
+        $stmt->execute([$creatorId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return is_array($rows) ? $rows : [];
+    }
+
+    /**
+     * Review a pending reconsideration request (approve or reject with waiting period).
+     *
+     * @param array<string, mixed> $waitOptions
+     * @return array{ok: bool, message: string}
+     */
+    public static function reviewReconsideration(
+        int $requestId,
+        string $decision,
+        string $reason,
+        string $partnerFeedback = '',
+        string $internalNotes = '',
+        array $waitOptions = [],
+        ?int $actingAdminUserId = null
+    ): array {
+        if (!self::hasReconsiderationSchema()) {
+            return ['ok' => false, 'message' => 'Reconsideration schema is not installed yet.'];
+        }
+        $decision = strtolower(trim($decision));
+        if (!in_array($decision, ['approved', 'rejected'], true)) {
+            return ['ok' => false, 'message' => 'Invalid reconsideration decision.'];
+        }
+        $reason = trim($reason);
+        if (strlen($reason) < 3) {
+            return ['ok' => false, 'message' => 'Please provide an administrative reason (at least 3 characters).'];
+        }
+        $partnerFeedback = trim($partnerFeedback);
+        $internalNotes = trim($internalNotes);
+
+        try {
+            $res = Database::transaction(static function (PDO $pdo) use ($requestId, $decision, $reason, $partnerFeedback, $internalNotes, $waitOptions, $actingAdminUserId): array {
+                $rStmt = $pdo->prepare('SELECT * FROM partner_reconsideration_requests WHERE id = ? FOR UPDATE');
+                $rStmt->execute([$requestId]);
+                $req = $rStmt->fetch(PDO::FETCH_ASSOC);
+                if (!$req) {
+                    return ['ok' => false, 'message' => 'Reconsideration request not found.'];
+                }
+                if ((string) $req['status'] !== 'pending') {
+                    return ['ok' => false, 'message' => 'This reconsideration request has already been reviewed.'];
+                }
+
+                $creatorId = (int) $req['creator_id'];
+                $cStmt = $pdo->prepare('SELECT id, status, auth_version, approved_at FROM partner_creators WHERE id = ? FOR UPDATE');
+                $cStmt->execute([$creatorId]);
+                $creator = $cStmt->fetch(PDO::FETCH_ASSOC);
+                if (!$creator) {
+                    return ['ok' => false, 'message' => 'Partner account not found.'];
+                }
+                if ((string) $creator['status'] !== 'rejected') {
+                    return ['ok' => false, 'message' => 'Reconsideration can only be reviewed while the account is in Rejected status.'];
+                }
+
+                $newVersion = (int) ($creator['auth_version'] ?? 1) + 1;
+
+                if ($decision === 'approved') {
+                    $pdo->prepare(
+                        'UPDATE partner_reconsideration_requests
+                         SET status = ?, admin_internal_notes = ?, partner_feedback = ?, reviewed_by_admin_id = ?, reviewed_at = UTC_TIMESTAMP()
+                         WHERE id = ?'
+                    )->execute(['approved', $internalNotes !== '' ? $internalNotes : null, $partnerFeedback !== '' ? $partnerFeedback : null, $actingAdminUserId, $requestId]);
+
+                    $pdo->prepare(
+                        'UPDATE partner_creators
+                         SET status = ?, auth_version = ?, status_updated_at = UTC_TIMESTAMP(),
+                             approved_at = COALESCE(approved_at, UTC_TIMESTAMP()),
+                             reconsideration_eligible_at = NULL, reconsideration_blocked = 0
+                         WHERE id = ?'
+                    )->execute(['active', $newVersion, $creatorId]);
+
+                    $planStmt = $pdo->prepare("SELECT id FROM partner_membership_plans WHERE plan_key = 'basic' AND is_enabled = 1 LIMIT 1");
+                    $planStmt->execute();
+                    $planId = (int) $planStmt->fetchColumn();
+                    if ($planId > 0) {
+                        $pdo->prepare(
+                            'INSERT INTO partner_creator_memberships (creator_id, plan_id, starts_at, ends_at)
+                             VALUES (?, ?, UTC_TIMESTAMP(), NULL)
+                             ON DUPLICATE KEY UPDATE plan_id = VALUES(plan_id), ends_at = NULL'
+                        )->execute([$creatorId, $planId]);
+                    }
+                    self::provisionPartnerAssetsInTx($pdo, $creatorId, $actingAdminUserId);
+
+                    AuditLog::write(
+                        'partner.reconsideration_approved',
+                        'partner_creator',
+                        (string) $creatorId,
+                        ['request_id' => $requestId, 'reason' => $reason, 'internal_notes' => $internalNotes],
+                        $actingAdminUserId
+                    );
+
+                    return ['ok' => true, 'message' => 'Reconsideration approved. Partner account is now Active.', 'creator_id' => $creatorId, 'decision' => 'approved'];
+                }
+
+                $sched = self::computeReconsiderationSchedule($pdo, $waitOptions);
+                if (!$sched['ok']) {
+                    throw new RuntimeException($sched['message']);
+                }
+
+                $pdo->prepare(
+                    'UPDATE partner_reconsideration_requests
+                     SET status = ?, admin_internal_notes = ?, partner_feedback = ?, waiting_mode = ?, next_eligible_at = ?, reviewed_by_admin_id = ?, reviewed_at = UTC_TIMESTAMP()
+                     WHERE id = ?'
+                )->execute([
+                    'rejected',
+                    $internalNotes !== '' ? $internalNotes : null,
+                    $partnerFeedback !== '' ? $partnerFeedback : null,
+                    $sched['mode'],
+                    $sched['eligible_at'],
+                    $actingAdminUserId,
+                    $requestId,
+                ]);
+
+                $pdo->prepare(
+                    'UPDATE partner_creators
+                     SET rejection_feedback = ?, rejected_at = UTC_TIMESTAMP(),
+                         reconsideration_eligible_at = ?, reconsideration_blocked = ?, auth_version = ?
+                     WHERE id = ?'
+                )->execute([
+                    $partnerFeedback !== '' ? $partnerFeedback : null,
+                    $sched['eligible_at'],
+                    $sched['blocked'],
+                    $newVersion,
+                    $creatorId,
+                ]);
+
+                AuditLog::write(
+                    'partner.reconsideration_rejected',
+                    'partner_creator',
+                    (string) $creatorId,
+                    [
+                        'request_id' => $requestId,
+                        'reason' => $reason,
+                        'waiting_mode' => $sched['mode'],
+                        'next_eligible_at_utc' => $sched['eligible_at'],
+                        'blocked' => $sched['blocked'],
+                    ],
+                    $actingAdminUserId
+                );
+
+                return ['ok' => true, 'message' => 'Reconsideration request rejected and waiting period updated.', 'creator_id' => $creatorId, 'decision' => 'rejected', 'request_id' => $requestId];
+            });
+
+            if (!empty($res['ok']) && class_exists('PartnerEmailRenderer')) {
+                $cid = (int) ($res['creator_id'] ?? 0);
+                if (($res['decision'] ?? '') === 'approved' && $cid > 0) {
+                    PartnerEmailRenderer::enqueueApprovalWelcome($cid);
+                } elseif (($res['decision'] ?? '') === 'rejected' && $cid > 0) {
+                    PartnerEmailRenderer::enqueueReconsiderationRejected($cid, (int) ($res['request_id'] ?? 0));
+                }
+            }
+
+            return $res;
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * Manual admin override of a rejected partner's reconsideration eligibility / unlock.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public static function overrideReconsiderationSchedule(
+        int $creatorId,
+        string $mode,
+        string $customDatetimeIst,
+        string $reason,
+        ?int $actingAdminUserId = null
+    ): array {
+        if (!self::hasReconsiderationSchema()) {
+            return ['ok' => false, 'message' => 'Reconsideration schema is not installed yet.'];
+        }
+        $reason = trim($reason);
+        if (strlen($reason) < 3) {
+            return ['ok' => false, 'message' => 'Please provide a mandatory administrative reason (at least 3 characters).'];
+        }
+
+        try {
+            return Database::transaction(static function (PDO $pdo) use ($creatorId, $mode, $customDatetimeIst, $reason, $actingAdminUserId): array {
+                $cStmt = $pdo->prepare('SELECT id, status, reconsideration_eligible_at, reconsideration_blocked FROM partner_creators WHERE id = ? FOR UPDATE');
+                $cStmt->execute([$creatorId]);
+                $before = $cStmt->fetch(PDO::FETCH_ASSOC);
+                if (!$before) {
+                    return ['ok' => false, 'message' => 'Partner account not found.'];
+                }
+                if ((string) $before['status'] !== 'rejected') {
+                    return ['ok' => false, 'message' => 'Reconsideration schedule only applies to Rejected partner accounts.'];
+                }
+
+                $sched = self::computeReconsiderationSchedule($pdo, [
+                    'wait_mode' => $mode === 'unlock' ? 'immediately' : $mode,
+                    'custom_datetime_ist' => $customDatetimeIst,
+                ]);
+                if (!$sched['ok']) {
+                    return ['ok' => false, 'message' => $sched['message']];
+                }
+
+                $pdo->prepare(
+                    'UPDATE partner_creators
+                     SET reconsideration_eligible_at = ?, reconsideration_blocked = ?
+                     WHERE id = ?'
+                )->execute([$sched['eligible_at'], $sched['blocked'], $creatorId]);
+
+                AuditLog::write(
+                    'partner.reconsideration_override',
+                    'partner_creator',
+                    (string) $creatorId,
+                    [
+                        'before' => [
+                            'reconsideration_eligible_at' => $before['reconsideration_eligible_at'],
+                            'reconsideration_blocked' => $before['reconsideration_blocked'],
+                        ],
+                        'after' => [
+                            'reconsideration_eligible_at' => $sched['eligible_at'],
+                            'reconsideration_blocked' => $sched['blocked'],
+                        ],
+                        'reason' => $reason,
+                    ],
+                    $actingAdminUserId
+                );
+
+                return ['ok' => true, 'message' => 'Reconsideration eligibility updated successfully.'];
+            });
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => 'Unable to update reconsideration schedule: ' . $e->getMessage()];
+        }
+    }
+
+    /**
+     * Validate Partner Hub Base URL: HTTPS in production and restricted to approved application origins.
+     *
+     * @return array{ok: bool, message: string, url: string}
+     */
+    public static function validatePartnerHubBaseUrl(string $url, string $storefrontCanonicalUrl = ''): array
+    {
+        $url = rtrim(trim($url), '/');
+        if ($url === '') {
+            return ['ok' => true, 'message' => '', 'url' => ''];
+        }
+        $parts = parse_url($url);
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        if (strlen($url) > 255
+            || !filter_var($url, FILTER_VALIDATE_URL)
+            || !in_array($scheme, ['http', 'https'], true)
+            || $host === '') {
+            return ['ok' => false, 'message' => 'Enter a valid Partner Hub Base URL (e.g. https://veggietokri.com/Partner_Hub).', 'url' => ''];
+        }
+
+        $isLocalHost = in_array($host, ['localhost', '127.0.0.1', '::1'], true);
+        if (!$isLocalHost && $scheme !== 'https') {
+            return ['ok' => false, 'message' => 'Partner Hub Base URL must use HTTPS for non-local domains.', 'url' => ''];
+        }
+
+        // Collect approved origin hosts from storefront canonical URL & app base_url
+        $approvedHosts = [];
+        if ($storefrontCanonicalUrl !== '') {
+            $sfHost = strtolower((string) (parse_url($storefrontCanonicalUrl, PHP_URL_HOST) ?? ''));
+            if ($sfHost !== '') {
+                $approvedHosts[] = $sfHost;
+            }
+        }
+        if (class_exists('App')) {
+            $cfg = App::config();
+            $appBaseHost = strtolower((string) (parse_url((string) ($cfg['app']['base_url'] ?? ''), PHP_URL_HOST) ?? ''));
+            if ($appBaseHost !== '') {
+                $approvedHosts[] = $appBaseHost;
+            }
+        }
+        $approvedHosts = array_values(array_unique(array_filter($approvedHosts)));
+        if ($approvedHosts !== [] && !$isLocalHost) {
+            $originAllowed = false;
+            foreach ($approvedHosts as $ah) {
+                $baseDomain = preg_replace('/^www\./', '', $ah);
+                if ($host === $ah || $host === $baseDomain || substr($host, -strlen('.' . $baseDomain)) === '.' . $baseDomain) {
+                    $originAllowed = true;
+                    break;
+                }
+            }
+            if (!$originAllowed) {
+                return ['ok' => false, 'message' => 'Partner Hub Base URL host must belong to an approved application origin (' . implode(', ', $approvedHosts) . ').', 'url' => ''];
+            }
+        }
+
+        return ['ok' => true, 'message' => '', 'url' => $url];
+    }
+
+    /**
+     * Normalize email for partner uniqueness checks.
+     */
+    public static function normalizeEmail(string $email): string
+    {
+        return strtolower(trim($email));
+    }
+
+    /**
+     * Normalize Indian mobile number to +91XXXXXXXXXX, or '' if invalid.
+     */
+    public static function normalizeIndianMobile(string $mobile): string
+    {
+        $digits = preg_replace('/\D+/', '', $mobile);
+        if (!is_string($digits)) {
+            return '';
+        }
+        if (strlen($digits) === 12 && strpos($digits, '91') === 0) {
+            $digits = substr($digits, 2);
+        } elseif (strlen($digits) === 11 && strpos($digits, '0') === 0) {
+            $digits = substr($digits, 1);
+        }
+        if (strlen($digits) !== 10 || !in_array($digits[0], ['6', '7', '8', '9'], true)) {
+            return '';
+        }
+
+        return '+91' . $digits;
+    }
+
+    /**
+     * Admin edit of partner profile fields with audit logging.
+     *
+     * @param array<string, mixed> $input
+     * @return array{ok: bool, message: string}
+     */
+    public static function updatePartnerProfile(int $creatorId, array $input, string $reason, ?int $actingAdminUserId = null): array
+    {
+        if (!self::tablesReady()) {
+            return ['ok' => false, 'message' => 'Partner Hub tables are not installed yet.'];
+        }
+        $reason = trim($reason);
+        if (strlen($reason) < 3) {
+            return ['ok' => false, 'message' => 'Please provide an administrative reason (at least 3 characters).'];
+        }
+        $fullName = trim((string) ($input['full_name'] ?? ''));
+        $category = trim((string) ($input['category'] ?? ''));
+        $city = trim((string) ($input['city'] ?? ''));
+        $socialDetails = trim((string) ($input['social_details'] ?? ''));
+
+        if (mb_strlen($fullName) < 2 || mb_strlen($fullName) > 120) {
+            return ['ok' => false, 'message' => 'Full name must be between 2 and 120 characters.'];
+        }
+        if ($category === '' || mb_strlen($category) > 40) {
+            return ['ok' => false, 'message' => 'Creator category is required (max 40 characters).'];
+        }
+        if (mb_strlen($city) < 2 || mb_strlen($city) > 80) {
+            return ['ok' => false, 'message' => 'City must be between 2 and 80 characters.'];
+        }
+        if (mb_strlen($socialDetails) > 255) {
+            return ['ok' => false, 'message' => 'Social media profile must be 255 characters or fewer.'];
+        }
+
+        try {
+            $result = Database::transaction(static function (PDO $pdo) use ($creatorId, $fullName, $category, $city, $socialDetails, $reason, $actingAdminUserId): array {
+                $stmt = $pdo->prepare(
+                    'SELECT c.id, p.full_name, p.category, p.city, p.social_details
+                     FROM partner_creators c
+                     INNER JOIN partner_creator_profiles p ON p.creator_id = c.id
+                     WHERE c.id = ? FOR UPDATE'
+                );
+                $stmt->execute([$creatorId]);
+                $before = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$before) {
+                    return ['ok' => false, 'message' => 'Partner account not found.'];
+                }
+
+                $upd = $pdo->prepare(
+                    'UPDATE partner_creator_profiles
+                     SET full_name = ?, category = ?, city = ?, social_details = ?
+                     WHERE creator_id = ?'
+                );
+                $upd->execute([$fullName, $category, $city, $socialDetails, $creatorId]);
+
+                AuditLog::write(
+                    'partner.profile_updated',
+                    'partner_creator',
+                    (string) $creatorId,
+                    [
+                        'before' => $before,
+                        'after' => [
+                            'full_name' => $fullName,
+                            'category' => $category,
+                            'city' => $city,
+                            'social_details' => $socialDetails,
+                        ],
+                        'reason' => $reason,
+                        'occurred_at_utc' => gmdate('Y-m-d H:i:s'),
+                    ],
+                    $actingAdminUserId
+                );
+
+                return ['ok' => true, 'message' => 'Partner profile updated successfully.'];
+            });
+
+            return $result;
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => 'Unable to update partner profile: ' . $e->getMessage()];
+        }
+    }
+
+    /**
+     * Admin-assisted partner email/mobile change with uniqueness, verification confirmation, session revocation & audit log.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public static function adminChangePartnerContact(
+        int $creatorId,
+        string $newEmail,
+        string $newMobile,
+        string $reason,
+        bool $verificationConfirmed,
+        ?int $actingAdminUserId = null
+    ): array {
+        if (!self::tablesReady()) {
+            return ['ok' => false, 'message' => 'Partner Hub tables are not installed yet.'];
+        }
+        if (!$verificationConfirmed) {
+            return ['ok' => false, 'message' => 'Confirm partner identity and contact ownership verification before applying changes.'];
+        }
+        $reason = trim($reason);
+        if (strlen($reason) < 3) {
+            return ['ok' => false, 'message' => 'Please provide a mandatory administrative reason (at least 3 characters).'];
+        }
+        $normEmail = self::normalizeEmail($newEmail);
+        $normMobile = self::normalizeIndianMobile($newMobile);
+        if ($normEmail === '' || strlen($normEmail) > 254 || !filter_var($normEmail, FILTER_VALIDATE_EMAIL)) {
+            return ['ok' => false, 'message' => 'Enter a valid email address.'];
+        }
+        if ($normMobile === '') {
+            return ['ok' => false, 'message' => 'Enter a valid 10-digit Indian mobile number.'];
+        }
+
+        try {
+            return Database::transaction(static function (PDO $pdo) use ($creatorId, $normEmail, $normMobile, $reason, $actingAdminUserId): array {
+                $stmt = $pdo->prepare('SELECT id, email, mobile, auth_version FROM partner_creators WHERE id = ? FOR UPDATE');
+                $stmt->execute([$creatorId]);
+                $before = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$before) {
+                    return ['ok' => false, 'message' => 'Partner account not found.'];
+                }
+
+                if ($before['email'] === $normEmail && $before['mobile'] === $normMobile) {
+                    return ['ok' => false, 'message' => 'Email and mobile are already set to those values.'];
+                }
+
+                $dupStmt = $pdo->prepare(
+                    'SELECT id FROM partner_creators WHERE id <> ? AND (email = ? OR mobile = ?) LIMIT 1'
+                );
+                $dupStmt->execute([$creatorId, $normEmail, $normMobile]);
+                if ($dupStmt->fetchColumn()) {
+                    return ['ok' => false, 'message' => 'Another partner account already uses this email or mobile number.'];
+                }
+
+                $pdo->prepare(
+                    'UPDATE partner_creators
+                     SET email = ?, mobile = ?, auth_version = auth_version + 1
+                     WHERE id = ?'
+                )->execute([$normEmail, $normMobile, $creatorId]);
+
+                // Revoke outstanding password reset tokens on identity change
+                $pdo->prepare('DELETE FROM partner_password_resets WHERE creator_id = ?')->execute([$creatorId]);
+
+                // Keep pending queued emails aligned with the updated email address
+                if ($before['email'] !== $normEmail) {
+                    try {
+                        $pdo->prepare(
+                            "UPDATE notification_queue
+                             SET recipient = ?
+                             WHERE recipient_ref = ? AND status = 'pending'"
+                        )->execute([$normEmail, 'partner_creator:' . $creatorId]);
+                    } catch (Throwable $qe) {
+                        // notification_queue may not be present in minimal environments
+                    }
+                }
+
+                AuditLog::write(
+                    'partner.contact_changed',
+                    'partner_creator',
+                    (string) $creatorId,
+                    [
+                        'before' => ['email' => $before['email'], 'mobile' => $before['mobile']],
+                        'after' => ['email' => $normEmail, 'mobile' => $normMobile],
+                        'reason' => $reason,
+                        'sessions_revoked' => true,
+                        'occurred_at_utc' => gmdate('Y-m-d H:i:s'),
+                    ],
+                    $actingAdminUserId
+                );
+
+                return ['ok' => true, 'message' => 'Partner contact details updated. Active sessions and reset tokens have been revoked.'];
+            });
+        } catch (PDOException $e) {
+            if ((string) $e->getCode() === '23000') {
+                return ['ok' => false, 'message' => 'Another partner account already uses this email or mobile number.'];
+            }
+
+            return ['ok' => false, 'message' => 'Unable to update contact details: ' . $e->getMessage()];
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => 'Unable to update contact details: ' . $e->getMessage()];
+        }
+    }
+
+    /**
+     * Generate a secure one-time password reset link for a partner (admin-assisted recovery).
+     *
+     * @return array{ok: bool, message: string, reset_url?: string}
+     */
+    public static function adminGeneratePasswordReset(int $creatorId, string $reason, ?int $actingAdminUserId = null): array
+    {
+        if (!self::tablesReady()) {
+            return ['ok' => false, 'message' => 'Partner Hub tables are not installed yet.'];
+        }
+        $reason = trim($reason);
+        if (strlen($reason) < 3) {
+            return ['ok' => false, 'message' => 'Please provide an administrative reason (at least 3 characters).'];
+        }
+
+        try {
+            $token = bin2hex(random_bytes(32));
+            $tokenHash = hash('sha256', $token);
+            $expiresAt = gmdate('Y-m-d H:i:s', time() + 3600);
+
+            $res = Database::transaction(static function (PDO $pdo) use ($creatorId, $tokenHash, $expiresAt, $reason, $actingAdminUserId): array {
+                $stmt = $pdo->prepare('SELECT id, email, status FROM partner_creators WHERE id = ? FOR UPDATE');
+                $stmt->execute([$creatorId]);
+                $creator = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$creator) {
+                    return ['ok' => false, 'message' => 'Partner account not found.'];
+                }
+
+                $pdo->prepare('DELETE FROM partner_password_resets WHERE creator_id = ?')->execute([$creatorId]);
+                $pdo->prepare(
+                    'INSERT INTO partner_password_resets (creator_id, token_hash, expires_at) VALUES (?, UNHEX(?), DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 60 MINUTE))'
+                )->execute([$creatorId, $tokenHash]);
+
+                AuditLog::write(
+                    'partner.password_reset_generated',
+                    'partner_creator',
+                    (string) $creatorId,
+                    ['reason' => $reason, 'expires_at_utc' => $expiresAt],
+                    $actingAdminUserId
+                );
+
+                $portalBase = class_exists('PartnerEmailRenderer')
+                    ? PartnerEmailRenderer::resolvePortalBaseUrl($pdo)
+                    : '';
+
+                return ['ok' => true, 'portal_base' => $portalBase];
+            });
+
+            if (!$res['ok']) {
+                return $res;
+            }
+            $portalBase = rtrim((string) ($res['portal_base'] ?? ''), '/');
+            $resetUrl = ($portalBase !== '' ? $portalBase : '/Partner_Hub') . '/reset-password.php?token=' . rawurlencode($token);
+
+            return [
+                'ok' => true,
+                'message' => 'One-time password reset link generated (valid for 60 minutes). Share securely with the partner.',
+                'reset_url' => $resetUrl,
+            ];
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => 'Unable to generate password reset link: ' . $e->getMessage()];
+        }
+    }
+
+    /**
+     * Check whether a partner account has any retained order, commission, ledger, or payout dependencies.
+     *
+     * @return array{eligible: bool, reasons: list<string>, counts: array<string, int>}
+     */
+    public static function checkDeletionEligibility(int $creatorId, ?PDO $pdo = null): array
+    {
+        $db = $pdo ?? Database::pdo();
+        $checks = [
+            'partner_order_attributions' => 'attributed orders',
+            'partner_commissions' => 'commission records',
+            'partner_commission_ledger' => 'financial ledger entries',
+            'partner_payout_requests' => 'payout requests',
+        ];
+        $counts = [];
+        $reasons = [];
+
+        foreach ($checks as $table => $label) {
+            $exists = (bool) $db->query("SHOW TABLES LIKE '" . $table . "'")->fetchColumn();
+            if (!$exists) {
+                $counts[$table] = 0;
+                continue;
+            }
+            $st = $db->prepare("SELECT COUNT(*) FROM `{$table}` WHERE creator_id = ?");
+            $st->execute([$creatorId]);
+            $cnt = (int) $st->fetchColumn();
+            $counts[$table] = $cnt;
+            if ($cnt > 0) {
+                $reasons[] = $cnt . ' ' . $label;
+            }
+        }
+
+        return [
+            'eligible' => $reasons === [],
+            'reasons' => $reasons,
+            'counts' => $counts,
+        ];
+    }
+
+    /**
+     * Permanently delete an eligible partner account with zero order/financial history.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public static function deletePartnerAccount(
+        int $creatorId,
+        string $confirmEmail,
+        string $reason,
+        ?int $actingAdminUserId = null
+    ): array {
+        if (!self::tablesReady()) {
+            return ['ok' => false, 'message' => 'Partner Hub tables are not installed yet.'];
+        }
+        $reason = trim($reason);
+        if (strlen($reason) < 5) {
+            return ['ok' => false, 'message' => 'Please provide a detailed administrative reason (at least 5 characters) for permanent deletion.'];
+        }
+        $confirmEmail = self::normalizeEmail($confirmEmail);
+
+        try {
+            return Database::transaction(static function (PDO $pdo) use ($creatorId, $confirmEmail, $reason, $actingAdminUserId): array {
+                $stmt = $pdo->prepare(
+                    'SELECT c.id, c.email, c.mobile, c.status, p.full_name
+                     FROM partner_creators c
+                     LEFT JOIN partner_creator_profiles p ON p.creator_id = c.id
+                     WHERE c.id = ? FOR UPDATE'
+                );
+                $stmt->execute([$creatorId]);
+                $creator = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$creator) {
+                    return ['ok' => false, 'message' => 'Partner account not found.'];
+                }
+
+                if ($confirmEmail === '' || self::normalizeEmail((string) $creator['email']) !== $confirmEmail) {
+                    return ['ok' => false, 'message' => 'Confirmation email does not match the partner account email.'];
+                }
+
+                $elig = self::checkDeletionEligibility($creatorId, $pdo);
+                if (!$elig['eligible']) {
+                    return [
+                        'ok' => false,
+                        'message' => 'Permanent deletion is blocked because this partner has ' . implode(', ', $elig['reasons']) . '. Deactivate/disable the account instead.',
+                    ];
+                }
+
+                // Cancel any pending/processing queued emails for this partner
+                try {
+                    $pdo->prepare(
+                        "UPDATE notification_queue
+                         SET status = 'cancelled', last_error = 'Partner account deleted'
+                         WHERE recipient_ref = ? AND status IN ('pending', 'processing')"
+                    )->execute(['partner_creator:' . $creatorId]);
+                } catch (Throwable $qe) {
+                    // ignore if notification_queue absent
+                }
+
+                // Safely revoke/delete unused personal coupons; NEVER delete shared or used coupons
+                if ((bool) $pdo->query("SHOW TABLES LIKE 'partner_coupon_assignments'")->fetchColumn()) {
+                    $cStmt = $pdo->prepare('SELECT DISTINCT coupon_id FROM partner_coupon_assignments WHERE creator_id = ?');
+                    $cStmt->execute([$creatorId]);
+                    $couponIds = $cStmt->fetchAll(PDO::FETCH_COLUMN);
+
+                    $pdo->prepare('DELETE FROM partner_coupon_assignments WHERE creator_id = ?')->execute([$creatorId]);
+
+                    foreach ($couponIds as $cidRaw) {
+                        $cid = (int) $cidRaw;
+                        if ($cid <= 0) {
+                            continue;
+                        }
+                        $otherAssign = $pdo->prepare('SELECT 1 FROM partner_coupon_assignments WHERE coupon_id = ? LIMIT 1');
+                        $otherAssign->execute([$cid]);
+                        if ($otherAssign->fetchColumn()) {
+                            continue;
+                        }
+                        $ordUse = $pdo->prepare('SELECT 1 FROM orders WHERE coupon_id = ? LIMIT 1');
+                        $ordUse->execute([$cid]);
+                        if ($ordUse->fetchColumn()) {
+                            continue;
+                        }
+                        $cRow = $pdo->prepare('SELECT id, used_count, is_active FROM coupons WHERE id = ? LIMIT 1');
+                        $cRow->execute([$cid]);
+                        $coupon = $cRow->fetch(PDO::FETCH_ASSOC);
+                        if ($coupon && (int) ($coupon['used_count'] ?? 0) === 0) {
+                            $pdo->prepare('DELETE FROM coupons WHERE id = ? AND used_count = 0')->execute([$cid]);
+                        }
+                    }
+                }
+
+                foreach ([
+                    'partner_password_resets',
+                    'partner_referral_links',
+                    'partner_payout_details',
+                    'partner_reconsideration_requests',
+                    'partner_contact_verifications',
+                    'partner_creator_memberships',
+                    'partner_creator_profiles',
+                ] as $childTable) {
+                    if ((bool) $pdo->query("SHOW TABLES LIKE '" . $childTable . "'")->fetchColumn()) {
+                        $pdo->prepare("DELETE FROM `{$childTable}` WHERE creator_id = ?")->execute([$creatorId]);
+                    }
+                }
+
+                $pdo->prepare('DELETE FROM partner_creators WHERE id = ?')->execute([$creatorId]);
+
+                AuditLog::write(
+                    'partner.account_deleted',
+                    'partner_creator',
+                    (string) $creatorId,
+                    [
+                        'before' => [
+                            'email' => $creator['email'],
+                            'mobile' => $creator['mobile'],
+                            'status' => $creator['status'],
+                            'full_name' => $creator['full_name'] ?? null,
+                        ],
+                        'reason' => $reason,
+                        'occurred_at_utc' => gmdate('Y-m-d H:i:s'),
+                    ],
+                    $actingAdminUserId
+                );
+
+                return ['ok' => true, 'message' => 'Partner account permanently deleted and audit log preserved.'];
+            });
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => 'Unable to delete partner account: ' . $e->getMessage()];
         }
     }
 

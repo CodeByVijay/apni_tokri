@@ -37,7 +37,7 @@ $queryBase = array_filter([
 
 admin_layout_start(['pageTitle' => 'Partner Hub — Partner Orders', 'activeAdminNav' => 'partners_orders']);
 $pageHeading = 'Partner Orders';
-$pageDescription = 'Immutable order attributions recorded at checkout. Commission eligibility is deferred to Step C.';
+$pageDescription = 'Immutable order attributions recorded at checkout along with payment and order status.';
 require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
 $partnerTab = 'orders';
 require APNI_TOKRI_ROOT . '/includes/partials/admin/partner-nav.php';
@@ -45,7 +45,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/partner-nav.php';
 if (!$tablesReady):
 ?>
     <div class="at-alert at-alert--warn mb-4">
-        <strong>Step B database tables not detected.</strong>
+        <strong>Partner attribution tables are not configured yet.</strong>
         Apply <code>database/migrations/1.67.0_partner_hub_step_b_coupons_referrals.sql</code> after owner approval.
     </div>
 <?php

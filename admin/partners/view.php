@@ -24,6 +24,75 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: ' . $base . '/view.php?id=' . $creatorId, true, 302);
         exit;
     }
+    if (isset($_POST['update_partner_profile'])) {
+        if (!Permission::can('partners.account.manage') && !Permission::can('partners.accounts.manage')) {
+            admin_flash_set('You do not have permission to edit partner profiles.', 'error');
+        } else {
+            $res = PartnerAdminService::updatePartnerProfile(
+                $creatorId,
+                $_POST,
+                (string) ($_POST['profile_reason'] ?? ''),
+                AdminAuth::id()
+            );
+            admin_flash_set($res['message'], $res['ok'] ? 'success' : 'error');
+        }
+        header('Location: ' . $base . '/view.php?id=' . $creatorId, true, 302);
+        exit;
+    }
+    if (isset($_POST['change_partner_contact'])) {
+        if (!Permission::can('partners.account.manage') && !Permission::can('partners.accounts.manage')) {
+            admin_flash_set('You do not have permission to change partner contact details.', 'error');
+        } else {
+            $res = PartnerAdminService::adminChangePartnerContact(
+                $creatorId,
+                (string) ($_POST['new_email'] ?? ''),
+                (string) ($_POST['new_mobile'] ?? ''),
+                (string) ($_POST['contact_reason'] ?? ''),
+                !empty($_POST['contact_verified_confirm']),
+                AdminAuth::id()
+            );
+            admin_flash_set($res['message'], $res['ok'] ? 'success' : 'error');
+        }
+        header('Location: ' . $base . '/view.php?id=' . $creatorId, true, 302);
+        exit;
+    }
+    if (isset($_POST['generate_partner_reset'])) {
+        if (!Permission::can('partners.account.manage') && !Permission::can('partners.accounts.manage')) {
+            admin_flash_set('You do not have permission to generate partner password resets.', 'error');
+        } else {
+            $res = PartnerAdminService::adminGeneratePasswordReset(
+                $creatorId,
+                (string) ($_POST['reset_reason'] ?? ''),
+                AdminAuth::id()
+            );
+            if ($res['ok'] && !empty($res['reset_url'])) {
+                $_SESSION['partner_admin_reset_url_' . $creatorId] = (string) $res['reset_url'];
+            }
+            admin_flash_set($res['message'], $res['ok'] ? 'success' : 'error');
+        }
+        header('Location: ' . $base . '/view.php?id=' . $creatorId, true, 302);
+        exit;
+    }
+    if (isset($_POST['delete_partner_account'])) {
+        if (!Permission::can('partners.account.delete')) {
+            admin_flash_set('You do not have permission to permanently delete partner accounts.', 'error');
+            header('Location: ' . $base . '/view.php?id=' . $creatorId, true, 302);
+            exit;
+        }
+        $res = PartnerAdminService::deletePartnerAccount(
+            $creatorId,
+            (string) ($_POST['confirm_email'] ?? ''),
+            (string) ($_POST['delete_reason'] ?? ''),
+            AdminAuth::id()
+        );
+        admin_flash_set($res['message'], $res['ok'] ? 'success' : 'error');
+        if ($res['ok']) {
+            header('Location: ' . $base . '/all.php', true, 302);
+            exit;
+        }
+        header('Location: ' . $base . '/view.php?id=' . $creatorId, true, 302);
+        exit;
+    }
     if (isset($_POST['resend_email_type'])) {
         if (!Permission::can('partners.communications.resend')) {
             admin_flash_set('You do not have permission to resend partner emails.', 'error');
@@ -513,6 +582,130 @@ else:
                 <?php endif; ?>
             </div>
         </div>
+
+        <?php
+        $canAccountManage = Permission::can('partners.account.manage') || Permission::can('partners.accounts.manage');
+        $canAccountDelete = Permission::can('partners.account.delete');
+        $generatedResetUrl = '';
+        $resetFlashKey = 'partner_admin_reset_url_' . (int) $creator['id'];
+        if (!empty($_SESSION[$resetFlashKey])) {
+            $generatedResetUrl = (string) $_SESSION[$resetFlashKey];
+            unset($_SESSION[$resetFlashKey]);
+        }
+        $delEligibility = PartnerAdminService::checkDeletionEligibility((int) $creator['id']);
+        ?>
+
+        <?php if ($canAccountManage): ?>
+            <div class="at-admin-card">
+                <div class="at-admin-card__head"><h3 class="font-bold">Edit Partner Profile</h3></div>
+                <div class="at-admin-card__body">
+                    <form method="post" class="space-y-3">
+                        <?= Csrf::field() ?>
+                        <input type="hidden" name="creator_id" value="<?= (int) $creator['id'] ?>">
+                        <input type="hidden" name="update_partner_profile" value="1">
+                        <div>
+                            <label class="at-label" for="edit_full_name">Full Name</label>
+                            <input id="edit_full_name" name="full_name" class="at-input at-focusable" required maxlength="120" value="<?= Security::escape((string) ($creator['full_name'] ?? '')) ?>">
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="at-label" for="edit_category">Category</label>
+                                <input id="edit_category" name="category" class="at-input at-focusable" required maxlength="40" value="<?= Security::escape((string) ($creator['category'] ?? '')) ?>">
+                            </div>
+                            <div>
+                                <label class="at-label" for="edit_city">City</label>
+                                <input id="edit_city" name="city" class="at-input at-focusable" required maxlength="80" value="<?= Security::escape((string) ($creator['city'] ?? '')) ?>">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="at-label" for="edit_social">Social Media Profile</label>
+                            <input id="edit_social" name="social_details" class="at-input at-focusable" maxlength="255" value="<?= Security::escape((string) ($creator['social_details'] ?? '')) ?>">
+                        </div>
+                        <div>
+                            <label class="at-label" for="profile_reason">Audit Reason <span class="text-red-600">*</span></label>
+                            <input id="profile_reason" name="profile_reason" class="at-input at-focusable" required minlength="3" maxlength="300" placeholder="Reason for profile edit">
+                        </div>
+                        <button type="submit" class="at-btn at-btn--secondary at-focusable w-full">Save Profile Changes</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="at-admin-card">
+                <div class="at-admin-card__head"><h3 class="font-bold">Contact &amp; Recovery</h3></div>
+                <div class="at-admin-card__body space-y-4">
+                    <form method="post" class="space-y-3">
+                        <?= Csrf::field() ?>
+                        <input type="hidden" name="creator_id" value="<?= (int) $creator['id'] ?>">
+                        <input type="hidden" name="change_partner_contact" value="1">
+                        <div>
+                            <label class="at-label" for="new_email">Registered Email</label>
+                            <input id="new_email" type="email" name="new_email" class="at-input at-focusable" required maxlength="254" value="<?= Security::escape((string) ($creator['email'] ?? '')) ?>">
+                        </div>
+                        <div>
+                            <label class="at-label" for="new_mobile">Registered Mobile</label>
+                            <input id="new_mobile" name="new_mobile" class="at-input at-focusable" required maxlength="16" value="<?= Security::escape((string) ($creator['mobile'] ?? '')) ?>">
+                        </div>
+                        <label class="flex items-start gap-2 text-xs">
+                            <input type="checkbox" name="contact_verified_confirm" value="1" class="at-checkbox mt-0.5" required>
+                            <span>I confirm the partner's identity and ownership of the new email/mobile have been verified.</span>
+                        </label>
+                        <div>
+                            <label class="at-label" for="contact_reason">Audit Reason <span class="text-red-600">*</span></label>
+                            <input id="contact_reason" name="contact_reason" class="at-input at-focusable" required minlength="3" maxlength="300" placeholder="Verification ticket / reason">
+                        </div>
+                        <button type="submit" class="at-btn at-btn--secondary at-focusable w-full" onclick="return confirm('Update registered contact details and revoke active sessions?');">Update Contact Details</button>
+                    </form>
+
+                    <div class="border-t border-black/10 pt-3">
+                        <p class="text-xs font-semibold mb-2">Account Recovery — Password Reset Link</p>
+                        <?php if ($generatedResetUrl !== ''): ?>
+                            <div class="at-alert at-alert--success mb-2 text-xs break-all">
+                                <strong>One-Time Reset Link (60 min):</strong><br>
+                                <code><?= Security::escape($generatedResetUrl) ?></code>
+                            </div>
+                        <?php endif; ?>
+                        <form method="post" class="space-y-2">
+                            <?= Csrf::field() ?>
+                            <input type="hidden" name="creator_id" value="<?= (int) $creator['id'] ?>">
+                            <input type="hidden" name="generate_partner_reset" value="1">
+                            <input name="reset_reason" class="at-input at-focusable text-xs" required minlength="3" maxlength="300" placeholder="Reason for password reset link">
+                            <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable w-full" onclick="return confirm('Generate a new one-time password reset link and invalidate previous reset tokens?');">Generate Password Reset Link</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($canAccountDelete): ?>
+            <div class="at-admin-card border-red-200">
+                <div class="at-admin-card__head"><h3 class="font-bold text-red-700">Permanent Account Deletion</h3></div>
+                <div class="at-admin-card__body space-y-3 text-sm">
+                    <?php if (!$delEligibility['eligible']): ?>
+                        <p class="text-xs at-muted">
+                            Permanent deletion is <strong>blocked</strong> because this partner has retained records:
+                            <strong><?= Security::escape(implode(', ', $delEligibility['reasons'])) ?></strong>.
+                            Use <strong>Disable Account</strong> above to revoke access while preserving financial history.
+                        </p>
+                    <?php else: ?>
+                        <p class="text-xs at-muted">This partner has no attributed orders, commissions, ledger entries, or payout requests. Deletion permanently removes their account, sessions, referral links, and unused personal coupons while preserving audit logs.</p>
+                        <form method="post" class="space-y-3">
+                            <?= Csrf::field() ?>
+                            <input type="hidden" name="creator_id" value="<?= (int) $creator['id'] ?>">
+                            <input type="hidden" name="delete_partner_account" value="1">
+                            <div>
+                                <label class="at-label" for="confirm_email">Type Partner Email to Confirm</label>
+                                <input id="confirm_email" name="confirm_email" class="at-input at-focusable" required placeholder="<?= Security::escape((string) ($creator['email'] ?? '')) ?>">
+                            </div>
+                            <div>
+                                <label class="at-label" for="delete_reason">Deletion Reason <span class="text-red-600">*</span></label>
+                                <input id="delete_reason" name="delete_reason" class="at-input at-focusable" required minlength="5" maxlength="300" placeholder="Mandatory audit reason">
+                            </div>
+                            <button type="submit" class="at-btn at-btn--danger at-focusable w-full" onclick="return confirm('Permanently delete this partner account? This action cannot be undone.');">Permanently Delete Partner</button>
+                        </form>
+                    <?php endif; ?>
+                </div>
+            </div>
+        <?php endif; ?>
     </div>
 </div>
 <?php

@@ -21,6 +21,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $action = trim((string) ($_POST['decision'] ?? ''));
+    if ($action === 'review_reconsideration') {
+        $reqId = (int) ($_POST['request_id'] ?? 0);
+        $reconsDecision = trim((string) ($_POST['recons_decision'] ?? ''));
+        $res = PartnerAdminService::reviewReconsideration(
+            $reqId,
+            $reconsDecision,
+            (string) ($_POST['reason'] ?? ''),
+            (string) ($_POST['partner_feedback'] ?? ''),
+            (string) ($_POST['internal_notes'] ?? ''),
+            [
+                'wait_mode' => (string) ($_POST['wait_mode'] ?? 'default'),
+                'custom_days' => (string) ($_POST['custom_days'] ?? ''),
+                'custom_datetime_ist' => (string) ($_POST['custom_datetime_ist'] ?? ''),
+            ],
+            AdminAuth::id()
+        );
+        admin_flash_set($res['message'], $res['ok'] ? 'success' : 'error');
+        header('Location: ' . $base . '/application-view.php?id=' . $creatorId, true, 302);
+        exit;
+    }
+    if ($action === 'override_reconsideration') {
+        $res = PartnerAdminService::overrideReconsiderationSchedule(
+            $creatorId,
+            (string) ($_POST['override_mode'] ?? 'unlock'),
+            (string) ($_POST['custom_datetime_ist'] ?? ''),
+            (string) ($_POST['reason'] ?? ''),
+            AdminAuth::id()
+        );
+        admin_flash_set($res['message'], $res['ok'] ? 'success' : 'error');
+        header('Location: ' . $base . '/application-view.php?id=' . $creatorId, true, 302);
+        exit;
+    }
+
     $reason = (string) ($_POST['reason'] ?? '');
     $targetMap = [
         'approve' => 'active',
@@ -37,7 +70,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $creatorId,
         $targetMap[$action],
         $reason,
-        AdminAuth::id()
+        AdminAuth::id(),
+        [
+            'partner_feedback' => (string) ($_POST['partner_feedback'] ?? ''),
+            'wait_mode' => (string) ($_POST['wait_mode'] ?? 'default'),
+            'custom_days' => (string) ($_POST['custom_days'] ?? ''),
+            'custom_datetime_ist' => (string) ($_POST['custom_datetime_ist'] ?? ''),
+        ]
     );
     admin_flash_set($res['message'], $res['ok'] ? 'success' : 'error');
     header('Location: ' . $base . '/application-view.php?id=' . $creatorId, true, 302);
@@ -110,6 +149,76 @@ else:
             </div>
         </div>
 
+        <?php
+        $reconsHistory = PartnerAdminService::reconsiderationHistory((int) $creator['id']);
+        $pendingRecons = null;
+        foreach ($reconsHistory as $rh) {
+            if (($rh['status'] ?? '') === 'pending') {
+                $pendingRecons = $rh;
+                break;
+            }
+        }
+        ?>
+        <?php if ($reconsHistory !== [] || $status === 'rejected'): ?>
+            <div class="at-admin-card">
+                <div class="at-admin-card__head flex items-center justify-between gap-2">
+                    <h3 class="font-bold">Reconsideration &amp; Review History</h3>
+                    <?php if ($pendingRecons): ?>
+                        <?= admin_status_badge('pending', 'Reconsideration Pending') ?>
+                    <?php endif; ?>
+                </div>
+                <div class="at-admin-card__body space-y-4 text-sm">
+                    <?php if (!empty($creator['rejection_feedback'])): ?>
+                        <div class="p-3 rounded border border-black/10 bg-black/[0.02]">
+                            <span class="at-muted text-xs block">Current Partner-Visible Feedback</span>
+                            <p class="mt-1"><?= nl2br(Security::escape((string) $creator['rejection_feedback'])) ?></p>
+                        </div>
+                    <?php endif; ?>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div>
+                            <span class="at-muted block">Next Eligible Request (IST)</span>
+                            <strong>
+                                <?php if (!empty($creator['reconsideration_blocked'])): ?>
+                                    Further requests disallowed
+                                <?php elseif (!empty($creator['reconsideration_eligible_at'])): ?>
+                                    <?= Security::escape(PartnerAdminService::formatUtcToIst((string) $creator['reconsideration_eligible_at'])) ?>
+                                <?php else: ?>
+                                    Eligible immediately
+                                <?php endif; ?>
+                            </strong>
+                        </div>
+                    </div>
+                    <?php if ($reconsHistory === []): ?>
+                        <p class="text-xs at-muted">No reconsideration requests submitted yet.</p>
+                    <?php else: ?>
+                        <div class="space-y-3">
+                            <?php foreach ($reconsHistory as $rh): ?>
+                                <div class="p-3 rounded border border-black/10 space-y-1">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <strong>Request #<?= (int) $rh['id'] ?> — <?= Security::escape(ucfirst((string) $rh['status'])) ?></strong>
+                                        <span class="text-xs at-muted"><?= Security::escape(PartnerAdminService::formatUtcToIst((string) $rh['created_at'])) ?></span>
+                                    </div>
+                                    <p><strong>Clarification:</strong> <?= nl2br(Security::escape((string) $rh['clarification_message'])) ?></p>
+                                    <?php if (!empty($rh['supporting_details'])): ?>
+                                        <p class="text-xs"><strong>Supporting Info:</strong> <?= nl2br(Security::escape((string) $rh['supporting_details'])) ?></p>
+                                    <?php endif; ?>
+                                    <?php if (!empty($rh['updated_profile_json'])): ?>
+                                        <p class="text-xs at-muted"><strong>Updated Profile Details:</strong> <code><?= Security::escape((string) $rh['updated_profile_json']) ?></code></p>
+                                    <?php endif; ?>
+                                    <?php if (!empty($rh['partner_feedback'])): ?>
+                                        <p class="text-xs"><strong>Partner Feedback:</strong> <?= Security::escape((string) $rh['partner_feedback']) ?></p>
+                                    <?php endif; ?>
+                                    <?php if (!empty($rh['admin_internal_notes'])): ?>
+                                        <p class="text-xs text-amber-800"><strong>Internal Notes:</strong> <?= Security::escape((string) $rh['admin_internal_notes']) ?></p>
+                                    <?php endif; ?>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        <?php endif; ?>
+
         <div class="at-admin-card">
             <div class="at-admin-card__head"><h3 class="font-bold">Administrative Activity History</h3></div>
             <div class="at-admin-card__body">
@@ -158,8 +267,27 @@ else:
                         <?= Csrf::field() ?>
                         <input type="hidden" name="creator_id" value="<?= (int) $creator['id'] ?>">
                         <div>
-                            <label class="at-label" for="reason">Administrative Reason <span class="text-red-600">*</span></label>
-                            <textarea id="reason" name="reason" rows="3" required minlength="3" maxlength="500" class="at-input at-focusable" placeholder="Record review notes (private to admins)"></textarea>
+                            <label class="at-label" for="reason">Administrative Reason (Internal) <span class="text-red-600">*</span></label>
+                            <textarea id="reason" name="reason" rows="2" required minlength="3" maxlength="500" class="at-input at-focusable" placeholder="Private administrative reason for audit log"></textarea>
+                        </div>
+                        <div>
+                            <label class="at-label" for="partner_feedback">Partner-Visible Feedback (on Rejection)</label>
+                            <textarea id="partner_feedback" name="partner_feedback" rows="2" maxlength="1000" class="at-input at-focusable" placeholder="Optional constructive feedback shown to the partner if rejected"></textarea>
+                        </div>
+                        <div class="border-t border-black/10 pt-3 space-y-2">
+                            <label class="at-label" for="wait_mode">Reconsideration Waiting Period (if Rejected)</label>
+                            <select id="wait_mode" name="wait_mode" class="at-select at-focusable">
+                                <option value="default">Global Default (from Settings)</option>
+                                <option value="immediately">Immediately</option>
+                                <option value="7d">After 7 Days</option>
+                                <option value="15d">After 15 Days</option>
+                                <option value="30d">After 30 Days</option>
+                                <option value="custom_days">Custom Number of Days</option>
+                                <option value="custom_datetime">Custom Date &amp; Time (IST)</option>
+                                <option value="never">Do Not Allow Further Requests</option>
+                            </select>
+                            <input type="number" name="custom_days" min="0" max="365" class="at-input at-focusable text-xs" placeholder="Custom days (if Custom Days selected)">
+                            <input type="datetime-local" name="custom_datetime_ist" class="at-input at-focusable text-xs" title="Custom Date & Time in IST">
                         </div>
                         <div class="flex flex-col gap-2">
                             <button type="submit" name="decision" value="approve"
@@ -173,6 +301,66 @@ else:
                                 Reject Application
                             </button>
                         </div>
+                    </form>
+                <?php elseif ($status === 'rejected' && $pendingRecons): ?>
+                    <form method="post" class="space-y-3">
+                        <?= Csrf::field() ?>
+                        <input type="hidden" name="creator_id" value="<?= (int) $creator['id'] ?>">
+                        <input type="hidden" name="decision" value="review_reconsideration">
+                        <input type="hidden" name="request_id" value="<?= (int) $pendingRecons['id'] ?>">
+                        <p class="text-xs at-muted">Pending Reconsideration Request #<?= (int) $pendingRecons['id'] ?></p>
+                        <div>
+                            <label class="at-label" for="rc_reason">Administrative Reason <span class="text-red-600">*</span></label>
+                            <textarea id="rc_reason" name="reason" rows="2" required minlength="3" maxlength="500" class="at-input at-focusable" placeholder="Audit reason"></textarea>
+                        </div>
+                        <div>
+                            <label class="at-label" for="rc_internal">Internal Admin Notes (Private)</label>
+                            <textarea id="rc_internal" name="internal_notes" rows="2" maxlength="1000" class="at-input at-focusable"></textarea>
+                        </div>
+                        <div>
+                            <label class="at-label" for="rc_feedback">Partner-Visible Feedback (on Rejection)</label>
+                            <textarea id="rc_feedback" name="partner_feedback" rows="2" maxlength="1000" class="at-input at-focusable"></textarea>
+                        </div>
+                        <div>
+                            <label class="at-label" for="rc_wait_mode">Next Reconsideration Waiting Period (if Rejected)</label>
+                            <select id="rc_wait_mode" name="wait_mode" class="at-select at-focusable">
+                                <option value="default">Global Default</option>
+                                <option value="immediately">Immediately</option>
+                                <option value="7d">After 7 Days</option>
+                                <option value="15d">After 15 Days</option>
+                                <option value="30d">After 30 Days</option>
+                                <option value="custom_days">Custom Days</option>
+                                <option value="custom_datetime">Custom Date &amp; Time (IST)</option>
+                                <option value="never">Do Not Allow Further Requests</option>
+                            </select>
+                            <input type="number" name="custom_days" min="0" max="365" class="at-input at-focusable text-xs mt-1" placeholder="Custom days">
+                            <input type="datetime-local" name="custom_datetime_ist" class="at-input at-focusable text-xs mt-1">
+                        </div>
+                        <div class="flex flex-col gap-2">
+                            <button type="submit" name="recons_decision" value="approved" class="at-btn at-btn--primary at-focusable" onclick="return confirm('Approve reconsideration and activate this partner account?');">Approve Reconsideration</button>
+                            <button type="submit" name="recons_decision" value="rejected" class="at-btn at-btn--danger at-focusable" onclick="return confirm('Reject this reconsideration request?');">Reject Reconsideration</button>
+                        </div>
+                    </form>
+                <?php elseif ($status === 'rejected'): ?>
+                    <p class="text-sm at-muted mb-3">Application is <strong>Rejected</strong>. Adjust reconsideration eligibility or return to pending:</p>
+                    <form method="post" class="space-y-3 mb-4 pb-4 border-b border-black/10">
+                        <?= Csrf::field() ?>
+                        <input type="hidden" name="creator_id" value="<?= (int) $creator['id'] ?>">
+                        <input type="hidden" name="decision" value="override_reconsideration">
+                        <select name="override_mode" class="at-select at-focusable text-xs">
+                            <option value="unlock">Unlock Reconsideration Immediately</option>
+                            <option value="custom_datetime">Set Custom Date &amp; Time (IST)</option>
+                            <option value="never">Disallow Further Requests</option>
+                        </select>
+                        <input type="datetime-local" name="custom_datetime_ist" class="at-input at-focusable text-xs">
+                        <input name="reason" class="at-input at-focusable text-xs" required minlength="3" maxlength="300" placeholder="Mandatory audit reason">
+                        <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable w-full">Update Reconsideration Schedule</button>
+                    </form>
+                    <form method="post" class="space-y-3">
+                        <?= Csrf::field() ?>
+                        <input type="hidden" name="creator_id" value="<?= (int) $creator['id'] ?>">
+                        <textarea name="reason" rows="2" required minlength="3" maxlength="500" class="at-input at-focusable" placeholder="Reason for returning to re-review"></textarea>
+                        <button type="submit" name="decision" value="re_review" class="at-btn at-btn--secondary at-focusable w-full" onclick="return confirm('Return this application to Pending for re-review?');">Return for Re-review</button>
                     </form>
                 <?php elseif (in_array('pending', $allowedNext, true)): ?>
                     <p class="text-sm at-muted mb-3">This application is currently <strong><?= Security::escape(PartnerAdminService::statusLabel($status)) ?></strong>. You may return it to pending for re-review.</p>

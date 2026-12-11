@@ -42,7 +42,6 @@ function partner_admin_render_schema_notice(): void
 {
     echo '<div class="at-alert at-alert--warn mb-4">';
     echo '<strong>Partner Hub database tables not detected.</strong> ';
-    echo 'Apply Partner Hub Phase 3 scripts (<code>001</code>–<code>006</code>) and migration ';
-    echo '<code>database/migrations/1.66.0_partner_hub_admin_mvp.sql</code> after owner approval.';
+    echo 'Ensure the Partner Hub database tables and required migrations are applied.';
     echo '</div>';
 }

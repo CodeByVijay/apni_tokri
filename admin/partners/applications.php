@@ -55,6 +55,28 @@ admin_flash_render();
 
 if (!$tablesReady) {
     partner_admin_render_schema_notice();
+} elseif (PartnerAdminService::hasReconsiderationSchema()) {
+    try {
+        $pendingReconsRows = Database::pdo()->query(
+            "SELECT r.id, r.creator_id, r.created_at, c.application_ref, p.full_name
+             FROM partner_reconsideration_requests r
+             INNER JOIN partner_creators c ON c.id = r.creator_id
+             INNER JOIN partner_creator_profiles p ON p.creator_id = c.id
+             WHERE r.status = 'pending'
+             ORDER BY r.created_at ASC LIMIT 10"
+        )->fetchAll(PDO::FETCH_ASSOC);
+        if (is_array($pendingReconsRows) && $pendingReconsRows !== []) {
+            echo '<div class="at-alert at-alert--info mb-4"><strong>Pending Reconsideration Requests (' . count($pendingReconsRows) . '):</strong> ';
+            $links = [];
+            foreach ($pendingReconsRows as $pr) {
+                $links[] = '<a class="underline font-semibold" href="' . Security::escape($base . '/application-view.php?id=' . (int) $pr['creator_id']) . '">'
+                    . Security::escape((string) $pr['full_name']) . ' (' . Security::escape((string) ($pr['application_ref'] ?? '#' . (int) $pr['creator_id'])) . ')</a>';
+            }
+            echo implode(' &bull; ', $links) . '</div>';
+        }
+    } catch (Throwable $e) {
+        // ignore if optional query fails
+    }
 }
 ?>
 <form method="get" class="at-admin-card mb-4">

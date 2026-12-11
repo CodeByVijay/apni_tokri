@@ -14,10 +14,18 @@ final class PartnerEmailRenderer
     public const EVENT_REGISTRATION = 'partner.registration.confirmed';
     public const EVENT_APPROVED = 'partner.account.approved';
     public const EVENT_COUPON_READY = 'partner.coupon.ready';
+    public const EVENT_REJECTED = 'partner.application.rejected';
+    public const EVENT_RECONSIDERATION_SUBMITTED = 'partner.reconsideration.submitted';
+    public const EVENT_RECONSIDERATION_REJECTED = 'partner.reconsideration.rejected';
+    public const EVENT_ADMIN_RECONSIDERATION = 'admin.partner.reconsideration_requested';
 
     public const TPL_REGISTRATION = 'partner.registration.confirmed.email';
     public const TPL_APPROVED = 'partner.account.approved.email';
     public const TPL_COUPON_READY = 'partner.coupon.ready.email';
+    public const TPL_REJECTED = 'partner.application.rejected.email';
+    public const TPL_RECONSIDERATION_SUBMITTED = 'partner.reconsideration.submitted.email';
+    public const TPL_RECONSIDERATION_REJECTED = 'partner.reconsideration.rejected.email';
+    public const TPL_ADMIN_RECONSIDERATION = 'admin.partner.reconsideration_requested.email';
 
     /** @return array<string, mixed> */
     public static function buildContextForCreator(PDO $pdo, int $creatorId): array
@@ -54,9 +62,11 @@ final class PartnerEmailRenderer
         ];
 
         $hasAppRef = (int) ($pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'partner_creators' AND COLUMN_NAME = 'application_ref'")->fetchColumn() ?: 0) > 0;
+        $hasReconsCols = (int) ($pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'partner_creators' AND COLUMN_NAME = 'reconsideration_eligible_at'")->fetchColumn() ?: 0) > 0;
         $appRefCol = $hasAppRef ? 'c.application_ref, ' : '';
+        $reconsCols = $hasReconsCols ? 'c.rejection_feedback, c.reconsideration_eligible_at, c.reconsideration_blocked, ' : '';
         $cStmt = $pdo->prepare(
-            "SELECT c.id, {$appRefCol}c.email, c.status, c.created_at, c.approved_at, p.full_name
+            "SELECT c.id, {$appRefCol}{$reconsCols}c.email, c.status, c.created_at, c.approved_at, p.full_name
              FROM partner_creators c
              INNER JOIN partner_creator_profiles p ON p.creator_id = c.id
              WHERE c.id = ? LIMIT 1"
@@ -72,6 +82,9 @@ final class PartnerEmailRenderer
             $ctx['status'] = (string) ($c['status'] ?? 'pending');
             $ctx['registered_at_ist'] = self::formatUtcToIst((string) ($c['created_at'] ?? ''));
             $ctx['approved_at_ist'] = self::formatUtcToIst(isset($c['approved_at']) ? (string) $c['approved_at'] : null);
+            $ctx['rejection_feedback'] = (string) ($c['rejection_feedback'] ?? '');
+            $ctx['reconsideration_blocked'] = !empty($c['reconsideration_blocked']);
+            $ctx['reconsideration_eligible_at_ist'] = self::formatUtcToIst(isset($c['reconsideration_eligible_at']) ? (string) $c['reconsideration_eligible_at'] : null);
         }
 
         $sRows = $pdo->query('SELECT setting_key, setting_value FROM partner_settings')->fetchAll(PDO::FETCH_KEY_PAIR);
@@ -179,6 +192,18 @@ final class PartnerEmailRenderer
         }
         if ($eventType === self::EVENT_COUPON_READY) {
             return self::renderCouponReady($payload);
+        }
+        if ($eventType === self::EVENT_REJECTED) {
+            return self::renderApplicationRejected($payload);
+        }
+        if ($eventType === self::EVENT_RECONSIDERATION_SUBMITTED) {
+            return self::renderReconsiderationSubmitted($payload);
+        }
+        if ($eventType === self::EVENT_RECONSIDERATION_REJECTED) {
+            return self::renderReconsiderationRejected($payload);
+        }
+        if ($eventType === self::EVENT_ADMIN_RECONSIDERATION) {
+            return self::renderAdminReconsiderationAlert($payload);
         }
 
         return null;
@@ -491,6 +516,158 @@ final class PartnerEmailRenderer
         self::enqueueSafe($creatorId, self::EVENT_COUPON_READY, self::TPL_COUPON_READY, 'partner_coupon_ready:' . $creatorId . ':' . $couponId);
     }
 
+    public static function enqueueRejectionNotice(int $creatorId): void
+    {
+        self::enqueueSafe($creatorId, self::EVENT_REJECTED, self::TPL_REJECTED, 'partner_rejected:' . $creatorId . ':' . gmdate('YmdHis'));
+    }
+
+    public static function enqueueReconsiderationSubmitted(int $creatorId, int $requestId): void
+    {
+        self::enqueueSafe($creatorId, self::EVENT_RECONSIDERATION_SUBMITTED, self::TPL_RECONSIDERATION_SUBMITTED, 'partner_recons_sub:' . $creatorId . ':' . $requestId);
+        // Notify admin support email if configured
+        try {
+            if (!class_exists('NotificationQueueService') || !NotificationQueueService::tableReady()) {
+                return;
+            }
+            $pdo = Database::pdo();
+            $ctx = self::buildContextForCreator($pdo, $creatorId);
+            $adminEmail = trim((string) ($ctx['support_email'] ?? ''));
+            if ($adminEmail === '' && class_exists('SmtpSettingsService')) {
+                $adminEmail = trim((string) (SmtpSettingsService::runtimeConfig()['from_email'] ?? ''));
+            }
+            if ($adminEmail === '' || !filter_var($adminEmail, FILTER_VALIDATE_EMAIL)) {
+                return;
+            }
+            NotificationQueueService::enqueue(
+                self::EVENT_ADMIN_RECONSIDERATION,
+                'email',
+                $adminEmail,
+                'admin_partner_recons:' . $creatorId,
+                self::TPL_ADMIN_RECONSIDERATION,
+                ['creator_id' => $creatorId, 'request_id' => $requestId, 'application_ref' => $ctx['application_ref'], 'partner_name' => $ctx['partner_name']],
+                'admin_recons_req:' . $requestId
+            );
+        } catch (Throwable $e) {
+            error_log('PartnerEmailRenderer::enqueueReconsiderationSubmitted admin alert failed: ' . $e->getMessage());
+        }
+    }
+
+    public static function enqueueReconsiderationRejected(int $creatorId, int $requestId): void
+    {
+        self::enqueueSafe($creatorId, self::EVENT_RECONSIDERATION_REJECTED, self::TPL_RECONSIDERATION_REJECTED, 'partner_recons_rej:' . $creatorId . ':' . $requestId);
+    }
+
+    /** @return array{subject: string, html: string, text: string} */
+    public static function renderApplicationRejected(array $d): array
+    {
+        $name = self::esc((string) ($d['partner_name'] ?? 'Creator'));
+        $ref = self::esc((string) ($d['application_ref'] ?? ''));
+        $portalBase = rtrim((string) ($d['portal_base_url'] ?? ''), '/');
+        $statusUrl = $portalBase !== '' ? $portalBase . '/login.php' : '#';
+        $feedback = trim((string) ($d['rejection_feedback'] ?? ''));
+        $blocked = !empty($d['reconsideration_blocked']);
+        $eligibleIst = trim((string) ($d['reconsideration_eligible_at_ist'] ?? ''));
+
+        $subject = 'Update on Your Partner Hub Application (' . (string) ($d['application_ref'] ?? '') . ')';
+        $reconsNote = $blocked
+            ? 'Further reconsideration requests are not available for this application.'
+            : ($eligibleIst !== '' && $eligibleIst !== '—'
+                ? 'You can sign in to view details and request reconsideration starting <strong>' . self::esc($eligibleIst) . '</strong>.'
+                : 'You can sign in to view details and submit a reconsideration request.');
+
+        $body = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">'
+            . '<tr><td style="padding-bottom:16px;">'
+            . '<h1 style="margin:0 0 10px;font-size:23px;line-height:1.25;color:#161329;font-weight:800;">Application Status Update</h1>'
+            . '<p style="margin:0 0 12px;font-size:15px;line-height:1.65;color:#161329;">Hi ' . $name . ',</p>'
+            . '<p style="margin:0 0 12px;font-size:15px;line-height:1.65;color:#565078;">Thank you for your interest in joining Partner Hub. After reviewing your application (<strong>' . $ref . '</strong>), we are unable to approve it at this time.</p>'
+            . ($feedback !== '' ? '<div style="margin:14px 0;padding:14px 16px;background:#FAF7FF;border:1px solid #E5DCFF;border-radius:10px;font-size:14px;color:#161329;"><strong>Reviewer Feedback:</strong><br>' . nl2br(self::esc($feedback)) . '</div>' : '')
+            . '<p style="margin:12px 0 18px;font-size:14px;line-height:1.6;color:#565078;">' . $reconsNote . '</p>'
+            . self::ctaButton($statusUrl, 'View Application Status')
+            . '</td></tr></table>';
+
+        $text = "Hi " . (string) ($d['partner_name'] ?? 'Creator') . ",\n\n"
+            . "Your Partner Hub application (" . (string) ($d['application_ref'] ?? '') . ") was not approved at this time.\n"
+            . ($feedback !== '' ? "\nReviewer Feedback:\n{$feedback}\n" : '')
+            . ($statusUrl !== '#' ? "\nView Application Status: {$statusUrl}\n" : '')
+            . self::supportTextFooter($d);
+
+        return ['subject' => $subject, 'html' => self::wrapPartnerLayout($subject, 'An update on your Partner Hub application.', $body, $d), 'text' => $text];
+    }
+
+    /** @return array{subject: string, html: string, text: string} */
+    public static function renderReconsiderationSubmitted(array $d): array
+    {
+        $name = self::esc((string) ($d['partner_name'] ?? 'Creator'));
+        $ref = self::esc((string) ($d['application_ref'] ?? ''));
+        $portalBase = rtrim((string) ($d['portal_base_url'] ?? ''), '/');
+        $statusUrl = $portalBase !== '' ? $portalBase . '/login.php' : '#';
+        $subject = 'Reconsideration Request Received (' . (string) ($d['application_ref'] ?? '') . ')';
+
+        $body = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">'
+            . '<tr><td style="padding-bottom:16px;">'
+            . '<h1 style="margin:0 0 10px;font-size:23px;line-height:1.25;color:#161329;font-weight:800;">Reconsideration Request Received</h1>'
+            . '<p style="margin:0 0 12px;font-size:15px;line-height:1.65;color:#161329;">Hi ' . $name . ',</p>'
+            . '<p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#565078;">We have received your reconsideration request for application <strong>' . $ref . '</strong>. Our review team will evaluate your updated details and notify you once a decision is made.</p>'
+            . self::ctaButton($statusUrl, 'Check Application Status')
+            . '</td></tr></table>';
+
+        $text = "Hi " . (string) ($d['partner_name'] ?? 'Creator') . ",\n\n"
+            . "We have received your reconsideration request for application " . (string) ($d['application_ref'] ?? '') . ". Our team will review it and update you soon.\n"
+            . ($statusUrl !== '#' ? "\nCheck Status: {$statusUrl}\n" : '')
+            . self::supportTextFooter($d);
+
+        return ['subject' => $subject, 'html' => self::wrapPartnerLayout($subject, 'Your reconsideration request is under review.', $body, $d), 'text' => $text];
+    }
+
+    /** @return array{subject: string, html: string, text: string} */
+    public static function renderReconsiderationRejected(array $d): array
+    {
+        $name = self::esc((string) ($d['partner_name'] ?? 'Creator'));
+        $ref = self::esc((string) ($d['application_ref'] ?? ''));
+        $portalBase = rtrim((string) ($d['portal_base_url'] ?? ''), '/');
+        $statusUrl = $portalBase !== '' ? $portalBase . '/login.php' : '#';
+        $feedback = trim((string) ($d['rejection_feedback'] ?? ''));
+        $blocked = !empty($d['reconsideration_blocked']);
+        $eligibleIst = trim((string) ($d['reconsideration_eligible_at_ist'] ?? ''));
+
+        $subject = 'Reconsideration Review Update (' . (string) ($d['application_ref'] ?? '') . ')';
+        $nextNote = $blocked
+            ? 'Further reconsideration requests are not permitted for this application.'
+            : ($eligibleIst !== '' && $eligibleIst !== '—'
+                ? 'You may submit another reconsideration request starting <strong>' . self::esc($eligibleIst) . '</strong>.'
+                : 'You may sign in to view your current application status.');
+
+        $body = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">'
+            . '<tr><td style="padding-bottom:16px;">'
+            . '<h1 style="margin:0 0 10px;font-size:23px;line-height:1.25;color:#161329;font-weight:800;">Reconsideration Review Update</h1>'
+            . '<p style="margin:0 0 12px;font-size:15px;line-height:1.65;color:#161329;">Hi ' . $name . ',</p>'
+            . '<p style="margin:0 0 12px;font-size:15px;line-height:1.65;color:#565078;">Thank you for submitting your reconsideration request for application <strong>' . $ref . '</strong>. After careful review, we are unable to approve the application at this stage.</p>'
+            . ($feedback !== '' ? '<div style="margin:14px 0;padding:14px 16px;background:#FAF7FF;border:1px solid #E5DCFF;border-radius:10px;font-size:14px;color:#161329;"><strong>Reviewer Feedback:</strong><br>' . nl2br(self::esc($feedback)) . '</div>' : '')
+            . '<p style="margin:12px 0 18px;font-size:14px;line-height:1.6;color:#565078;">' . $nextNote . '</p>'
+            . self::ctaButton($statusUrl, 'View Application Status')
+            . '</td></tr></table>';
+
+        $text = "Hi " . (string) ($d['partner_name'] ?? 'Creator') . ",\n\n"
+            . "Your reconsideration request for application " . (string) ($d['application_ref'] ?? '') . " was not approved.\n"
+            . ($feedback !== '' ? "\nReviewer Feedback:\n{$feedback}\n" : '')
+            . ($statusUrl !== '#' ? "\nView Status: {$statusUrl}\n" : '')
+            . self::supportTextFooter($d);
+
+        return ['subject' => $subject, 'html' => self::wrapPartnerLayout($subject, 'Reconsideration review update for your Partner Hub application.', $body, $d), 'text' => $text];
+    }
+
+    /** @return array{subject: string, html: string, text: string} */
+    public static function renderAdminReconsiderationAlert(array $d): array
+    {
+        $name = self::esc((string) ($d['partner_name'] ?? 'Partner'));
+        $ref = self::esc((string) ($d['application_ref'] ?? ''));
+        $subject = 'Partner Reconsideration Requested — ' . (string) ($d['application_ref'] ?? '');
+        $body = '<p style="font-size:15px;color:#161329;">Partner <strong>' . $name . '</strong> (<code>' . $ref . '</code>) has submitted a reconsideration request. Please review it in Partner Management &rarr; Applications.</p>';
+        $text = "Partner " . (string) ($d['partner_name'] ?? 'Partner') . " (" . (string) ($d['application_ref'] ?? '') . ") has submitted a reconsideration request. Please review it in Partner Management -> Applications.";
+
+        return ['subject' => $subject, 'html' => self::wrapPartnerLayout($subject, 'New partner reconsideration request awaiting review.', $body, $d), 'text' => $text];
+    }
+
     private static function enqueueSafe(int $creatorId, string $eventType, string $templateKey, string $idempotencyKey): void
     {
         try {
@@ -572,8 +749,22 @@ final class PartnerEmailRenderer
         return $parts !== [] ? ("\nSupport: " . implode(' | ', $parts) . "\n") : '';
     }
 
-    private static function resolvePortalBaseUrl(PDO $pdo): string
+    public static function resolvePortalBaseUrl(PDO $pdo): string
     {
+        try {
+            $stmt = $pdo->prepare("SELECT setting_value FROM partner_settings WHERE setting_key = 'partner_hub_base_url' LIMIT 1");
+            $stmt->execute();
+            $configured = rtrim(trim((string) ($stmt->fetchColumn() ?: '')), '/');
+            if ($configured !== '' && filter_var($configured, FILTER_VALIDATE_URL)) {
+                $scheme = strtolower((string) (parse_url($configured, PHP_URL_SCHEME) ?? ''));
+                if (in_array($scheme, ['http', 'https'], true)) {
+                    return $configured;
+                }
+            }
+        } catch (Throwable $e) {
+            // Fall back safely when table/setting is unavailable
+        }
+
         if (class_exists('PartnerReferralService')) {
             $base = PartnerReferralService::canonicalStorefrontBaseUrl($pdo);
             if ($base !== '') {
@@ -619,5 +810,14 @@ final class PartnerEmailRenderer
     private static function esc(string $v): string
     {
         return htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    private static function ctaButton(string $url, string $label): string
+    {
+        return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 4px;">'
+            . '<tr><td style="border-radius:10px;background:#7545FF;">'
+            . '<a href="' . self::esc($url) . '" style="display:inline-block;padding:12px 22px;'
+            . 'font-size:14px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:10px;">'
+            . self::esc($label) . '</a></td></tr></table>';
     }
 }

@@ -179,7 +179,7 @@ final class PartnerStepBAdminService
         ?int $actingAdminUserId = null
     ): array {
         if (!self::tablesReady()) {
-            return ['ok' => false, 'message' => 'Step B database tables are not installed yet.'];
+            return ['ok' => false, 'message' => 'Partner coupon and referral tables are not installed yet.'];
         }
         if ($creatorId <= 0 || $couponId <= 0) {
             return ['ok' => false, 'message' => 'Select both an active partner and a valid coupon.'];
@@ -295,7 +295,7 @@ final class PartnerStepBAdminService
     public static function revokeCoupon(int $creatorId, string $reason, ?int $actingAdminUserId = null): array
     {
         if (!self::tablesReady()) {
-            return ['ok' => false, 'message' => 'Step B database tables are not installed yet.'];
+            return ['ok' => false, 'message' => 'Partner coupon and referral tables are not installed yet.'];
         }
         $reason = trim($reason);
         if (strlen($reason) < 3 || strlen($reason) > 500) {
@@ -349,7 +349,7 @@ final class PartnerStepBAdminService
         ?int $actingAdminUserId = null
     ): array {
         if (!self::tablesReady()) {
-            return ['ok' => false, 'message' => 'Step B database tables are not installed yet.'];
+            return ['ok' => false, 'message' => 'Partner coupon and referral tables are not installed yet.'];
         }
         $reason = trim($reason);
         if (strlen($reason) < 3 || strlen($reason) > 500) {
@@ -417,7 +417,7 @@ final class PartnerStepBAdminService
     public static function disableReferral(int $creatorId, string $reason, ?int $actingAdminUserId = null): array
     {
         if (!self::tablesReady()) {
-            return ['ok' => false, 'message' => 'Step B database tables are not installed yet.'];
+            return ['ok' => false, 'message' => 'Partner coupon and referral tables are not installed yet.'];
         }
         $reason = trim($reason);
         if (strlen($reason) < 3 || strlen($reason) > 500) {
