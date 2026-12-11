@@ -748,6 +748,14 @@ final class CheckoutService
                             $pdo->prepare('UPDATE orders SET payment_expires_at = ? WHERE id = ?')
                                 ->execute([$expAt, $orderId]);
                         }
+                        if (class_exists('PartnerAttributionService')) {
+                            PartnerAttributionService::attributeOrder(
+                                $pdo,
+                                $orderId,
+                                $customerId,
+                                isset($totals['coupon_code']) ? (string) $totals['coupon_code'] : null
+                            );
+                        }
 
                         return [
                             'ok' => true,

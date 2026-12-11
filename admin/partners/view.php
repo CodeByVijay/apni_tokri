@@ -1,0 +1,254 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/_init.php';
+
+AdminDemoPerms::denyIfCannot('partners_accounts');
+
+$base = url_base() . '/admin/partners';
+$creatorId = isset($_GET['id']) ? (int) $_GET['id'] : 0;
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['creator_id'])) {
+    $creatorId = (int) $_POST['creator_id'];
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    Csrf::requireValid();
+    $targetStatus = strtolower(trim((string) ($_POST['target_status'] ?? '')));
+    $reason = (string) ($_POST['reason'] ?? '');
+
+    $creatorSnapshot = PartnerAdminService::findCreator($creatorId);
+    $currentStatus = $creatorSnapshot ? (string) ($creatorSnapshot['status'] ?? '') : '';
+
+    $isReviewAction = ($currentStatus === 'pending' && in_array($targetStatus, ['active', 'rejected'], true));
+    $authorized = $isReviewAction
+        ? (Permission::can('partners.applications.review') || Permission::can('partners.accounts.manage'))
+        : Permission::can('partners.accounts.manage');
+
+    if (!$authorized) {
+        admin_flash_set('You do not have permission to perform this status transition.', 'error');
+        header('Location: ' . $base . '/view.php?id=' . $creatorId, true, 302);
+        exit;
+    }
+
+    $res = PartnerAdminService::transitionStatus(
+        $creatorId,
+        $targetStatus,
+        $reason,
+        AdminAuth::id()
+    );
+    admin_flash_set($res['message'], $res['ok'] ? 'success' : 'error');
+    header('Location: ' . $base . '/view.php?id=' . $creatorId, true, 302);
+    exit;
+}
+
+$tablesReady = PartnerAdminService::tablesReady();
+$creator = $tablesReady ? PartnerAdminService::findCreator($creatorId) : null;
+$history = $creator ? PartnerAdminService::activityHistory($creatorId) : [];
+
+admin_layout_start(['pageTitle' => 'Partner Hub — Partner Details', 'activeAdminNav' => 'partners_accounts']);
+$pageHeading = $creator ? ('Partner #' . (int) $creator['id'] . ' — ' . (string) $creator['full_name']) : 'Partner Details';
+$pageDescription = 'Partner profile, Basic membership, coupon/referral readiness, and audited account status management.';
+$breadcrumbs = [
+    ['label' => 'Partner Management', 'href' => $base . '/index.php'],
+    ['label' => 'All Partners', 'href' => $base . '/all.php'],
+    ['label' => $creator ? ('#' . (int) $creator['id']) : 'Details'],
+];
+$pageActionsHtml = '<a href="' . Security::escape($base) . '/all.php" class="at-btn at-btn--secondary at-btn--sm at-focusable">Back to All Partners</a>';
+require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
+$partnerTab = 'all';
+require APNI_TOKRI_ROOT . '/includes/partials/admin/partner-nav.php';
+admin_flash_render();
+
+if (!$tablesReady):
+    partner_admin_render_schema_notice();
+elseif (!$creator):
+    echo '<div class="at-alert at-alert--error">Partner account not found.</div>';
+else:
+    $status = (string) ($creator['status'] ?? '');
+    $allowedNext = PartnerAdminService::allowedNextStatuses($status);
+    $canManage = Permission::can('partners.accounts.manage');
+    $canReview = Permission::can('partners.applications.review');
+
+    $transitionMeta = [
+        'active' => [
+            'label' => $status === 'suspended' ? 'Reactivate Partner' : 'Approve & Assign Basic Plan',
+            'btnClass' => 'at-btn--primary',
+            'confirm' => $status === 'suspended'
+                ? 'Reactivate this partner account?'
+                : 'Approve this partner account and assign the free Basic Plan?',
+        ],
+        'rejected' => [
+            'label' => 'Reject Application',
+            'btnClass' => 'at-btn--danger',
+            'confirm' => 'Reject this partner application and revoke any reset tokens?',
+        ],
+        'suspended' => [
+            'label' => 'Suspend Partner',
+            'btnClass' => 'at-btn--danger',
+            'confirm' => 'Suspend this partner? Existing sessions will be invalidated immediately.',
+        ],
+        'disabled' => [
+            'label' => 'Disable Partner',
+            'btnClass' => 'at-btn--danger',
+            'confirm' => 'Disable this partner account? Existing sessions and reset tokens will be revoked.',
+        ],
+        'pending' => [
+            'label' => 'Return for Re-review',
+            'btnClass' => 'at-btn--secondary',
+            'confirm' => 'Return this partner account to Pending for re-review?',
+        ],
+    ];
+?>
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    <div class="lg:col-span-2 space-y-5">
+        <div class="at-admin-card">
+            <div class="at-admin-card__head flex items-center justify-between gap-2">
+                <h3 class="font-bold">Partner Profile</h3>
+                <?= admin_status_badge($status, PartnerAdminService::statusLabel($status)) ?>
+            </div>
+            <div class="at-admin-card__body grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <div><span class="at-muted block text-xs">Partner ID</span><strong>#<?= (int) $creator['id'] ?></strong></div>
+                <div><span class="at-muted block text-xs">Full Name</span><strong><?= Security::escape((string) $creator['full_name']) ?></strong></div>
+                <div><span class="at-muted block text-xs">Email</span><strong><?= Security::escape((string) $creator['email']) ?></strong></div>
+                <div><span class="at-muted block text-xs">Mobile</span><strong><?= Security::escape((string) $creator['mobile']) ?></strong></div>
+                <div><span class="at-muted block text-xs">Category</span><strong><?= Security::escape(PartnerAdminService::categoryLabel((string) $creator['category'])) ?></strong></div>
+                <div><span class="at-muted block text-xs">City</span><strong><?= Security::escape((string) $creator['city']) ?></strong></div>
+                <div><span class="at-muted block text-xs">Instagram</span><strong><?= Security::escape((string) ($creator['instagram'] !== '' ? $creator['instagram'] : '—')) ?></strong></div>
+                <div><span class="at-muted block text-xs">YouTube</span><strong><?= Security::escape((string) ($creator['youtube'] !== '' ? $creator['youtube'] : '—')) ?></strong></div>
+                <div class="sm:col-span-2"><span class="at-muted block text-xs">Social Details</span><strong><?= Security::escape((string) ($creator['social_details'] !== '' ? $creator['social_details'] : '—')) ?></strong></div>
+                <div><span class="at-muted block text-xs">Content Language</span><strong><?= Security::escape(strtoupper((string) ($creator['content_language'] ?? 'en'))) ?></strong></div>
+                <div><span class="at-muted block text-xs">Email Notifications</span><strong><?= !empty($creator['email_notifications']) ? 'Enabled' : 'Disabled' ?></strong></div>
+                <div><span class="at-muted block text-xs">Registered (IST)</span><strong><?= Security::escape(PartnerAdminService::formatUtcToIst((string) $creator['created_at'])) ?></strong></div>
+                <div><span class="at-muted block text-xs">Approved At (IST)</span><strong><?= Security::escape(PartnerAdminService::formatUtcToIst(isset($creator['approved_at']) ? (string) $creator['approved_at'] : null)) ?></strong></div>
+                <div><span class="at-muted block text-xs">Status Updated (IST)</span><strong><?= Security::escape(PartnerAdminService::formatUtcToIst((string) $creator['status_updated_at'])) ?></strong></div>
+                <div><span class="at-muted block text-xs">Terms Version</span><strong><?= Security::escape((string) $creator['terms_version']) ?></strong></div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="at-admin-card">
+                <div class="at-admin-card__head"><h3 class="font-bold">Basic Membership</h3></div>
+                <div class="at-admin-card__body text-sm space-y-1">
+                    <?php if (!empty($creator['plan_name'])): ?>
+                        <p><strong><?= Security::escape((string) $creator['plan_name']) ?></strong></p>
+                        <p class="at-muted">Type: <?= Security::escape(ucfirst((string) $creator['plan_type'])) ?></p>
+                        <p class="at-muted">Started: <?= Security::escape(PartnerAdminService::formatUtcToIst(isset($creator['membership_starts_at']) ? (string) $creator['membership_starts_at'] : null)) ?></p>
+                        <p class="at-muted">Ends: <?= Security::escape(PartnerAdminService::formatUtcToIst(isset($creator['membership_ends_at']) ? (string) $creator['membership_ends_at'] : null)) ?></p>
+                    <?php else: ?>
+                        <p class="at-muted">No membership assigned yet. Free Basic Plan is assigned on approval.</p>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <div class="at-admin-card">
+                <div class="at-admin-card__head"><h3 class="font-bold">Assigned Coupon</h3></div>
+                <div class="at-admin-card__body text-sm space-y-1">
+                    <?php if (!empty($creator['coupon_code'])): ?>
+                        <p><strong class="font-mono"><?= Security::escape((string) $creator['coupon_code']) ?></strong></p>
+                        <p class="at-muted">Coupon Status: <?= !empty($creator['coupon_is_active']) ? 'Active' : 'Inactive' ?></p>
+                        <p class="at-muted">Assigned: <?= Security::escape(PartnerAdminService::formatUtcToIst((string) ($creator['coupon_assigned_at'] ?? ''))) ?></p>
+                    <?php else: ?>
+                        <p class="at-muted">No personal coupon assigned.</p>
+                    <?php endif; ?>
+                    <?php if (Permission::can('partners.coupons.view')): ?>
+                        <p class="pt-1"><a class="underline text-xs" href="<?= Security::escape($base) ?>/coupons-referrals.php?manage=<?= (int) $creator['id'] ?>">Manage Coupon &amp; Referral &rarr;</a></p>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <div class="at-admin-card">
+                <div class="at-admin-card__head"><h3 class="font-bold">Assigned Referral</h3></div>
+                <div class="at-admin-card__body text-sm space-y-1">
+                    <?php if (!empty($creator['referral_code'])): ?>
+                        <p><strong class="font-mono"><?= Security::escape((string) $creator['referral_code']) ?></strong></p>
+                        <p class="text-xs at-muted break-all"><?= Security::escape((string) ($creator['referral_url'] ?? '')) ?></p>
+                    <?php else: ?>
+                        <p class="at-muted">No active referral link.</p>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+
+        <div class="at-admin-card">
+            <div class="at-admin-card__head"><h3 class="font-bold">Administrative Activity History</h3></div>
+            <div class="at-admin-card__body">
+                <?php if ($history === []): ?>
+                    <p class="text-sm at-muted">No administrative actions recorded for this partner yet.</p>
+                <?php else: ?>
+                    <div class="space-y-3">
+                        <?php foreach ($history as $item):
+                            $payload = $item['payload'] ?? [];
+                            $beforeSt = (string) ($payload['before']['status'] ?? '');
+                            $afterSt = (string) ($payload['after']['status'] ?? '');
+                            $reason = (string) ($payload['reason'] ?? '');
+                            $actor = trim((string) ($item['admin_name'] ?? ''));
+                            if ($actor === '') {
+                                $actor = (string) ($item['admin_email'] ?? ('Admin #' . (int) ($item['admin_user_id'] ?? 0)));
+                            }
+                        ?>
+                            <div class="border-b border-black/10 pb-3 last:border-b-0 last:pb-0 text-sm">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <strong><?= Security::escape((string) $item['action']) ?></strong>
+                                    <span class="text-xs at-muted"><?= Security::escape((string) ($item['created_at'] ?? '')) ?></span>
+                                </div>
+                                <p class="text-xs at-muted mt-1">Actor: <?= Security::escape($actor) ?></p>
+                                <?php if ($beforeSt !== '' || $afterSt !== ''): ?>
+                                    <p class="mt-1">Transition: <code><?= Security::escape($beforeSt) ?></code> &rarr; <code><?= Security::escape($afterSt) ?></code></p>
+                                <?php endif; ?>
+                                <?php if (!empty($payload['membership_assigned'])): ?>
+                                    <p class="mt-1 text-xs at-muted">Membership assigned: <code><?= Security::escape((string) $payload['membership_assigned']) ?></code></p>
+                                <?php endif; ?>
+                                <?php if ($reason !== ''): ?>
+                                    <p class="mt-1">Reason: <?= Security::escape($reason) ?></p>
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+
+    <div class="space-y-5">
+        <div class="at-admin-card">
+            <div class="at-admin-card__head"><h3 class="font-bold">Account Status Actions</h3></div>
+            <div class="at-admin-card__body">
+                <?php
+                $visibleActions = [];
+                foreach ($allowedNext as $nextSt) {
+                    $isPendingReview = ($status === 'pending' && in_array($nextSt, ['active', 'rejected'], true));
+                    if (($isPendingReview && ($canReview || $canManage)) || (!$isPendingReview && $canManage)) {
+                        $visibleActions[] = $nextSt;
+                    }
+                }
+                ?>
+                <?php if ($visibleActions === []): ?>
+                    <p class="text-sm at-muted">No status transitions are permitted for your role on this account.</p>
+                <?php else: ?>
+                    <p class="text-xs at-muted mb-3">All status changes increment <code>auth_version</code>, invalidate active Partner Hub sessions, and revoke password reset tokens when access is revoked.</p>
+                    <form method="post" class="space-y-4">
+                        <?= Csrf::field() ?>
+                        <input type="hidden" name="creator_id" value="<?= (int) $creator['id'] ?>">
+                        <div>
+                            <label class="at-label" for="reason">Administrative Reason <span class="text-red-600">*</span></label>
+                            <textarea id="reason" name="reason" rows="3" required minlength="3" maxlength="500" class="at-input at-focusable" placeholder="Private administrative reason for audit log"></textarea>
+                        </div>
+                        <div class="flex flex-col gap-2">
+                            <?php foreach ($visibleActions as $nextSt):
+                                $meta = $transitionMeta[$nextSt] ?? ['label' => PartnerAdminService::statusLabel($nextSt), 'btnClass' => 'at-btn--secondary', 'confirm' => 'Confirm status change?'];
+                            ?>
+                                <button type="submit" name="target_status" value="<?= Security::escape($nextSt) ?>"
+                                        class="at-btn <?= Security::escape($meta['btnClass']) ?> at-focusable"
+                                        onclick="return confirm(<?= Security::escape(json_encode($meta['confirm'])) ?>);">
+                                    <?= Security::escape($meta['label']) ?>
+                                </button>
+                            <?php endforeach; ?>
+                        </div>
+                    </form>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+</div>
+<?php
+endif;
+admin_layout_end();

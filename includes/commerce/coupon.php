@@ -68,6 +68,16 @@ final class CouponService
         if (!self::customerMayUseCoupon($couponId, $customerId)) {
             return ['ok' => false, 'reason' => 'not_assigned', 'message' => 'This coupon is not assigned to your account.'];
         }
+        if (class_exists('PartnerAttributionService')) {
+            $partnerCheck = PartnerAttributionService::validatePartnerCoupon($couponId, $customerId, Database::pdo());
+            if (empty($partnerCheck['ok'])) {
+                return [
+                    'ok' => false,
+                    'reason' => (string) ($partnerCheck['reason'] ?? 'partner_coupon_unavailable'),
+                    'message' => (string) ($partnerCheck['message'] ?? 'This partner coupon is currently unavailable.'),
+                ];
+            }
+        }
         if (!empty($row['first_order_only'])) {
             if ($customerId === null) {
                 return ['ok' => false, 'reason' => 'login_required', 'message' => 'Please log in to use this first-order coupon.'];

@@ -40,6 +40,14 @@ final class Permission
             'firebase' => 'firebase.manage',
             'users' => 'users.manage',
             'roles' => 'roles.manage',
+            'partners_dashboard' => 'partners.dashboard.view',
+            'partners_applications' => 'partners.applications.view',
+            'partners_accounts' => 'partners.accounts.view',
+            'partners_coupons' => 'partners.coupons.view',
+            'partners_orders' => 'partners.orders.view',
+            'partners_commissions' => 'partners.dashboard.view',
+            'partners_payouts' => 'partners.dashboard.view',
+            'partners_settings' => 'partners.settings.manage',
         ];
 
         return $map[$module] ?? $module;

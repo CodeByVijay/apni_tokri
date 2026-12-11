@@ -43,6 +43,14 @@ function admin_nav_items(): array
         ['slug' => 'ai_support', 'module' => 'settings', 'href' => $base . '/ai-support/index.php', 'label' => 'AI Customer Support'],
         ['slug' => 'users', 'module' => 'users', 'href' => $base . '/users/index.php', 'label' => 'Admin users'],
         ['slug' => 'roles', 'module' => 'roles', 'href' => $base . '/roles/index.php', 'label' => 'Roles & permissions'],
+        ['slug' => 'partners_dashboard', 'module' => 'partners_dashboard', 'href' => $base . '/partners/index.php', 'label' => 'Dashboard'],
+        ['slug' => 'partners_applications', 'module' => 'partners_applications', 'href' => $base . '/partners/applications.php', 'label' => 'Applications'],
+        ['slug' => 'partners_accounts', 'module' => 'partners_accounts', 'href' => $base . '/partners/all.php', 'label' => 'All Partners'],
+        ['slug' => 'partners_coupons', 'module' => 'partners_coupons', 'href' => $base . '/partners/coupons-referrals.php', 'label' => 'Coupons & Referrals'],
+        ['slug' => 'partners_orders', 'module' => 'partners_orders', 'href' => $base . '/partners/orders.php', 'label' => 'Partner Orders'],
+        ['slug' => 'partners_commissions', 'module' => 'partners_commissions', 'href' => $base . '/partners/commissions.php', 'label' => 'Commissions'],
+        ['slug' => 'partners_payouts', 'module' => 'partners_payouts', 'href' => $base . '/partners/payouts.php', 'label' => 'Payouts'],
+        ['slug' => 'partners_settings', 'module' => 'partners_settings', 'href' => $base . '/partners/settings.php', 'label' => 'Settings'],
     ];
     $filtered = [];
     foreach ($items as $item) {
@@ -91,6 +99,14 @@ function admin_nav_meta(): array
         'ai_support' => ['group' => 'System', 'icon' => 'chat'],
         'users' => ['group' => 'System', 'icon' => 'user'],
         'roles' => ['group' => 'System', 'icon' => 'lock'],
+        'partners_dashboard' => ['group' => 'Partner Management', 'icon' => 'chart'],
+        'partners_applications' => ['group' => 'Partner Management', 'icon' => 'file'],
+        'partners_accounts' => ['group' => 'Partner Management', 'icon' => 'users'],
+        'partners_coupons' => ['group' => 'Partner Management', 'icon' => 'tag'],
+        'partners_orders' => ['group' => 'Partner Management', 'icon' => 'receipt'],
+        'partners_commissions' => ['group' => 'Partner Management', 'icon' => 'percent'],
+        'partners_payouts' => ['group' => 'Partner Management', 'icon' => 'wallet'],
+        'partners_settings' => ['group' => 'Partner Management', 'icon' => 'settings'],
     ];
 }
 
@@ -108,7 +124,7 @@ function layout_admin_start(array $vars): void
     $adminUser = AdminAuth::user();
     $meta = admin_nav_meta();
     $items = admin_nav_items();
-    $groupOrder = array_flip(['Overview', 'Sales', 'Catalogue', 'People', 'Marketing', 'Content', 'System', 'More']);
+    $groupOrder = array_flip(['Overview', 'Sales', 'Catalogue', 'People', 'Marketing', 'Content', 'Partner Management', 'System', 'More']);
     $position = array_flip(array_column($items, 'slug'));
     usort($items, static function (array $a, array $b) use ($meta, $groupOrder, $position): int {
         $ga = $groupOrder[$meta[$a['slug']]['group'] ?? 'More'] ?? 99;

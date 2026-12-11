@@ -1,0 +1,707 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Partner Hub Phase 4 (Step A) — Admin Management Backend Service.
+ *
+ * Compatible with PHP 7.3 and PHP 8.x.
+ * Partner Hub persists timestamps in UTC; this service writes UTC_TIMESTAMP()
+ * and converts UTC timestamps to IST (+05:30) for admin display.
+ */
+final class PartnerAdminService
+{
+    /** @var bool|null */
+    private static $tablesReady = null;
+
+    /** @var array<string, string> */
+    public const STATUS_LABELS = [
+        'pending'   => 'Pending',
+        'active'    => 'Active',
+        'rejected'  => 'Rejected',
+        'suspended' => 'Suspended',
+        'disabled'  => 'Disabled',
+    ];
+
+    /** @var array<string, string> */
+    public const CATEGORY_LABELS = [
+        'content_creators'      => 'Content Creators',
+        'influencers'           => 'Influencers',
+        'homemakers'            => 'Homemakers',
+        'students'              => 'Students',
+        'working_professionals' => 'Working Professionals',
+        'food_bloggers'         => 'Food Bloggers',
+        'community_members'     => 'Community Members',
+        'local_business_owners' => 'Local Business Owners',
+    ];
+
+    /** @var array<string, list<string>> */
+    public const ALLOWED_TRANSITIONS = [
+        'pending'   => ['active', 'rejected', 'disabled'],
+        'active'    => ['suspended', 'disabled'],
+        'rejected'  => ['pending', 'disabled'],
+        'suspended' => ['active', 'disabled'],
+        'disabled'  => ['pending'],
+    ];
+
+    /** @var list<string> */
+    private const REVOKING_STATUSES = ['pending', 'rejected', 'suspended', 'disabled'];
+
+    /** @var list<string> */
+    private const REQUIRED_TABLES = [
+        'partner_creators',
+        'partner_creator_profiles',
+        'partner_password_resets',
+        'partner_membership_plans',
+        'partner_creator_memberships',
+        'partner_settings',
+    ];
+
+    public static function tablesReady(?PDO $pdo = null): bool
+    {
+        if (self::$tablesReady !== null) {
+            return self::$tablesReady;
+        }
+        if (!Install::isSchemaReady()) {
+            self::$tablesReady = false;
+
+            return false;
+        }
+        try {
+            Install::ensureConnection();
+            $db = $pdo ?? Database::pdo();
+            $placeholders = implode(',', array_fill(0, count(self::REQUIRED_TABLES), '?'));
+            $stmt = $db->prepare(
+                "SELECT COUNT(*) FROM information_schema.TABLES
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ($placeholders)"
+            );
+            $stmt->execute(self::REQUIRED_TABLES);
+            self::$tablesReady = ((int) $stmt->fetchColumn()) === count(self::REQUIRED_TABLES);
+        } catch (Throwable $e) {
+            self::$tablesReady = false;
+        }
+
+        return self::$tablesReady;
+    }
+
+    public static function clearTablesReadyCache(): void
+    {
+        self::$tablesReady = null;
+    }
+
+    public static function statusLabel(string $status): string
+    {
+        return self::STATUS_LABELS[$status] ?? ucfirst($status);
+    }
+
+    public static function categoryLabel(string $category): string
+    {
+        return self::CATEGORY_LABELS[$category] ?? ucwords(str_replace('_', ' ', $category));
+    }
+
+    public static function formatUtcToIst(?string $utcDatetime): string
+    {
+        if ($utcDatetime === null || trim($utcDatetime) === '') {
+            return '—';
+        }
+        try {
+            $dt = new DateTimeImmutable($utcDatetime, new DateTimeZone('UTC'));
+
+            return $dt->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('d M Y, h:i A');
+        } catch (Throwable $e) {
+            return $utcDatetime;
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function allowedNextStatuses(string $currentStatus): array
+    {
+        return self::ALLOWED_TRANSITIONS[$currentStatus] ?? [];
+    }
+
+    /**
+     * @return array{
+     *   counts: array<string, int>,
+     *   recent_applications: list<array<string, mixed>>
+     * }
+     */
+    public static function dashboardStats(): array
+    {
+        $counts = [
+            'total'     => 0,
+            'pending'   => 0,
+            'active'    => 0,
+            'rejected'  => 0,
+            'suspended' => 0,
+            'disabled'  => 0,
+        ];
+        if (!self::tablesReady()) {
+            return ['counts' => $counts, 'recent_applications' => []];
+        }
+
+        $pdo = Database::pdo();
+        $stmt = $pdo->query('SELECT status, COUNT(*) AS cnt FROM partner_creators GROUP BY status');
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $st = (string) ($row['status'] ?? '');
+            $cnt = (int) ($row['cnt'] ?? 0);
+            if (array_key_exists($st, $counts)) {
+                $counts[$st] = $cnt;
+            }
+            $counts['total'] += $cnt;
+        }
+
+        $recentStmt = $pdo->query(
+            'SELECT c.id, c.email, c.mobile, c.status, c.created_at,
+                    p.full_name, p.category, p.city
+             FROM partner_creators c
+             INNER JOIN partner_creator_profiles p ON p.creator_id = c.id
+             ORDER BY c.created_at DESC, c.id DESC
+             LIMIT 10'
+        );
+        $recent = $recentStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return [
+            'counts' => $counts,
+            'recent_applications' => is_array($recent) ? $recent : [],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $filters
+     * @return array{
+     *   rows: list<array<string, mixed>>,
+     *   total: int,
+     *   page: int,
+     *   per_page: int,
+     *   total_pages: int
+     * }
+     */
+    public static function searchCreators(array $filters, int $page, int $perPage): array
+    {
+        $page = max(1, $page);
+        $perPage = max(1, min(100, $perPage));
+        if (!self::tablesReady()) {
+            return ['rows' => [], 'total' => 0, 'page' => 1, 'per_page' => $perPage, 'total_pages' => 1];
+        }
+
+        $where = [];
+        $params = [];
+
+        $q = trim((string) ($filters['q'] ?? ''));
+        if ($q !== '') {
+            $like = '%' . $q . '%';
+            if (ctype_digit($q)) {
+                $where[] = '(c.id = ? OR c.email LIKE ? OR c.mobile LIKE ? OR p.full_name LIKE ? OR p.city LIKE ?)';
+                $params[] = (int) $q;
+                $params[] = $like;
+                $params[] = $like;
+                $params[] = $like;
+                $params[] = $like;
+            } else {
+                $where[] = '(c.email LIKE ? OR c.mobile LIKE ? OR p.full_name LIKE ? OR p.city LIKE ?)';
+                $params[] = $like;
+                $params[] = $like;
+                $params[] = $like;
+                $params[] = $like;
+            }
+        }
+
+        $status = trim((string) ($filters['status'] ?? ''));
+        if ($status !== '' && array_key_exists($status, self::STATUS_LABELS)) {
+            $where[] = 'c.status = ?';
+            $params[] = $status;
+        }
+
+        $category = trim((string) ($filters['category'] ?? ''));
+        if ($category !== '' && array_key_exists($category, self::CATEGORY_LABELS)) {
+            $where[] = 'p.category = ?';
+            $params[] = $category;
+        }
+
+        $dateFrom = trim((string) ($filters['date_from'] ?? ''));
+        if ($dateFrom !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom) === 1) {
+            try {
+                $fromUtc = (new DateTimeImmutable($dateFrom . ' 00:00:00', new DateTimeZone('Asia/Kolkata')))
+                    ->setTimezone(new DateTimeZone('UTC'))
+                    ->format('Y-m-d H:i:s');
+                $where[] = 'c.created_at >= ?';
+                $params[] = $fromUtc;
+            } catch (Throwable $e) {
+                // Ignore malformed date
+            }
+        }
+
+        $dateTo = trim((string) ($filters['date_to'] ?? ''));
+        if ($dateTo !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo) === 1) {
+            try {
+                $toUtc = (new DateTimeImmutable($dateTo . ' 23:59:59', new DateTimeZone('Asia/Kolkata')))
+                    ->setTimezone(new DateTimeZone('UTC'))
+                    ->format('Y-m-d H:i:s');
+                $where[] = 'c.created_at <= ?';
+                $params[] = $toUtc;
+            } catch (Throwable $e) {
+                // Ignore malformed date
+            }
+        }
+
+        $whereSql = $where !== [] ? 'WHERE ' . implode(' AND ', $where) : '';
+        $pdo = Database::pdo();
+
+        $countSql = "SELECT COUNT(*)
+                     FROM partner_creators c
+                     INNER JOIN partner_creator_profiles p ON p.creator_id = c.id
+                     $whereSql";
+        $countStmt = $pdo->prepare($countSql);
+        $countStmt->execute($params);
+        $total = (int) $countStmt->fetchColumn();
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $page = min($page, $totalPages);
+        $offset = ($page - 1) * $perPage;
+
+        $listSql = "SELECT c.id, c.email, c.mobile, c.status, c.status_updated_at, c.approved_at, c.created_at,
+                           p.full_name, p.category, p.city, p.instagram, p.youtube, p.social_details,
+                           plan.plan_key, plan.name AS plan_name, plan.plan_type
+                    FROM partner_creators c
+                    INNER JOIN partner_creator_profiles p ON p.creator_id = c.id
+                    LEFT JOIN partner_creator_memberships m ON m.creator_id = c.id
+                    LEFT JOIN partner_membership_plans plan ON plan.id = m.plan_id
+                    $whereSql
+                    ORDER BY c.created_at DESC, c.id DESC
+                    LIMIT ? OFFSET ?";
+        $listStmt = $pdo->prepare($listSql);
+        $idx = 1;
+        foreach ($params as $val) {
+            $listStmt->bindValue($idx++, $val);
+        }
+        $listStmt->bindValue($idx++, $perPage, PDO::PARAM_INT);
+        $listStmt->bindValue($idx++, $offset, PDO::PARAM_INT);
+        $listStmt->execute();
+        $rows = $listStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return [
+            'rows'        => is_array($rows) ? $rows : [],
+            'total'       => $total,
+            'page'        => $page,
+            'per_page'    => $perPage,
+            'total_pages' => $totalPages,
+        ];
+    }
+
+    /**
+     * Never returns password_hash or reset tokens.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function findCreator(int $creatorId): ?array
+    {
+        if ($creatorId <= 0 || !self::tablesReady()) {
+            return null;
+        }
+        $stmt = Database::pdo()->prepare(
+            'SELECT c.id, c.email, c.mobile, c.status, c.status_updated_at, c.approved_at,
+                    c.terms_version, c.terms_accepted_at, c.marketing_consent_at,
+                    c.created_at, c.updated_at,
+                    p.full_name, p.category, p.city, p.instagram, p.youtube, p.social_details,
+                    p.content_language, p.email_notifications,
+                    m.starts_at AS membership_starts_at, m.ends_at AS membership_ends_at,
+                    plan.id AS plan_id, plan.plan_key, plan.name AS plan_name,
+                    plan.plan_type, plan.is_enabled AS plan_is_enabled
+             FROM partner_creators c
+             INNER JOIN partner_creator_profiles p ON p.creator_id = c.id
+             LEFT JOIN partner_creator_memberships m ON m.creator_id = c.id
+             LEFT JOIN partner_membership_plans plan ON plan.id = m.plan_id
+             WHERE c.id = ?
+             LIMIT 1'
+        );
+        $stmt->execute([$creatorId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row)) {
+            return null;
+        }
+        if (class_exists('PartnerReferralService') && PartnerReferralService::tablesReady()) {
+            $cStmt = Database::pdo()->prepare(
+                'SELECT pca.coupon_id, pca.assigned_at AS coupon_assigned_at, cp.code AS coupon_code, cp.is_active AS coupon_is_active
+                 FROM partner_coupon_assignments pca
+                 INNER JOIN coupons cp ON cp.id = pca.coupon_id
+                 WHERE pca.creator_id = ? AND pca.is_active = 1
+                 LIMIT 1'
+            );
+            $cStmt->execute([$creatorId]);
+            $cRow = $cStmt->fetch(PDO::FETCH_ASSOC);
+            if ($cRow) {
+                $row['coupon_id'] = (int) $cRow['coupon_id'];
+                $row['coupon_code'] = (string) $cRow['coupon_code'];
+                $row['coupon_is_active'] = (int) $cRow['coupon_is_active'];
+                $row['coupon_assigned_at'] = (string) $cRow['coupon_assigned_at'];
+            }
+            $rStmt = Database::pdo()->prepare(
+                'SELECT id, referral_code, created_at FROM partner_referral_links WHERE creator_id = ? AND is_active = 1 LIMIT 1'
+            );
+            $rStmt->execute([$creatorId]);
+            $rRow = $rStmt->fetch(PDO::FETCH_ASSOC);
+            if ($rRow) {
+                $row['referral_link_id'] = (int) $rRow['id'];
+                $row['referral_code'] = (string) $rRow['referral_code'];
+                $row['referral_url'] = PartnerReferralService::buildReferralUrl((string) $rRow['referral_code']);
+                $row['referral_created_at'] = (string) $rRow['created_at'];
+            }
+        }
+
+        return $row;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public static function activityHistory(int $creatorId, int $limit = 50): array
+    {
+        if ($creatorId <= 0 || !Install::isSchemaReady()) {
+            return [];
+        }
+        try {
+            Install::ensureConnection();
+            $stmt = Database::pdo()->prepare(
+                'SELECT l.id, l.admin_user_id, l.action, l.payload_json, l.ip_address, l.created_at,
+                        u.name AS admin_name, u.email AS admin_email
+                 FROM admin_audit_logs l
+                 LEFT JOIN admin_users u ON u.id = l.admin_user_id
+                 WHERE l.entity_type = ? AND l.entity_id = ?
+                 ORDER BY l.created_at DESC, l.id DESC
+                 LIMIT ?'
+            );
+            $stmt->bindValue(1, 'partner_creator');
+            $stmt->bindValue(2, (string) $creatorId);
+            $stmt->bindValue(3, max(1, min(200, $limit)), PDO::PARAM_INT);
+            $stmt->execute();
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            if (!is_array($rows)) {
+                return [];
+            }
+            foreach ($rows as &$r) {
+                $decoded = null;
+                if (!empty($r['payload_json']) && is_string($r['payload_json'])) {
+                    $tmp = json_decode($r['payload_json'], true);
+                    if (is_array($tmp)) {
+                        $decoded = $tmp;
+                    }
+                }
+                $r['payload'] = $decoded ?? [];
+            }
+            unset($r);
+
+            return $rows;
+        } catch (Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * Atomically transitions a partner account status, enforces Partner Hub rules,
+     * assigns free Basic membership on activation, invalidates sessions via auth_version,
+     * revokes password reset tokens on access revocation, and writes an audit log.
+     *
+     * @return array{ok: bool, message: string, from_status?: string, to_status?: string}
+     */
+    public static function transitionStatus(
+        int $creatorId,
+        string $targetStatus,
+        string $reason,
+        ?int $actingAdminUserId = null
+    ): array {
+        if ($creatorId <= 0) {
+            return ['ok' => false, 'message' => 'Invalid partner account ID.'];
+        }
+        if (!self::tablesReady()) {
+            return ['ok' => false, 'message' => 'Partner Hub tables are not installed yet.'];
+        }
+        $targetStatus = strtolower(trim($targetStatus));
+        if (!array_key_exists($targetStatus, self::STATUS_LABELS)) {
+            return ['ok' => false, 'message' => 'Invalid target status.'];
+        }
+        $reason = trim($reason);
+        $reasonLen = function_exists('mb_strlen') ? mb_strlen($reason, 'UTF-8') : strlen($reason);
+        if ($reasonLen < 3 || $reasonLen > 500) {
+            return ['ok' => false, 'message' => 'Please enter an administrative reason (3 to 500 characters).'];
+        }
+
+        try {
+            return Database::transaction(static function (PDO $pdo) use ($creatorId, $targetStatus, $reason, $actingAdminUserId): array {
+                $lockStmt = $pdo->prepare(
+                    'SELECT id, status, auth_version, approved_at
+                     FROM partner_creators
+                     WHERE id = ?
+                     FOR UPDATE'
+                );
+                $lockStmt->execute([$creatorId]);
+                $locked = $lockStmt->fetch(PDO::FETCH_ASSOC);
+                if (!$locked) {
+                    return ['ok' => false, 'message' => 'Partner account not found.'];
+                }
+
+                $currentStatus = (string) ($locked['status'] ?? '');
+                if ($currentStatus === $targetStatus) {
+                    return [
+                        'ok' => false,
+                        'message' => 'Partner account is already ' . self::statusLabel($currentStatus) . '.',
+                    ];
+                }
+                $allowed = self::ALLOWED_TRANSITIONS[$currentStatus] ?? [];
+                if (!in_array($targetStatus, $allowed, true)) {
+                    return [
+                        'ok' => false,
+                        'message' => sprintf(
+                            'Cannot transition partner from %s to %s.',
+                            self::statusLabel($currentStatus),
+                            self::statusLabel($targetStatus)
+                        ),
+                    ];
+                }
+
+                $prevVersion = (int) ($locked['auth_version'] ?? 1);
+                $newVersion = $prevVersion + 1;
+
+                if ($targetStatus === 'active') {
+                    $upd = $pdo->prepare(
+                        'UPDATE partner_creators
+                         SET status = ?,
+                             auth_version = ?,
+                             status_updated_at = UTC_TIMESTAMP(),
+                             approved_at = COALESCE(approved_at, UTC_TIMESTAMP())
+                         WHERE id = ?'
+                    );
+                    $upd->execute([$targetStatus, $newVersion, $creatorId]);
+                } else {
+                    $upd = $pdo->prepare(
+                        'UPDATE partner_creators
+                         SET status = ?,
+                             auth_version = ?,
+                             status_updated_at = UTC_TIMESTAMP()
+                         WHERE id = ?'
+                    );
+                    $upd->execute([$targetStatus, $newVersion, $creatorId]);
+                }
+
+                $assignedPlanKey = null;
+                if ($targetStatus === 'active') {
+                    $planStmt = $pdo->prepare(
+                        "SELECT id, plan_key, plan_type, is_enabled
+                         FROM partner_membership_plans
+                         WHERE plan_key = 'basic'
+                         LIMIT 1"
+                    );
+                    $planStmt->execute();
+                    $plan = $planStmt->fetch(PDO::FETCH_ASSOC);
+                    if (!$plan || (int) ($plan['is_enabled'] ?? 0) !== 1 || (string) ($plan['plan_type'] ?? '') !== 'free') {
+                        throw new RuntimeException('Free Basic membership plan is missing or disabled. Apply migration 1.66.0 first.');
+                    }
+                    $planId = (int) $plan['id'];
+                    $assignedPlanKey = (string) $plan['plan_key'];
+
+                    $memStmt = $pdo->prepare(
+                        'INSERT INTO partner_creator_memberships (creator_id, plan_id, starts_at, ends_at)
+                         VALUES (?, ?, UTC_TIMESTAMP(), NULL)
+                         ON DUPLICATE KEY UPDATE
+                           plan_id = VALUES(plan_id),
+                           ends_at = NULL'
+                    );
+                    $memStmt->execute([$creatorId, $planId]);
+
+                    // Auto-generate referral identifier on initial approval (never auto-restore disabled links on reactivation)
+                    if ($currentStatus === 'pending' && class_exists('PartnerReferralService') && PartnerReferralService::tablesReady($pdo)) {
+                        $anyRef = $pdo->prepare('SELECT 1 FROM partner_referral_links WHERE creator_id = ? LIMIT 1');
+                        $anyRef->execute([$creatorId]);
+                        if (!$anyRef->fetchColumn()) {
+                            $refCode = PartnerReferralService::generateUniqueCode($pdo);
+                            $pdo->prepare(
+                                'INSERT INTO partner_referral_links
+                                 (creator_id, referral_code, is_active, created_by_admin_id, status_reason, created_at)
+                                 VALUES (?, ?, 1, ?, ?, UTC_TIMESTAMP())'
+                            )->execute([$creatorId, $refCode, $actingAdminUserId, 'Auto-generated on approval']);
+                        }
+                    }
+                }
+
+                $resetsRevoked = 0;
+                if (in_array($targetStatus, self::REVOKING_STATUSES, true)) {
+                    $delReset = $pdo->prepare('DELETE FROM partner_password_resets WHERE creator_id = ?');
+                    $delReset->execute([$creatorId]);
+                    $resetsRevoked = $delReset->rowCount();
+                }
+
+                AuditLog::write(
+                    'partner.status_change',
+                    'partner_creator',
+                    (string) $creatorId,
+                    [
+                        'before' => [
+                            'status' => $currentStatus,
+                            'auth_version' => $prevVersion,
+                        ],
+                        'after' => [
+                            'status' => $targetStatus,
+                            'auth_version' => $newVersion,
+                        ],
+                        'reason' => $reason,
+                        'membership_assigned' => $assignedPlanKey,
+                        'password_resets_revoked' => $resetsRevoked,
+                        'occurred_at_utc' => gmdate('Y-m-d H:i:s'),
+                    ],
+                    $actingAdminUserId
+                );
+
+                return [
+                    'ok' => true,
+                    'message' => sprintf(
+                        'Partner status updated from %s to %s.',
+                        self::statusLabel($currentStatus),
+                        self::statusLabel($targetStatus)
+                    ),
+                    'from_status' => $currentStatus,
+                    'to_status' => $targetStatus,
+                ];
+            });
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * @return array{
+     *   registration_status: string,
+     *   terms_version: string,
+     *   support_email: string,
+     *   support_phone: string,
+     *   basic_plan: array<string, mixed>|null
+     * }
+     */
+    public static function getSettings(): array
+    {
+        $defaults = [
+            'registration_status' => 'pending',
+            'terms_version' => 'phase-3-v1',
+            'support_email' => '',
+            'support_phone' => '',
+            'storefront_canonical_url' => '',
+            'referral_validity_days' => '0',
+            'basic_plan' => null,
+        ];
+        if (!self::tablesReady()) {
+            return $defaults;
+        }
+        $pdo = Database::pdo();
+        $rows = $pdo->query(
+            "SELECT setting_key, setting_value
+             FROM partner_settings
+             WHERE setting_key IN ('registration_status', 'terms_version', 'support_email', 'support_phone', 'storefront_canonical_url', 'referral_validity_days')"
+        )->fetchAll(PDO::FETCH_KEY_PAIR);
+
+        if (is_array($rows)) {
+            foreach (['registration_status', 'terms_version', 'support_email', 'support_phone', 'storefront_canonical_url', 'referral_validity_days'] as $k) {
+                if (isset($rows[$k])) {
+                    $defaults[$k] = (string) $rows[$k];
+                }
+            }
+        }
+
+        $planStmt = $pdo->query(
+            "SELECT id, plan_key, name, plan_type, is_enabled, created_at, updated_at
+             FROM partner_membership_plans
+             WHERE plan_key = 'basic'
+             LIMIT 1"
+        );
+        $plan = $planStmt->fetch(PDO::FETCH_ASSOC);
+        $defaults['basic_plan'] = is_array($plan) ? $plan : null;
+
+        return $defaults;
+    }
+
+    /**
+     * @return array{ok: bool, message: string}
+     */
+    public static function saveSettings(
+        string $registrationStatus,
+        string $termsVersion,
+        string $supportEmail,
+        string $supportPhone,
+        ?int $actingAdminUserId = null,
+        string $storefrontCanonicalUrl = '',
+        string $referralValidityDays = '0'
+    ): array {
+        if (!self::tablesReady()) {
+            return ['ok' => false, 'message' => 'Partner Hub tables are not installed yet.'];
+        }
+        $registrationStatus = trim($registrationStatus);
+        if (!in_array($registrationStatus, ['pending', 'active'], true)) {
+            return ['ok' => false, 'message' => 'Invalid registration approval mode.'];
+        }
+        $termsVersion = trim($termsVersion);
+        if ($termsVersion === '' || strlen($termsVersion) > 40 || preg_match('/^[a-zA-Z0-9._-]+$/', $termsVersion) !== 1) {
+            return ['ok' => false, 'message' => 'Terms version must be 1-40 characters (letters, numbers, dot, underscore, hyphen).'];
+        }
+        $supportEmail = trim($supportEmail);
+        if ($supportEmail !== '' && (strlen($supportEmail) > 254 || !filter_var($supportEmail, FILTER_VALIDATE_EMAIL))) {
+            return ['ok' => false, 'message' => 'Enter a valid partner support email address or leave blank.'];
+        }
+        $supportPhone = trim($supportPhone);
+        if (strlen($supportPhone) > 30) {
+            return ['ok' => false, 'message' => 'Partner support phone must be 30 characters or fewer.'];
+        }
+        $storefrontCanonicalUrl = rtrim(trim($storefrontCanonicalUrl), '/');
+        if ($storefrontCanonicalUrl !== '') {
+            $parts = parse_url($storefrontCanonicalUrl);
+            $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+            if (strlen($storefrontCanonicalUrl) > 255
+                || !filter_var($storefrontCanonicalUrl, FILTER_VALIDATE_URL)
+                || !in_array($scheme, ['http', 'https'], true)) {
+                return ['ok' => false, 'message' => 'Enter a valid http/https canonical storefront URL (e.g. https://veggietokri.com) or leave blank.'];
+            }
+        }
+        $daysInt = (int) trim($referralValidityDays);
+        if ($daysInt < 0 || $daysInt > 365) {
+            return ['ok' => false, 'message' => 'Referral validity days must be between 0 (disabled) and 365.'];
+        }
+
+        $before = self::getSettings();
+        unset($before['basic_plan']);
+
+        $newValues = [
+            'registration_status' => $registrationStatus,
+            'terms_version' => $termsVersion,
+            'support_email' => $supportEmail,
+            'support_phone' => $supportPhone,
+            'storefront_canonical_url' => $storefrontCanonicalUrl,
+            'referral_validity_days' => (string) $daysInt,
+        ];
+
+        try {
+            Database::transaction(static function (PDO $pdo) use ($newValues, $before, $actingAdminUserId): void {
+                $stmt = $pdo->prepare(
+                    'INSERT INTO partner_settings (setting_key, setting_value)
+                     VALUES (?, ?)
+                     ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)'
+                );
+                foreach ($newValues as $k => $v) {
+                    $stmt->execute([$k, $v]);
+                }
+
+                AuditLog::write(
+                    'partner.settings_update',
+                    'partner_settings',
+                    'global',
+                    [
+                        'before' => $before,
+                        'after' => $newValues,
+                        'occurred_at_utc' => gmdate('Y-m-d H:i:s'),
+                    ],
+                    $actingAdminUserId
+                );
+            });
+
+            return ['ok' => true, 'message' => 'Partner Hub settings saved.'];
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => 'Failed to save settings: ' . $e->getMessage()];
+        }
+    }
+}

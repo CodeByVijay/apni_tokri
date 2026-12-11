@@ -147,6 +147,18 @@ admin_layout_start(['pageTitle' => $id ? 'Edit coupon' : 'New coupon', 'activeAd
 $pageHeading = $id ? 'Edit coupon' : 'New coupon';
 $pageDescription = 'Create a discount code customers can enter in the cart. Discounts apply to product amounts only — never to delivery charges.';
 require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
+if ($useDb && $id) {
+    $partnerSummary = PartnerAttributionService::couponAssignmentSummary($id);
+    if ($partnerSummary !== null) {
+        echo '<div class="at-alert at-alert--info mb-4">';
+        echo '<strong>Partner Coupon:</strong> Assigned to ';
+        echo '<a class="underline font-semibold" href="' . Security::escape(url_base() . '/admin/partners/view.php?id=' . (int) $partnerSummary['creator_id']) . '">';
+        echo Security::escape($partnerSummary['full_name']) . ' (#' . (int) $partnerSummary['creator_id'] . ')</a> ';
+        echo '[' . Security::escape(ucfirst($partnerSummary['status'])) . ']. ';
+        echo 'Manage assignment in <a class="underline" href="' . Security::escape(url_base() . '/admin/partners/coupons-referrals.php') . '">Partner Management &rarr; Coupons &amp; Referrals</a>.';
+        echo '</div>';
+    }
+}
 ?>
 <form method="post" class="at-coupon-form" novalidate>
     <?= Csrf::field() ?>

@@ -84,8 +84,14 @@ if ($useDb) {
             : (int) $c['used_count'] . '/∞';
         $cid = (int) $c['id'];
         $code = (string) $c['code'];
+        $partnerSummary = PartnerAttributionService::couponAssignmentSummary($cid);
+        $partnerCell = $partnerSummary !== null
+            ? ('<a class="underline font-semibold" href="' . Security::escape(url_base() . '/admin/partners/view.php?id=' . (int) $partnerSummary['creator_id']) . '">'
+                . Security::escape($partnerSummary['full_name']) . ' (#' . (int) $partnerSummary['creator_id'] . ')</a>')
+            : '<span class="at-muted">General</span>';
         $rows[] = [
             'code' => $code,
+            'partner' => $partnerCell,
             'disc' => $disc,
             'uses' => $limit,
             'active' => !empty($c['is_active']) ? 'Yes' : 'No',
@@ -112,6 +118,7 @@ $columns = [
         'key' => 'code',
     ],
     ['label' => 'Discount', 'key' => 'disc'],
+    ['label' => 'Partner', 'key' => 'partner', 'raw' => true],
     ['label' => 'Uses', 'key' => 'uses', 'align' => 'num'],
     ['label' => 'Active', 'key' => 'active'],
     ['label' => 'Actions', 'key' => 'actions', 'align' => 'actions', 'raw' => true],

@@ -188,6 +188,8 @@ require_once APNI_TOKRI_ROOT . '/includes/settings/address_autocomplete_admin.ph
 require_once APNI_TOKRI_ROOT . '/includes/commerce/address_input.php';
 require_once APNI_TOKRI_ROOT . '/includes/delivery/address_snapshot.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/coupon.php';
+require_once APNI_TOKRI_ROOT . '/includes/commerce/partner_referral.php';
+require_once APNI_TOKRI_ROOT . '/includes/commerce/partner_attribution.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/offer.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/offer_admin.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/coupon_admin.php';
@@ -384,6 +386,7 @@ if (PHP_SAPI === 'cli') {
     }
 } else {
     AppSession::start($config['session'] ?? []);
+    PartnerReferralService::captureFromRequest();
     GuestLocationRemember::maybeRestoreToSession();
     CustomerRememberAuth::maybeRestoreFromCookie();
     CustomerDeliverySelection::maybeHydrateSessionForLoggedInCustomer();
