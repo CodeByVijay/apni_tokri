@@ -83,6 +83,7 @@ else:
             </div>
             <div class="at-admin-card__body grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                 <div><span class="at-muted block text-xs">Partner ID</span><strong>#<?= (int) $creator['id'] ?></strong></div>
+                <div><span class="at-muted block text-xs">Application Reference</span><strong class="font-mono"><?= Security::escape(PartnerAdminService::formatAppRef((int) $creator['id'], isset($creator['application_ref']) ? (string) $creator['application_ref'] : null)) ?></strong></div>
                 <div><span class="at-muted block text-xs">Full Name</span><strong><?= Security::escape((string) $creator['full_name']) ?></strong></div>
                 <div><span class="at-muted block text-xs">Email</span><strong><?= Security::escape((string) $creator['email']) ?></strong></div>
                 <div><span class="at-muted block text-xs">Mobile</span><strong><?= Security::escape((string) $creator['mobile']) ?></strong></div>

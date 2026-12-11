@@ -14,6 +14,40 @@ final class PartnerAdminService
     /** @var bool|null */
     private static $tablesReady = null;
 
+    /** @var bool|null */
+    private static $hasAppRefCol = null;
+
+    public static function hasApplicationRefColumn(?PDO $pdo = null): bool
+    {
+        if (self::$hasAppRefCol !== null) {
+            return self::$hasAppRefCol;
+        }
+        if (!self::tablesReady($pdo)) {
+            self::$hasAppRefCol = false;
+
+            return false;
+        }
+        try {
+            $db = $pdo ?? Database::pdo();
+            $n = (int) $db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'partner_creators' AND COLUMN_NAME = 'application_ref'")->fetchColumn();
+            self::$hasAppRefCol = $n > 0;
+        } catch (Throwable $e) {
+            self::$hasAppRefCol = false;
+        }
+
+        return self::$hasAppRefCol;
+    }
+
+    public static function formatAppRef(int $creatorId, ?string $storedRef = null): string
+    {
+        $r = trim((string) ($storedRef ?? ''));
+        if ($r !== '') {
+            return $r;
+        }
+
+        return 'PH-APP-' . strtoupper(substr(hash('sha256', (string) $creatorId), 0, 8));
+    }
+
     /** @var array<string, string> */
     public const STATUS_LABELS = [
         'pending'   => 'Pending',
@@ -190,21 +224,29 @@ final class PartnerAdminService
         $params = [];
 
         $q = trim((string) ($filters['q'] ?? ''));
+        $hasAppRef = self::hasApplicationRefColumn();
         if ($q !== '') {
             $like = '%' . $q . '%';
+            $appRefClause = $hasAppRef ? ' OR c.application_ref LIKE ?' : '';
             if (ctype_digit($q)) {
-                $where[] = '(c.id = ? OR c.email LIKE ? OR c.mobile LIKE ? OR p.full_name LIKE ? OR p.city LIKE ?)';
+                $where[] = "(c.id = ? OR c.email LIKE ? OR c.mobile LIKE ? OR p.full_name LIKE ? OR p.city LIKE ?{$appRefClause})";
                 $params[] = (int) $q;
                 $params[] = $like;
                 $params[] = $like;
                 $params[] = $like;
                 $params[] = $like;
+                if ($hasAppRef) {
+                    $params[] = $like;
+                }
             } else {
-                $where[] = '(c.email LIKE ? OR c.mobile LIKE ? OR p.full_name LIKE ? OR p.city LIKE ?)';
+                $where[] = "(c.email LIKE ? OR c.mobile LIKE ? OR p.full_name LIKE ? OR p.city LIKE ?{$appRefClause})";
                 $params[] = $like;
                 $params[] = $like;
                 $params[] = $like;
                 $params[] = $like;
+                if ($hasAppRef) {
+                    $params[] = $like;
+                }
             }
         }
 
@@ -260,7 +302,8 @@ final class PartnerAdminService
         $page = min($page, $totalPages);
         $offset = ($page - 1) * $perPage;
 
-        $listSql = "SELECT c.id, c.email, c.mobile, c.status, c.status_updated_at, c.approved_at, c.created_at,
+        $appRefSelect = $hasAppRef ? 'c.application_ref, ' : '';
+        $listSql = "SELECT c.id, {$appRefSelect}c.email, c.mobile, c.status, c.status_updated_at, c.approved_at, c.created_at,
                            p.full_name, p.category, p.city, p.instagram, p.youtube, p.social_details,
                            plan.plan_key, plan.name AS plan_name, plan.plan_type
                     FROM partner_creators c
@@ -299,8 +342,9 @@ final class PartnerAdminService
         if ($creatorId <= 0 || !self::tablesReady()) {
             return null;
         }
+        $appRefSelect = self::hasApplicationRefColumn() ? 'c.application_ref, ' : '';
         $stmt = Database::pdo()->prepare(
-            'SELECT c.id, c.email, c.mobile, c.status, c.status_updated_at, c.approved_at,
+            "SELECT c.id, {$appRefSelect}c.email, c.mobile, c.status, c.status_updated_at, c.approved_at,
                     c.terms_version, c.terms_accepted_at, c.marketing_consent_at,
                     c.created_at, c.updated_at,
                     p.full_name, p.category, p.city, p.instagram, p.youtube, p.social_details,
@@ -313,7 +357,7 @@ final class PartnerAdminService
              LEFT JOIN partner_creator_memberships m ON m.creator_id = c.id
              LEFT JOIN partner_membership_plans plan ON plan.id = m.plan_id
              WHERE c.id = ?
-             LIMIT 1'
+             LIMIT 1"
         );
         $stmt->execute([$creatorId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -746,5 +790,151 @@ final class PartnerAdminService
         } catch (Throwable $e) {
             return ['ok' => false, 'message' => 'Failed to save settings: ' . $e->getMessage()];
         }
+    }
+
+    /**
+     * Manual admin resend of Welcome or Coupon/Referral details email.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public static function resendPartnerEmail(int $creatorId, string $emailType, ?int $actingAdminUserId = null): array
+    {
+        if ($creatorId <= 0 || !self::tablesReady()) {
+            return ['ok' => false, 'message' => 'Invalid partner account.'];
+        }
+        if (!in_array($emailType, ['welcome', 'coupon_referral'], true)) {
+            return ['ok' => false, 'message' => 'Invalid email type.'];
+        }
+        if (!class_exists('NotificationQueueService') || !NotificationQueueService::tableReady()) {
+            return ['ok' => false, 'message' => 'Notification queue is not available.'];
+        }
+
+        $creator = self::findCreator($creatorId);
+        if (!$creator) {
+            return ['ok' => false, 'message' => 'Partner account not found.'];
+        }
+        if ((string) ($creator['status'] ?? '') !== 'active') {
+            return ['ok' => false, 'message' => 'Manual email resends are only available for active, approved partners.'];
+        }
+        $email = trim((string) ($creator['email'] ?? ''));
+        if ($email === '') {
+            return ['ok' => false, 'message' => 'Partner does not have a valid saved email address.'];
+        }
+
+        $pdo = Database::pdo();
+        $ctx = class_exists('PartnerEmailRenderer') ? PartnerEmailRenderer::buildContextForCreator($pdo, $creatorId) : [];
+
+        if ($emailType === 'coupon_referral') {
+            $hasCoupon = trim((string) ($ctx['coupon_code'] ?? '')) !== '';
+            $hasRef = !empty($ctx['referral_active']) && trim((string) ($ctx['referral_url'] ?? '')) !== '';
+            if (!$hasCoupon && !$hasRef) {
+                return ['ok' => false, 'message' => 'No active, valid coupon or referral link is currently available for this partner.'];
+            }
+            $eventType = PartnerEmailRenderer::EVENT_COUPON_READY;
+            $templateKey = PartnerEmailRenderer::TPL_COUPON_READY;
+            $successMsg = 'Coupon & referral details email queued successfully.';
+        } else {
+            $eventType = PartnerEmailRenderer::EVENT_APPROVED;
+            $templateKey = PartnerEmailRenderer::TPL_APPROVED;
+            $successMsg = 'Welcome email queued successfully.';
+        }
+
+        $recipientRef = 'partner_creator:' . $creatorId;
+
+        // Prevent duplicate enqueueing while same email is pending or processing
+        $inflightStmt = $pdo->prepare(
+            "SELECT 1 FROM notification_queue
+             WHERE recipient_ref = ? AND event_type = ? AND status IN ('pending', 'processing')
+             LIMIT 1"
+        );
+        $inflightStmt->execute([$recipientRef, $eventType]);
+        if ($inflightStmt->fetchColumn()) {
+            return ['ok' => false, 'message' => 'This email is already queued or being processed for this partner.'];
+        }
+
+        // Enforce 60-second cooldown per partner and email type
+        $coolStmt = $pdo->prepare(
+            'SELECT 1 FROM notification_queue
+             WHERE recipient_ref = ? AND event_type = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 60 SECOND)
+             LIMIT 1'
+        );
+        $coolStmt->execute([$recipientRef, $eventType]);
+        if ($coolStmt->fetchColumn()) {
+            return ['ok' => false, 'message' => 'Please wait at least 60 seconds before resending this email again.'];
+        }
+
+        $adminName = '';
+        if ($actingAdminUserId !== null && $actingAdminUserId > 0) {
+            $uStmt = $pdo->prepare('SELECT name, email FROM admin_users WHERE id = ? LIMIT 1');
+            $uStmt->execute([$actingAdminUserId]);
+            $uRow = $uStmt->fetch(PDO::FETCH_ASSOC);
+            if ($uRow) {
+                $adminName = trim((string) ($uRow['name'] ?: $uRow['email']));
+            }
+        }
+
+        $idemKey = 'partner_manual:' . $emailType . ':' . $creatorId . ':' . bin2hex(random_bytes(6));
+        $payload = [
+            'creator_id' => $creatorId,
+            'application_ref' => self::formatAppRef($creatorId, isset($creator['application_ref']) ? (string) $creator['application_ref'] : null),
+            'partner_name' => (string) ($creator['full_name'] ?? 'Partner'),
+            'coupon_code' => (string) ($ctx['coupon_code'] ?? ''),
+            'manual_resend' => true,
+            'requested_by_admin_id' => $actingAdminUserId,
+            'requested_by_admin_name' => $adminName,
+        ];
+
+        $enq = NotificationQueueService::enqueue(
+            $eventType,
+            'email',
+            $email,
+            $recipientRef,
+            $templateKey,
+            $payload,
+            $idemKey
+        );
+        if (empty($enq['ok'])) {
+            return ['ok' => false, 'message' => 'Could not queue email. Please try again.'];
+        }
+
+        AuditLog::write(
+            'partner.email_resend',
+            'partner_creator',
+            (string) $creatorId,
+            [
+                'email_type' => $emailType,
+                'event_type' => $eventType,
+                'recipient' => $email,
+                'queue_id' => $enq['id'] ?? null,
+                'occurred_at_utc' => gmdate('Y-m-d H:i:s'),
+            ],
+            $actingAdminUserId
+        );
+
+        return ['ok' => true, 'message' => $successMsg];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public static function communicationHistory(int $creatorId, int $limit = 25): array
+    {
+        if ($creatorId <= 0 || !class_exists('NotificationQueueService') || !NotificationQueueService::tableReady()) {
+            return [];
+        }
+        $stmt = Database::pdo()->prepare(
+            'SELECT id, event_type, recipient, payload_json, status, error_message, created_at, sent_at
+             FROM notification_queue
+             WHERE recipient_ref = ? AND channel = ?
+             ORDER BY id DESC
+             LIMIT ?'
+        );
+        $stmt->bindValue(1, 'partner_creator:' . $creatorId);
+        $stmt->bindValue(2, 'email');
+        $stmt->bindValue(3, max(1, min(100, $limit)), PDO::PARAM_INT);
+        $stmt->execute();
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return is_array($rows) ? $rows : [];
     }
 }

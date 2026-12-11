@@ -110,7 +110,7 @@ foreach ($list['rows'] as $row) {
     $viewHref = $base . '/view.php?id=' . $cid;
     $planName = !empty($row['plan_name']) ? (string) $row['plan_name'] : 'None';
     $rows[] = [
-        'id' => '#' . $cid,
+        'id' => '#' . $cid . ' (' . PartnerAdminService::formatAppRef($cid, isset($row['application_ref']) ? (string) $row['application_ref'] : null) . ')',
         'full_name' => (string) ($row['full_name'] ?? ''),
         'email' => (string) ($row['email'] ?? ''),
         'mobile' => (string) ($row['mobile'] ?? ''),

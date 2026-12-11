@@ -14,6 +14,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['creator_id'])) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     Csrf::requireValid();
+    if (isset($_POST['resend_email_type'])) {
+        if (!Permission::can('partners.communications.resend')) {
+            admin_flash_set('You do not have permission to resend partner emails.', 'error');
+            header('Location: ' . $base . '/view.php?id=' . $creatorId, true, 302);
+            exit;
+        }
+        $res = PartnerAdminService::resendPartnerEmail(
+            $creatorId,
+            trim((string) $_POST['resend_email_type']),
+            AdminAuth::id()
+        );
+        admin_flash_set($res['message'], $res['ok'] ? 'success' : 'error');
+        header('Location: ' . $base . '/view.php?id=' . $creatorId, true, 302);
+        exit;
+    }
+
     $targetStatus = strtolower(trim((string) ($_POST['target_status'] ?? '')));
     $reason = (string) ($_POST['reason'] ?? '');
 
@@ -109,6 +125,7 @@ else:
             </div>
             <div class="at-admin-card__body grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                 <div><span class="at-muted block text-xs">Partner ID</span><strong>#<?= (int) $creator['id'] ?></strong></div>
+                <div><span class="at-muted block text-xs">Application Reference</span><strong class="font-mono"><?= Security::escape(PartnerAdminService::formatAppRef((int) $creator['id'], isset($creator['application_ref']) ? (string) $creator['application_ref'] : null)) ?></strong></div>
                 <div><span class="at-muted block text-xs">Full Name</span><strong><?= Security::escape((string) $creator['full_name']) ?></strong></div>
                 <div><span class="at-muted block text-xs">Email</span><strong><?= Security::escape((string) $creator['email']) ?></strong></div>
                 <div><span class="at-muted block text-xs">Mobile</span><strong><?= Security::escape((string) $creator['mobile']) ?></strong></div>
@@ -167,6 +184,139 @@ else:
                 </div>
             </div>
         </div>
+
+        <div class="at-admin-card">
+            <div class="at-admin-card__head"><h3 class="font-bold">Partner Communications</h3></div>
+            <div class="at-admin-card__body space-y-4">
+                <?php
+                $commHistory = PartnerAdminService::communicationHistory((int) $creator['id'], 25);
+                $emailCtx = class_exists('PartnerEmailRenderer') ? PartnerEmailRenderer::buildContextForCreator(Database::pdo(), (int) $creator['id']) : [];
+                $hasValidCoupon = trim((string) ($emailCtx['coupon_code'] ?? '')) !== '';
+                $hasValidRef = !empty($emailCtx['referral_active']) && trim((string) ($emailCtx['referral_url'] ?? '')) !== '';
+                $canResend = Permission::can('partners.communications.resend');
+                $isActivePartner = ($status === 'active');
+
+                $lastWelcome = null;
+                $lastCouponEmail = null;
+                foreach ($commHistory as $ch) {
+                    if ($lastWelcome === null && ($ch['event_type'] ?? '') === PartnerEmailRenderer::EVENT_APPROVED) {
+                        $lastWelcome = $ch;
+                    }
+                    if ($lastCouponEmail === null && ($ch['event_type'] ?? '') === PartnerEmailRenderer::EVENT_COUPON_READY) {
+                        $lastCouponEmail = $ch;
+                    }
+                }
+                ?>
+                <?php if ($canResend): ?>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="border border-black/10 rounded-lg p-3 space-y-2">
+                            <div class="flex items-center gap-2 font-bold text-sm"><?= at_icon('mail', 'w-4 h-4') ?> <span>Resend Welcome Email</span></div>
+                            <p class="text-xs at-muted">Sends the partnership welcome email with latest valid coupon &amp; referral details without altering approval date or status.</p>
+                            <?php if ($lastWelcome): ?>
+                                <p class="text-xs at-muted">Last queued: <?= Security::escape((string) $lastWelcome['created_at']) ?> · Status: <strong><?= Security::escape(ucfirst((string) $lastWelcome['status'])) ?></strong></p>
+                            <?php endif; ?>
+                            <button type="button" class="at-btn at-btn--secondary at-btn--sm at-focusable"
+                                    <?= !$isActivePartner ? 'disabled' : '' ?>
+                                    onclick="phOpenResendModal('welcome', 'Resend Welcome Email', <?= Security::escape(json_encode((string) $creator['email'])) ?>)">
+                                Resend Welcome Email
+                            </button>
+                            <?php if (!$isActivePartner): ?>
+                                <p class="text-xs at-muted">Available for active, approved partners only.</p>
+                            <?php endif; ?>
+                        </div>
+
+                        <div class="border border-black/10 rounded-lg p-3 space-y-2">
+                            <div class="flex items-center gap-2 font-bold text-sm"><?= at_icon('mail', 'w-4 h-4') ?> <span>Resend Coupon &amp; Referral Details</span></div>
+                            <p class="text-xs at-muted">Sends current active, non-expired coupon and/or active referral link details without regenerating codes.</p>
+                            <?php if ($lastCouponEmail): ?>
+                                <p class="text-xs at-muted">Last queued: <?= Security::escape((string) $lastCouponEmail['created_at']) ?> · Status: <strong><?= Security::escape(ucfirst((string) $lastCouponEmail['status'])) ?></strong></p>
+                            <?php endif; ?>
+                            <button type="button" class="at-btn at-btn--secondary at-btn--sm at-focusable"
+                                    <?= (!$isActivePartner || (!$hasValidCoupon && !$hasValidRef)) ? 'disabled' : '' ?>
+                                    onclick="phOpenResendModal('coupon_referral', 'Resend Coupon &amp; Referral Details', <?= Security::escape(json_encode((string) $creator['email'])) ?>)">
+                                Resend Coupon &amp; Referral Details
+                            </button>
+                            <?php if (!$isActivePartner): ?>
+                                <p class="text-xs at-muted">Available for active partners only.</p>
+                            <?php elseif (!$hasValidCoupon && !$hasValidRef): ?>
+                                <p class="text-xs at-muted">Disabled: partner has no active, non-expired coupon or active referral link.</p>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
+                <div>
+                    <h4 class="font-bold text-sm mb-2">Email Communication History</h4>
+                    <?php if ($commHistory === []): ?>
+                        <p class="text-sm at-muted">No partner emails queued yet.</p>
+                    <?php else: ?>
+                        <div class="at-admin-table-wrap">
+                            <table class="at-admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>Email Type</th>
+                                        <th>Recipient</th>
+                                        <th>Source</th>
+                                        <th>Requested</th>
+                                        <th>Status</th>
+                                        <th>Sent</th>
+                                        <th>Notes</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php
+                                    $typeLabels = [
+                                        PartnerEmailRenderer::EVENT_REGISTRATION => 'Registration Confirmation',
+                                        PartnerEmailRenderer::EVENT_APPROVED => 'Welcome Email',
+                                        PartnerEmailRenderer::EVENT_COUPON_READY => 'Coupon & Referral Details',
+                                    ];
+                                    $statusLabels = ['pending' => 'Queued', 'processing' => 'Processing', 'sent' => 'Sent', 'failed' => 'Failed', 'cancelled' => 'Cancelled'];
+                                    foreach ($commHistory as $ch):
+                                        $pJson = json_decode((string) ($ch['payload_json'] ?? '{}'), true);
+                                        $isManual = !empty($pJson['manual_resend']);
+                                        $reqBy = trim((string) ($pJson['requested_by_admin_name'] ?? ''));
+                                        $srcText = $isManual ? ('Manual Resend' . ($reqBy !== '' ? ' (' . $reqBy . ')' : '')) : 'Automatic';
+                                        $stRaw = (string) ($ch['status'] ?? 'pending');
+                                    ?>
+                                        <tr>
+                                            <td><?= Security::escape($typeLabels[(string) ($ch['event_type'] ?? '')] ?? (string) ($ch['event_type'] ?? '')) ?></td>
+                                            <td><?= Security::escape((string) ($ch['recipient'] ?? '')) ?></td>
+                                            <td><?= Security::escape($srcText) ?></td>
+                                            <td class="text-xs"><?= Security::escape((string) ($ch['created_at'] ?? '—')) ?></td>
+                                            <td><?= admin_status_badge($stRaw, $statusLabels[$stRaw] ?? ucfirst($stRaw)) ?></td>
+                                            <td class="text-xs"><?= Security::escape((string) ($ch['sent_at'] ?? '—')) ?></td>
+                                            <td class="text-xs at-muted"><?= Security::escape((string) ($ch['error_message'] ?? '—')) ?></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+
+        <dialog id="phResendModal" class="rounded-xl p-0 border border-black/15 shadow-xl max-w-md w-full">
+            <form method="post" class="p-5 space-y-4" onsubmit="var b=this.querySelector('button[type=submit]');b.disabled=true;b.textContent='Queueing...';">
+                <?= Csrf::field() ?>
+                <input type="hidden" name="creator_id" value="<?= (int) $creator['id'] ?>">
+                <input type="hidden" name="resend_email_type" id="phResendType" value="">
+                <h3 class="font-bold text-base" id="phResendTitle">Confirm Email Resend</h3>
+                <p class="text-sm at-muted">This will queue the email for delivery via the notification worker to <strong id="phResendRecipient"></strong>.</p>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" class="at-btn at-btn--ghost at-btn--sm" onclick="document.getElementById('phResendModal').close()">Cancel</button>
+                    <button type="submit" class="at-btn at-btn--primary at-btn--sm">Queue Email</button>
+                </div>
+            </form>
+        </dialog>
+        <script>
+        function phOpenResendModal(type, title, recipient) {
+            document.getElementById('phResendType').value = type;
+            document.getElementById('phResendTitle').textContent = title;
+            document.getElementById('phResendRecipient').textContent = recipient;
+            document.getElementById('phResendModal').showModal();
+        }
+        </script>
 
         <div class="at-admin-card">
             <div class="at-admin-card__head"><h3 class="font-bold">Administrative Activity History</h3></div>
