@@ -387,6 +387,7 @@ final class NotificationQueueService
         }
 
         $channelEarly = (string) ($job['channel'] ?? '');
+        $channel = $channelEarly;
         if ($channelEarly === 'push_admin') {
             try {
                 $pushResult = PushAdminQueueProcessor::processJob($job);
@@ -445,54 +446,60 @@ final class NotificationQueueService
             }
         }
 
-        if ($telegram) {
-            if (!isset($payload['title'], $payload['reference'], $payload['details'], $payload['event_date'], $payload['details_url'])) {
-                self::markFailed($jobId, $leaseToken, 'malformed_payload', self::publicErrorMessage('malformed_payload'), true);
-                return ['ok' => false, 'permanent' => true];
-            }
-            $rendered = ['text' => AdminNotificationChannels::telegramText($payload)];
-        } elseif ($eventType === 'cart.recovery' && !empty($payload['recovery_html'])) {
-            $reminderId = (int) ($payload['reminder_id'] ?? 0);
-            if ($reminderId > 0 && !self::revalidateCartRecoveryBeforeSend($reminderId, $job, $jobId, $leaseToken)) {
-                return ['ok' => true, 'skipped' => true];
-            }
-            $customerId = self::customerIdFromRecipientRef((string) ($job['recipient_ref'] ?? ''));
-            $unsub = CustomerMarketingPreferences::requireMarketingUnsubscribeUrl((int) $customerId, 'email');
-            if (empty($unsub['ok'])) {
-                $msg = (string) ($unsub['message'] ?? 'Unsubscribe link is required for marketing email.');
-                self::markFailed($jobId, $leaseToken, 'missing_unsubscribe', $msg, true);
-                if ($reminderId > 0) {
-                    CartRecoveryReminderPolicy::syncReminderAfterQueueFailure($reminderId, $msg, true);
+        try {
+            if ($telegram) {
+                if (!isset($payload['title'], $payload['reference'], $payload['details'], $payload['event_date'], $payload['details_url'])) {
+                    self::markFailed($jobId, $leaseToken, 'malformed_payload', self::publicErrorMessage('malformed_payload'), true);
+                    return ['ok' => false, 'permanent' => true];
+                }
+                $rendered = ['text' => AdminNotificationChannels::telegramText($payload)];
+            } elseif ($eventType === 'cart.recovery' && !empty($payload['recovery_html'])) {
+                $reminderId = (int) ($payload['reminder_id'] ?? 0);
+                if ($reminderId > 0 && !self::revalidateCartRecoveryBeforeSend($reminderId, $job, $jobId, $leaseToken)) {
+                    return ['ok' => true, 'skipped' => true];
+                }
+                $customerId = self::customerIdFromRecipientRef((string) ($job['recipient_ref'] ?? ''));
+                $unsub = CustomerMarketingPreferences::requireMarketingUnsubscribeUrl((int) $customerId, 'email');
+                if (empty($unsub['ok'])) {
+                    $msg = (string) ($unsub['message'] ?? 'Unsubscribe link is required for marketing email.');
+                    self::markFailed($jobId, $leaseToken, 'missing_unsubscribe', $msg, true);
+                    if ($reminderId > 0) {
+                        CartRecoveryReminderPolicy::syncReminderAfterQueueFailure($reminderId, $msg, true);
+                    }
+
+                    return ['ok' => false, 'permanent' => true];
+                }
+                $unsubUrl = (string) ($unsub['url'] ?? '');
+                $rendered = CartRecoveryEmailCompliance::apply([
+                    'subject' => (string) ($payload['recovery_subject'] ?? ''),
+                    'html' => (string) ($payload['recovery_html'] ?? ''),
+                    'text' => (string) ($payload['recovery_text'] ?? ''),
+                    'whatsapp' => '',
+                ], $unsubUrl);
+            } elseif ($channel === 'email' && class_exists('PartnerEmailRenderer')
+                && in_array($eventType, [PartnerEmailRenderer::EVENT_REGISTRATION, PartnerEmailRenderer::EVENT_APPROVED, PartnerEmailRenderer::EVENT_COUPON_READY], true)) {
+                $rendered = PartnerEmailRenderer::renderByEventType($eventType, $payload);
+                if ($rendered === null) {
+                    self::markFailed($jobId, $leaseToken, 'render_failed', 'Could not render Partner Hub email.', true);
+
+                    return ['ok' => false, 'permanent' => true];
+                }
+            } else {
+                $template = NotificationTemplateRepository::findByKey($templateKey);
+                if ($template === null) {
+                    self::markFailed($jobId, $leaseToken, 'missing_template', 'Template not found or inactive.', true);
+
+                    return ['ok' => false, 'permanent' => true];
                 }
 
-                return ['ok' => false, 'permanent' => true];
+                $rendered = NotificationTemplateRenderer::renderForChannel($template, $payload);
             }
-            $unsubUrl = (string) ($unsub['url'] ?? '');
-            $rendered = CartRecoveryEmailCompliance::apply([
-                'subject' => (string) ($payload['recovery_subject'] ?? ''),
-                'html' => (string) ($payload['recovery_html'] ?? ''),
-                'text' => (string) ($payload['recovery_text'] ?? ''),
-                'whatsapp' => '',
-            ], $unsubUrl);
-        } elseif ($channel === 'email' && class_exists('PartnerEmailRenderer')
-            && in_array($eventType, [PartnerEmailRenderer::EVENT_REGISTRATION, PartnerEmailRenderer::EVENT_APPROVED, PartnerEmailRenderer::EVENT_COUPON_READY], true)) {
-            $rendered = PartnerEmailRenderer::renderByEventType($eventType, $payload);
-            if ($rendered === null) {
-                self::markFailed($jobId, $leaseToken, 'render_failed', 'Could not render Partner Hub email.', true);
+        } catch (Throwable $e) {
+            error_log('NotificationQueueService::processJob render error: ' . $e->getMessage());
+            $terminal = self::markFailed($jobId, $leaseToken, 'render_error', 'Could not render notification.', false);
 
-                return ['ok' => false, 'permanent' => true];
-            }
-        } else {
-            $template = NotificationTemplateRepository::findByKey($templateKey);
-            if ($template === null) {
-                self::markFailed($jobId, $leaseToken, 'missing_template', 'Template not found or inactive.', true);
-
-                return ['ok' => false, 'permanent' => true];
-            }
-
-            $rendered = NotificationTemplateRenderer::renderForChannel($template, $payload);
+            return ['ok' => false, 'permanent' => $terminal];
         }
-        $channel = (string) ($job['channel'] ?? '');
 
         try {
             if (($telegram || $adminEmail) && $eventType === PushAdminNotificationService::EVENT_PAYMENT_PENDING
