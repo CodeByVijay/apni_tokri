@@ -65,8 +65,9 @@ final class PartnerPayoutService
             }
         }
 
-        $rawAvail = $earnedAvailable - $out['adjustments_paise'] - $out['reserved_paise'] - $out['paid_paise'];
+        $rawAvail = $earnedAvailable - $out['reserved_paise'] - $out['paid_paise'];
         $out['available_paise'] = max(0, $rawAvail);
+        $out['adjustments_paise'] = $rawAvail < 0 ? abs($rawAvail) : 0;
 
         return $out;
     }
@@ -111,6 +112,15 @@ final class PartnerPayoutService
                 }
                 if (!self::isPayoutEnabled($tx)) {
                     return ['ok' => false, 'message' => 'Payout requests are currently disabled.'];
+                }
+
+                $hasRevCol = (int) ($tx->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'partner_commissions' AND COLUMN_NAME = 'review_required'")->fetchColumn() ?: 0) > 0;
+                if ($hasRevCol) {
+                    $revStmt = $tx->prepare('SELECT 1 FROM partner_commissions WHERE creator_id = ? AND review_required = 1 LIMIT 1');
+                    $revStmt->execute([$creatorId]);
+                    if ($revStmt->fetchColumn()) {
+                        return ['ok' => false, 'message' => 'Withdrawals are paused while a pending refund commission review is resolved.'];
+                    }
                 }
 
                 $minPaise = self::minWithdrawalPaise($tx);

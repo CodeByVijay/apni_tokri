@@ -427,7 +427,7 @@ final class PartnerAdminService
         }
 
         try {
-            return Database::transaction(static function (PDO $pdo) use ($creatorId, $targetStatus, $reason, $actingAdminUserId): array {
+            $result = Database::transaction(static function (PDO $pdo) use ($creatorId, $targetStatus, $reason, $actingAdminUserId): array {
                 $lockStmt = $pdo->prepare(
                     'SELECT id, status, auth_version, approved_at
                      FROM partner_creators
@@ -562,6 +562,13 @@ final class PartnerAdminService
                     'to_status' => $targetStatus,
                 ];
             });
+
+            if (!empty($result['ok']) && ($result['from_status'] ?? '') === 'pending' && ($result['to_status'] ?? '') === 'active'
+                && class_exists('PartnerEmailRenderer')) {
+                PartnerEmailRenderer::enqueueApprovalWelcome($creatorId);
+            }
+
+            return $result;
         } catch (Throwable $e) {
             return ['ok' => false, 'message' => $e->getMessage()];
         }

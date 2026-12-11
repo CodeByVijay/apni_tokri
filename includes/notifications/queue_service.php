@@ -474,6 +474,14 @@ final class NotificationQueueService
                 'text' => (string) ($payload['recovery_text'] ?? ''),
                 'whatsapp' => '',
             ], $unsubUrl);
+        } elseif ($channel === 'email' && class_exists('PartnerEmailRenderer')
+            && in_array($eventType, [PartnerEmailRenderer::EVENT_REGISTRATION, PartnerEmailRenderer::EVENT_APPROVED, PartnerEmailRenderer::EVENT_COUPON_READY], true)) {
+            $rendered = PartnerEmailRenderer::renderByEventType($eventType, $payload);
+            if ($rendered === null) {
+                self::markFailed($jobId, $leaseToken, 'render_failed', 'Could not render Partner Hub email.', true);
+
+                return ['ok' => false, 'permanent' => true];
+            }
         } else {
             $template = NotificationTemplateRepository::findByKey($templateKey);
             if ($template === null) {

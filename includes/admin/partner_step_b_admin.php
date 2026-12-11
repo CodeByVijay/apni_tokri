@@ -190,7 +190,7 @@ final class PartnerStepBAdminService
         }
 
         try {
-            return Database::transaction(static function (PDO $pdo) use ($creatorId, $couponId, $reason, $confirmGeneralCoupon, $actingAdminUserId): array {
+            $result = Database::transaction(static function (PDO $pdo) use ($creatorId, $couponId, $reason, $confirmGeneralCoupon, $actingAdminUserId): array {
                 $pStmt = $pdo->prepare('SELECT id, status FROM partner_creators WHERE id = ? FOR UPDATE');
                 $pStmt->execute([$creatorId]);
                 $partner = $pStmt->fetch(PDO::FETCH_ASSOC);
@@ -278,6 +278,12 @@ final class PartnerStepBAdminService
 
                 return ['ok' => true, 'message' => 'Coupon ' . (string) $coupon['code'] . ' assigned to Partner #' . $creatorId . '.'];
             });
+
+            if (!empty($result['ok']) && class_exists('PartnerEmailRenderer')) {
+                PartnerEmailRenderer::enqueueCouponReady($creatorId, $couponId);
+            }
+
+            return $result;
         } catch (Throwable $e) {
             return ['ok' => false, 'message' => 'Could not assign coupon: ' . $e->getMessage()];
         }

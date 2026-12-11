@@ -129,6 +129,7 @@ require_once APNI_TOKRI_ROOT . '/includes/notifications/template_renderer.php';
 require_once APNI_TOKRI_ROOT . '/includes/payment/order_environment_badge.php';
 require_once APNI_TOKRI_ROOT . '/includes/notifications/admin_notification_channels.php';
 require_once APNI_TOKRI_ROOT . '/includes/notifications/queue_service.php';
+require_once APNI_TOKRI_ROOT . '/includes/notifications/partner_email_renderer.php';
 require_once APNI_TOKRI_ROOT . '/includes/notifications/queue_admin_detail.php';
 require_once APNI_TOKRI_ROOT . '/includes/notifications/dispatcher.php';
 require_once APNI_TOKRI_ROOT . '/includes/notifications/admin_notifications.php';

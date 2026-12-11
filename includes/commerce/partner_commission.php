@@ -390,12 +390,22 @@ final class PartnerCommissionService
             }
             if ($refundedEligiblePaise <= 0) {
                 // Do not estimate partial refund reversals without reliable item-level allocation
-                $pdo->prepare(
-                    'UPDATE partner_commissions SET review_required = 1, review_note = ? WHERE id = ?'
-                )->execute([
-                    'Partial refund (INR ' . self::paiseToInr(self::inrToPaise($refundAmountInr)) . ') lacks item-level allocation; manual review required.',
+                $hasRevCol = (int) ($pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'partner_commissions' AND COLUMN_NAME = 'review_required'")->fetchColumn() ?: 0) > 0;
+                $note = 'Partial refund (INR ' . self::paiseToInr(self::inrToPaise($refundAmountInr)) . ') lacks item-level allocation; manual review required.';
+                if ($hasRevCol) {
+                    $pdo->prepare('UPDATE partner_commissions SET review_required = 1, review_note = ? WHERE id = ?')
+                        ->execute([$note, $commissionId]);
+                }
+                self::appendLedger(
+                    $pdo,
+                    $creatorId,
                     $commissionId,
-                ]);
+                    null,
+                    'refund_reversal',
+                    0,
+                    'refund_review:' . $orderId . ':' . ($paymentRefundId ?? $refundRequestId ?? md5((string) $refundAmountInr)),
+                    $note
+                );
 
                 return;
             }
