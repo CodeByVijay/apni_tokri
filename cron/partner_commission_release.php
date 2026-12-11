@@ -28,9 +28,28 @@ if (!$lockAcquired) {
 
 try {
     $released = PartnerCommissionService::releaseMatureHolds($pdo);
+    $reportBatch = ['processed' => 0, 'queued' => 0, 'skipped' => 0];
+    $repSvc = dirname(__DIR__) . '/includes/admin/partner_report_service.php';
+    $csvLib = dirname(__DIR__) . '/includes/reports/csv_export.php';
+    if (is_file($csvLib)) {
+        require_once $csvLib;
+    }
+    if (is_file($repSvc)) {
+        require_once $repSvc;
+        if (class_exists('PartnerReportService') && PartnerReportService::tablesReady($pdo)) {
+            $reportBatch = PartnerReportService::runScheduledBatch($pdo, 25);
+        }
+    }
 } finally {
     $pdo->query("SELECT RELEASE_LOCK('partner_commission_release')");
 }
 
-echo sprintf("[%s] released=%d\n", date('c'), $released);
+echo sprintf(
+    "[%s] released=%d reports_processed=%d reports_queued=%d reports_skipped=%d\n",
+    date('c'),
+    $released,
+    (int) ($reportBatch['processed'] ?? 0),
+    (int) ($reportBatch['queued'] ?? 0),
+    (int) ($reportBatch['skipped'] ?? 0)
+);
 exit(0);

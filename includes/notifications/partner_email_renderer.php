@@ -18,6 +18,10 @@ final class PartnerEmailRenderer
     public const EVENT_RECONSIDERATION_SUBMITTED = 'partner.reconsideration.submitted';
     public const EVENT_RECONSIDERATION_REJECTED = 'partner.reconsideration.rejected';
     public const EVENT_ADMIN_RECONSIDERATION = 'admin.partner.reconsideration_requested';
+    public const EVENT_PERFORMANCE_REPORT = 'partner.performance.report';
+    public const EVENT_COMMISSION_AVAILABLE = 'partner.commission.available';
+    public const EVENT_PAYOUT_REQUESTED = 'partner.payout.requested';
+    public const EVENT_PAYOUT_STATUS = 'partner.payout.status_updated';
 
     public const TPL_REGISTRATION = 'partner.registration.confirmed.email';
     public const TPL_APPROVED = 'partner.account.approved.email';
@@ -26,6 +30,7 @@ final class PartnerEmailRenderer
     public const TPL_RECONSIDERATION_SUBMITTED = 'partner.reconsideration.submitted.email';
     public const TPL_RECONSIDERATION_REJECTED = 'partner.reconsideration.rejected.email';
     public const TPL_ADMIN_RECONSIDERATION = 'admin.partner.reconsideration_requested.email';
+    public const TPL_PERFORMANCE_REPORT = 'partner.performance.report.email';
 
     /** @return array<string, mixed> */
     public static function buildContextForCreator(PDO $pdo, int $creatorId): array
@@ -204,6 +209,18 @@ final class PartnerEmailRenderer
         }
         if ($eventType === self::EVENT_ADMIN_RECONSIDERATION) {
             return self::renderAdminReconsiderationAlert($payload);
+        }
+        if ($eventType === self::EVENT_PERFORMANCE_REPORT) {
+            return self::renderPerformanceReport($payload);
+        }
+        if ($eventType === self::EVENT_COMMISSION_AVAILABLE) {
+            return self::renderCommissionAvailable($payload);
+        }
+        if ($eventType === self::EVENT_PAYOUT_REQUESTED) {
+            return self::renderPayoutRequested($payload);
+        }
+        if ($eventType === self::EVENT_PAYOUT_STATUS) {
+            return self::renderPayoutStatusUpdated($payload);
         }
 
         return null;
@@ -557,6 +574,119 @@ final class PartnerEmailRenderer
         self::enqueueSafe($creatorId, self::EVENT_RECONSIDERATION_REJECTED, self::TPL_RECONSIDERATION_REJECTED, 'partner_recons_rej:' . $creatorId . ':' . $requestId);
     }
 
+    public static function enqueueCommissionAvailable(int $creatorId, int $commissionId, int $amountPaise): void
+    {
+        self::enqueueEventWithPayload(
+            $creatorId,
+            self::EVENT_COMMISSION_AVAILABLE,
+            'partner.commission.available.email',
+            ['commission_id' => $commissionId, 'amount_paise' => $amountPaise],
+            'partner_comm_avail:' . $commissionId
+        );
+    }
+
+    public static function enqueuePayoutRequested(int $creatorId, string $requestNumber, int $amountPaise): void
+    {
+        self::enqueueEventWithPayload(
+            $creatorId,
+            self::EVENT_PAYOUT_REQUESTED,
+            'partner.payout.requested.email',
+            ['request_number' => $requestNumber, 'amount_paise' => $amountPaise],
+            'partner_payout_req:' . $requestNumber
+        );
+    }
+
+    public static function enqueuePayoutStatus(int $creatorId, int $requestId, string $requestNumber, string $status, int $amountPaise, string $note = ''): void
+    {
+        self::enqueueEventWithPayload(
+            $creatorId,
+            self::EVENT_PAYOUT_STATUS,
+            'partner.payout.status_updated.email',
+            ['request_id' => $requestId, 'request_number' => $requestNumber, 'payout_status' => $status, 'amount_paise' => $amountPaise, 'note' => $note],
+            'partner_payout_st:' . $requestId . ':' . $status
+        );
+    }
+
+    private static function enqueueEventWithPayload(int $creatorId, string $eventType, string $templateKey, array $extra, string $idemKey): void
+    {
+        try {
+            if ($creatorId <= 0 || !class_exists('NotificationQueueService') || !NotificationQueueService::tableReady()) {
+                return;
+            }
+            $ctx = self::buildContextForCreator(Database::pdo(), $creatorId);
+            $email = trim((string) ($ctx['partner_email'] ?? ''));
+            if ($email === '') {
+                return;
+            }
+            $payload = array_merge(['creator_id' => $creatorId, 'application_ref' => $ctx['application_ref'], 'partner_name' => $ctx['partner_name']], $extra);
+            NotificationQueueService::enqueue($eventType, 'email', $email, 'partner_creator:' . $creatorId, $templateKey, $payload, $idemKey);
+        } catch (Throwable $e) {
+            error_log('PartnerEmailRenderer::enqueueEventWithPayload failed: ' . $e->getMessage());
+        }
+    }
+
+    /** @return array{subject: string, html: string, text: string} */
+    public static function renderCommissionAvailable(array $d): array
+    {
+        $name = self::esc((string) ($d['partner_name'] ?? 'Partner'));
+        $amt = '₹' . number_format(((int) ($d['amount_paise'] ?? 0)) / 100, 2);
+        $portalBase = rtrim((string) ($d['portal_base_url'] ?? ''), '/');
+        $url = $portalBase !== '' ? $portalBase . '/portal/earnings.php' : '#';
+        $subject = 'Commission Released to Your Available Balance (' . $amt . ')';
+        $body = '<h1 style="margin:0 0 10px;font-size:22px;color:#161329;font-weight:800;">Commission Released!</h1>'
+            . '<p style="font-size:15px;color:#161329;">Hi ' . $name . ',</p>'
+            . '<p style="font-size:14px;color:#565078;"><strong>' . self::esc($amt) . '</strong> has completed its holding period and is now available in your Partner Hub balance.</p>'
+            . self::ctaButton($url, 'View Earnings & Withdrawals');
+        $text = "Hi " . (string) ($d['partner_name'] ?? 'Partner') . ",\n\n{$amt} has completed its holding period and is now available in your Partner Hub balance.\n"
+            . ($url !== '#' ? "\nView Earnings: {$url}\n" : '') . self::supportTextFooter($d);
+
+        return ['subject' => $subject, 'html' => self::wrapPartnerLayout($subject, 'Commission is now available for withdrawal.', $body, $d), 'text' => $text];
+    }
+
+    /** @return array{subject: string, html: string, text: string} */
+    public static function renderPayoutRequested(array $d): array
+    {
+        $name = self::esc((string) ($d['partner_name'] ?? 'Partner'));
+        $reqNum = self::esc((string) ($d['request_number'] ?? ''));
+        $amt = '₹' . number_format(((int) ($d['amount_paise'] ?? 0)) / 100, 2);
+        $portalBase = rtrim((string) ($d['portal_base_url'] ?? ''), '/');
+        $url = $portalBase !== '' ? $portalBase . '/portal/payouts.php' : '#';
+        $subject = 'Withdrawal Request Received (' . (string) ($d['request_number'] ?? '') . ')';
+        $body = '<h1 style="margin:0 0 10px;font-size:22px;color:#161329;font-weight:800;">Withdrawal Request Submitted</h1>'
+            . '<p style="font-size:15px;color:#161329;">Hi ' . $name . ',</p>'
+            . '<p style="font-size:14px;color:#565078;">We received your withdrawal request <strong>' . $reqNum . '</strong> for <strong>' . self::esc($amt) . '</strong>. You can track its status anytime in your Payouts page.</p>'
+            . self::ctaButton($url, 'Track Withdrawal');
+        $text = "Hi " . (string) ($d['partner_name'] ?? 'Partner') . ",\n\nYour withdrawal request " . (string) ($d['request_number'] ?? '') . " for {$amt} has been received.\n"
+            . ($url !== '#' ? "\nTrack Withdrawal: {$url}\n" : '') . self::supportTextFooter($d);
+
+        return ['subject' => $subject, 'html' => self::wrapPartnerLayout($subject, 'Your withdrawal request has been received.', $body, $d), 'text' => $text];
+    }
+
+    /** @return array{subject: string, html: string, text: string} */
+    public static function renderPayoutStatusUpdated(array $d): array
+    {
+        $name = self::esc((string) ($d['partner_name'] ?? 'Partner'));
+        $reqNum = self::esc((string) ($d['request_number'] ?? ''));
+        $st = strtolower(trim((string) ($d['payout_status'] ?? 'updated')));
+        $amt = '₹' . number_format(((int) ($d['amount_paise'] ?? 0)) / 100, 2);
+        $note = trim((string) ($d['note'] ?? ''));
+        $portalBase = rtrim((string) ($d['portal_base_url'] ?? ''), '/');
+        $url = $portalBase !== '' ? $portalBase . '/portal/payouts.php' : '#';
+        $stTitle = ucfirst($st);
+        $subject = "Withdrawal {$stTitle} — " . (string) ($d['request_number'] ?? '');
+        $noteHtml = $note !== '' ? '<p style="font-size:14px;color:#161329;"><strong>Details:</strong> ' . self::esc($note) . '</p>' : '';
+        $body = '<h1 style="margin:0 0 10px;font-size:22px;color:#161329;font-weight:800;">Withdrawal ' . self::esc($stTitle) . '</h1>'
+            . '<p style="font-size:15px;color:#161329;">Hi ' . $name . ',</p>'
+            . '<p style="font-size:14px;color:#565078;">Your withdrawal request <strong>' . $reqNum . '</strong> (' . self::esc($amt) . ') is now <strong>' . self::esc($stTitle) . '</strong>.</p>'
+            . $noteHtml
+            . self::ctaButton($url, 'View Payout Details');
+        $text = "Hi " . (string) ($d['partner_name'] ?? 'Partner') . ",\n\nYour withdrawal request " . (string) ($d['request_number'] ?? '') . " ({$amt}) is now {$stTitle}.\n"
+            . ($note !== '' ? "Details: {$note}\n" : '')
+            . ($url !== '#' ? "\nView Payout Details: {$url}\n" : '') . self::supportTextFooter($d);
+
+        return ['subject' => $subject, 'html' => self::wrapPartnerLayout($subject, 'Withdrawal status update.', $body, $d), 'text' => $text];
+    }
+
     /** @return array{subject: string, html: string, text: string} */
     public static function renderApplicationRejected(array $d): array
     {
@@ -666,6 +796,160 @@ final class PartnerEmailRenderer
         $text = "Partner " . (string) ($d['partner_name'] ?? 'Partner') . " (" . (string) ($d['application_ref'] ?? '') . ") has submitted a reconsideration request. Please review it in Partner Management -> Applications.";
 
         return ['subject' => $subject, 'html' => self::wrapPartnerLayout($subject, 'New partner reconsideration request awaiting review.', $body, $d), 'text' => $text];
+    }
+
+    /** @return array{subject: string, html: string, text: string, attachments?: list<array{filename: string, mime: string, content: string}>} */
+    public static function renderPerformanceReport(array $d): array
+    {
+        if (!class_exists('PartnerReportService')) {
+            $svc = APNI_TOKRI_ROOT . '/includes/admin/partner_report_service.php';
+            if (is_file($svc)) {
+                require_once $svc;
+            }
+        }
+        if (!class_exists('ReportCsvExport')) {
+            $csvLib = APNI_TOKRI_ROOT . '/includes/reports/csv_export.php';
+            if (is_file($csvLib)) {
+                require_once $csvLib;
+            }
+        }
+        if (!class_exists('PartnerCommissionService')) {
+            $commLib = APNI_TOKRI_ROOT . '/includes/commerce/partner_commission.php';
+            if (is_file($commLib)) {
+                require_once $commLib;
+            }
+        }
+        if (!class_exists('PartnerPayoutService')) {
+            $payLib = APNI_TOKRI_ROOT . '/includes/commerce/partner_payout.php';
+            if (is_file($payLib)) {
+                require_once $payLib;
+            }
+        }
+
+        $cid = (int) ($d['creator_id'] ?? 0);
+        $startIst = trim((string) ($d['period_start_ist'] ?? gmdate('Y-m-d', strtotime('-7 days'))));
+        $endIst = trim((string) ($d['period_end_ist'] ?? gmdate('Y-m-d', strtotime('-1 day'))));
+        $includeComm = !array_key_exists('include_commission', $d) || !empty($d['include_commission']);
+        $includeAttr = !array_key_exists('include_attribution', $d) || !empty($d['include_attribution']);
+
+        $attachments = [];
+        $summary = [
+            'period_label' => $startIst . ' to ' . $endIst . ' (IST)',
+            'total_orders' => 0,
+            'delivered_orders' => 0,
+            'pending_orders' => 0,
+            'cancelled_orders' => 0,
+            'refunded_orders' => 0,
+            'coupon_orders' => 0,
+            'referral_orders' => 0,
+            'net_product_sales_paise' => 0,
+            'commission_enabled' => false,
+            'period_commission_earned_paise' => 0,
+            'period_commission_pending_paise' => 0,
+            'period_commission_on_hold_paise' => 0,
+            'period_commission_available_paise' => 0,
+            'period_commission_reversed_paise' => 0,
+            'period_commission_paid_paise' => 0,
+            'current_balances' => ['pending_paise' => 0, 'on_hold_paise' => 0, 'available_paise' => 0, 'paid_paise' => 0],
+        ];
+
+        if ($cid > 0 && class_exists('PartnerReportService') && Install::isSchemaReady()) {
+            Install::ensureConnection();
+            $att = PartnerReportService::buildCsvAttachment(Database::pdo(), $cid, $startIst, $endIst, $includeComm);
+            $summary = $att['summary'];
+            $attachments[] = [
+                'filename' => $att['filename'],
+                'mime' => $att['mime'],
+                'content' => $att['content'],
+            ];
+        }
+
+        $name = self::esc((string) ($d['partner_name'] ?? 'Partner'));
+        $ref = self::esc((string) ($d['application_ref'] ?? ''));
+        $periodLabel = (string) ($summary['period_label'] ?? ($startIst . ' to ' . $endIst . ' (IST)'));
+        $portalBase = rtrim((string) ($d['portal_base_url'] ?? ''), '/');
+        $dashUrl = $portalBase !== '' ? $portalBase . '/portal/dashboard.php' : '#';
+        $subject = 'Your Partner Performance Report (' . $periodLabel . ')';
+        $fmt = static function (int $paise): string {
+            return '₹' . number_format($paise / 100, 2);
+        };
+
+        $attrHtml = $includeAttr
+            ? '<tr><td style="padding:5px 0;color:#565078;">Coupon / Referral Orders</td>'
+              . '<td style="padding:5px 0;text-align:right;font-weight:700;">'
+              . (int) $summary['coupon_orders'] . ' Coupon &bull; ' . (int) $summary['referral_orders'] . ' Referral</td></tr>'
+            : '';
+
+        $commHtml = '';
+        $commText = '';
+        if (!empty($summary['commission_enabled'])) {
+            $bal = $summary['current_balances'] ?? [];
+            $nr = $summary['next_release'] ?? null;
+            $nrHtml = is_array($nr)
+                ? '<tr><td style="padding:3px 0;color:#565078;">Next Expected Release</td><td style="text-align:right;font-weight:700;">'
+                  . self::esc($fmt((int) $nr['amount_paise'])) . ' (' . self::esc((string) $nr['release_ist']) . ')</td></tr>'
+                : '';
+            $commHtml = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0;padding:14px 16px;background:#FAF7FF;border:1px solid #E5DCFF;border-radius:12px;font-size:13px;color:#161329;">'
+                . '<tr><td colspan="2" style="padding-bottom:8px;font-weight:800;color:#5B2BE8;text-transform:uppercase;font-size:11px;letter-spacing:0.05em;">Reporting-Period Commission Summary</td></tr>'
+                . '<tr><td style="padding:4px 0;color:#565078;">Earned (Net of Reversals)</td><td style="text-align:right;font-weight:700;">' . self::esc($fmt((int) $summary['period_commission_earned_paise'])) . '</td></tr>'
+                . '<tr><td style="padding:4px 0;color:#565078;">Pending / On Hold / Available</td><td style="text-align:right;">'
+                . self::esc($fmt((int) $summary['period_commission_pending_paise'])) . ' / '
+                . self::esc($fmt((int) $summary['period_commission_on_hold_paise'])) . ' / '
+                . self::esc($fmt((int) $summary['period_commission_available_paise'])) . '</td></tr>'
+                . '<tr><td style="padding:4px 0;color:#565078;">Reversed / Paid in Period</td><td style="text-align:right;">'
+                . self::esc($fmt((int) $summary['period_commission_reversed_paise'])) . ' / '
+                . self::esc($fmt((int) $summary['period_commission_paid_paise'])) . '</td></tr>'
+                . '<tr><td colspan="2" style="padding:10px 0 4px;border-top:1px solid #E5DCFF;font-weight:800;color:#161329;font-size:12px;">Current Account Balances &amp; Withdrawals (As of Now)</td></tr>'
+                . '<tr><td style="padding:3px 0;color:#565078;">Available for Withdrawal / In Progress / Total Withdrawn</td><td style="text-align:right;font-weight:700;">'
+                . self::esc($fmt((int) ($bal['available_paise'] ?? 0))) . ' / '
+                . self::esc($fmt((int) ($bal['reserved_paise'] ?? 0))) . ' / '
+                . self::esc($fmt((int) ($bal['paid_paise'] ?? 0))) . '</td></tr>'
+                . $nrHtml
+                . '</table>';
+
+            $commText = "\nReporting-Period Commission Summary:\n"
+                . '- Earned (Net): ' . $fmt((int) $summary['period_commission_earned_paise']) . "\n"
+                . '- Pending / On Hold / Available: ' . $fmt((int) $summary['period_commission_pending_paise']) . ' / ' . $fmt((int) $summary['period_commission_on_hold_paise']) . ' / ' . $fmt((int) $summary['period_commission_available_paise']) . "\n"
+                . '- Reversed / Paid: ' . $fmt((int) $summary['period_commission_reversed_paise']) . ' / ' . $fmt((int) $summary['period_commission_paid_paise']) . "\n"
+                . "Current Account Balances & Withdrawals (As of Now):\n"
+                . '- Available: ' . $fmt((int) ($bal['available_paise'] ?? 0)) . ' | Withdrawal in Progress: ' . $fmt((int) ($bal['reserved_paise'] ?? 0)) . ' | Total Withdrawn: ' . $fmt((int) ($bal['paid_paise'] ?? 0)) . "\n"
+                . (is_array($nr) ? ('- Next Expected Release: ' . $fmt((int) $nr['amount_paise']) . ' (' . $nr['release_ist'] . ")\n") : '');
+        }
+
+        $body = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">'
+            . '<tr><td style="padding-bottom:14px;">'
+            . '<span style="display:inline-block;background:#F1EAFF;color:#5B2BE8;font-size:11px;font-weight:700;padding:5px 12px;border-radius:999px;letter-spacing:0.05em;">PERFORMANCE REPORT</span>'
+            . '<h1 style="margin:12px 0 8px;font-size:23px;line-height:1.25;color:#161329;font-weight:800;">Your Partner Performance Summary</h1>'
+            . '<p style="margin:0 0 8px;font-size:15px;line-height:1.6;color:#161329;">Hi ' . $name . ',</p>'
+            . '<p style="margin:0;font-size:14px;line-height:1.6;color:#565078;">Here is your performance summary for <strong>' . self::esc($periodLabel) . '</strong> (Ref: <code>' . $ref . '</code>). Your order-wise CSV statement is attached.</p>'
+            . '</td></tr>'
+            . '<tr><td style="padding:14px 16px;background:#FAF7FF;border:1px solid #E5DCFF;border-radius:12px;">'
+            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;color:#161329;">'
+            . '<tr><td style="padding:5px 0;color:#565078;">Net Product Sales</td><td style="padding:5px 0;text-align:right;font-weight:800;font-size:16px;color:#5B2BE8;">' . self::esc($fmt((int) $summary['net_product_sales_paise'])) . '</td></tr>'
+            . '<tr><td style="padding:5px 0;color:#565078;">Total Attributed Orders</td><td style="padding:5px 0;text-align:right;font-weight:700;">' . (int) $summary['total_orders'] . '</td></tr>'
+            . '<tr><td style="padding:5px 0;color:#565078;">Delivered / Pending / Cancelled / Refunded</td><td style="padding:5px 0;text-align:right;">'
+            . (int) $summary['delivered_orders'] . ' / ' . (int) $summary['pending_orders'] . ' / ' . (int) $summary['cancelled_orders'] . ' / ' . (int) $summary['refunded_orders'] . '</td></tr>'
+            . $attrHtml
+            . '</table></td></tr>'
+            . '<tr><td>' . $commHtml . '</td></tr>'
+            . '<tr><td style="padding-top:14px;">' . self::ctaButton($dashUrl, 'View Partner Dashboard') . '</td></tr>'
+            . '</table>';
+
+        $text = "Hi " . (string) ($d['partner_name'] ?? 'Partner') . ",\n\n"
+            . "Your Partner Performance Report for {$periodLabel} (Ref: " . (string) ($d['application_ref'] ?? '') . ") is attached.\n\n"
+            . "Net Product Sales: " . $fmt((int) $summary['net_product_sales_paise']) . "\n"
+            . "Orders: Total " . (int) $summary['total_orders'] . " (Delivered " . (int) $summary['delivered_orders'] . ", Pending " . (int) $summary['pending_orders'] . ", Cancelled " . (int) $summary['cancelled_orders'] . ", Refunded " . (int) $summary['refunded_orders'] . ")\n"
+            . ($includeAttr ? "Attribution: " . (int) $summary['coupon_orders'] . " Coupon, " . (int) $summary['referral_orders'] . " Referral\n" : '')
+            . $commText
+            . ($dashUrl !== '#' ? "\nView Partner Dashboard: {$dashUrl}\n" : '')
+            . self::supportTextFooter($d);
+
+        return [
+            'subject' => $subject,
+            'html' => self::wrapPartnerLayout($subject, 'Your Partner Hub performance summary and order statement.', $body, $d),
+            'text' => $text,
+            'attachments' => $attachments,
+        ];
     }
 
     private static function enqueueSafe(int $creatorId, string $eventType, string $templateKey, string $idempotencyKey): void

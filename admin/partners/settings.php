@@ -10,6 +10,35 @@ $base = url_base() . '/admin/partners';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     Csrf::requireValid();
+    $postAction = trim((string) ($_POST['settings_action'] ?? 'program'));
+    if ($postAction === 'auto_reports') {
+        $res = PartnerReportService::saveConfig($_POST, AdminAuth::id());
+        admin_flash_set($res['message'], $res['ok'] ? 'success' : 'error');
+        header('Location: ' . $base . '/settings.php#autoReports', true, 302);
+        exit;
+    }
+    if ($postAction === 'manual_report') {
+        $mCreatorId = (int) ($_POST['manual_creator_id'] ?? 0);
+        $mStart = trim((string) ($_POST['manual_start_ist'] ?? ''));
+        $mEnd = trim((string) ($_POST['manual_end_ist'] ?? ''));
+        if (!empty($_POST['download_csv'])) {
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $mStart) !== 1 || preg_match('/^\d{4}-\d{2}-\d{2}$/', $mEnd) !== 1 || $mStart > $mEnd || $mCreatorId <= 0) {
+                admin_flash_set('Select a valid partner and IST date range for CSV download.', 'error');
+                header('Location: ' . $base . '/settings.php#manualReports', true, 302);
+                exit;
+            }
+            $att = PartnerReportService::buildCsvAttachment(Database::pdo(), $mCreatorId, $mStart, $mEnd, true);
+            header('Content-Type: text/csv; charset=UTF-8');
+            header('Content-Disposition: attachment; filename="' . $att['filename'] . '"');
+            header('Cache-Control: no-store');
+            echo $att['content'];
+            exit;
+        }
+        $res = PartnerReportService::enqueueManualReport($mCreatorId, $mStart, $mEnd, AdminAuth::id());
+        admin_flash_set($res['message'], $res['ok'] ? 'success' : 'error');
+        header('Location: ' . $base . '/settings.php#manualReports', true, 302);
+        exit;
+    }
     $res = PartnerAdminService::saveSettings(
         (string) ($_POST['registration_status'] ?? 'pending'),
         (string) ($_POST['terms_version'] ?? 'phase-3-v1'),
@@ -26,6 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'commission_holding_days' => (string) ($_POST['commission_holding_days'] ?? '7'),
             'payout_enabled' => !empty($_POST['payout_enabled']),
             'min_withdrawal_inr' => (string) ($_POST['min_withdrawal_inr'] ?? '200'),
+            'payout_processing_days' => (string) ($_POST['payout_processing_days'] ?? ''),
             'auto_coupon_enabled' => !empty($_POST['auto_coupon_enabled']),
             'auto_referral_enabled' => !empty($_POST['auto_referral_enabled']),
             'default_coupon_discount_type' => (string) ($_POST['default_coupon_discount_type'] ?? 'percent'),
@@ -130,7 +160,7 @@ if (!$tablesReady) {
                             <span>Enable Partner Payout Requests</span>
                         </label>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
                         <div>
                             <label class="at-label" for="default_commission_percent">Default Commission (%)</label>
                             <input id="default_commission_percent" type="number" step="0.01" min="0" max="100" name="default_commission_percent" class="at-input at-focusable"
@@ -145,6 +175,11 @@ if (!$tablesReady) {
                             <label class="at-label" for="min_withdrawal_inr">Minimum Withdrawal (₹)</label>
                             <input id="min_withdrawal_inr" type="number" step="1" min="1" name="min_withdrawal_inr" class="at-input at-focusable"
                                    value="<?= Security::escape($settings['min_withdrawal_inr'] ?? '200') ?>">
+                        </div>
+                        <div>
+                            <label class="at-label" for="payout_processing_days">Processing Timeframe (Business Days)</label>
+                            <input id="payout_processing_days" name="payout_processing_days" class="at-input at-focusable" maxlength="20"
+                                   value="<?= Security::escape($settings['payout_processing_days'] ?? '') ?>" placeholder="e.g. 2-3">
                         </div>
                     </div>
                     <p class="text-xs at-muted">Note: TDS / GST compliance rules must be reviewed and configured with your finance team before enabling live payouts.</p>
@@ -235,5 +270,166 @@ if (!$tablesReady) {
         </div>
     </div>
 </div>
+
+<?php
+$repReady = PartnerReportService::tablesReady();
+$repCfg = PartnerReportService::getConfig();
+$repDeliveries = $repReady ? PartnerReportService::listDeliveries(30) : [];
+$activePartnersList = $tablesReady ? PartnerAdminService::searchCreators(['status' => 'active'], 1, 100)['rows'] : [];
+?>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-6" id="autoReports">
+    <form method="post" class="at-admin-card">
+        <div class="at-admin-card__head"><h3 class="font-bold">Automatic Partner Reports</h3></div>
+        <div class="at-admin-card__body space-y-4">
+            <?= Csrf::field() ?>
+            <input type="hidden" name="settings_action" value="auto_reports">
+            <label class="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="auto_report_enabled" value="1" class="at-checkbox"<?= ($repCfg['auto_report_enabled'] ?? '0') === '1' ? ' checked' : '' ?>>
+                <span>Enable Automatic Partner Performance Report Emails</span>
+            </label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="at-label" for="auto_report_frequency">Frequency</label>
+                    <select id="auto_report_frequency" name="auto_report_frequency" class="at-select at-focusable">
+                        <?php foreach (PartnerReportService::FREQUENCIES as $fk => $fl): ?>
+                            <option value="<?= Security::escape($fk) ?>"<?= ($repCfg['auto_report_frequency'] ?? 'weekly') === $fk ? ' selected' : '' ?>><?= Security::escape($fl) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div>
+                    <label class="at-label" for="auto_report_send_time_ist">Sending Time (IST)</label>
+                    <input id="auto_report_send_time_ist" type="time" name="auto_report_send_time_ist" class="at-input at-focusable"
+                           value="<?= Security::escape($repCfg['auto_report_send_time_ist'] ?? '09:00') ?>">
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                    <label class="at-label" for="auto_report_weekly_day">Weekly Day</label>
+                    <select id="auto_report_weekly_day" name="auto_report_weekly_day" class="at-select at-focusable">
+                        <?php foreach ([1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'] as $dk => $dl): ?>
+                            <option value="<?= $dk ?>"<?= (int) ($repCfg['auto_report_weekly_day'] ?? 1) === $dk ? ' selected' : '' ?>><?= Security::escape($dl) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div>
+                    <label class="at-label" for="auto_report_monthly_day">Monthly Date (1–28)</label>
+                    <input id="auto_report_monthly_day" type="number" min="1" max="28" name="auto_report_monthly_day" class="at-input at-focusable"
+                           value="<?= Security::escape($repCfg['auto_report_monthly_day'] ?? '1') ?>">
+                </div>
+                <div>
+                    <label class="at-label" for="auto_report_custom_days">Custom Interval (Days)</label>
+                    <input id="auto_report_custom_days" type="number" min="1" max="90" name="auto_report_custom_days" class="at-input at-focusable"
+                           value="<?= Security::escape($repCfg['auto_report_custom_days'] ?? '14') ?>">
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="at-label" for="auto_report_interval_start_ist">Interval Start Date (IST, optional)</label>
+                    <input id="auto_report_interval_start_ist" type="date" name="auto_report_interval_start_ist" class="at-input at-focusable"
+                           value="<?= Security::escape($repCfg['auto_report_interval_start_ist'] ?? '') ?>">
+                </div>
+                <div>
+                    <label class="at-label" for="auto_report_format">Attachment Format</label>
+                    <select id="auto_report_format" name="auto_report_format" class="at-select at-focusable">
+                        <option value="csv" selected>CSV (Excel-compatible UTF-8 BOM)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="space-y-2 text-sm">
+                <label class="flex items-center gap-2">
+                    <input type="checkbox" name="auto_report_include_commission" value="1" class="at-checkbox"<?= ($repCfg['auto_report_include_commission'] ?? '1') === '1' ? ' checked' : '' ?>>
+                    <span>Include Commission Summary (when commissions are enabled)</span>
+                </label>
+                <label class="flex items-center gap-2">
+                    <input type="checkbox" name="auto_report_include_attribution" value="1" class="at-checkbox"<?= ($repCfg['auto_report_include_attribution'] ?? '1') === '1' ? ' checked' : '' ?>>
+                    <span>Include Coupon &amp; Referral Performance</span>
+                </label>
+                <label class="flex items-center gap-2">
+                    <input type="checkbox" name="auto_report_skip_empty" value="1" class="at-checkbox"<?= ($repCfg['auto_report_skip_empty'] ?? '1') === '1' ? ' checked' : '' ?>>
+                    <span>Skip partners with zero attributed orders in the period</span>
+                </label>
+            </div>
+            <button type="submit" class="at-btn at-btn--primary at-focusable">Save Report Schedule</button>
+        </div>
+    </form>
+
+    <form method="post" class="at-admin-card" id="manualReports">
+        <div class="at-admin-card__head"><h3 class="font-bold">Manual Report Generation &amp; Download</h3></div>
+        <div class="at-admin-card__body space-y-4">
+            <?= Csrf::field() ?>
+            <input type="hidden" name="settings_action" value="manual_report">
+            <div>
+                <label class="at-label" for="manual_creator_id">Active Partner</label>
+                <select id="manual_creator_id" name="manual_creator_id" class="at-select at-focusable" required>
+                    <option value="">Select a partner...</option>
+                    <?php foreach ($activePartnersList as $ap): ?>
+                        <option value="<?= (int) $ap['id'] ?>"><?= Security::escape((string) $ap['full_name']) ?> (<?= Security::escape((string) ($ap['application_ref'] ?? '#' . (int) $ap['id'])) ?>)</option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="at-label" for="manual_start_ist">Start Date (IST)</label>
+                    <input id="manual_start_ist" type="date" name="manual_start_ist" class="at-input at-focusable" required value="<?= Security::escape(date('Y-m-d', strtotime('-7 days'))) ?>">
+                </div>
+                <div>
+                    <label class="at-label" for="manual_end_ist">End Date (IST)</label>
+                    <input id="manual_end_ist" type="date" name="manual_end_ist" class="at-input at-focusable" required value="<?= Security::escape(date('Y-m-d', strtotime('-1 day'))) ?>">
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button type="submit" name="download_csv" value="1" class="at-btn at-btn--secondary at-focusable">Download CSV</button>
+                <button type="submit" name="send_email" value="1" class="at-btn at-btn--primary at-focusable"<?= !$repReady ? ' disabled' : '' ?>>Queue Report Email</button>
+            </div>
+            <?php if (!$repReady): ?>
+                <p class="text-xs at-muted">Apply migration <code>1.72.0_partner_hub_auto_reports.sql</code> to enable scheduled deliveries and delivery history.</p>
+            <?php endif; ?>
+        </div>
+    </form>
+</div>
+
+<?php if ($repReady): ?>
+    <div class="at-admin-card mt-5">
+        <div class="at-admin-card__head"><h3 class="font-bold">Report Delivery History</h3></div>
+        <div class="at-admin-card__body">
+            <?php if ($repDeliveries === []): ?>
+                <p class="text-sm at-muted">No partner performance reports have been queued yet.</p>
+            <?php else: ?>
+                <div class="overflow-x-auto">
+                    <table class="at-table text-xs">
+                        <thead>
+                            <tr>
+                                <th>Partner</th>
+                                <th>Period (IST)</th>
+                                <th>Type</th>
+                                <th>Orders / Net Sales</th>
+                                <th>Scheduled (IST)</th>
+                                <th>Status</th>
+                                <th>Sent (IST)</th>
+                                <th>Failure Reason</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($repDeliveries as $rd):
+                                $qSt = (string) ($rd['queue_status'] ?? ($rd['queue_id'] === null ? 'skipped_empty' : 'pending'));
+                            ?>
+                                <tr>
+                                    <td><?= Security::escape((string) $rd['partner_name']) ?> <span class="at-muted">(<?= Security::escape((string) ($rd['application_ref'] ?? '')) ?>)</span></td>
+                                    <td><?= Security::escape((string) $rd['period_start_ist']) ?> &rarr; <?= Security::escape((string) $rd['period_end_ist']) ?></td>
+                                    <td><?= Security::escape(ucfirst((string) $rd['trigger_type'])) ?></td>
+                                    <td><?= (int) $rd['orders_count'] ?> / ₹<?= Security::escape(PartnerReportService::paiseToInr((int) $rd['net_sales_paise'])) ?></td>
+                                    <td><?= Security::escape(PartnerAdminService::formatUtcToIst((string) $rd['scheduled_for_utc'])) ?></td>
+                                    <td><?= Security::escape(ucwords(str_replace('_', ' ', $qSt))) ?></td>
+                                    <td><?= Security::escape(PartnerAdminService::formatUtcToIst(isset($rd['sent_at']) ? (string) $rd['sent_at'] : null)) ?></td>
+                                    <td class="text-red-700"><?= Security::escape((string) ($rd['last_error'] ?? '—')) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </div>
+    </div>
+<?php endif; ?>
 <?php
 admin_layout_end();

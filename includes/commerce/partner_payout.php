@@ -104,7 +104,7 @@ final class PartnerPayoutService
         }
 
         try {
-            return Database::transaction(static function (PDO $tx) use ($creatorId, $amountPaise, $method): array {
+            $res = Database::transaction(static function (PDO $tx) use ($creatorId, $amountPaise, $method): array {
                 $pStmt = $tx->prepare('SELECT status FROM partner_creators WHERE id = ? FOR UPDATE');
                 $pStmt->execute([$creatorId]);
                 if ((string) ($pStmt->fetchColumn() ?: '') !== 'active') {
@@ -183,6 +183,11 @@ final class PartnerPayoutService
 
                 return ['ok' => true, 'message' => 'Payout request ' . $reqNum . ' submitted.', 'request_number' => $reqNum];
             });
+            if (!empty($res['ok']) && class_exists('PartnerEmailRenderer')) {
+                PartnerEmailRenderer::enqueuePayoutRequested($creatorId, (string) ($res['request_number'] ?? ''), $amountPaise);
+            }
+
+            return $res;
         } catch (Throwable $e) {
             return ['ok' => false, 'message' => 'Could not submit payout request: ' . $e->getMessage()];
         }
@@ -210,7 +215,7 @@ final class PartnerPayoutService
         }
 
         try {
-            return Database::transaction(static function (PDO $pdo) use ($requestId, $action, $remarks, $adminUserId, $txnRef, $paidDate): array {
+            $res = Database::transaction(static function (PDO $pdo) use ($requestId, $action, $remarks, $adminUserId, $txnRef, $paidDate): array {
                 $stmt = $pdo->prepare('SELECT * FROM partner_payout_requests WHERE id = ? FOR UPDATE');
                 $stmt->execute([$requestId]);
                 $req = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -314,6 +319,18 @@ final class PartnerPayoutService
 
                 return ['ok' => false, 'message' => 'Invalid payout action.'];
             });
+            if (!empty($res['ok']) && class_exists('PartnerEmailRenderer')) {
+                $pRow = Database::pdo()->prepare('SELECT creator_id, request_number, status, amount_paise, rejection_reason, transaction_reference FROM partner_payout_requests WHERE id = ? LIMIT 1');
+                $pRow->execute([$requestId]);
+                $pr = $pRow->fetch(PDO::FETCH_ASSOC);
+                if ($pr) {
+                    $st = (string) $pr['status'];
+                    $note = $st === 'rejected' ? (string) ($pr['rejection_reason'] ?? '') : ($st === 'paid' ? ('Ref: ' . (string) ($pr['transaction_reference'] ?? '')) : '');
+                    PartnerEmailRenderer::enqueuePayoutStatus((int) $pr['creator_id'], $requestId, (string) $pr['request_number'], $st, (int) $pr['amount_paise'], $note);
+                }
+            }
+
+            return $res;
         } catch (Throwable $e) {
             return ['ok' => false, 'message' => 'Payout action failed: ' . $e->getMessage()];
         }

@@ -386,7 +386,7 @@ final class PartnerPerformanceService
             "SELECT poa.attribution_source,
                     COUNT(*) AS orders_count,
                     SUM(CASE WHEN LOWER(o.status) IN ('delivered', 'partially_refunded') THEN 1 ELSE 0 END) AS completed_count,
-                    COALESCE(SUM(CASE WHEN LOWER(o.status) IN ('delivered', 'partially_refunded') THEN GREATEST(0, ROUND((o.subtotal - o.discount_total) * 100)) ELSE 0 END), 0) AS net_sales_paise
+                    COALESCE(SUM(CASE WHEN LOWER(o.status) IN ('delivered', 'partially_refunded') THEN GREATEST(0, ROUND((o.subtotal - o.discount_total) * 100) - COALESCE((SELECT SUM(ROUND(rri.amount_inr * 100)) FROM refund_request_items rri INNER JOIN refund_requests rr ON rr.id = rri.refund_request_id WHERE rr.order_id = o.id AND LOWER(rr.status) = 'refunded'), 0)) ELSE 0 END), 0) AS net_sales_paise
              FROM partner_order_attributions poa
              INNER JOIN orders o ON o.id = poa.order_id
              WHERE $placedWhere
@@ -400,7 +400,7 @@ final class PartnerPerformanceService
             "SELECT DATE_FORMAT(COALESCE(o.placed_at, o.created_at), '%Y-%m') AS ym,
                     COUNT(*) AS placed_orders,
                     SUM(CASE WHEN LOWER(o.status) IN ('delivered', 'partially_refunded') THEN 1 ELSE 0 END) AS completed_orders,
-                    COALESCE(SUM(CASE WHEN LOWER(o.status) IN ('delivered', 'partially_refunded') THEN GREATEST(0, ROUND((o.subtotal - o.discount_total) * 100)) ELSE 0 END), 0) AS net_sales_paise,
+                    COALESCE(SUM(CASE WHEN LOWER(o.status) IN ('delivered', 'partially_refunded') THEN GREATEST(0, ROUND((o.subtotal - o.discount_total) * 100) - COALESCE((SELECT SUM(ROUND(rri.amount_inr * 100)) FROM refund_request_items rri INNER JOIN refund_requests rr ON rr.id = rri.refund_request_id WHERE rr.order_id = o.id AND LOWER(rr.status) = 'refunded'), 0)) ELSE 0 END), 0) AS net_sales_paise,
                     COALESCE(SUM(CASE WHEN pc.status <> 'cancelled' THEN GREATEST(0, pc.commission_paise - pc.reversed_paise) ELSE 0 END), 0) AS net_commission_paise
              FROM partner_order_attributions poa
              INNER JOIN orders o ON o.id = poa.order_id
@@ -416,7 +416,7 @@ final class PartnerPerformanceService
         // Top 5 by completed orders and by net sales
         $topBaseSql = "SELECT c.id, p.full_name,
                               SUM(CASE WHEN LOWER(o.status) IN ('delivered', 'partially_refunded') THEN 1 ELSE 0 END) AS completed_orders,
-                              COALESCE(SUM(CASE WHEN LOWER(o.status) IN ('delivered', 'partially_refunded') THEN GREATEST(0, ROUND((o.subtotal - o.discount_total) * 100)) ELSE 0 END), 0) AS net_sales_paise,
+                              COALESCE(SUM(CASE WHEN LOWER(o.status) IN ('delivered', 'partially_refunded') THEN GREATEST(0, ROUND((o.subtotal - o.discount_total) * 100) - COALESCE((SELECT SUM(ROUND(rri.amount_inr * 100)) FROM refund_request_items rri INNER JOIN refund_requests rr ON rr.id = rri.refund_request_id WHERE rr.order_id = o.id AND LOWER(rr.status) = 'refunded'), 0)) ELSE 0 END), 0) AS net_sales_paise,
                               COALESCE(SUM(CASE WHEN pc.status <> 'cancelled' THEN GREATEST(0, pc.commission_paise - pc.reversed_paise) ELSE 0 END), 0) AS net_commission_paise
                        FROM partner_order_attributions poa
                        INNER JOIN orders o ON o.id = poa.order_id
@@ -541,7 +541,7 @@ final class PartnerPerformanceService
                            COUNT(*) AS total_orders,
                            SUM(CASE WHEN LOWER(o.status) IN ('delivered', 'partially_refunded') THEN 1 ELSE 0 END) AS completed_orders,
                            SUM(CASE WHEN LOWER(o.status) = 'cancelled' THEN 1 ELSE 0 END) AS cancelled_orders,
-                           COALESCE(SUM(CASE WHEN LOWER(o.status) IN ('delivered', 'partially_refunded') THEN GREATEST(0, ROUND((o.subtotal - o.discount_total) * 100)) ELSE 0 END), 0) AS net_sales_paise,
+                           COALESCE(SUM(CASE WHEN LOWER(o.status) IN ('delivered', 'partially_refunded') THEN GREATEST(0, ROUND((o.subtotal - o.discount_total) * 100) - COALESCE((SELECT SUM(ROUND(rri.amount_inr * 100)) FROM refund_request_items rri INNER JOIN refund_requests rr ON rr.id = rri.refund_request_id WHERE rr.order_id = o.id AND LOWER(rr.status) = 'refunded'), 0)) ELSE 0 END), 0) AS net_sales_paise,
                            COALESCE(SUM(CASE WHEN pc.status <> 'cancelled' THEN GREATEST(0, pc.commission_paise - pc.reversed_paise) ELSE 0 END), 0) AS net_commission_paise,
                            MAX(CASE WHEN LOWER(o.status) IN ('delivered', 'partially_refunded') THEN $compExpr ELSE NULL END) AS last_completed_at
                     FROM partner_order_attributions poa
@@ -626,7 +626,7 @@ final class PartnerPerformanceService
             "SELECT DATE_FORMAT(COALESCE(o.placed_at, o.created_at), '%Y-%m') AS ym,
                     COUNT(*) AS orders_cnt,
                     SUM(CASE WHEN LOWER(o.status) IN ('delivered', 'partially_refunded') THEN 1 ELSE 0 END) AS completed_cnt,
-                    COALESCE(SUM(CASE WHEN LOWER(o.status) IN ('delivered', 'partially_refunded') THEN GREATEST(0, ROUND((o.subtotal - o.discount_total) * 100)) ELSE 0 END), 0) AS net_sales_paise
+                    COALESCE(SUM(CASE WHEN LOWER(o.status) IN ('delivered', 'partially_refunded') THEN GREATEST(0, ROUND((o.subtotal - o.discount_total) * 100) - COALESCE((SELECT SUM(ROUND(rri.amount_inr * 100)) FROM refund_request_items rri INNER JOIN refund_requests rr ON rr.id = rri.refund_request_id WHERE rr.order_id = o.id AND LOWER(rr.status) = 'refunded'), 0)) ELSE 0 END), 0) AS net_sales_paise
              FROM partner_order_attributions poa
              INNER JOIN orders o ON o.id = poa.order_id
              WHERE poa.creator_id = ? AND $placedWhere

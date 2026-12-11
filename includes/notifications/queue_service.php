@@ -477,7 +477,7 @@ final class NotificationQueueService
                     'whatsapp' => '',
                 ], $unsubUrl);
             } elseif ($channel === 'email' && class_exists('PartnerEmailRenderer')
-                && in_array($eventType, [PartnerEmailRenderer::EVENT_REGISTRATION, PartnerEmailRenderer::EVENT_APPROVED, PartnerEmailRenderer::EVENT_COUPON_READY], true)) {
+                && (strpos($eventType, 'partner.') === 0 || $eventType === PartnerEmailRenderer::EVENT_ADMIN_RECONSIDERATION)) {
                 $rendered = PartnerEmailRenderer::renderByEventType($eventType, $payload);
                 if ($rendered === null) {
                     self::markFailed($jobId, $leaseToken, 'render_failed', 'Could not render Partner Hub email.', true);
@@ -660,12 +660,13 @@ final class NotificationQueueService
             $extraHeaders[] = 'List-Unsubscribe-Post: List-Unsubscribe=One-Click';
         }
         $mailer = new SmtpMailer();
+        $attachments = is_array($rendered['attachments'] ?? null) ? $rendered['attachments'] : [];
         $send = $mailer->send(
             $to,
             $subject,
             $text !== '' ? $text : strip_tags($html),
             $html !== '' ? $html : null,
-            [],
+            $attachments,
             $extraHeaders
         );
         if (empty($send['ok'])) {

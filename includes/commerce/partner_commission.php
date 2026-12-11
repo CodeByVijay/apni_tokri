@@ -272,21 +272,29 @@ final class PartnerCommissionService
             return 0;
         }
         $db = $pdo ?? Database::pdo();
+        $hasReviewCol = (int) $db->query(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'partner_commissions' AND COLUMN_NAME = 'refund_review_required'"
+        )->fetchColumn() > 0;
+        $reviewWhere = $hasReviewCol ? ' AND refund_review_required = 0' : '';
+        $reviewSel = $hasReviewCol ? ', refund_review_required' : ', 0 AS refund_review_required';
+
         $ids = $db->query(
             "SELECT id FROM partner_commissions
-             WHERE status = 'on_hold' AND holding_ends_at IS NOT NULL AND holding_ends_at <= UTC_TIMESTAMP()
+             WHERE status = 'on_hold' AND holding_ends_at IS NOT NULL AND holding_ends_at <= UTC_TIMESTAMP(){$reviewWhere}
              ORDER BY holding_ends_at ASC
              LIMIT 200"
         )->fetchAll(PDO::FETCH_COLUMN);
 
         $released = 0;
+        $notifyList = [];
         foreach ($ids as $cid) {
             $cid = (int) $cid;
-            Database::transaction(static function (PDO $tx) use ($cid, &$released): void {
-                $stmt = $tx->prepare('SELECT id, order_id, creator_id, status FROM partner_commissions WHERE id = ? FOR UPDATE');
+            Database::transaction(static function (PDO $tx) use ($cid, $reviewSel, &$released, &$notifyList): void {
+                $stmt = $tx->prepare("SELECT id, order_id, creator_id, status{$reviewSel}, GREATEST(0, commission_paise - reversed_paise) AS net_paise FROM partner_commissions WHERE id = ? FOR UPDATE");
                 $stmt->execute([$cid]);
                 $row = $stmt->fetch(PDO::FETCH_ASSOC);
-                if (!$row || (string) $row['status'] !== 'on_hold') {
+                if (!$row || (string) $row['status'] !== 'on_hold' || !empty($row['refund_review_required'])) {
                     return;
                 }
                 $tx->prepare(
@@ -303,7 +311,13 @@ final class PartnerCommissionService
                     'Holding period completed'
                 );
                 $released++;
+                $notifyList[] = [(int) $row['creator_id'], $cid, (int) ($row['net_paise'] ?? 0)];
             });
+        }
+        if ($notifyList !== [] && class_exists('PartnerEmailRenderer')) {
+            foreach ($notifyList as $n) {
+                PartnerEmailRenderer::enqueueCommissionAvailable($n[0], $n[1], $n[2]);
+            }
         }
 
         return $released;

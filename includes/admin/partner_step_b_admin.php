@@ -538,13 +538,23 @@ final class PartnerStepBAdminService
         $page = min($page, $totalPages);
         $offset = ($page - 1) * $perPage;
 
+        $hasRefundItems = false;
+        try {
+            $hasRefundItems = (bool) $pdo->query("SHOW TABLES LIKE 'refund_request_items'")->fetchColumn();
+        } catch (Throwable $e) {
+            $hasRefundItems = false;
+        }
+        $refundSub = $hasRefundItems
+            ? ", COALESCE((SELECT SUM(ROUND(rri.amount_inr * 100)) FROM refund_request_items rri INNER JOIN refund_requests rr ON rr.id = rri.refund_request_id WHERE rr.order_id = o.id AND LOWER(rr.status) = 'refunded'), 0) AS confirmed_refund_paise"
+            : ', 0 AS confirmed_refund_paise';
+
         $sql = "SELECT poa.order_id, poa.creator_id, poa.attribution_source,
                        poa.coupon_id, poa.coupon_code_snapshot,
                        poa.referral_link_id, poa.referral_code_snapshot,
                        poa.attributed_at,
-                       o.order_number, o.placed_at, o.grand_total, o.payment_status, o.status AS order_status,
+                       o.order_number, o.placed_at, o.subtotal, o.discount_total, o.grand_total, o.payment_status, o.status AS order_status,
                        p.full_name AS partner_name,
-                       (SELECT rr.status FROM refund_requests rr WHERE rr.order_id = o.id ORDER BY rr.id DESC LIMIT 1) AS refund_status
+                       (SELECT rr.status FROM refund_requests rr WHERE rr.order_id = o.id ORDER BY rr.id DESC LIMIT 1) AS refund_status{$refundSub}
                 FROM partner_order_attributions poa
                 INNER JOIN orders o ON o.id = poa.order_id
                 INNER JOIN partner_creator_profiles p ON p.creator_id = poa.creator_id
@@ -560,6 +570,20 @@ final class PartnerStepBAdminService
         $lStmt->bindValue($idx++, $offset, PDO::PARAM_INT);
         $lStmt->execute();
         $rows = $lStmt->fetchAll(PDO::FETCH_ASSOC);
+        if (is_array($rows)) {
+            foreach ($rows as &$r) {
+                $ost = strtolower(trim((string) ($r['order_status'] ?? '')));
+                $pst = strtolower(trim((string) ($r['payment_status'] ?? '')));
+                if ($ost === 'cancelled' || $ost === 'refunded' || $pst === 'refunded') {
+                    $r['net_product_sales_paise'] = 0;
+                } else {
+                    $basePaise = max(0, (int) round(((float) ($r['subtotal'] ?? 0) - (float) ($r['discount_total'] ?? 0)) * 100));
+                    $refPaise = max(0, (int) ($r['confirmed_refund_paise'] ?? 0));
+                    $r['net_product_sales_paise'] = max(0, $basePaise - $refPaise);
+                }
+            }
+            unset($r);
+        }
 
         return [
             'rows' => is_array($rows) ? $rows : [],

@@ -61,4 +61,32 @@ final class ReportCsvExport
         }
         fclose($out);
     }
+
+    /**
+     * Build an Excel-compatible UTF-8 BOM CSV string in memory (no temp files).
+     *
+     * @param list<string> $header
+     * @param iterable<int, list<string|int|float|null>> $rows
+     */
+    public static function buildString(array $header, iterable $rows): string
+    {
+        $out = fopen('php://temp', 'r+');
+        if ($out === false) {
+            return '';
+        }
+        fwrite($out, "\xEF\xBB\xBF");
+        fputcsv($out, array_map(static function ($c) {
+            return self::sanitizeCell((string) $c);
+        }, $header));
+        foreach ($rows as $row) {
+            fputcsv($out, array_map(static function ($c) {
+                return self::sanitizeCell($c === null ? '' : (string) $c);
+            }, $row));
+        }
+        rewind($out);
+        $csv = stream_get_contents($out);
+        fclose($out);
+
+        return is_string($csv) ? $csv : '';
+    }
 }

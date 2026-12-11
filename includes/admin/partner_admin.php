@@ -658,6 +658,7 @@ final class PartnerAdminService
             'commission_holding_days' => '7',
             'payout_enabled' => '0',
             'min_withdrawal_inr' => '200',
+            'payout_processing_days' => '',
             'auto_coupon_enabled' => '1',
             'auto_referral_enabled' => '1',
             'default_coupon_discount_type' => 'percent',
@@ -681,7 +682,7 @@ final class PartnerAdminService
                'storefront_canonical_url', 'partner_hub_base_url', 'reconsideration_wait_days',
                'referral_validity_days',
                'commission_enabled', 'default_commission_percent', 'commission_holding_days',
-               'payout_enabled', 'min_withdrawal_inr',
+               'payout_enabled', 'min_withdrawal_inr', 'payout_processing_days',
                'auto_coupon_enabled', 'auto_referral_enabled',
                'default_coupon_discount_type', 'default_coupon_discount_value',
                'default_coupon_min_cart', 'default_coupon_max_discount',
@@ -792,6 +793,13 @@ final class PartnerAdminService
             $newValues['commission_holding_days'] = (string) $holdDays;
             $newValues['payout_enabled'] = $payoutEnabled;
             $newValues['min_withdrawal_inr'] = number_format((float) $minWithdraw, 2, '.', '');
+            if (array_key_exists('payout_processing_days', $stepCSettings)) {
+                $procDays = trim((string) $stepCSettings['payout_processing_days']);
+                if (strlen($procDays) > 20) {
+                    return ['ok' => false, 'message' => 'Payout processing timeframe must be 20 characters or fewer.'];
+                }
+                $newValues['payout_processing_days'] = $procDays;
+            }
 
             if (array_key_exists('auto_coupon_enabled', $stepCSettings)) {
                 $newValues['auto_coupon_enabled'] = !empty($stepCSettings['auto_coupon_enabled']) ? '1' : '0';
