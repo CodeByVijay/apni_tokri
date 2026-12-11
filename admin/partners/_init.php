@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__) . '/_init.php';
 require_once APNI_TOKRI_ROOT . '/includes/admin/partner_admin.php';
 require_once APNI_TOKRI_ROOT . '/includes/admin/partner_step_b_admin.php';
+require_once APNI_TOKRI_ROOT . '/includes/admin/partner_step_c_admin.php';
 require_once APNI_TOKRI_ROOT . '/includes/partials/admin/list-pagination.php';
 
 /**

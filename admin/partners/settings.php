@@ -17,7 +17,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         (string) ($_POST['support_phone'] ?? ''),
         AdminAuth::id(),
         (string) ($_POST['storefront_canonical_url'] ?? ''),
-        (string) ($_POST['referral_validity_days'] ?? '0')
+        (string) ($_POST['referral_validity_days'] ?? '0'),
+        [
+            'commission_enabled' => !empty($_POST['commission_enabled']),
+            'default_commission_percent' => (string) ($_POST['default_commission_percent'] ?? ''),
+            'commission_holding_days' => (string) ($_POST['commission_holding_days'] ?? '7'),
+            'payout_enabled' => !empty($_POST['payout_enabled']),
+            'min_withdrawal_inr' => (string) ($_POST['min_withdrawal_inr'] ?? '200'),
+        ]
     );
     admin_flash_set($res['message'], $res['ok'] ? 'success' : 'error');
     header('Location: ' . $base . '/settings.php', true, 302);
@@ -85,6 +92,37 @@ if (!$tablesReady) {
                                value="<?= Security::escape($settings['referral_validity_days'] ?? '0') ?>">
                         <p class="text-xs at-muted mt-1">Set to <code>0</code> to keep referral tracking inactive, or e.g. <code>30</code> once approved.</p>
                     </div>
+                </div>
+                <div class="border-t border-black/10 pt-4 space-y-4">
+                    <h4 class="font-bold text-sm">Commission &amp; Payout Rules (Step C)</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <label class="flex items-center gap-2 text-sm">
+                            <input type="checkbox" name="commission_enabled" value="1" class="at-checkbox"<?= ($settings['commission_enabled'] ?? '0') === '1' ? ' checked' : '' ?>>
+                            <span>Enable Partner Commissions</span>
+                        </label>
+                        <label class="flex items-center gap-2 text-sm">
+                            <input type="checkbox" name="payout_enabled" value="1" class="at-checkbox"<?= ($settings['payout_enabled'] ?? '0') === '1' ? ' checked' : '' ?>>
+                            <span>Enable Partner Payout Requests</span>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                            <label class="at-label" for="default_commission_percent">Default Commission (%)</label>
+                            <input id="default_commission_percent" type="number" step="0.01" min="0" max="100" name="default_commission_percent" class="at-input at-focusable"
+                                   value="<?= Security::escape($settings['default_commission_percent'] ?? '') ?>" placeholder="e.g. 5.00">
+                        </div>
+                        <div>
+                            <label class="at-label" for="commission_holding_days">Holding Period (Days)</label>
+                            <input id="commission_holding_days" type="number" min="0" max="90" name="commission_holding_days" class="at-input at-focusable"
+                                   value="<?= Security::escape($settings['commission_holding_days'] ?? '7') ?>">
+                        </div>
+                        <div>
+                            <label class="at-label" for="min_withdrawal_inr">Minimum Withdrawal (₹)</label>
+                            <input id="min_withdrawal_inr" type="number" step="1" min="1" name="min_withdrawal_inr" class="at-input at-focusable"
+                                   value="<?= Security::escape($settings['min_withdrawal_inr'] ?? '200') ?>">
+                        </div>
+                    </div>
+                    <p class="text-xs at-muted">Note: TDS / GST compliance rules must be reviewed and configured with your finance team before enabling live payouts.</p>
                 </div>
                 <div class="pt-2">
                     <button type="submit" class="at-btn at-btn--primary at-focusable"<?= !$tablesReady ? ' disabled' : '' ?>>Save Settings</button>

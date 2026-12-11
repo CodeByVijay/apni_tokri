@@ -466,6 +466,13 @@ final class AdminOrderService
             $pdo->prepare(
                 'INSERT INTO order_status_history (order_id, status, note, admin_user_id) VALUES (?, ?, ?, ?)'
             )->execute([$orderId, $status, $note, $adminId]);
+            if (class_exists('PartnerCommissionService')) {
+                if ($status === OrderStatus::DELIVERED) {
+                    PartnerCommissionService::onOrderDelivered($pdo, $orderId);
+                } elseif ($status === OrderStatus::CANCELLED) {
+                    PartnerCommissionService::onOrderCancelled($pdo, $orderId);
+                }
+            }
             if (
                 $status === OrderStatus::CANCELLED
                 && $previous !== OrderStatus::CANCELLED

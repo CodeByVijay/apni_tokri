@@ -201,6 +201,9 @@ final class RefundCompletionService
         $pdo->prepare('UPDATE refund_requests SET status = ?, updated_at = NOW() WHERE id = ?')
             ->execute([RefundStatus::REFUNDED, $requestId]);
         RefundRequestService::appendHistoryPublic($pdo, $requestId, 'system', null, 'refunded', ['amount' => $amount]);
+        if (class_exists('PartnerCommissionService')) {
+            PartnerCommissionService::onOrderRefunded($pdo, $orderId, $amount, $requestId, null);
+        }
     }
 
     public static function isTerminalSuccess(string $status): bool

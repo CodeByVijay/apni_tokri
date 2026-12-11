@@ -585,6 +585,11 @@ final class PartnerAdminService
             'support_phone' => '',
             'storefront_canonical_url' => '',
             'referral_validity_days' => '0',
+            'commission_enabled' => '0',
+            'default_commission_percent' => '',
+            'commission_holding_days' => '7',
+            'payout_enabled' => '0',
+            'min_withdrawal_inr' => '200',
             'basic_plan' => null,
         ];
         if (!self::tablesReady()) {
@@ -594,12 +599,17 @@ final class PartnerAdminService
         $rows = $pdo->query(
             "SELECT setting_key, setting_value
              FROM partner_settings
-             WHERE setting_key IN ('registration_status', 'terms_version', 'support_email', 'support_phone', 'storefront_canonical_url', 'referral_validity_days')"
+             WHERE setting_key IN (
+               'registration_status', 'terms_version', 'support_email', 'support_phone',
+               'storefront_canonical_url', 'referral_validity_days',
+               'commission_enabled', 'default_commission_percent', 'commission_holding_days',
+               'payout_enabled', 'min_withdrawal_inr'
+             )"
         )->fetchAll(PDO::FETCH_KEY_PAIR);
 
         if (is_array($rows)) {
-            foreach (['registration_status', 'terms_version', 'support_email', 'support_phone', 'storefront_canonical_url', 'referral_validity_days'] as $k) {
-                if (isset($rows[$k])) {
+            foreach (array_keys($defaults) as $k) {
+                if ($k !== 'basic_plan' && isset($rows[$k])) {
                     $defaults[$k] = (string) $rows[$k];
                 }
             }
@@ -627,7 +637,8 @@ final class PartnerAdminService
         string $supportPhone,
         ?int $actingAdminUserId = null,
         string $storefrontCanonicalUrl = '',
-        string $referralValidityDays = '0'
+        string $referralValidityDays = '0',
+        array $stepCSettings = []
     ): array {
         if (!self::tablesReady()) {
             return ['ok' => false, 'message' => 'Partner Hub tables are not installed yet.'];
@@ -674,6 +685,31 @@ final class PartnerAdminService
             'storefront_canonical_url' => $storefrontCanonicalUrl,
             'referral_validity_days' => (string) $daysInt,
         ];
+
+        if ($stepCSettings !== []) {
+            $commEnabled = !empty($stepCSettings['commission_enabled']) ? '1' : '0';
+            $defPercent = trim((string) ($stepCSettings['default_commission_percent'] ?? ''));
+            if ($defPercent !== '' && (!is_numeric($defPercent) || (float) $defPercent < 0 || (float) $defPercent > 100)) {
+                return ['ok' => false, 'message' => 'Default commission percentage must be between 0 and 100.'];
+            }
+            if ($commEnabled === '1' && $defPercent === '') {
+                return ['ok' => false, 'message' => 'Configure a default commission percentage before enabling commissions.'];
+            }
+            $holdDays = (int) ($stepCSettings['commission_holding_days'] ?? 7);
+            if ($holdDays < 0 || $holdDays > 90) {
+                return ['ok' => false, 'message' => 'Holding period must be between 0 and 90 days.'];
+            }
+            $payoutEnabled = !empty($stepCSettings['payout_enabled']) ? '1' : '0';
+            $minWithdraw = trim((string) ($stepCSettings['min_withdrawal_inr'] ?? '200'));
+            if (!is_numeric($minWithdraw) || (float) $minWithdraw < 1) {
+                return ['ok' => false, 'message' => 'Minimum withdrawal must be at least ₹1.'];
+            }
+            $newValues['commission_enabled'] = $commEnabled;
+            $newValues['default_commission_percent'] = $defPercent !== '' ? number_format((float) $defPercent, 2, '.', '') : '';
+            $newValues['commission_holding_days'] = (string) $holdDays;
+            $newValues['payout_enabled'] = $payoutEnabled;
+            $newValues['min_withdrawal_inr'] = number_format((float) $minWithdraw, 2, '.', '');
+        }
 
         try {
             Database::transaction(static function (PDO $pdo) use ($newValues, $before, $actingAdminUserId): void {

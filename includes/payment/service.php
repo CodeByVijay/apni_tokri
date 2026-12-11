@@ -2080,6 +2080,10 @@ final class PaymentService
 
                 DeliverySlotReservationService::consumeForOrder($orderId, $pdo);
 
+                if (class_exists('PartnerCommissionService')) {
+                    PartnerCommissionService::onOrderPaid($pdo, $orderId);
+                }
+
                 // Meta CAPI outbox — same transaction as the authoritative
                 // paid update; self-gates on storefront source, real gateway
                 // and checkout-time marketing consent. Never throws.

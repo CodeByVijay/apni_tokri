@@ -202,7 +202,7 @@ final class PartnerReferralService
         }
 
         $payload = null;
-        if (session_status() === PHP_SESSION_ACTIVE && isset($_SESSION[self::SESSION_KEY]) && is_array($_SESSION[self::SESSION_KEY])) {
+        if (isset($_SESSION[self::SESSION_KEY]) && is_array($_SESSION[self::SESSION_KEY])) {
             $payload = $_SESSION[self::SESSION_KEY];
         }
         if ($payload === null) {

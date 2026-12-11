@@ -279,6 +279,10 @@ final class OrderCancellationService
                     'INSERT INTO order_status_history (order_id, status, note, admin_user_id) VALUES (?, ?, ?, ?)'
                 )->execute([$orderId, OrderStatus::CANCELLED, $note, $adminUserId]);
 
+                if (class_exists('PartnerCommissionService')) {
+                    PartnerCommissionService::onOrderCancelled($pdo, $orderId);
+                }
+
                 if (self::eventsTableReady()) {
                     $pdo->prepare(
                         'INSERT INTO order_cancellation_events

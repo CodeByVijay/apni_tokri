@@ -45,8 +45,8 @@ final class Permission
             'partners_accounts' => 'partners.accounts.view',
             'partners_coupons' => 'partners.coupons.view',
             'partners_orders' => 'partners.orders.view',
-            'partners_commissions' => 'partners.dashboard.view',
-            'partners_payouts' => 'partners.dashboard.view',
+            'partners_commissions' => 'partners.commissions.view',
+            'partners_payouts' => 'partners.payouts.view',
             'partners_settings' => 'partners.settings.manage',
         ];
 
