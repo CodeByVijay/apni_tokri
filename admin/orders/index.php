@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/_init.php';
+require_once APNI_TOKRI_ROOT . '/includes/admin/partner_admin.php';
+require_once APNI_TOKRI_ROOT . '/includes/admin/partner_performance.php';
 require_once APNI_TOKRI_ROOT . '/includes/partials/admin/list-pagination.php';
 
 AdminDemoPerms::denyIfCannot('orders');
@@ -27,9 +29,16 @@ $facetLabels = AdminOrderService::refundFacetLabels();
 if (!array_key_exists($refundFacet, $facetLabels)) {
     $refundFacet = '';
 }
+$canPartnerFilter = PartnerPerformanceService::tablesReady()
+    && (Permission::can('partners.orders.view') || Permission::can('partners.accounts.view') || Permission::can('partners.commissions.view'));
+$orderSource = ($canPartnerFilter && isset($_GET['source']) && in_array($_GET['source'], ['direct', 'partner'], true))
+    ? (string) $_GET['source'] : '';
+$partnerFilterId = ($canPartnerFilter && isset($_GET['partner_id'])) ? max(0, (int) $_GET['partner_id']) : 0;
 $queryBase = array_filter([
     'q' => $listQ !== '' ? $listQ : null,
     'refund_facet' => $refundFacet !== '' ? $refundFacet : null,
+    'source' => $orderSource !== '' ? $orderSource : null,
+    'partner_id' => $partnerFilterId > 0 ? $partnerFilterId : null,
     'sort' => $sort !== 'created_at' ? $sort : null,
     'dir' => strtolower($dir) !== 'desc' ? $dir : null,
     'per_page' => $listPerPage !== AdminOrderService::PER_PAGE ? $listPerPage : null,
@@ -55,6 +64,27 @@ if (!Install::isSchemaReady()) {
             <label class="at-label" for="q">Search</label>
             <input id="q" name="q" class="at-input at-focusable" value="<?= Security::escape($listQ) ?>" placeholder="Order #, customer, mobile, status">
         </div>
+        <?php if ($canPartnerFilter): ?>
+            <div>
+                <label class="at-label" for="source">Order Source</label>
+                <select id="source" name="source" class="at-select at-focusable">
+                    <option value="">All sources</option>
+                    <option value="direct"<?= $orderSource === 'direct' ? ' selected' : '' ?>>Direct</option>
+                    <option value="partner"<?= $orderSource === 'partner' ? ' selected' : '' ?>>Partner</option>
+                </select>
+            </div>
+            <div>
+                <label class="at-label" for="partner_id">Partner</label>
+                <select id="partner_id" name="partner_id" class="at-select at-focusable">
+                    <option value="">All partners</option>
+                    <?php foreach (PartnerPerformanceService::partnerFilterOptions() as $po): ?>
+                        <option value="<?= (int) $po['id'] ?>"<?= $partnerFilterId === (int) $po['id'] ? ' selected' : '' ?>>
+                            <?= Security::escape((string) $po['full_name']) ?> (#<?= (int) $po['id'] ?>)
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        <?php endif; ?>
         <input type="hidden" name="page" value="1">
         <input type="hidden" name="sort" value="<?= Security::escape($sort) ?>">
         <input type="hidden" name="dir" value="<?= Security::escape($dir) ?>">
@@ -78,15 +108,18 @@ if (!Install::isSchemaReady()) {
     <?php endforeach; ?>
 </nav>
 <?php
-$list = AdminOrderService::searchForAdmin($listQ, $listPage, $listPerPage, $sort, $dir, $refundFacet);
+$list = AdminOrderService::searchForAdmin($listQ, $listPage, $listPerPage, $sort, $dir, $refundFacet, $orderSource, $partnerFilterId);
 $columns = [
     ['label' => 'Order ID', 'label_html' => AdminServerList::sortHeaderLink('order_number', 'Order ID', $sort, $dir, url_base() . '/admin/orders/index.php', $queryBase), 'key' => 'id', 'class' => 'is-id at-col-primary'],
     ['label' => 'Customer', 'key' => 'customer'],
-    ['label' => 'Status', 'key' => 'status'],
-    ['label' => 'Refund', 'key' => 'refund'],
-    ['label' => 'Total', 'key' => 'total', 'align' => 'num'],
-    ['label' => 'Actions', 'key' => 'actions', 'align' => 'actions', 'raw' => true],
 ];
+if ($canPartnerFilter) {
+    $columns[] = ['label' => 'Source / Partner', 'key' => 'source', 'raw' => true];
+}
+$columns[] = ['label' => 'Status', 'key' => 'status'];
+$columns[] = ['label' => 'Refund', 'key' => 'refund'];
+$columns[] = ['label' => 'Total', 'key' => 'total', 'align' => 'num'];
+$columns[] = ['label' => 'Actions', 'key' => 'actions', 'align' => 'actions', 'raw' => true];
 $rows = $list['rows'];
 $emptyMessage = $listQ !== ''
     ? 'No orders match your search.'

@@ -31,6 +31,7 @@ final class PartnerEmailRenderer
             'registered_at_ist' => '',
             'approved_at_ist' => '',
             'coupon_code' => '',
+            'coupon_is_active' => false,
             'coupon_discount_text' => '',
             'coupon_min_order_text' => '',
             'coupon_validity_text' => '',
@@ -98,14 +99,19 @@ final class PartnerEmailRenderer
             $cpStmt = $pdo->prepare(
                 'SELECT cp.* FROM partner_coupon_assignments pca
                  INNER JOIN coupons cp ON cp.id = pca.coupon_id
-                 WHERE pca.creator_id = ? AND pca.is_active = 1 AND cp.is_active = 1
-                   AND (cp.starts_at IS NULL OR cp.starts_at <= NOW())
-                   AND (cp.ends_at IS NULL OR cp.ends_at >= NOW())
+                 WHERE pca.creator_id = ? AND pca.is_active = 1
                  LIMIT 1'
             );
             $cpStmt->execute([$creatorId]);
             $cp = $cpStmt->fetch(PDO::FETCH_ASSOC);
             if ($cp) {
+                $nowTs = time();
+                $startsOk = empty($cp['starts_at']) || strtotime((string) $cp['starts_at']) <= $nowTs;
+                $endsOk = empty($cp['ends_at']) || strtotime((string) $cp['ends_at']) >= $nowTs;
+                $isActiveNow = !empty($cp['is_active']) && $startsOk && $endsOk;
+                $ctx['coupon_code'] = (string) $cp['code'];
+                $ctx['coupon_is_active'] = $isActiveNow;
+                if ($isActiveNow) {
                 $ctx['coupon_code'] = (string) $cp['code'];
                 $ctx['coupon_discount_text'] = ($cp['discount_type'] ?? '') === 'percent'
                     ? (rtrim(rtrim((string) $cp['discount_value'], '0'), '.') . '% OFF')
@@ -131,6 +137,7 @@ final class PartnerEmailRenderer
                 }
                 $conds[] = 'Not valid for partner self-purchases';
                 $ctx['coupon_conditions'] = $conds;
+                }
             }
 
             if ($ctx['referral_validity_days'] > 0) {
@@ -256,7 +263,8 @@ final class PartnerEmailRenderer
         $subject = "You're In! Welcome to Our Partner Community";
 
         $couponCode = trim((string) ($d['coupon_code'] ?? ''));
-        if ($couponCode !== '') {
+        $couponIsActive = !array_key_exists('coupon_is_active', $d) || !empty($d['coupon_is_active']);
+        if ($couponCode !== '' && $couponIsActive) {
             $condHtml = '';
             foreach ((array) ($d['coupon_conditions'] ?? []) as $cond) {
                 $condHtml .= '&bull; ' . self::esc((string) $cond) . '<br>';
@@ -277,6 +285,16 @@ final class PartnerEmailRenderer
                 . '<div style="margin-top:12px;"><a href="' . self::esc($couponPortalUrl) . '" '
                 . 'style="display:inline-block;background:#161329;color:#D5FA62;font-size:13px;font-weight:700;text-decoration:none;padding:9px 18px;border-radius:6px;">'
                 . 'Copy &amp; Share in Dashboard</a></div>'
+                . '</td></tr></table>';
+        } elseif ($couponCode !== '') {
+            $couponCard = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+                . 'style="background:#FAF7FF;border:1px solid #E5DCFF;border-radius:12px;margin:16px 0;">'
+                . '<tr><td style="padding:16px 18px;">'
+                . '<span style="display:inline-block;background:#F1EAFF;color:#5B2BE8;font-size:10px;font-weight:800;padding:3px 9px;border-radius:999px;letter-spacing:0.04em;">ACTIVATION PENDING</span>'
+                . '<div style="margin:8px 0 4px;font-size:20px;font-weight:800;font-family:monospace;color:#161329;letter-spacing:0.06em;">' . self::esc($couponCode) . '</div>'
+                . '<p style="margin:0;font-size:13px;line-height:1.55;color:#565078;">'
+                . 'Your personalized coupon code has been reserved and is currently undergoing final activation. '
+                . 'It cannot be used at checkout yet — we\'ll notify you as soon as it\'s active.</p>'
                 . '</td></tr></table>';
         } else {
             $couponCard = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
@@ -336,8 +354,8 @@ final class PartnerEmailRenderer
             . '</td></tr>'
             . '<tr><td style="padding:14px 16px;background:#161329;color:#FFFFFF;border-radius:10px;">'
             . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;">'
-            . '<tr><td style="color:#C8C2E6;">Partner ID</td><td align="right" style="font-weight:700;color:#D5FA62;">#' . $pid . '</td></tr>'
-            . ($appRef !== '' ? '<tr><td style="color:#C8C2E6;padding-top:4px;">Application Reference</td><td align="right" style="font-weight:600;padding-top:4px;font-family:monospace;">' . $appRef . '</td></tr>' : '')
+            . ($appRef !== '' ? '<tr><td style="color:#C8C2E6;">Application Reference</td><td align="right" style="font-weight:700;color:#D5FA62;font-family:monospace;">' . $appRef . '</td></tr>' : '')
+            . '<tr><td style="color:#C8C2E6;padding-top:4px;">Account Status</td><td align="right" style="font-weight:700;padding-top:4px;">Approved</td></tr>'
             . '<tr><td style="color:#C8C2E6;padding-top:4px;">Approved Date</td><td align="right" style="font-weight:600;padding-top:4px;">' . $appDate . '</td></tr>'
             . '</table></td></tr>'
             . '<tr><td>' . $couponCard . $refCard . '</td></tr>'
@@ -356,9 +374,11 @@ final class PartnerEmailRenderer
 
         $text = "Welcome to Something Bigger.\n\n"
             . "Congratulations, " . (string) ($d['partner_name'] ?? 'Creator') . "!\n\n"
-            . "Partner ID: #{$pid}\n"
+            . ($appRef !== '' ? "Application Reference: " . (string) ($d['application_ref'] ?? '') . "\n" : '')
             . "Approved: " . (string) ($d['approved_at_ist'] ?? '') . "\n\n"
-            . ($couponCode !== '' ? "Personalized Coupon: {$couponCode} (" . (string) ($d['coupon_discount_text'] ?? '') . ")\n" : "Personalized Coupon: Not assigned yet.\n")
+            . ($couponCode !== '' && $couponIsActive
+                ? "Personalized Coupon: {$couponCode} (" . (string) ($d['coupon_discount_text'] ?? '') . ")\n"
+                : ($couponCode !== '' ? "Personalized Coupon: {$couponCode} (Activation Pending — cannot be used at checkout yet)\n" : "Personalized Coupon: Not assigned yet.\n"))
             . (!empty($d['referral_active']) && $refUrl !== '' ? "Referral Link: {$refUrl}\n" : "Referral Link: Currently unavailable.\n")
             . "\nExplore Your Partner Dashboard: {$dashUrl}\n"
             . self::supportTextFooter($d);
@@ -374,7 +394,9 @@ final class PartnerEmailRenderer
     public static function renderCouponReady(array $d): array
     {
         $name = self::esc((string) ($d['partner_name'] ?? 'Creator'));
-        $couponCode = trim((string) ($d['coupon_code'] ?? ''));
+        $couponCode = (!array_key_exists('coupon_is_active', $d) || !empty($d['coupon_is_active']))
+            ? trim((string) ($d['coupon_code'] ?? ''))
+            : '';
         $refUrl = trim((string) ($d['referral_url'] ?? ''));
         $hasRef = !empty($d['referral_active']) && $refUrl !== '';
         $portalBase = rtrim((string) ($d['portal_base_url'] ?? ''), '/');

@@ -14,6 +14,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['creator_id'])) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     Csrf::requireValid();
+    if (isset($_POST['provision_missing_assets'])) {
+        if (!Permission::can('partners.coupons.manage') && !Permission::can('partners.accounts.manage')) {
+            admin_flash_set('You do not have permission to provision partner assets.', 'error');
+        } else {
+            $res = PartnerAdminService::provisionMissingAssets($creatorId, AdminAuth::id());
+            admin_flash_set($res['message'], $res['ok'] ? 'success' : 'error');
+        }
+        header('Location: ' . $base . '/view.php?id=' . $creatorId, true, 302);
+        exit;
+    }
     if (isset($_POST['resend_email_type'])) {
         if (!Permission::can('partners.communications.resend')) {
             admin_flash_set('You do not have permission to resend partner emails.', 'error');
@@ -170,6 +180,13 @@ else:
                     <?php if (Permission::can('partners.coupons.view')): ?>
                         <p class="pt-1"><a class="underline text-xs" href="<?= Security::escape($base) ?>/coupons-referrals.php?manage=<?= (int) $creator['id'] ?>">Manage Coupon &amp; Referral &rarr;</a></p>
                     <?php endif; ?>
+                    <?php if ($status === 'active' && (empty($creator['coupon_code']) || empty($creator['referral_code'])) && (Permission::can('partners.coupons.manage') || Permission::can('partners.accounts.manage'))): ?>
+                        <form method="post" class="pt-2">
+                            <?= Csrf::field() ?>
+                            <input type="hidden" name="provision_missing_assets" value="1">
+                            <button type="submit" class="at-btn at-btn--secondary at-btn--sm at-focusable">Provision Missing Assets</button>
+                        </form>
+                    <?php endif; ?>
                 </div>
             </div>
             <div class="at-admin-card">
@@ -186,12 +203,111 @@ else:
         </div>
 
         <div class="at-admin-card">
+            <div class="at-admin-card__head flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-bold">Partner Performance &amp; Growth</h3>
+                <?php
+                $pRangeParsed = PartnerReportRange::fromRequest($_GET, 'lifetime');
+                $pRange = $pRangeParsed['ok'] ? $pRangeParsed['range'] : PartnerReportRange::fromRequest(['preset' => 'lifetime'])['range'];
+                $perf = PartnerPerformanceService::tablesReady() ? PartnerPerformanceService::individualPartnerPerformance((int) $creator['id'], $pRange) : null;
+                ?>
+                <form method="get" class="flex flex-wrap gap-2 items-center">
+                    <input type="hidden" name="id" value="<?= (int) $creator['id'] ?>">
+                    <select name="preset" class="at-select text-xs py-1 px-2 at-focusable" onchange="this.form.submit()">
+                        <?php foreach (PartnerReportRange::PRESET_LABELS as $pk => $pl): ?>
+                            <option value="<?= Security::escape($pk) ?>"<?= ($pRange['preset'] ?? '') === $pk ? ' selected' : '' ?>><?= Security::escape($pl) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </form>
+            </div>
+            <div class="at-admin-card__body space-y-5 text-sm">
+                <?php if ($perf === null): ?>
+                    <p class="at-muted">Performance reporting is unavailable until partner tables are installed.</p>
+                <?php else:
+                    $po = $perf['orders'];
+                    $bal = $perf['balances'];
+                    $gr = $perf['growth'];
+                    $origComm = (int) ($po['orig_commission_paise'] ?? 0);
+                    $revComm = (int) ($po['reversed_commission_paise'] ?? 0);
+                    $netComm = max(0, $origComm - $revComm);
+
+                    $memDays = '—';
+                    if (!empty($creator['membership_starts_at'])) {
+                        try {
+                            $ms = new DateTimeImmutable((string) $creator['membership_starts_at'], new DateTimeZone('UTC'));
+                            $memDays = (string) $ms->diff(new DateTimeImmutable('now', new DateTimeZone('UTC')))->days . ' days';
+                        } catch (Throwable $e) {
+                        }
+                    }
+                    $daysSinceLast = '—';
+                    if (!empty($gr['lifetime_last_completed'])) {
+                        try {
+                            $lc = new DateTimeImmutable((string) $gr['lifetime_last_completed'], new DateTimeZone('Asia/Kolkata'));
+                            $daysSinceLast = (string) $lc->diff(new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->days . ' days';
+                        } catch (Throwable $e) {
+                        }
+                    }
+                ?>
+                    <div>
+                        <h4 class="font-bold text-xs uppercase tracking-wide at-muted mb-2">Order Performance (<?= Security::escape((string) $pRange['label']) ?>)</h4>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <div><span class="at-muted block text-xs">Attributed Orders</span><strong><?= (int) ($po['total_orders'] ?? 0) ?></strong></div>
+                            <div><span class="at-muted block text-xs">Paid Orders</span><strong><?= (int) ($po['paid_orders'] ?? 0) ?></strong></div>
+                            <div><span class="at-muted block text-xs">Completed</span><strong><?= (int) ($po['completed_orders'] ?? 0) ?></strong></div>
+                            <div><span class="at-muted block text-xs">In Progress</span><strong><?= (int) ($po['in_progress_orders'] ?? 0) ?></strong></div>
+                            <div><span class="at-muted block text-xs">Cancelled</span><strong><?= (int) ($po['cancelled_orders'] ?? 0) ?></strong></div>
+                            <div><span class="at-muted block text-xs">Full / Partial Refunds</span><strong><?= (int) ($po['full_refund_orders'] ?? 0) ?> / <?= (int) ($po['partial_refund_orders'] ?? 0) ?></strong></div>
+                            <div><span class="at-muted block text-xs">Completion Rate</span><strong><?= number_format((float) $perf['completion_rate'], 1) ?>%</strong></div>
+                            <div><span class="at-muted block text-xs">Coupon / Referral</span><strong><?= (int) ($po['coupon_orders'] ?? 0) ?> / <?= (int) ($po['referral_orders'] ?? 0) ?></strong></div>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-black/10 pt-4">
+                        <h4 class="font-bold text-xs uppercase tracking-wide at-muted mb-2">Sales Performance (<?= Security::escape((string) $pRange['label']) ?>)</h4>
+                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                            <div><span class="at-muted block text-xs">Gross Sales</span><strong>₹<?= PartnerCommissionService::paiseToInr((int) ($po['gross_sales_paise'] ?? 0)) ?></strong></div>
+                            <div><span class="at-muted block text-xs">Discounts</span><strong>₹<?= PartnerCommissionService::paiseToInr((int) ($po['discounts_paise'] ?? 0)) ?></strong></div>
+                            <div><span class="at-muted block text-xs">Eligible Refunds</span><strong>₹<?= PartnerCommissionService::paiseToInr((int) ($po['refunded_eligible_paise'] ?? 0)) ?></strong></div>
+                            <div><span class="at-muted block text-xs">Net Eligible Sales</span><strong>₹<?= PartnerCommissionService::paiseToInr((int) $perf['net_sales_paise']) ?></strong></div>
+                            <div><span class="at-muted block text-xs">Avg Completed Order</span><strong>₹<?= PartnerCommissionService::paiseToInr((int) $perf['aov_paise']) ?></strong></div>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-black/10 pt-4">
+                        <h4 class="font-bold text-xs uppercase tracking-wide at-muted mb-2">Commission &amp; Current Balances</h4>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <div><span class="at-muted block text-xs">Original Commission</span><strong>₹<?= PartnerCommissionService::paiseToInr($origComm) ?></strong></div>
+                            <div><span class="at-muted block text-xs">Reversed</span><strong>₹<?= PartnerCommissionService::paiseToInr($revComm) ?></strong></div>
+                            <div><span class="at-muted block text-xs">Net Earned (Period)</span><strong>₹<?= PartnerCommissionService::paiseToInr($netComm) ?></strong></div>
+                            <div><span class="at-muted block text-xs">Current Rate</span><strong><?= Security::escape((string) $perf['rate_info']) ?></strong></div>
+                            <div><span class="at-muted block text-xs">Pending (Current)</span><strong>₹<?= PartnerCommissionService::paiseToInr((int) $bal['pending_paise']) ?></strong></div>
+                            <div><span class="at-muted block text-xs">On Hold (Current)</span><strong>₹<?= PartnerCommissionService::paiseToInr((int) $bal['on_hold_paise']) ?></strong></div>
+                            <div><span class="at-muted block text-xs">Available (Current)</span><strong>₹<?= PartnerCommissionService::paiseToInr((int) $bal['available_paise']) ?></strong></div>
+                            <div><span class="at-muted block text-xs">Reserved / Paid</span><strong>₹<?= PartnerCommissionService::paiseToInr((int) $bal['reserved_paise']) ?> / ₹<?= PartnerCommissionService::paiseToInr((int) $bal['paid_paise']) ?></strong></div>
+                            <div><span class="at-muted block text-xs">Withdrawal Requests</span><strong><?= (int) $perf['withdrawal_requests_count'] ?></strong></div>
+                            <div><span class="at-muted block text-xs">Outstanding Deficit</span><strong>₹<?= PartnerCommissionService::paiseToInr((int) $bal['adjustments_paise']) ?></strong></div>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-black/10 pt-4">
+                        <h4 class="font-bold text-xs uppercase tracking-wide at-muted mb-2">Partner Growth &amp; Activity</h4>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <div><span class="at-muted block text-xs">Membership Duration</span><strong><?= Security::escape($memDays) ?></strong></div>
+                            <div><span class="at-muted block text-xs">Last Completed Order</span><strong><?= Security::escape((string) ($gr['lifetime_last_completed'] ?? '—')) ?></strong></div>
+                            <div><span class="at-muted block text-xs">Days Since Last Order</span><strong><?= Security::escape($daysSinceLast) ?></strong></div>
+                            <div><span class="at-muted block text-xs">Completed (30 / 60 / 90d)</span><strong><?= (int) ($gr['comp_30'] ?? 0) ?> / <?= (int) ($gr['comp_60'] ?? 0) ?> / <?= (int) ($gr['comp_90'] ?? 0) ?></strong></div>
+                        </div>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <div class="at-admin-card">
             <div class="at-admin-card__head"><h3 class="font-bold">Partner Communications</h3></div>
             <div class="at-admin-card__body space-y-4">
                 <?php
                 $commHistory = PartnerAdminService::communicationHistory((int) $creator['id'], 25);
                 $emailCtx = class_exists('PartnerEmailRenderer') ? PartnerEmailRenderer::buildContextForCreator(Database::pdo(), (int) $creator['id']) : [];
-                $hasValidCoupon = trim((string) ($emailCtx['coupon_code'] ?? '')) !== '';
+                $hasValidCoupon = !empty($emailCtx['coupon_is_active']) && trim((string) ($emailCtx['coupon_code'] ?? '')) !== '';
                 $hasValidRef = !empty($emailCtx['referral_active']) && trim((string) ($emailCtx['referral_url'] ?? '')) !== '';
                 $canResend = Permission::can('partners.communications.resend');
                 $isActivePartner = ($status === 'active');

@@ -24,6 +24,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'commission_holding_days' => (string) ($_POST['commission_holding_days'] ?? '7'),
             'payout_enabled' => !empty($_POST['payout_enabled']),
             'min_withdrawal_inr' => (string) ($_POST['min_withdrawal_inr'] ?? '200'),
+            'auto_coupon_enabled' => !empty($_POST['auto_coupon_enabled']),
+            'auto_referral_enabled' => !empty($_POST['auto_referral_enabled']),
+            'default_coupon_discount_type' => (string) ($_POST['default_coupon_discount_type'] ?? 'percent'),
+            'default_coupon_discount_value' => (string) ($_POST['default_coupon_discount_value'] ?? ''),
+            'default_coupon_min_cart' => (string) ($_POST['default_coupon_min_cart'] ?? ''),
+            'default_coupon_max_discount' => (string) ($_POST['default_coupon_max_discount'] ?? ''),
+            'default_coupon_validity_days' => (string) ($_POST['default_coupon_validity_days'] ?? ''),
+            'default_coupon_usage_limit' => (string) ($_POST['default_coupon_usage_limit'] ?? ''),
+            'default_coupon_per_customer_limit' => (string) ($_POST['default_coupon_per_customer_limit'] ?? '1'),
         ]
     );
     admin_flash_set($res['message'], $res['ok'] ? 'success' : 'error');
@@ -123,6 +132,60 @@ if (!$tablesReady) {
                         </div>
                     </div>
                     <p class="text-xs at-muted">Note: TDS / GST compliance rules must be reviewed and configured with your finance team before enabling live payouts.</p>
+                </div>
+                <div class="border-t border-black/10 pt-4 space-y-4">
+                    <h4 class="font-bold text-sm">Auto-Provisioning &amp; Default Coupon Rules</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <label class="flex items-center gap-2 text-sm">
+                            <input type="checkbox" name="auto_coupon_enabled" value="1" class="at-checkbox"<?= ($settings['auto_coupon_enabled'] ?? '1') !== '0' ? ' checked' : '' ?>>
+                            <span>Auto-create Draft Coupon on Approval</span>
+                        </label>
+                        <label class="flex items-center gap-2 text-sm">
+                            <input type="checkbox" name="auto_referral_enabled" value="1" class="at-checkbox"<?= ($settings['auto_referral_enabled'] ?? '1') !== '0' ? ' checked' : '' ?>>
+                            <span>Auto-create Referral Link on Approval</span>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                        <div>
+                            <label class="at-label" for="default_coupon_discount_type">Discount Type</label>
+                            <select id="default_coupon_discount_type" name="default_coupon_discount_type" class="at-select at-focusable">
+                                <option value="percent"<?= ($settings['default_coupon_discount_type'] ?? 'percent') === 'percent' ? ' selected' : '' ?>>Percentage (%)</option>
+                                <option value="fixed"<?= ($settings['default_coupon_discount_type'] ?? '') === 'fixed' ? ' selected' : '' ?>>Fixed (₹)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="at-label" for="default_coupon_discount_value">Discount Value</label>
+                            <input id="default_coupon_discount_value" type="number" step="0.01" min="0" name="default_coupon_discount_value" class="at-input at-focusable"
+                                   value="<?= Security::escape($settings['default_coupon_discount_value'] ?? '') ?>" placeholder="Leave blank until set">
+                        </div>
+                        <div>
+                            <label class="at-label" for="default_coupon_min_cart">Min Order (₹)</label>
+                            <input id="default_coupon_min_cart" type="number" step="0.01" min="0" name="default_coupon_min_cart" class="at-input at-focusable"
+                                   value="<?= Security::escape($settings['default_coupon_min_cart'] ?? '') ?>">
+                        </div>
+                        <div>
+                            <label class="at-label" for="default_coupon_max_discount">Max Discount (₹)</label>
+                            <input id="default_coupon_max_discount" type="number" step="0.01" min="0" name="default_coupon_max_discount" class="at-input at-focusable"
+                                   value="<?= Security::escape($settings['default_coupon_max_discount'] ?? '') ?>">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                            <label class="at-label" for="default_coupon_validity_days">Validity (Days, optional)</label>
+                            <input id="default_coupon_validity_days" type="number" min="0" name="default_coupon_validity_days" class="at-input at-focusable"
+                                   value="<?= Security::escape($settings['default_coupon_validity_days'] ?? '') ?>">
+                        </div>
+                        <div>
+                            <label class="at-label" for="default_coupon_usage_limit">Total Usage Limit</label>
+                            <input id="default_coupon_usage_limit" type="number" min="0" name="default_coupon_usage_limit" class="at-input at-focusable"
+                                   value="<?= Security::escape($settings['default_coupon_usage_limit'] ?? '') ?>">
+                        </div>
+                        <div>
+                            <label class="at-label" for="default_coupon_per_customer_limit">Per Customer Limit</label>
+                            <input id="default_coupon_per_customer_limit" type="number" min="0" name="default_coupon_per_customer_limit" class="at-input at-focusable"
+                                   value="<?= Security::escape($settings['default_coupon_per_customer_limit'] ?? '1') ?>">
+                        </div>
+                    </div>
                 </div>
                 <div class="pt-2">
                     <button type="submit" class="at-btn at-btn--primary at-focusable"<?= !$tablesReady ? ' disabled' : '' ?>>Save Settings</button>

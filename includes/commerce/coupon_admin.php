@@ -234,6 +234,14 @@ final class CouponAdminService
         if (!$v['ok']) {
             return ['ok' => false, 'errors' => $v['errors']];
         }
+        $wasInactive = false;
+        if ($couponId !== null && $couponId > 0) {
+            Install::ensureConnection();
+            $prevStmt = Database::pdo()->prepare('SELECT is_active FROM coupons WHERE id = ? LIMIT 1');
+            $prevStmt->execute([$couponId]);
+            $prevActive = $prevStmt->fetchColumn();
+            $wasInactive = ($prevActive !== false && (int) $prevActive === 0);
+        }
         try {
             $id = Database::transaction(static function () use ($couponId, $v): int {
                 return CouponRepository::save(
@@ -254,7 +262,73 @@ final class CouponAdminService
             return ['ok' => false, 'errors' => [], 'message' => 'Could not save coupon.'];
         }
 
+        if ($wasInactive && !empty($v['data']['is_active']) && class_exists('PartnerEmailRenderer') && class_exists('PartnerAttributionService') && PartnerAttributionService::tablesReady()) {
+            $pStmt = Database::pdo()->prepare(
+                "SELECT a.creator_id FROM partner_coupon_assignments a
+                 INNER JOIN partner_creators c ON c.id = a.creator_id AND c.status = 'active'
+                 WHERE a.coupon_id = ? AND a.is_active = 1 LIMIT 1"
+            );
+            $pStmt->execute([(int) $id]);
+            $creatorId = (int) ($pStmt->fetchColumn() ?: 0);
+            if ($creatorId > 0) {
+                PartnerEmailRenderer::enqueueCouponReady($creatorId, (int) $id);
+            }
+        }
+
         return ['ok' => true, 'errors' => [], 'id' => (int) $id];
+    }
+
+    /**
+     * Explicit admin activation for a Draft partner coupon.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public static function activatePartnerCoupon(int $couponId, ?int $adminUserId = null): array
+    {
+        if ($couponId <= 0) {
+            return ['ok' => false, 'message' => 'Invalid coupon ID.'];
+        }
+        Install::ensureConnection();
+        try {
+            $res = Database::transaction(static function (PDO $pdo) use ($couponId, $adminUserId): array {
+                $cStmt = $pdo->prepare('SELECT id, code, discount_value, is_active FROM coupons WHERE id = ? FOR UPDATE');
+                $cStmt->execute([$couponId]);
+                $cp = $cStmt->fetch(PDO::FETCH_ASSOC);
+                if (!$cp) {
+                    return ['ok' => false, 'message' => 'Coupon not found.'];
+                }
+                if ((float) ($cp['discount_value'] ?? 0) <= 0) {
+                    return ['ok' => false, 'message' => 'Set a discount value greater than 0 before activating this partner coupon.'];
+                }
+                if ((int) ($cp['is_active'] ?? 0) === 1) {
+                    return ['ok' => false, 'message' => 'This coupon is already active.'];
+                }
+                $creatorId = 0;
+                if (class_exists('PartnerAttributionService') && PartnerAttributionService::tablesReady($pdo)) {
+                    $pStmt = $pdo->prepare(
+                        "SELECT a.creator_id FROM partner_coupon_assignments a
+                         INNER JOIN partner_creators c ON c.id = a.creator_id AND c.status = 'active'
+                         WHERE a.coupon_id = ? AND a.is_active = 1 LIMIT 1"
+                    );
+                    $pStmt->execute([$couponId]);
+                    $creatorId = (int) ($pStmt->fetchColumn() ?: 0);
+                }
+                if ($creatorId <= 0) {
+                    return ['ok' => false, 'message' => 'Coupon is not actively assigned to an active partner.'];
+                }
+                $pdo->prepare('UPDATE coupons SET is_active = 1 WHERE id = ?')->execute([$couponId]);
+                AuditLog::write('partner.coupon_activate', 'coupon', (string) $couponId, ['code' => (string) $cp['code'], 'creator_id' => $creatorId], $adminUserId);
+
+                return ['ok' => true, 'message' => 'Partner coupon ' . (string) $cp['code'] . ' activated and notification queued.', 'creator_id' => $creatorId];
+            });
+            if (!empty($res['ok']) && !empty($res['creator_id']) && class_exists('PartnerEmailRenderer')) {
+                PartnerEmailRenderer::enqueueCouponReady((int) $res['creator_id'], $couponId);
+            }
+
+            return $res;
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => 'Activation failed: ' . $e->getMessage()];
+        }
     }
 
     /** @return list<array{id: int, name: string, parent: string}> */

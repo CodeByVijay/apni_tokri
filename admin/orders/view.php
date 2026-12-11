@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/_init.php';
+require_once APNI_TOKRI_ROOT . '/includes/admin/partner_admin.php';
+require_once APNI_TOKRI_ROOT . '/includes/admin/partner_performance.php';
 
 AdminDemoPerms::denyIfCannot('orders');
 
@@ -196,6 +198,7 @@ $canRefreshCashfree = $hasCashfreeAttempt
 <div class="at-admin-order-detail__layout">
     <div class="at-admin-order-detail__main">
         <?php require APNI_TOKRI_ROOT . '/includes/partials/admin/order-detail-overview.php'; ?>
+        <?php require APNI_TOKRI_ROOT . '/includes/partials/admin/order-detail-partner.php'; ?>
         <?php require APNI_TOKRI_ROOT . '/includes/partials/admin/order-detail-assisted.php'; ?>
         <?php require APNI_TOKRI_ROOT . '/includes/partials/admin/order-detail-customer.php'; ?>
         <?php require APNI_TOKRI_ROOT . '/includes/partials/admin/order-detail-items.php'; ?>

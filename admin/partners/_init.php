@@ -6,6 +6,9 @@ require_once dirname(__DIR__) . '/_init.php';
 require_once APNI_TOKRI_ROOT . '/includes/admin/partner_admin.php';
 require_once APNI_TOKRI_ROOT . '/includes/admin/partner_step_b_admin.php';
 require_once APNI_TOKRI_ROOT . '/includes/admin/partner_step_c_admin.php';
+require_once APNI_TOKRI_ROOT . '/includes/admin/partner_performance.php';
+require_once APNI_TOKRI_ROOT . '/includes/reports/date_range.php';
+require_once APNI_TOKRI_ROOT . '/includes/reports/csv_export.php';
 require_once APNI_TOKRI_ROOT . '/includes/partials/admin/list-pagination.php';
 
 /**

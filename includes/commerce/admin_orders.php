@@ -167,7 +167,9 @@ final class AdminOrderService
         int $perPage = 20,
         string $sortColumn = 'created_at',
         string $sortDirection = 'desc',
-        string $refundFacet = ''
+        string $refundFacet = '',
+        string $orderSource = '',
+        int $partnerId = 0
     ): array {
         if (!Install::isSchemaReady()) {
             return ['rows' => [], 'total' => 0, 'page' => 1, 'per_page' => $perPage, 'total_pages' => 1];
@@ -196,6 +198,20 @@ final class AdminOrderService
                 $params[] = $fp;
             }
         }
+        $partnerReady = class_exists('PartnerPerformanceService') && PartnerPerformanceService::tablesReady($pdo);
+        $partnerJoin = '';
+        if ($partnerReady && (in_array($orderSource, ['direct', 'partner'], true) || $partnerId > 0)) {
+            $partnerJoin = ' LEFT JOIN partner_order_attributions poa_f ON poa_f.order_id = o.id ';
+            if ($orderSource === 'partner') {
+                $where[] = 'poa_f.order_id IS NOT NULL';
+            } elseif ($orderSource === 'direct') {
+                $where[] = 'poa_f.order_id IS NULL';
+            }
+            if ($partnerId > 0) {
+                $where[] = 'poa_f.creator_id = ?';
+                $params[] = $partnerId;
+            }
+        }
         $whereSql = implode(' AND ', $where);
         $sortMap = [
             'created_at' => 'o.created_at',
@@ -206,7 +222,7 @@ final class AdminOrderService
             'id' => 'o.id',
         ];
         $orderSql = AdminServerList::orderBySql($sortColumn, $sortDirection, $sortMap, 'created_at');
-        $from = ' FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE ' . $whereSql;
+        $from = ' FROM orders o LEFT JOIN customers c ON c.id = o.customer_id' . $partnerJoin . ' WHERE ' . $whereSql;
         $countStmt = $pdo->prepare('SELECT COUNT(*)' . $from);
         $countStmt->execute($params);
         $total = (int) $countStmt->fetchColumn();
@@ -231,6 +247,12 @@ final class AdminOrderService
         $rawRows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
         $orderIds = array_values(array_filter(array_map(static fn (array $r): int => (int) ($r['id'] ?? 0), $rawRows)));
         $refundSummaries = RefundRequestService::adminOrderListRefundSummaries($orderIds);
+        $canPartnerView = Permission::can('partners.orders.view') || Permission::can('partners.accounts.view') || Permission::can('partners.commissions.view');
+        $partnerSummaries = ($partnerReady && $canPartnerView)
+            ? PartnerPerformanceService::batchOrderPartnerSummaries($orderIds)
+            : [];
+        $canPartnerProfile = Permission::can('partners.accounts.view');
+        $partnerViewBase = url_base() . '/admin/partners/view.php?id=';
         $rows = [];
         $base = url_base() . '/admin/orders/view.php?id=';
         foreach ($rawRows as $row) {
@@ -258,9 +280,26 @@ final class AdminOrderService
                     $refundLine = $rn . ' · ' . $amt;
                 }
             }
+            $sourceHtml = '<span class="at-muted text-xs">Direct</span>';
+            if (isset($partnerSummaries[$oid])) {
+                $ps = $partnerSummaries[$oid];
+                $pName = Security::escape((string) ($ps['partner_name'] ?? 'Partner'));
+                $pLink = $canPartnerProfile
+                    ? '<a class="underline font-semibold" href="' . Security::escape($partnerViewBase . (int) $ps['creator_id']) . '">' . $pName . '</a>'
+                    : '<strong>' . $pName . '</strong>';
+                $meth = ucfirst((string) ($ps['attribution_source'] ?? ''));
+                $commInfo = '';
+                if ($ps['commission_paise'] !== null) {
+                    $netP = max(0, (int) $ps['commission_paise'] - (int) ($ps['reversed_paise'] ?? 0));
+                    $commInfo = '<br><span class="text-xs at-muted">₹' . Security::escape(PartnerCommissionService::paiseToInr($netP))
+                        . ' · ' . Security::escape(ucwords(str_replace('_', ' ', (string) ($ps['commission_status'] ?? '')))) . '</span>';
+                }
+                $sourceHtml = '<span class="text-xs"><span class="font-semibold">Partner</span> (' . Security::escape($meth) . ')<br>' . $pLink . $commInfo . '</span>';
+            }
             $rows[] = [
                 'id' => (string) ($row['order_number'] ?? ''),
                 'customer' => $customerLabel,
+                'source' => $sourceHtml,
                 'status' => $statusLabel,
                 'refund' => $refundLine !== '' ? $refundLine : '—',
                 'total' => catalogue_format_price((float) ($row['grand_total'] ?? 0)),

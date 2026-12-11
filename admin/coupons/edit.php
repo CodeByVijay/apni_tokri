@@ -26,6 +26,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: ' . url_base() . '/admin/coupons/index.php', true, 302);
         exit;
     }
+    if (($_POST['action'] ?? '') === 'activate_partner_coupon' && $id) {
+        $actRes = CouponAdminService::activatePartnerCoupon($id, AdminAuth::id());
+        admin_flash_set($actRes['message'], $actRes['ok'] ? 'success' : 'error');
+        header('Location: ' . url_base() . '/admin/coupons/edit.php?id=' . $id, true, 302);
+        exit;
+    }
     $postId = isset($_POST['id']) && $_POST['id'] !== '' ? (int) $_POST['id'] : null;
     if ($postId !== null && $postId !== $id) {
         $postId = $id;
@@ -150,12 +156,17 @@ require APNI_TOKRI_ROOT . '/includes/partials/admin/page-header.php';
 if ($useDb && $id) {
     $partnerSummary = PartnerAttributionService::couponAssignmentSummary($id);
     if ($partnerSummary !== null) {
-        echo '<div class="at-alert at-alert--info mb-4">';
-        echo '<strong>Partner Coupon:</strong> Assigned to ';
+        $isDraftCoupon = empty($coupon['is_active']);
+        echo '<div class="at-alert ' . ($isDraftCoupon ? 'at-alert--warn' : 'at-alert--info') . ' mb-4 flex flex-wrap items-center justify-between gap-3">';
+        echo '<div><strong>Partner Coupon (' . ($isDraftCoupon ? 'Draft / Inactive' : 'Active') . '):</strong> Assigned to ';
         echo '<a class="underline font-semibold" href="' . Security::escape(url_base() . '/admin/partners/view.php?id=' . (int) $partnerSummary['creator_id']) . '">';
-        echo Security::escape($partnerSummary['full_name']) . ' (#' . (int) $partnerSummary['creator_id'] . ')</a> ';
+        echo Security::escape($partnerSummary['full_name']) . '</a> ';
         echo '[' . Security::escape(ucfirst($partnerSummary['status'])) . ']. ';
-        echo 'Manage assignment in <a class="underline" href="' . Security::escape(url_base() . '/admin/partners/coupons-referrals.php') . '">Partner Management &rarr; Coupons &amp; Referrals</a>.';
+        echo 'Manage assignment in <a class="underline" href="' . Security::escape(url_base() . '/admin/partners/coupons-referrals.php') . '">Partner Management &rarr; Coupons &amp; Referrals</a>.</div>';
+        if ($isDraftCoupon) {
+            echo '<form method="post" class="inline">' . Csrf::field() . '<input type="hidden" name="action" value="activate_partner_coupon">';
+            echo '<button type="submit" class="at-btn at-btn--primary at-btn--sm" onclick="return confirm(\'Activate this partner coupon and notify the partner?\');">Activate Coupon</button></form>';
+        }
         echo '</div>';
     }
 }

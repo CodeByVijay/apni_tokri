@@ -552,19 +552,8 @@ final class PartnerAdminService
                     );
                     $memStmt->execute([$creatorId, $planId]);
 
-                    // Auto-generate referral identifier on initial approval (never auto-restore disabled links on reactivation)
-                    if ($currentStatus === 'pending' && class_exists('PartnerReferralService') && PartnerReferralService::tablesReady($pdo)) {
-                        $anyRef = $pdo->prepare('SELECT 1 FROM partner_referral_links WHERE creator_id = ? LIMIT 1');
-                        $anyRef->execute([$creatorId]);
-                        if (!$anyRef->fetchColumn()) {
-                            $refCode = PartnerReferralService::generateUniqueCode($pdo);
-                            $pdo->prepare(
-                                'INSERT INTO partner_referral_links
-                                 (creator_id, referral_code, is_active, created_by_admin_id, status_reason, created_at)
-                                 VALUES (?, ?, 1, ?, ?, UTC_TIMESTAMP())'
-                            )->execute([$creatorId, $refCode, $actingAdminUserId, 'Auto-generated on approval']);
-                        }
-                    }
+                    // Provision personalized draft coupon & active referral link on approval (never duplicates or overwrites existing)
+                    self::provisionPartnerAssetsInTx($pdo, $creatorId, $actingAdminUserId);
                 }
 
                 $resetsRevoked = 0;
@@ -641,6 +630,15 @@ final class PartnerAdminService
             'commission_holding_days' => '7',
             'payout_enabled' => '0',
             'min_withdrawal_inr' => '200',
+            'auto_coupon_enabled' => '1',
+            'auto_referral_enabled' => '1',
+            'default_coupon_discount_type' => 'percent',
+            'default_coupon_discount_value' => '',
+            'default_coupon_min_cart' => '',
+            'default_coupon_max_discount' => '',
+            'default_coupon_validity_days' => '',
+            'default_coupon_usage_limit' => '',
+            'default_coupon_per_customer_limit' => '1',
             'basic_plan' => null,
         ];
         if (!self::tablesReady()) {
@@ -654,7 +652,12 @@ final class PartnerAdminService
                'registration_status', 'terms_version', 'support_email', 'support_phone',
                'storefront_canonical_url', 'referral_validity_days',
                'commission_enabled', 'default_commission_percent', 'commission_holding_days',
-               'payout_enabled', 'min_withdrawal_inr'
+               'payout_enabled', 'min_withdrawal_inr',
+               'auto_coupon_enabled', 'auto_referral_enabled',
+               'default_coupon_discount_type', 'default_coupon_discount_value',
+               'default_coupon_min_cart', 'default_coupon_max_discount',
+               'default_coupon_validity_days', 'default_coupon_usage_limit',
+               'default_coupon_per_customer_limit'
              )"
         )->fetchAll(PDO::FETCH_KEY_PAIR);
 
@@ -760,6 +763,32 @@ final class PartnerAdminService
             $newValues['commission_holding_days'] = (string) $holdDays;
             $newValues['payout_enabled'] = $payoutEnabled;
             $newValues['min_withdrawal_inr'] = number_format((float) $minWithdraw, 2, '.', '');
+
+            if (array_key_exists('auto_coupon_enabled', $stepCSettings)) {
+                $newValues['auto_coupon_enabled'] = !empty($stepCSettings['auto_coupon_enabled']) ? '1' : '0';
+                $newValues['auto_referral_enabled'] = !empty($stepCSettings['auto_referral_enabled']) ? '1' : '0';
+                $dType = trim((string) ($stepCSettings['default_coupon_discount_type'] ?? 'percent'));
+                $newValues['default_coupon_discount_type'] = in_array($dType, ['percent', 'fixed'], true) ? $dType : 'percent';
+                $dVal = trim((string) ($stepCSettings['default_coupon_discount_value'] ?? ''));
+                if ($dVal !== '' && (!is_numeric($dVal) || (float) $dVal < 0)) {
+                    return ['ok' => false, 'message' => 'Default coupon discount value must be non-negative.'];
+                }
+                $newValues['default_coupon_discount_value'] = $dVal !== '' ? number_format((float) $dVal, 2, '.', '') : '';
+                foreach (['default_coupon_min_cart', 'default_coupon_max_discount'] as $mk) {
+                    $mv = trim((string) ($stepCSettings[$mk] ?? ''));
+                    if ($mv !== '' && (!is_numeric($mv) || (float) $mv < 0)) {
+                        return ['ok' => false, 'message' => 'Coupon monetary limits must be non-negative.'];
+                    }
+                    $newValues[$mk] = $mv !== '' ? number_format((float) $mv, 2, '.', '') : '';
+                }
+                foreach (['default_coupon_validity_days', 'default_coupon_usage_limit', 'default_coupon_per_customer_limit'] as $ik) {
+                    $iv = trim((string) ($stepCSettings[$ik] ?? ''));
+                    if ($iv !== '' && (!ctype_digit($iv) || (int) $iv < 0)) {
+                        return ['ok' => false, 'message' => 'Coupon limits and validity days must be whole numbers.'];
+                    }
+                    $newValues[$ik] = $iv;
+                }
+            }
         }
 
         try {
@@ -825,7 +854,7 @@ final class PartnerAdminService
         $ctx = class_exists('PartnerEmailRenderer') ? PartnerEmailRenderer::buildContextForCreator($pdo, $creatorId) : [];
 
         if ($emailType === 'coupon_referral') {
-            $hasCoupon = trim((string) ($ctx['coupon_code'] ?? '')) !== '';
+            $hasCoupon = !empty($ctx['coupon_is_active']) && trim((string) ($ctx['coupon_code'] ?? '')) !== '';
             $hasRef = !empty($ctx['referral_active']) && trim((string) ($ctx['referral_url'] ?? '')) !== '';
             if (!$hasCoupon && !$hasRef) {
                 return ['ok' => false, 'message' => 'No active, valid coupon or referral link is currently available for this partner.'];
@@ -936,5 +965,173 @@ final class PartnerAdminService
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         return is_array($rows) ? $rows : [];
+    }
+
+    /**
+     * Generates personalized draft coupon (is_active = 0) and active referral link inside an open transaction.
+     * Never duplicates or overwrites existing assignments.
+     *
+     * @return array{coupon_code: ?string, referral_code: ?string}
+     */
+    public static function provisionPartnerAssetsInTx(PDO $pdo, int $creatorId, ?int $adminUserId): array
+    {
+        $out = ['coupon_code' => null, 'referral_code' => null];
+        if (!class_exists('PartnerReferralService') || !PartnerReferralService::tablesReady($pdo)) {
+            return $out;
+        }
+
+        $sRows = $pdo->query(
+            "SELECT setting_key, setting_value FROM partner_settings
+             WHERE setting_key IN (
+               'auto_coupon_enabled', 'auto_referral_enabled',
+               'default_coupon_discount_type', 'default_coupon_discount_value',
+               'default_coupon_min_cart', 'default_coupon_max_discount',
+               'default_coupon_validity_days', 'default_coupon_usage_limit',
+               'default_coupon_per_customer_limit'
+             )"
+        )->fetchAll(PDO::FETCH_KEY_PAIR);
+
+        $autoCoupon = trim((string) ($sRows['auto_coupon_enabled'] ?? '1')) !== '0';
+        $autoReferral = trim((string) ($sRows['auto_referral_enabled'] ?? '1')) !== '0';
+
+        // 1. Provision active referral link if none exists yet
+        if ($autoReferral) {
+            $anyRef = $pdo->prepare('SELECT 1 FROM partner_referral_links WHERE creator_id = ? LIMIT 1');
+            $anyRef->execute([$creatorId]);
+            if (!$anyRef->fetchColumn()) {
+                $refCode = PartnerReferralService::generateUniqueCode($pdo);
+                $pdo->prepare(
+                    'INSERT INTO partner_referral_links
+                     (creator_id, referral_code, is_active, created_by_admin_id, status_reason, created_at)
+                     VALUES (?, ?, 1, ?, ?, UTC_TIMESTAMP())'
+                )->execute([$creatorId, $refCode, $adminUserId, 'Auto-provisioned on approval']);
+                $out['referral_code'] = $refCode;
+            }
+        }
+
+        // 2. Provision Draft/Inactive personalized coupon if no active assignment exists
+        if ($autoCoupon && class_exists('PartnerAttributionService') && PartnerAttributionService::tablesReady($pdo)) {
+            $hasCoupon = $pdo->prepare('SELECT 1 FROM partner_coupon_assignments WHERE creator_id = ? AND is_active = 1 LIMIT 1');
+            $hasCoupon->execute([$creatorId]);
+            if (!$hasCoupon->fetchColumn()) {
+                $pStmt = $pdo->prepare('SELECT full_name FROM partner_creator_profiles WHERE creator_id = ? LIMIT 1');
+                $pStmt->execute([$creatorId]);
+                $fullName = (string) ($pStmt->fetchColumn() ?: 'PARTNER');
+                $couponCode = self::generateUniquePartnerCouponCode($pdo, $fullName);
+
+                $rawType = (string) ($sRows['default_coupon_discount_type'] ?? 'percent');
+                $dType = in_array($rawType, ['percent', 'fixed'], true)
+                    ? $rawType
+                    : 'percent';
+                $rawVal = trim((string) ($sRows['default_coupon_discount_value'] ?? ''));
+                $dVal = ($rawVal !== '' && is_numeric($rawVal) && (float) $rawVal > 0)
+                    ? number_format((float) $rawVal, 2, '.', '')
+                    : '0.00';
+
+                $minCart = (isset($sRows['default_coupon_min_cart']) && trim((string) $sRows['default_coupon_min_cart']) !== '')
+                    ? number_format((float) $sRows['default_coupon_min_cart'], 2, '.', '')
+                    : null;
+                $maxDisc = ($dType === 'percent' && isset($sRows['default_coupon_max_discount']) && trim((string) $sRows['default_coupon_max_discount']) !== '')
+                    ? number_format((float) $sRows['default_coupon_max_discount'], 2, '.', '')
+                    : null;
+                $valDays = (isset($sRows['default_coupon_validity_days']) && ctype_digit((string) $sRows['default_coupon_validity_days']) && (int) $sRows['default_coupon_validity_days'] > 0)
+                    ? (int) $sRows['default_coupon_validity_days']
+                    : null;
+                $startsAt = $valDays !== null ? date('Y-m-d H:i:s') : null;
+                $endsAt = $valDays !== null ? date('Y-m-d H:i:s', time() + ($valDays * 86400)) : null;
+                $usageLimit = (isset($sRows['default_coupon_usage_limit']) && ctype_digit((string) $sRows['default_coupon_usage_limit']) && (int) $sRows['default_coupon_usage_limit'] > 0)
+                    ? (int) $sRows['default_coupon_usage_limit']
+                    : null;
+                $perCust = (isset($sRows['default_coupon_per_customer_limit']) && ctype_digit((string) $sRows['default_coupon_per_customer_limit']) && (int) $sRows['default_coupon_per_customer_limit'] > 0)
+                    ? (int) $sRows['default_coupon_per_customer_limit']
+                    : 1;
+
+                // Always created as Draft/Inactive (is_active = 0) until admin reviews and activates
+                $pdo->prepare(
+                    'INSERT INTO coupons
+                     (code, internal_name, discount_type, discount_value, min_cart_value, max_discount,
+                      usage_limit, per_customer_limit, starts_at, ends_at, is_active, storefront_visible)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)'
+                )->execute([
+                    $couponCode,
+                    'Partner: ' . substr($fullName, 0, 80),
+                    $dType,
+                    $dVal,
+                    $minCart,
+                    $maxDisc,
+                    $usageLimit,
+                    $perCust,
+                    $startsAt,
+                    $endsAt,
+                ]);
+                $couponId = (int) $pdo->lastInsertId();
+
+                $pdo->prepare(
+                    'INSERT INTO partner_coupon_assignments
+                     (creator_id, coupon_id, is_active, is_general_coupon_confirmed, assigned_by_admin_id, assignment_reason, assigned_at)
+                     VALUES (?, ?, 1, 0, ?, ?, UTC_TIMESTAMP())'
+                )->execute([$creatorId, $couponId, $adminUserId, 'Auto-provisioned draft coupon on approval']);
+                $out['coupon_code'] = $couponCode;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Explicit admin action to provision missing coupon or referral for an already-approved partner.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public static function provisionMissingAssets(int $creatorId, ?int $adminUserId = null): array
+    {
+        if ($creatorId <= 0 || !self::tablesReady()) {
+            return ['ok' => false, 'message' => 'Invalid partner account.'];
+        }
+        try {
+            return Database::transaction(static function (PDO $pdo) use ($creatorId, $adminUserId): array {
+                $stmt = $pdo->prepare('SELECT status FROM partner_creators WHERE id = ? FOR UPDATE');
+                $stmt->execute([$creatorId]);
+                if ((string) ($stmt->fetchColumn() ?: '') !== 'active') {
+                    return ['ok' => false, 'message' => 'Only active partners can be provisioned.'];
+                }
+                $res = self::provisionPartnerAssetsInTx($pdo, $creatorId, $adminUserId);
+                if ($res['coupon_code'] === null && $res['referral_code'] === null) {
+                    return ['ok' => false, 'message' => 'Partner already has an assigned coupon and referral record (or auto-provisioning is disabled).'];
+                }
+                AuditLog::write('partner.provision_assets', 'partner_creator', (string) $creatorId, $res, $adminUserId);
+
+                return ['ok' => true, 'message' => 'Missing partner assets provisioned (draft coupon / referral link).'];
+            });
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => 'Provisioning failed: ' . $e->getMessage()];
+        }
+    }
+
+    private static function generateUniquePartnerCouponCode(PDO $pdo, string $fullName): string
+    {
+        $first = preg_split('/\s+/', trim($fullName))[0] ?? 'PARTNER';
+        $prefix = strtoupper((string) preg_replace('/[^A-Za-z]/', '', $first));
+        $prefix = substr($prefix, 0, 6);
+        if (strlen($prefix) < 3) {
+            $prefix = 'PARTNER';
+        }
+        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $max = strlen($alphabet) - 1;
+        for ($attempt = 0; $attempt < 20; $attempt++) {
+            $suffix = '';
+            $bytes = random_bytes(4);
+            for ($i = 0; $i < 4; $i++) {
+                $suffix .= $alphabet[ord($bytes[$i]) % ($max + 1)];
+            }
+            $code = $prefix . $suffix;
+            $chk = $pdo->prepare('SELECT 1 FROM coupons WHERE code = ? LIMIT 1');
+            $chk->execute([$code]);
+            if (!$chk->fetchColumn()) {
+                return $code;
+            }
+        }
+
+        throw new RuntimeException('Unable to generate a unique partner coupon code.');
     }
 }
