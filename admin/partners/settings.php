@@ -11,6 +11,12 @@ $base = url_base() . '/admin/partners';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     Csrf::requireValid();
     $postAction = trim((string) ($_POST['settings_action'] ?? 'program'));
+    if ($postAction === 'portal_branding') {
+        $res = PartnerBrandingService::saveFromRequest($_POST, $_FILES, AdminAuth::id());
+        admin_flash_set($res['message'], $res['ok'] ? 'success' : 'error');
+        header('Location: ' . $base . '/settings.php#portalBranding', true, 302);
+        exit;
+    }
     if ($postAction === 'auto_reports') {
         $res = PartnerReportService::saveConfig($_POST, AdminAuth::id());
         admin_flash_set($res['message'], $res['ok'] ? 'success' : 'error');
@@ -272,11 +278,68 @@ if (!$tablesReady) {
 </div>
 
 <?php
+$portalBrand = PartnerBrandingService::getBranding();
+$phPublicBase = class_exists('PartnerEmailRenderer') ? rtrim(PartnerEmailRenderer::resolvePortalBaseUrl(Database::pdo()), '/') : '';
 $repReady = PartnerReportService::tablesReady();
 $repCfg = PartnerReportService::getConfig();
 $repDeliveries = $repReady ? PartnerReportService::listDeliveries(30) : [];
 $activePartnersList = $tablesReady ? PartnerAdminService::searchCreators(['status' => 'active'], 1, 100)['rows'] : [];
 ?>
+<div class="at-admin-card mt-6" id="portalBranding">
+    <div class="at-admin-card__head"><h3 class="font-bold">Portal Branding (Independent from Main Storefront)</h3></div>
+    <form method="post" enctype="multipart/form-data" class="at-admin-card__body space-y-4">
+        <?= Csrf::field() ?>
+        <input type="hidden" name="settings_action" value="portal_branding">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+                <label class="at-label" for="portal_brand_name">Portal Name</label>
+                <input id="portal_brand_name" name="portal_brand_name" class="at-input at-focusable" maxlength="80"
+                       value="<?= Security::escape($portalBrand['brand_name']) ?>" placeholder="Partner Hub">
+                <p class="text-xs at-muted mt-1">Displayed in Partner Hub headers, navigation, footer, and page titles.</p>
+            </div>
+            <div class="flex items-end pb-1">
+                <label class="flex items-center gap-2 text-sm">
+                    <input type="checkbox" name="portal_email_use_portal_branding" value="1" class="at-checkbox"<?= !empty($portalBrand['email_use_portal']) ? ' checked' : '' ?>>
+                    <span>Use Partner Portal branding in partner emails</span>
+                </label>
+            </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-black/10 pt-4">
+            <div>
+                <label class="at-label" for="portal_logo">Portal Logo (PNG, JPG, WebP, GIF — max 2MB)</label>
+                <input id="portal_logo" type="file" name="portal_logo" accept="image/png,image/jpeg,image/webp,image/gif" class="at-input at-focusable">
+                <?php if ($portalBrand['logo_path'] !== ''): ?>
+                    <div class="mt-2 flex items-center gap-3">
+                        <?php if ($phPublicBase !== ''): ?>
+                            <img src="<?= Security::escape($phPublicBase . '/' . ltrim($portalBrand['logo_path'], '/')) ?>" alt="Portal Logo" style="max-height:36px;width:auto;">
+                        <?php endif; ?>
+                        <label class="flex items-center gap-1.5 text-xs text-red-700">
+                            <input type="checkbox" name="remove_portal_logo" value="1" class="at-checkbox">
+                            <span>Remove custom logo</span>
+                        </label>
+                    </div>
+                <?php endif; ?>
+            </div>
+            <div>
+                <label class="at-label" for="portal_favicon">Portal Favicon (PNG, JPG, WebP, ICO — max 512KB)</label>
+                <input id="portal_favicon" type="file" name="portal_favicon" accept="image/png,image/jpeg,image/webp,image/x-icon" class="at-input at-focusable">
+                <?php if ($portalBrand['favicon_path'] !== ''): ?>
+                    <div class="mt-2 flex items-center gap-3">
+                        <?php if ($phPublicBase !== ''): ?>
+                            <img src="<?= Security::escape($phPublicBase . '/' . ltrim($portalBrand['favicon_path'], '/')) ?>" alt="Portal Favicon" style="max-height:24px;width:auto;">
+                        <?php endif; ?>
+                        <label class="flex items-center gap-1.5 text-xs text-red-700">
+                            <input type="checkbox" name="remove_portal_favicon" value="1" class="at-checkbox">
+                            <span>Remove custom favicon</span>
+                        </label>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+        <button type="submit" class="at-btn at-btn--primary at-focusable">Save Portal Branding</button>
+    </form>
+</div>
+
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-6" id="autoReports">
     <form method="post" class="at-admin-card">
         <div class="at-admin-card__head"><h3 class="font-bold">Automatic Partner Reports</h3></div>

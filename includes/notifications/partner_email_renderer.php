@@ -95,6 +95,24 @@ final class PartnerEmailRenderer
         $sRows = $pdo->query('SELECT setting_key, setting_value FROM partner_settings')->fetchAll(PDO::FETCH_KEY_PAIR);
         if (is_array($sRows)) {
             $ctx['support_email'] = trim((string) ($sRows['support_email'] ?? ''));
+        $usePortalBrand = !array_key_exists('portal_email_use_portal_branding', $sRows)
+            || ((string) $sRows['portal_email_use_portal_branding']) === '1';
+        if ($usePortalBrand) {
+            $pBrandName = trim((string) ($sRows['portal_brand_name'] ?? ''));
+            if ($pBrandName !== '') {
+                $ctx['brand_name'] = $pBrandName;
+                $ctx['logo_alt'] = $pBrandName;
+            }
+            $pLogoRel = trim((string) ($sRows['portal_logo_path'] ?? ''));
+            $pBase = rtrim((string) ($ctx['portal_base_url'] ?? ''), '/');
+            if ($pLogoRel !== '' && $pBase !== '' && is_file(dirname(APNI_TOKRI_ROOT) . '/Partner_Hub/' . ltrim($pLogoRel, '/'))) {
+                $ctx['logo_url'] = $pBase . '/' . ltrim($pLogoRel, '/');
+            }
+        } else {
+            if (class_exists('BrandingSettings')) {
+                $ctx['brand_name'] = BrandingSettings::siteName();
+            }
+        }
             $ctx['support_phone'] = trim((string) ($sRows['support_phone'] ?? ''));
             $ctx['referral_validity_days'] = max(0, (int) ($sRows['referral_validity_days'] ?? 0));
             $ctx['commission_enabled'] = trim((string) ($sRows['commission_enabled'] ?? '0')) === '1';
