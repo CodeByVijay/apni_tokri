@@ -16262,6 +16262,10 @@ body:has(.at-admin-layout).at-modal-open {
     radial-gradient(circle at 88% 18%, rgba(246, 201, 69, 0.18), transparent 42%),
     radial-gradient(circle at 8% 92%, rgba(246, 201, 69, 0.10), transparent 38%);
 }
+.at-partner-promo__particle,
+.at-partner-promo__coupon-shine {
+  opacity: 0;
+}
 .at-partner-promo__grid {
   position: relative;
   z-index: 1;
@@ -16335,13 +16339,11 @@ body:has(.at-admin-layout).at-modal-open {
   color: #103322;
   background: #f6c945;
   text-decoration: none;
-  transition: transform 0.15s ease, background 0.15s ease;
 }
 .at-partner-promo__btn-primary:hover {
   background: #ffd764;
   color: #103322;
   text-decoration: none;
-  transform: translateY(-1px);
 }
 .at-partner-promo__btn-secondary {
   display: inline-flex;
@@ -16355,14 +16357,12 @@ body:has(.at-admin-layout).at-modal-open {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.45);
   text-decoration: none;
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 .at-partner-promo__btn-secondary:hover {
   background: rgba(255, 255, 255, 0.16);
   border-color: #f6c945;
   color: #ffffff;
   text-decoration: none;
-  transform: translateY(-1px);
 }
 .at-partner-promo__visual {
   display: flex;
@@ -16389,4 +16389,142 @@ body:has(.at-admin-layout).at-modal-open {
   .at-partner-promo__svg {
     max-width: 280px;
   }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .at-partner-promo--visible {
+    --at-partner-promo-play-state: running;
+  }
+  .at-partner-promo__glow {
+    background:
+      radial-gradient(circle at 88% 18%, rgba(246, 201, 69, 0.18), transparent 42%),
+      radial-gradient(circle at 8% 92%, rgba(246, 201, 69, 0.10), transparent 38%),
+      radial-gradient(ellipse at 70% 85%, rgba(94, 186, 125, 0.15), transparent 55%);
+    animation: at-partner-promo-glow-drift 17s ease-in-out infinite alternate;
+  }
+  .at-partner-promo__particle {
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: #f6c945;
+    pointer-events: none;
+    animation: at-partner-promo-particle-drift 8s ease-in-out -2s infinite alternate;
+  }
+  .at-partner-promo__particle:nth-of-type(1) {
+    top: 24%;
+    left: 92%;
+  }
+  .at-partner-promo__particle:nth-of-type(2) {
+    top: 82%;
+    left: 57%;
+    animation-duration: 11s;
+    animation-delay: -5s;
+  }
+  .at-partner-promo__particle:nth-of-type(3) {
+    top: 67%;
+    left: 94%;
+    width: 2px;
+    height: 2px;
+    animation-duration: 13s;
+    animation-delay: -8s;
+  }
+  .at-partner-promo__svg {
+    animation: at-partner-promo-dashboard-float 6.4s ease-in-out -1.2s infinite;
+  }
+  .at-partner-promo__bars rect {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: at-partner-promo-bar-grow 3.8s ease-in-out -0.5s infinite alternate;
+  }
+  .at-partner-promo__bars rect:nth-child(2) {
+    animation-duration: 4.6s;
+    animation-delay: -1.8s;
+  }
+  .at-partner-promo__bars rect:nth-child(3) {
+    animation-duration: 4.2s;
+    animation-delay: -2.7s;
+  }
+  .at-partner-promo__bars rect:nth-child(4) {
+    animation-duration: 5.2s;
+    animation-delay: -0.9s;
+  }
+  .at-partner-promo__graph-line {
+    animation: at-partner-promo-graph-pulse 4.7s ease-in-out -1s infinite alternate;
+  }
+  .at-partner-promo__graph-point {
+    animation: at-partner-promo-graph-travel 3.6s linear -0.7s infinite alternate;
+  }
+  .at-partner-promo__coupon-shine {
+    animation: at-partner-promo-coupon-sweep 5.9s ease-in-out -1.3s infinite;
+  }
+  .at-partner-promo__btn-primary {
+    position: relative;
+    overflow: hidden;
+    min-width: min-content;
+    transition: transform 0.22s ease, background-color 0.22s ease;
+  }
+  .at-partner-promo__btn-primary::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(110deg, transparent 34%, rgba(255, 255, 255, 0.36) 50%, transparent 66%);
+    animation: at-partner-promo-cta-sweep 7.2s ease-in-out -2s infinite;
+  }
+  .at-partner-promo__btn-secondary {
+    transition: background-color 0.22s ease, border-color 0.22s ease, transform 0.22s ease;
+  }
+  .at-partner-promo__btn-primary:hover,
+  .at-partner-promo__btn-secondary:hover {
+    transform: translateY(-1px);
+  }
+  .at-partner-promo__glow,
+  .at-partner-promo__particle,
+  .at-partner-promo__svg,
+  .at-partner-promo__bars rect,
+  .at-partner-promo__graph-line,
+  .at-partner-promo__graph-point,
+  .at-partner-promo__coupon-shine,
+  .at-partner-promo__btn-primary::after {
+    animation-play-state: var(--at-partner-promo-play-state, paused);
+  }
+}
+
+@keyframes at-partner-promo-glow-drift {
+  from { transform: translate(-1%, -1%) scale(1.04); }
+  to { transform: translate(1%, 1%) scale(1.08); }
+}
+@keyframes at-partner-promo-particle-drift {
+  from { transform: translate(0, 3px); opacity: 0.12; }
+  to { transform: translate(4px, -8px); opacity: 0.42; }
+}
+@keyframes at-partner-promo-dashboard-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes at-partner-promo-bar-grow {
+  from { transform: scaleY(0.8); }
+  to { transform: scaleY(1.05); }
+}
+@keyframes at-partner-promo-graph-pulse {
+  from { opacity: 0.68; }
+  to { opacity: 1; }
+}
+@keyframes at-partner-promo-graph-travel {
+  /* Offsets from the end point to the graph's vertices, in SVG units. */
+  0% { transform: translate(0, 0); }
+  42% { transform: translate(-28px, 14px); }
+  67% { transform: translate(-46px, 8px); }
+  100% { transform: translate(-68px, 20px); }
+}
+@keyframes at-partner-promo-coupon-sweep {
+  0%, 72% { transform: translateX(-32px); opacity: 0; }
+  82% { opacity: 0.65; }
+  96%, 100% { transform: translateX(88px); opacity: 0; }
+}
+@keyframes at-partner-promo-cta-sweep {
+  0%, 78% { transform: translateX(-100%); opacity: 0; }
+  87% { opacity: 0.85; }
+  96%, 100% { transform: translateX(100%); opacity: 0; }
 }
