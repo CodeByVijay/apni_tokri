@@ -64,12 +64,30 @@ final class HomepageTrustRenderer
 <section class="at-section--white at-home-trust-strip" aria-label="Why shop with us">
     <div class="at-container py-5 md:py-6">
         <div class="at-trust">
-            <?php foreach ($items as $item): ?>
-            <div class="at-trust__item"><span class="at-trust__icon"><?= at_icon($item['icon']) ?></span><div><strong><?= Security::escape($item['title']) ?></strong><span><?= Security::escape($item['subtitle']) ?></span></div></div>
+            <?php foreach ($items as $idx => $item): ?>
+            <div class="at-trust__item" style="--at-seq-index: <?= (int) $idx ?>;">
+                <span class="at-trust__icon" data-icon="<?= Security::escape($item['icon']) ?>">
+                    <?= at_icon($item['icon']) ?>
+                    <?php if ($item['icon'] === 'chat'): ?>
+                    <span class="at-trust__typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <?php endif; ?>
+                </span>
+                <div><strong><?= Security::escape($item['title']) ?></strong><span><?= Security::escape($item['subtitle']) ?></span></div>
+            </div>
             <?php endforeach; ?>
         </div>
     </div>
 </section>
+<script <?= Security::cspNonceAttr() ?>>
+(() => {
+    if (!('IntersectionObserver' in window)) return;
+    const el = document.currentScript && document.currentScript.previousElementSibling;
+    if (!el) return;
+    new IntersectionObserver(([entry]) => {
+        el.classList.toggle('at-home-anim--offscreen', !entry.isIntersecting);
+    }, { threshold: 0.05 }).observe(el);
+})();
+</script>
         <?php
     }
 
@@ -106,13 +124,27 @@ final class HomepageTrustRenderer
                 <?php if ($subtitle !== ''): ?><p><?= Security::escape($subtitle) ?></p><?php endif; ?>
             </div>
         </div>
-        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <?php foreach ($cards as $card): ?>
-            <div class="at-feature"><span class="at-feature__icon"><?= at_icon($card['icon']) ?></span><h3><?= Security::escape($card['title']) ?></h3><p><?= Security::escape($card['body']) ?></p></div>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 at-features-grid">
+            <?php foreach ($cards as $idx => $card): ?>
+            <div class="at-feature" style="--at-seq-index: <?= (int) $idx ?>;">
+                <span class="at-feature__icon" data-icon="<?= Security::escape($card['icon']) ?>"><?= at_icon($card['icon']) ?></span>
+                <h3><?= Security::escape($card['title']) ?></h3>
+                <p><?= Security::escape($card['body']) ?></p>
+            </div>
             <?php endforeach; ?>
         </div>
     </div>
 </section>
+<script <?= Security::cspNonceAttr() ?>>
+(() => {
+    if (!('IntersectionObserver' in window)) return;
+    const el = document.currentScript && document.currentScript.previousElementSibling;
+    if (!el) return;
+    new IntersectionObserver(([entry]) => {
+        el.classList.toggle('at-home-anim--offscreen', !entry.isIntersecting);
+    }, { threshold: 0.05 }).observe(el);
+})();
+</script>
         <?php
     }
 

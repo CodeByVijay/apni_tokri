@@ -17023,3 +17023,353 @@ body:has(.at-admin-layout).at-modal-open {
   75% { transform: translate(98px, -28px); }
   100% { transform: translate(132px, -37px); }
 }
+
+/* ==========================================================================
+   Trust Benefits Strip & Why Veggie Tokri (Scoped Animations)
+   ========================================================================== */
+.at-home-trust-strip {
+  --at-home-play-state: running;
+  position: relative;
+  overflow: hidden;
+}
+.at-home-trust-strip::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 14% 50%, rgba(27, 94, 58, 0.06), transparent 42%),
+    radial-gradient(circle at 86% 50%, rgba(246, 201, 69, 0.11), transparent 44%);
+  background-size: 160% 100%;
+}
+.at-home-trust-strip .at-container {
+  position: relative;
+  z-index: 1;
+}
+.at-home-trust-strip .at-trust__item {
+  position: relative;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.9rem;
+  border: 1px solid transparent;
+  transition: transform 0.25s ease, background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.at-home-trust-strip .at-trust__item:hover {
+  transform: translateY(-2px);
+  background: rgba(27, 94, 58, 0.04);
+  border-color: rgba(27, 94, 58, 0.16);
+}
+.at-home-trust-strip .at-trust__icon {
+  position: relative;
+  overflow: visible;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.at-trust__typing-dots {
+  position: absolute;
+  top: 43%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.at-trust__typing-dots i {
+  display: block;
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.at-home-features {
+  --at-home-play-state: running;
+  position: relative;
+  overflow: hidden;
+}
+.at-home-features .at-feature {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease;
+}
+.at-home-features .at-feature::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(125deg, rgba(27, 94, 58, 0.28), rgba(246, 201, 69, 0.65), rgba(27, 94, 58, 0.22));
+  background-size: 200% 200%;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.22;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+.at-home-features .at-feature:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 14px 28px rgba(16, 51, 34, 0.1);
+  border-color: rgba(246, 201, 69, 0.65);
+}
+.at-home-features .at-feature:hover::before {
+  opacity: 1;
+}
+.at-home-features .at-feature__icon {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.28s ease, box-shadow 0.28s ease, background-color 0.28s ease;
+}
+.at-home-features .at-feature:hover .at-feature__icon {
+  transform: scale(1.08);
+  box-shadow: 0 6px 16px rgba(246, 201, 69, 0.35);
+}
+.at-home-features .at-feature__icon[data-icon="star"],
+.at-home-features .at-feature__icon[data-icon="lock"],
+.at-home-features .at-feature__icon[data-icon="shield"] {
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .at-home-anim--offscreen {
+    --at-home-play-state: paused;
+  }
+
+  /* Trust Strip: Moving background highlight & sequential item spotlight */
+  .at-home-trust-strip::before {
+    animation: at-trust-bg-sweep 10s ease-in-out infinite alternate;
+    animation-play-state: var(--at-home-play-state, running);
+  }
+  .at-home-trust-strip .at-trust__item {
+    animation: at-trust-seq-highlight 8s ease-in-out infinite;
+    animation-delay: calc(var(--at-seq-index, 0) * 2s - 8s);
+    animation-play-state: var(--at-home-play-state, running);
+  }
+
+  /* Trust Icons */
+  .at-home-trust-strip .at-trust__icon[data-icon="truck"] svg {
+    animation: at-trust-truck-drive 2.6s ease-in-out infinite alternate;
+    animation-play-state: var(--at-home-play-state, running);
+  }
+  .at-home-trust-strip .at-trust__icon[data-icon="truck"] circle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: at-trust-wheel-pulse 1.1s ease-in-out infinite alternate;
+    animation-play-state: var(--at-home-play-state, running);
+  }
+  .at-home-trust-strip .at-trust__icon[data-icon="leaf"] {
+    animation: at-trust-leaf-glow 3.2s ease-in-out infinite alternate;
+    animation-play-state: var(--at-home-play-state, running);
+  }
+  .at-home-trust-strip .at-trust__icon[data-icon="leaf"] svg {
+    transform-origin: 25% 85%;
+    animation: at-trust-leaf-sway 3.2s ease-in-out infinite alternate;
+    animation-play-state: var(--at-home-play-state, running);
+  }
+  .at-home-trust-strip .at-trust__icon[data-icon="refresh"] svg,
+  .at-home-trust-strip .at-trust__icon[data-icon="repeat"] svg {
+    transform-origin: center;
+    animation: at-trust-refund-spin 4.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+    animation-play-state: var(--at-home-play-state, running);
+  }
+  .at-home-trust-strip .at-trust__icon[data-icon="chat"] svg,
+  .at-home-trust-strip .at-trust__icon[data-icon="help"] svg,
+  .at-home-trust-strip .at-trust__icon[data-icon="phone"] svg {
+    animation: at-trust-chat-bob 2.8s ease-in-out infinite alternate;
+    animation-play-state: var(--at-home-play-state, running);
+  }
+  .at-trust__typing-dots i {
+    animation: at-trust-dot-bounce 1.2s ease-in-out infinite;
+    animation-play-state: var(--at-home-play-state, running);
+  }
+  .at-trust__typing-dots i:nth-child(2) { animation-delay: 0.18s; }
+  .at-trust__typing-dots i:nth-child(3) { animation-delay: 0.36s; }
+
+  .at-home-trust-strip .at-trust__icon:not([data-icon="truck"]):not([data-icon="leaf"]):not([data-icon="refresh"]):not([data-icon="repeat"]):not([data-icon="chat"]):not([data-icon="help"]):not([data-icon="phone"]) svg {
+    animation: at-trust-chat-bob 3s ease-in-out infinite alternate;
+    animation-play-state: var(--at-home-play-state, running);
+  }
+
+  /* Why Veggie Tokri: Coordinated card float, gradient border & icon animations */
+  .at-home-features .at-feature {
+    animation: at-feature-card-float 8s ease-in-out infinite;
+    animation-delay: calc(var(--at-seq-index, 0) * 2s - 8s);
+    animation-play-state: var(--at-home-play-state, running);
+  }
+  .at-home-features .at-feature::before {
+    animation: at-feature-border-shift 8s ease-in-out infinite;
+    animation-delay: calc(var(--at-seq-index, 0) * 2s - 8s);
+    animation-play-state: var(--at-home-play-state, running);
+  }
+
+  /* Receipt: Scanning beam */
+  .at-home-features .at-feature__icon[data-icon="receipt"]::after {
+    content: "";
+    position: absolute;
+    left: 16%;
+    right: 16%;
+    top: 50%;
+    height: 2.5px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, #1b5e3a, #f6c945, transparent);
+    box-shadow: 0 0 8px rgba(27, 94, 58, 0.55);
+    pointer-events: none;
+    animation: at-feature-receipt-scan 2.4s ease-in-out infinite alternate;
+    animation-play-state: var(--at-home-play-state, running);
+  }
+  .at-home-features .at-feature__icon[data-icon="receipt"] svg {
+    animation: at-feature-receipt-tilt 2.4s ease-in-out infinite alternate;
+    animation-play-state: var(--at-home-play-state, running);
+  }
+
+  /* Box: Smooth opening & closing breathe */
+  .at-home-features .at-feature__icon[data-icon="box"] svg {
+    transform-origin: center bottom;
+    animation: at-feature-box-open 2.6s ease-in-out infinite alternate;
+    animation-play-state: var(--at-home-play-state, running);
+  }
+
+  /* Star: Golden sparkle */
+  .at-home-features .at-feature__icon[data-icon="star"] svg {
+    transform-origin: center;
+    animation: at-feature-star-gleam 2.8s ease-in-out infinite alternate;
+    animation-play-state: var(--at-home-play-state, running);
+  }
+  .at-home-features .at-feature__icon[data-icon="star"]::before,
+  .at-home-features .at-feature__icon[data-icon="star"]::after {
+    content: "";
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #f6c945;
+    box-shadow: 0 0 8px rgba(246, 201, 69, 0.9);
+    pointer-events: none;
+    animation: at-feature-sparkle-pop 2.2s ease-in-out infinite alternate;
+    animation-play-state: var(--at-home-play-state, running);
+  }
+  .at-home-features .at-feature__icon[data-icon="star"]::before {
+    top: -3px;
+    right: -3px;
+  }
+  .at-home-features .at-feature__icon[data-icon="star"]::after {
+    bottom: -2px;
+    left: -3px;
+    width: 5px;
+    height: 5px;
+    animation-delay: -1.1s;
+  }
+
+  /* Lock / Shield: Secure confirmation pulse */
+  .at-home-features .at-feature__icon[data-icon="lock"] svg,
+  .at-home-features .at-feature__icon[data-icon="shield"] svg {
+    transform-origin: center;
+    animation: at-feature-lock-secure 2.8s ease-in-out infinite;
+    animation-play-state: var(--at-home-play-state, running);
+  }
+  .at-home-features .at-feature__icon[data-icon="lock"]::after,
+  .at-home-features .at-feature__icon[data-icon="shield"]::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: inherit;
+    border: 2px solid rgba(27, 94, 58, 0.55);
+    pointer-events: none;
+    animation: at-feature-lock-ring 2.8s ease-out infinite;
+    animation-play-state: var(--at-home-play-state, running);
+  }
+
+  .at-home-features .at-feature__icon:not([data-icon="receipt"]):not([data-icon="box"]):not([data-icon="star"]):not([data-icon="lock"]):not([data-icon="shield"]) svg {
+    animation: at-feature-star-gleam 3s ease-in-out infinite alternate;
+    animation-play-state: var(--at-home-play-state, running);
+  }
+}
+
+@keyframes at-trust-bg-sweep {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 100% 50%; }
+}
+@keyframes at-trust-seq-highlight {
+  0%, 30%, 100% {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  12%, 20% {
+    background: rgba(27, 94, 58, 0.06);
+    border-color: rgba(246, 201, 69, 0.45);
+    box-shadow: 0 6px 16px rgba(27, 94, 58, 0.08);
+  }
+}
+@keyframes at-trust-truck-drive {
+  0% { transform: translateX(-2.5px); }
+  100% { transform: translateX(3px); }
+}
+@keyframes at-trust-wheel-pulse {
+  0% { transform: scale(0.92); }
+  100% { transform: scale(1.16); }
+}
+@keyframes at-trust-leaf-glow {
+  0% { box-shadow: 0 0 0 rgba(27, 94, 58, 0); }
+  100% { box-shadow: 0 0 14px rgba(27, 94, 58, 0.34); }
+}
+@keyframes at-trust-leaf-sway {
+  0% { transform: rotate(-7deg); }
+  100% { transform: rotate(8deg); }
+}
+@keyframes at-trust-refund-spin {
+  0% { transform: rotate(0deg); }
+  55%, 100% { transform: rotate(360deg); }
+}
+@keyframes at-trust-chat-bob {
+  0% { transform: translateY(0) scale(0.98); }
+  100% { transform: translateY(-2.5px) scale(1.06); }
+}
+@keyframes at-trust-dot-bounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+  30% { transform: translateY(-2.5px); opacity: 1; }
+}
+
+@keyframes at-feature-card-float {
+  0%, 30%, 100% {
+    transform: translateY(0);
+    box-shadow: 0 4px 12px rgba(16, 51, 34, 0.03);
+  }
+  14% {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 28px rgba(16, 51, 34, 0.1);
+  }
+}
+@keyframes at-feature-border-shift {
+  0%, 30%, 100% { opacity: 0.22; background-position: 0% 50%; }
+  14% { opacity: 0.95; background-position: 100% 50%; }
+}
+@keyframes at-feature-receipt-scan {
+  0% { transform: translateY(-10px); opacity: 0.55; }
+  50% { opacity: 1; }
+  100% { transform: translateY(10px); opacity: 0.55; }
+}
+@keyframes at-feature-receipt-tilt {
+  0% { transform: translateY(1px); }
+  100% { transform: translateY(-1.5px); }
+}
+@keyframes at-feature-box-open {
+  0% { transform: scaleY(0.92) scaleX(1.05); }
+  100% { transform: translateY(-3px) scaleY(1.08) scaleX(0.96); }
+}
+@keyframes at-feature-star-gleam {
+  0% { transform: scale(0.96) rotate(-4deg); filter: drop-shadow(0 0 0 rgba(246, 201, 69, 0)); }
+  100% { transform: scale(1.16) rotate(8deg); filter: drop-shadow(0 0 7px rgba(246, 201, 69, 0.75)); }
+}
+@keyframes at-feature-sparkle-pop {
+  0% { transform: scale(0.5); opacity: 0.3; }
+  100% { transform: scale(1.25); opacity: 1; }
+}
+@keyframes at-feature-lock-secure {
+  0%, 60%, 100% { transform: translateY(0) scale(1); }
+  20% { transform: translateY(-2.5px) scale(1.06); }
+  36% { transform: translateY(0.5px) scale(0.97); }
+}
+@keyframes at-feature-lock-ring {
+  0% { opacity: 0.85; transform: scale(0.88); }
+  70%, 100% { opacity: 0; transform: scale(1.32); }
+}
