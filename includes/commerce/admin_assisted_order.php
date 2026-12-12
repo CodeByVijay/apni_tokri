@@ -1271,6 +1271,7 @@ final class AdminAssistedOrderService
                         (float) $line['line_total'],
                     ]);
                 }
+                OrderCostSnapshotService::captureForOrder($pdo, $orderId);
 
                 $pdo->prepare(
                     'INSERT INTO order_status_history (order_id, status, note, admin_user_id) VALUES (?, ?, ?, ?)'

@@ -16245,30 +16245,103 @@ body:has(.at-admin-layout).at-modal-open {
   padding-bottom: 1.5rem;
 }
 .at-partner-promo {
+  --at-partner-promo-cycle: 12s;
+  --at-partner-promo-play-state: paused;
   position: relative;
   overflow: hidden;
   border-radius: 1.25rem;
-  background: linear-gradient(135deg, #103322 0%, #194d33 55%, #113825 100%);
-  border: 1px solid rgba(246, 201, 69, 0.28);
+  background: linear-gradient(135deg, #0c291b 0%, #16442d 48%, #103322 100%);
+  border: 1px solid rgba(246, 201, 69, 0.34);
   padding: 1.75rem 1.5rem;
   color: #ffffff;
-  box-shadow: 0 14px 32px rgba(16, 51, 34, 0.16);
+  box-shadow:
+    0 16px 36px rgba(16, 51, 34, 0.2),
+    0 0 0 1px rgba(246, 201, 69, 0.12) inset;
+}
+.at-partner-promo__bg-flow {
+  position: absolute;
+  inset: -25%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(42, 122, 79, 0.45) 0%, transparent 48%),
+    radial-gradient(circle at 82% 20%, rgba(246, 201, 69, 0.22) 0%, transparent 45%),
+    radial-gradient(circle at 65% 85%, rgba(246, 201, 69, 0.16) 0%, transparent 50%),
+    linear-gradient(125deg, #0b2619 0%, #184b32 38%, #1d573a 62%, #0f3120 100%);
+  background-size: 160% 160%;
+  opacity: 0.92;
 }
 .at-partner-promo__glow {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(circle at 88% 18%, rgba(246, 201, 69, 0.18), transparent 42%),
-    radial-gradient(circle at 8% 92%, rgba(246, 201, 69, 0.10), transparent 38%);
+    radial-gradient(circle at 86% 18%, rgba(246, 201, 69, 0.26), transparent 44%),
+    radial-gradient(circle at 10% 88%, rgba(246, 201, 69, 0.14), transparent 40%);
 }
-.at-partner-promo__particle,
-.at-partner-promo__coupon-shine {
+.at-partner-promo__waves {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.9;
+}
+.at-partner-promo__constellation {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.72;
+}
+.at-partner-promo__particle {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #f6c945;
+  box-shadow: 0 0 8px rgba(246, 201, 69, 0.75);
+  pointer-events: none;
   opacity: 0;
+}
+.at-partner-promo__motion-toggle {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.58rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(12, 41, 27, 0.65);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.at-partner-promo__motion-toggle:hover {
+  background: rgba(16, 51, 34, 0.9);
+  border-color: rgba(246, 201, 69, 0.6);
+  color: #f6c945;
+}
+.at-partner-promo__motion-icon--play {
+  display: none;
+}
+.at-partner-promo--paused .at-partner-promo__motion-icon--pause {
+  display: none;
+}
+.at-partner-promo--paused .at-partner-promo__motion-icon--play {
+  display: inline-block;
 }
 .at-partner-promo__grid {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
@@ -16296,24 +16369,29 @@ body:has(.at-admin-layout).at-modal-open {
   margin: 0.5rem 0 0;
   font-size: 0.94rem;
   line-height: 1.55;
-  color: rgba(255, 255, 255, 0.86);
+  color: rgba(255, 255, 255, 0.88);
   max-width: 38rem;
 }
 .at-partner-promo__benefits {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.55rem 1.15rem;
-  margin: 0.9rem 0 0;
+  gap: 0.5rem 0.75rem;
+  margin: 0.95rem 0 0;
   padding: 0;
   list-style: none;
   font-size: 0.82rem;
   font-weight: 600;
   color: rgba(255, 255, 255, 0.92);
 }
-.at-partner-promo__benefits li {
+.at-partner-promo__benefit {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  padding: 0.3rem 0.62rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  transition: border-color 0.3s ease, background-color 0.3s ease, box-shadow 0.3s ease;
 }
 .at-partner-promo__bicon {
   width: 0.95rem;
@@ -16329,21 +16407,34 @@ body:has(.at-admin-layout).at-modal-open {
   margin-top: 1.15rem;
 }
 .at-partner-promo__btn-primary {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.68rem 1.3rem;
+  gap: 0.45rem;
+  padding: 0.68rem 1.35rem;
   border-radius: 999px;
   font-size: 0.9rem;
   font-weight: 700;
   color: #103322;
-  background: #f6c945;
+  background: linear-gradient(135deg, #f6c945 0%, #ffe07d 55%, #f2be2e 100%);
   text-decoration: none;
+  box-shadow: 0 6px 18px rgba(246, 201, 69, 0.28);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, filter 0.22s ease;
 }
 .at-partner-promo__btn-primary:hover {
-  background: #ffd764;
+  filter: brightness(1.06);
   color: #103322;
   text-decoration: none;
+  box-shadow: 0 10px 24px rgba(246, 201, 69, 0.42);
+}
+.at-partner-promo__cta-arrow {
+  flex-shrink: 0;
+  transition: transform 0.22s ease;
+}
+.at-partner-promo__btn-primary:hover .at-partner-promo__cta-arrow {
+  transform: translateX(4px);
 }
 .at-partner-promo__btn-secondary {
   display: inline-flex;
@@ -16357,6 +16448,7 @@ body:has(.at-admin-layout).at-modal-open {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.45);
   text-decoration: none;
+  transition: background-color 0.22s ease, border-color 0.22s ease, transform 0.22s ease;
 }
 .at-partner-promo__btn-secondary:hover {
   background: rgba(255, 255, 255, 0.16);
@@ -16367,12 +16459,241 @@ body:has(.at-admin-layout).at-modal-open {
 .at-partner-promo__visual {
   display: flex;
   justify-content: center;
+  align-items: center;
+  min-width: 0;
 }
-.at-partner-promo__svg {
+
+/* Layered Glass Dashboard Composition */
+.at-pp-stage {
+  position: relative;
   width: 100%;
-  max-width: 340px;
+  max-width: 376px;
+  padding: 0.35rem;
+}
+.at-pp-stage__aura {
+  position: absolute;
+  inset: 8%;
+  border-radius: 1.25rem;
+  background: radial-gradient(circle at 55% 45%, rgba(246, 201, 69, 0.28), transparent 68%);
+  filter: blur(18px);
+  pointer-events: none;
+}
+.at-pp-board {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.78rem;
+  border-radius: 1.1rem;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.12) 0%, rgba(16, 51, 34, 0.56) 100%);
+  border: 1px solid rgba(246, 201, 69, 0.34);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow:
+    0 18px 38px rgba(7, 24, 15, 0.38),
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+}
+.at-pp-row-top {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 0.55rem;
+}
+.at-pp-row-mid {
+  display: grid;
+  grid-template-columns: 1.4fr 0.9fr;
+  gap: 0.55rem;
+}
+.at-pp-card {
+  position: relative;
+  border-radius: 0.75rem;
+  background: rgba(12, 41, 27, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 8px 18px rgba(7, 24, 15, 0.26);
+  padding: 0.52rem 0.6rem;
+  overflow: hidden;
+}
+.at-pp-profile {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.at-pp-avatar {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(246, 201, 69, 0.18);
+  border: 1.5px solid rgba(246, 201, 69, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.at-pp-avatar__dot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #6ee7a0;
+  border: 1.5px solid #103322;
+}
+.at-pp-profile__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.24rem;
+  min-width: 0;
+  flex: 1;
+}
+.at-pp-profile__label {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.92);
+  white-space: nowrap;
+}
+.at-pp-bar-skeleton {
+  display: block;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.45);
+}
+.at-pp-bar-skeleton--lg {
+  width: 82%;
+}
+.at-pp-bar-skeleton--sm {
+  width: 54%;
+  background: rgba(246, 201, 69, 0.65);
+}
+.at-pp-bar-skeleton--xs {
+  width: 62%;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.36);
+}
+.at-pp-coupon {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: linear-gradient(135deg, rgba(246, 201, 69, 0.22) 0%, rgba(16, 51, 34, 0.78) 100%);
+  border-color: rgba(246, 201, 69, 0.55);
+}
+.at-pp-coupon__shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 245, 200, 0.55) 50%, transparent 75%);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+.at-pp-coupon__icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 0.5rem;
+  background: #f6c945;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.at-pp-coupon__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  min-width: 0;
+  flex: 1;
+}
+.at-pp-coupon__tag {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #f6c945;
+}
+.at-pp-coupon__code {
+  display: block;
+  height: 6px;
+  width: 84%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82);
+}
+.at-pp-card__head {
+  display: flex;
+  align-items: center;
+  gap: 0.32rem;
+  margin-bottom: 0.2rem;
+}
+.at-pp-card__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f6c945;
+}
+.at-pp-card__title {
+  font-size: 0.63rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: rgba(255, 255, 255, 0.9);
+}
+.at-pp-network-svg {
+  display: block;
+  width: 100%;
   height: auto;
 }
+.at-pp-confirm {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  text-align: center;
+  background: linear-gradient(155deg, rgba(110, 231, 160, 0.14) 0%, rgba(12, 41, 27, 0.78) 100%);
+  border-color: rgba(110, 231, 160, 0.42);
+}
+.at-pp-confirm__badge {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.at-pp-confirm__ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(246, 201, 69, 0.7);
+  opacity: 0;
+  pointer-events: none;
+}
+.at-pp-confirm__label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.15;
+}
+.at-pp-analytics {
+  padding-bottom: 0.45rem;
+}
+.at-pp-analytics__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.2rem;
+}
+.at-pp-analytics__pill {
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #103322;
+  background: #f6c945;
+  padding: 0.12rem 0.42rem;
+  border-radius: 999px;
+}
+.at-pp-chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 @media (min-width: 768px) {
   .at-partner-promo {
     padding: 2rem 2.25rem;
@@ -16381,13 +16702,30 @@ body:has(.at-admin-layout).at-modal-open {
     font-size: 1.65rem;
   }
   .at-partner-promo__grid {
-    grid-template-columns: 1.35fr 0.95fr;
+    grid-template-columns: 1.25fr 1fr;
     gap: 2rem;
   }
 }
 @media (max-width: 639.98px) {
-  .at-partner-promo__svg {
-    max-width: 280px;
+  .at-partner-promo {
+    padding: 1.5rem 1.1rem;
+  }
+  .at-partner-promo__motion-toggle {
+    top: 0.6rem;
+    right: 0.6rem;
+  }
+  .at-pp-stage {
+    max-width: 330px;
+  }
+  .at-pp-row-top,
+  .at-pp-row-mid {
+    gap: 0.45rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .at-partner-promo__motion-toggle {
+    display: none;
   }
 }
 
@@ -16395,136 +16733,390 @@ body:has(.at-admin-layout).at-modal-open {
   .at-partner-promo--visible {
     --at-partner-promo-play-state: running;
   }
+  .at-partner-promo.at-partner-promo--paused {
+    --at-partner-promo-play-state: paused;
+  }
+
+  /* Banner-wide atmosphere & border glow */
+  .at-partner-promo {
+    animation: at-partner-promo-border-glow 6s ease-in-out infinite alternate;
+  }
+  .at-partner-promo__bg-flow {
+    animation: at-partner-promo-bg-shift 14s ease-in-out infinite alternate;
+  }
   .at-partner-promo__glow {
-    background:
-      radial-gradient(circle at 88% 18%, rgba(246, 201, 69, 0.18), transparent 42%),
-      radial-gradient(circle at 8% 92%, rgba(246, 201, 69, 0.10), transparent 38%),
-      radial-gradient(ellipse at 70% 85%, rgba(94, 186, 125, 0.15), transparent 55%);
-    animation: at-partner-promo-glow-drift 17s ease-in-out infinite alternate;
+    animation: at-partner-promo-glow-drift 11s ease-in-out infinite alternate;
   }
-  .at-partner-promo__particle {
-    position: absolute;
-    width: 3px;
-    height: 3px;
-    border-radius: 50%;
-    background: #f6c945;
-    pointer-events: none;
-    animation: at-partner-promo-particle-drift 8s ease-in-out -2s infinite alternate;
+  .at-partner-promo__wave--1 {
+    animation: at-partner-promo-wave-drift-1 9s ease-in-out infinite alternate;
   }
-  .at-partner-promo__particle:nth-of-type(1) {
-    top: 24%;
-    left: 92%;
+  .at-partner-promo__wave--2 {
+    animation: at-partner-promo-wave-drift-2 12s ease-in-out infinite alternate;
   }
-  .at-partner-promo__particle:nth-of-type(2) {
-    top: 82%;
-    left: 57%;
-    animation-duration: 11s;
-    animation-delay: -5s;
+  .at-partner-promo__wave-line {
+    stroke-dasharray: 260 120;
+    animation: at-partner-promo-wave-line-flow 8s linear infinite;
   }
-  .at-partner-promo__particle:nth-of-type(3) {
-    top: 67%;
-    left: 94%;
-    width: 2px;
-    height: 2px;
-    animation-duration: 13s;
-    animation-delay: -8s;
-  }
-  .at-partner-promo__svg {
-    animation: at-partner-promo-dashboard-float 6.4s ease-in-out -1.2s infinite;
-  }
-  .at-partner-promo__bars rect {
+  .at-partner-promo__const-node {
     transform-box: fill-box;
-    transform-origin: center bottom;
-    animation: at-partner-promo-bar-grow 3.8s ease-in-out -0.5s infinite alternate;
+    transform-origin: center;
+    animation: at-partner-promo-node-twinkle 4s ease-in-out infinite alternate;
   }
-  .at-partner-promo__bars rect:nth-child(2) {
-    animation-duration: 4.6s;
-    animation-delay: -1.8s;
+  .at-partner-promo__const-node:nth-child(2) { animation-delay: -1.1s; }
+  .at-partner-promo__const-node:nth-child(3) { animation-delay: -2.2s; }
+  .at-partner-promo__const-node:nth-child(4) { animation-delay: -0.7s; }
+  .at-partner-promo__const-node:nth-child(5) { animation-delay: -1.8s; }
+
+  .at-partner-promo__particle {
+    animation: at-partner-promo-particle-drift 6.5s ease-in-out infinite alternate;
   }
-  .at-partner-promo__bars rect:nth-child(3) {
-    animation-duration: 4.2s;
-    animation-delay: -2.7s;
-  }
-  .at-partner-promo__bars rect:nth-child(4) {
-    animation-duration: 5.2s;
-    animation-delay: -0.9s;
-  }
-  .at-partner-promo__graph-line {
-    animation: at-partner-promo-graph-pulse 4.7s ease-in-out -1s infinite alternate;
-  }
-  .at-partner-promo__graph-point {
-    animation: at-partner-promo-graph-travel 3.6s linear -0.7s infinite alternate;
-  }
-  .at-partner-promo__coupon-shine {
-    animation: at-partner-promo-coupon-sweep 5.9s ease-in-out -1.3s infinite;
-  }
-  .at-partner-promo__btn-primary {
-    position: relative;
-    overflow: hidden;
-    min-width: min-content;
-    transition: transform 0.22s ease, background-color 0.22s ease;
-  }
+  .at-partner-promo__particle:nth-of-type(1) { top: 18%; left: 52%; animation-delay: -0.5s; }
+  .at-partner-promo__particle:nth-of-type(2) { top: 78%; left: 48%; animation-duration: 8s; animation-delay: -2.1s; }
+  .at-partner-promo__particle:nth-of-type(3) { top: 24%; left: 91%; width: 5px; height: 5px; animation-duration: 7.2s; animation-delay: -3.4s; }
+  .at-partner-promo__particle:nth-of-type(4) { top: 68%; left: 93%; animation-duration: 9s; animation-delay: -1.2s; }
+  .at-partner-promo__particle:nth-of-type(5) { top: 14%; left: 74%; width: 3px; height: 3px; animation-duration: 7.8s; animation-delay: -4.2s; }
+  .at-partner-promo__particle:nth-of-type(6) { top: 86%; left: 78%; width: 3px; height: 3px; animation-duration: 6.8s; animation-delay: -2.8s; }
+
+  /* Primary CTA prominent shine every 4.5s + arrow glide */
   .at-partner-promo__btn-primary::after {
     content: "";
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: linear-gradient(110deg, transparent 34%, rgba(255, 255, 255, 0.36) 50%, transparent 66%);
-    animation: at-partner-promo-cta-sweep 7.2s ease-in-out -2s infinite;
+    background: linear-gradient(110deg, transparent 22%, rgba(255, 255, 255, 0.72) 50%, transparent 78%);
+    animation: at-partner-promo-cta-sweep 4.5s ease-in-out infinite;
   }
-  .at-partner-promo__btn-secondary {
-    transition: background-color 0.22s ease, border-color 0.22s ease, transform 0.22s ease;
+  .at-partner-promo__cta-arrow {
+    animation: at-partner-promo-arrow-nudge 2.4s ease-in-out infinite;
   }
   .at-partner-promo__btn-primary:hover,
   .at-partner-promo__btn-secondary:hover {
-    transform: translateY(-1px);
+    transform: translateY(-2px);
   }
+
+  /* Sequential highlight on the 3 benefits synced to 12s story */
+  .at-partner-promo__benefit--1 {
+    animation: at-pp-benefit-highlight-1 var(--at-partner-promo-cycle) ease-in-out infinite;
+  }
+  .at-partner-promo__benefit--2 {
+    animation: at-pp-benefit-highlight-2 var(--at-partner-promo-cycle) ease-in-out infinite;
+  }
+  .at-partner-promo__benefit--3 {
+    animation: at-pp-benefit-highlight-3 var(--at-partner-promo-cycle) ease-in-out infinite;
+  }
+
+  /* Floating layered dashboard board */
+  .at-pp-board {
+    animation: at-pp-board-float 5.6s ease-in-out infinite;
+  }
+  .at-pp-stage__aura {
+    animation: at-pp-aura-pulse var(--at-partner-promo-cycle) ease-in-out infinite;
+  }
+
+  /* 12s Story Beat 1: Partner Profile Card */
+  .at-pp-profile {
+    animation: at-pp-story-profile var(--at-partner-promo-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  /* 12s Story Beat 2: Personalized Coupon Card + Golden Glow + Shimmer */
+  .at-pp-coupon {
+    animation: at-pp-story-coupon var(--at-partner-promo-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .at-pp-coupon__shine {
+    animation: at-pp-coupon-shimmer var(--at-partner-promo-cycle) ease-in-out infinite;
+  }
+
+  /* 12s Story Beat 3: Referral Network Card + Lines + Nodes + Signal Pulse */
+  .at-pp-referral {
+    animation: at-pp-story-referral var(--at-partner-promo-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .at-pp-net-link {
+    stroke-dasharray: 96;
+    stroke-dashoffset: 96;
+    animation: at-pp-net-draw var(--at-partner-promo-cycle) ease-out infinite;
+  }
+  .at-pp-net-node {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: at-pp-net-node-pop var(--at-partner-promo-cycle) ease-out infinite;
+  }
+  .at-pp-net-pulse {
+    animation: at-pp-net-signal var(--at-partner-promo-cycle) ease-in-out infinite;
+  }
+
+  /* 12s Story Beat 4: Order Confirmation + Animated Checkmark */
+  .at-pp-confirm {
+    animation: at-pp-story-confirm var(--at-partner-promo-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .at-pp-confirm__check {
+    stroke-dasharray: 24;
+    stroke-dashoffset: 24;
+    animation: at-pp-check-draw var(--at-partner-promo-cycle) ease-out infinite;
+  }
+  .at-pp-confirm__ring {
+    animation: at-pp-confirm-ring var(--at-partner-promo-cycle) ease-out infinite;
+  }
+
+  /* 12s Story Beat 5 & 6: Analytics Card + Bars + Progressive Graph Line + Moving Highlight Point */
+  .at-pp-analytics {
+    animation: at-pp-story-analytics var(--at-partner-promo-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .at-pp-bar {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+  }
+  .at-pp-bar--1 { animation: at-pp-bar-grow-1 var(--at-partner-promo-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+  .at-pp-bar--2 { animation: at-pp-bar-grow-2 var(--at-partner-promo-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+  .at-pp-bar--3 { animation: at-pp-bar-grow-3 var(--at-partner-promo-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+  .at-pp-bar--4 { animation: at-pp-bar-grow-4 var(--at-partner-promo-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+  .at-pp-graph-area {
+    animation: at-pp-graph-area-fade var(--at-partner-promo-cycle) ease-out infinite;
+  }
+  .at-pp-graph-line {
+    stroke-dasharray: 160;
+    stroke-dashoffset: 160;
+    animation: at-pp-graph-draw var(--at-partner-promo-cycle) ease-out infinite;
+  }
+  .at-pp-graph-point {
+    animation: at-pp-graph-travel var(--at-partner-promo-cycle) ease-in-out infinite;
+  }
+
+  /* Play-state controlled by IntersectionObserver + Pause button */
+  .at-partner-promo,
+  .at-partner-promo__bg-flow,
   .at-partner-promo__glow,
+  .at-partner-promo__wave--1,
+  .at-partner-promo__wave--2,
+  .at-partner-promo__wave-line,
+  .at-partner-promo__const-node,
   .at-partner-promo__particle,
-  .at-partner-promo__svg,
-  .at-partner-promo__bars rect,
-  .at-partner-promo__graph-line,
-  .at-partner-promo__graph-point,
-  .at-partner-promo__coupon-shine,
-  .at-partner-promo__btn-primary::after {
+  .at-partner-promo__btn-primary::after,
+  .at-partner-promo__cta-arrow,
+  .at-partner-promo__benefit--1,
+  .at-partner-promo__benefit--2,
+  .at-partner-promo__benefit--3,
+  .at-pp-board,
+  .at-pp-stage__aura,
+  .at-pp-profile,
+  .at-pp-coupon,
+  .at-pp-coupon__shine,
+  .at-pp-referral,
+  .at-pp-net-link,
+  .at-pp-net-node,
+  .at-pp-net-pulse,
+  .at-pp-confirm,
+  .at-pp-confirm__check,
+  .at-pp-confirm__ring,
+  .at-pp-analytics,
+  .at-pp-bar,
+  .at-pp-graph-area,
+  .at-pp-graph-line,
+  .at-pp-graph-point {
     animation-play-state: var(--at-partner-promo-play-state, paused);
   }
 }
 
+/* Keyframes: Banner Atmosphere */
+@keyframes at-partner-promo-border-glow {
+  0% {
+    border-color: rgba(246, 201, 69, 0.3);
+    box-shadow: 0 16px 36px rgba(16, 51, 34, 0.2), 0 0 18px rgba(246, 201, 69, 0.08);
+  }
+  100% {
+    border-color: rgba(246, 201, 69, 0.65);
+    box-shadow: 0 18px 42px rgba(16, 51, 34, 0.28), 0 0 28px rgba(246, 201, 69, 0.22);
+  }
+}
+@keyframes at-partner-promo-bg-shift {
+  0% { background-position: 0% 50%; transform: translate3d(0, 0, 0); }
+  100% { background-position: 100% 50%; transform: translate3d(2%, -2%, 0); }
+}
 @keyframes at-partner-promo-glow-drift {
-  from { transform: translate(-1%, -1%) scale(1.04); }
-  to { transform: translate(1%, 1%) scale(1.08); }
+  0% { transform: translate3d(-2%, -1%, 0) scale(1.02); opacity: 0.78; }
+  100% { transform: translate3d(2%, 2%, 0) scale(1.08); opacity: 1; }
+}
+@keyframes at-partner-promo-wave-drift-1 {
+  0% { transform: translate3d(-18px, 6px, 0); }
+  100% { transform: translate3d(22px, -8px, 0); }
+}
+@keyframes at-partner-promo-wave-drift-2 {
+  0% { transform: translate3d(20px, -4px, 0); }
+  100% { transform: translate3d(-22px, 8px, 0); }
+}
+@keyframes at-partner-promo-wave-line-flow {
+  0% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -380; }
+}
+@keyframes at-partner-promo-node-twinkle {
+  0% { opacity: 0.35; transform: scale(0.85); }
+  100% { opacity: 1; transform: scale(1.25); }
 }
 @keyframes at-partner-promo-particle-drift {
-  from { transform: translate(0, 3px); opacity: 0.12; }
-  to { transform: translate(4px, -8px); opacity: 0.42; }
-}
-@keyframes at-partner-promo-dashboard-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
-}
-@keyframes at-partner-promo-bar-grow {
-  from { transform: scaleY(0.8); }
-  to { transform: scaleY(1.05); }
-}
-@keyframes at-partner-promo-graph-pulse {
-  from { opacity: 0.68; }
-  to { opacity: 1; }
-}
-@keyframes at-partner-promo-graph-travel {
-  /* Offsets from the end point to the graph's vertices, in SVG units. */
-  0% { transform: translate(0, 0); }
-  42% { transform: translate(-28px, 14px); }
-  67% { transform: translate(-46px, 8px); }
-  100% { transform: translate(-68px, 20px); }
-}
-@keyframes at-partner-promo-coupon-sweep {
-  0%, 72% { transform: translateX(-32px); opacity: 0; }
-  82% { opacity: 0.65; }
-  96%, 100% { transform: translateX(88px); opacity: 0; }
+  0% { transform: translate3d(0, 8px, 0) scale(0.8); opacity: 0.18; }
+  50% { opacity: 0.85; }
+  100% { transform: translate3d(10px, -16px, 0) scale(1.2); opacity: 0.25; }
 }
 @keyframes at-partner-promo-cta-sweep {
-  0%, 78% { transform: translateX(-100%); opacity: 0; }
-  87% { opacity: 0.85; }
-  96%, 100% { transform: translateX(100%); opacity: 0; }
+  0%, 58% { transform: translateX(-125%); opacity: 0; }
+  70% { opacity: 0.95; }
+  84%, 100% { transform: translateX(130%); opacity: 0; }
+}
+@keyframes at-partner-promo-arrow-nudge {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(3px); }
+}
+
+/* Keyframes: Sequential Benefit Highlights */
+@keyframes at-pp-benefit-highlight-1 {
+  0%, 9%, 34%, 100% {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    box-shadow: none;
+  }
+  14%, 28% {
+    border-color: rgba(246, 201, 69, 0.78);
+    background: rgba(246, 201, 69, 0.18);
+    box-shadow: 0 0 14px rgba(246, 201, 69, 0.28);
+  }
+}
+@keyframes at-pp-benefit-highlight-2 {
+  0%, 31%, 57%, 100% {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    box-shadow: none;
+  }
+  36%, 51% {
+    border-color: rgba(246, 201, 69, 0.78);
+    background: rgba(246, 201, 69, 0.18);
+    box-shadow: 0 0 14px rgba(246, 201, 69, 0.28);
+  }
+}
+@keyframes at-pp-benefit-highlight-3 {
+  0%, 54%, 88%, 100% {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    box-shadow: none;
+  }
+  60%, 82% {
+    border-color: rgba(246, 201, 69, 0.78);
+    background: rgba(246, 201, 69, 0.18);
+    box-shadow: 0 0 14px rgba(246, 201, 69, 0.28);
+  }
+}
+
+/* Keyframes: 12s Layered Dashboard Story */
+@keyframes at-pp-board-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -6px, 0); }
+}
+@keyframes at-pp-aura-pulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.96); }
+  78% { opacity: 0.95; transform: scale(1.04); }
+}
+@keyframes at-pp-story-profile {
+  0% { opacity: 0; transform: translate3d(-18px, -10px, 0) scale(0.95); }
+  8%, 88% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  95%, 100% { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.97); }
+}
+@keyframes at-pp-story-coupon {
+  0%, 9% { opacity: 0; transform: translate3d(16px, -8px, 0) scale(0.94); box-shadow: none; }
+  17%, 88% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    box-shadow: 0 0 20px rgba(246, 201, 69, 0.28);
+  }
+  95%, 100% { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.97); box-shadow: none; }
+}
+@keyframes at-pp-coupon-shimmer {
+  0%, 17% { transform: translateX(-120%); opacity: 0; }
+  23% { opacity: 0.95; }
+  30%, 73% { transform: translateX(130%); opacity: 0; }
+  74% { transform: translateX(-120%); opacity: 0; }
+  80% { opacity: 0.9; }
+  87%, 100% { transform: translateX(130%); opacity: 0; }
+}
+@keyframes at-pp-story-referral {
+  0%, 21% { opacity: 0; transform: translate3d(-14px, 10px, 0) scale(0.95); }
+  29%, 88% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  95%, 100% { opacity: 0; transform: translate3d(0, 4px, 0) scale(0.97); }
+}
+@keyframes at-pp-net-draw {
+  0%, 26% { stroke-dashoffset: 96; opacity: 0.2; }
+  38%, 88% { stroke-dashoffset: 0; opacity: 1; }
+  95%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes at-pp-net-node-pop {
+  0%, 24% { opacity: 0; transform: scale(0.4); }
+  34%, 88% { opacity: 1; transform: scale(1); }
+  95%, 100% { opacity: 0; transform: scale(0.7); }
+}
+@keyframes at-pp-net-signal {
+  0%, 33% { opacity: 0; transform: translate(0, 0); }
+  37% { opacity: 1; transform: translate(0, 0); }
+  45% { opacity: 1; transform: translate(74px, -2px); }
+  53% { opacity: 1; transform: translate(146px, -8px); }
+  58%, 68% { opacity: 0; transform: translate(146px, -8px); }
+  70% { opacity: 1; transform: translate(0, 0); }
+  78% { opacity: 1; transform: translate(74px, -2px); }
+  85% { opacity: 1; transform: translate(146px, 10px); }
+  90%, 100% { opacity: 0; transform: translate(146px, 10px); }
+}
+@keyframes at-pp-story-confirm {
+  0%, 37% { opacity: 0; transform: translate3d(14px, 10px, 0) scale(0.9); }
+  45%, 88% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  95%, 100% { opacity: 0; transform: translate3d(0, 4px, 0) scale(0.95); }
+}
+@keyframes at-pp-check-draw {
+  0%, 42% { stroke-dashoffset: 24; }
+  51%, 90% { stroke-dashoffset: 0; }
+  96%, 100% { stroke-dashoffset: 24; }
+}
+@keyframes at-pp-confirm-ring {
+  0%, 44% { opacity: 0; transform: scale(0.7); }
+  50% { opacity: 0.9; transform: scale(1.15); }
+  58%, 100% { opacity: 0; transform: scale(1.45); }
+}
+@keyframes at-pp-story-analytics {
+  0%, 48% { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.96); }
+  56%, 88% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  95%, 100% { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.97); }
+}
+@keyframes at-pp-bar-grow-1 {
+  0%, 52% { transform: scaleY(0.08); }
+  61%, 88% { transform: scaleY(1); }
+  95%, 100% { transform: scaleY(0.08); }
+}
+@keyframes at-pp-bar-grow-2 {
+  0%, 54% { transform: scaleY(0.08); }
+  63%, 88% { transform: scaleY(1); }
+  95%, 100% { transform: scaleY(0.08); }
+}
+@keyframes at-pp-bar-grow-3 {
+  0%, 56% { transform: scaleY(0.08); }
+  65%, 88% { transform: scaleY(1); }
+  95%, 100% { transform: scaleY(0.08); }
+}
+@keyframes at-pp-bar-grow-4 {
+  0%, 58% { transform: scaleY(0.08); }
+  68%, 88% { transform: scaleY(1); }
+  95%, 100% { transform: scaleY(0.08); }
+}
+@keyframes at-pp-graph-area-fade {
+  0%, 58% { opacity: 0; }
+  74%, 88% { opacity: 1; }
+  95%, 100% { opacity: 0; }
+}
+@keyframes at-pp-graph-draw {
+  0%, 57% { stroke-dashoffset: 160; }
+  74%, 88% { stroke-dashoffset: 0; }
+  95%, 100% { stroke-dashoffset: 160; }
+}
+@keyframes at-pp-graph-travel {
+  0%, 57% { opacity: 0; transform: translate(0, 0); }
+  60% { opacity: 1; transform: translate(0, 0); }
+  65% { opacity: 1; transform: translate(34px, -14px); }
+  69% { opacity: 1; transform: translate(64px, -9px); }
+  74% { opacity: 1; transform: translate(98px, -28px); }
+  79%, 88% { opacity: 1; transform: translate(132px, -37px); }
+  95%, 100% { opacity: 0; transform: translate(132px, -37px); }
 }

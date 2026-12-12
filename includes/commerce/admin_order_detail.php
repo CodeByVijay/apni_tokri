@@ -27,6 +27,12 @@ final class AdminOrderDetailService
         $base['address'] = CustomerOrderDetailService::addressBlock($orderRow, $pdo);
         $base['delivery'] = self::deliveryFulfilmentBlock($orderRow, $pdo);
         $base['pricing'] = CustomerOrderDetailService::priceBreakdown($orderRow, $payments);
+        $base['cost_profitability'] = OrderCostSnapshotService::adminOrderSummary(
+            $orderId,
+            $orderRow,
+            is_array($base['items'] ?? null) ? $base['items'] : [],
+            is_array($base['pricing'] ?? null) ? $base['pricing'] : []
+        );
         $base['order_source_label'] = self::orderSourceLabel((string) ($orderRow['order_source'] ?? ''));
         $base['overview'] = self::overviewBlock($base, $orderRow);
         $base['refunds'] = self::refundsForOrder($orderId);

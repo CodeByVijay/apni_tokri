@@ -202,6 +202,7 @@ $canRefreshCashfree = $hasCashfreeAttempt
         <?php require APNI_TOKRI_ROOT . '/includes/partials/admin/order-detail-assisted.php'; ?>
         <?php require APNI_TOKRI_ROOT . '/includes/partials/admin/order-detail-customer.php'; ?>
         <?php require APNI_TOKRI_ROOT . '/includes/partials/admin/order-detail-items.php'; ?>
+        <?php require APNI_TOKRI_ROOT . '/includes/partials/admin/order-detail-cost-profitability.php'; ?>
         <?php require APNI_TOKRI_ROOT . '/includes/partials/admin/order-detail-fulfilment.php'; ?>
 
         <?php

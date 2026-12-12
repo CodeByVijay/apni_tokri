@@ -324,6 +324,7 @@ final class SubscriptionFulfilmentService
                         round($unit * $qty, 2),
                     ]);
                 }
+                OrderCostSnapshotService::captureForOrder($pdo, $orderId);
 
                 $reason = 'Subscription ' . $day['subscription_number'] . ' delivery ' . $deliveryDate;
                 if (!SubscriptionInventoryReserveService::deductHeldLines($dayId, $stockLines, $reason, $pdo)) {

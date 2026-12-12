@@ -730,6 +730,7 @@ final class CheckoutService
                                 round($unit * $qty, 2),
                             ]);
                         }
+                        OrderCostSnapshotService::captureForOrder($pdo, $orderId);
 
                         $pdo->prepare(
                             'INSERT INTO order_status_history (order_id, status, note) VALUES (?, ?, ?)'
