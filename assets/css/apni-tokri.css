@@ -16238,3 +16238,155 @@ body:has(.at-admin-layout).at-modal-open {
 .at-admin-main .at-select.at-input--error {
   border-color: #b91c1c;
 }
+
+/* Partner Program Homepage Promotional Banner (scoped) */
+.at-partner-promo-section {
+  padding-top: 1.5rem;
+  padding-bottom: 1.5rem;
+}
+.at-partner-promo {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: linear-gradient(135deg, #103322 0%, #194d33 55%, #113825 100%);
+  border: 1px solid rgba(246, 201, 69, 0.28);
+  padding: 1.75rem 1.5rem;
+  color: #ffffff;
+  box-shadow: 0 14px 32px rgba(16, 51, 34, 0.16);
+}
+.at-partner-promo__glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 88% 18%, rgba(246, 201, 69, 0.18), transparent 42%),
+    radial-gradient(circle at 8% 92%, rgba(246, 201, 69, 0.10), transparent 38%);
+}
+.at-partner-promo__grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: center;
+}
+.at-partner-promo__eyebrow {
+  display: inline-block;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #103322;
+  background: #f6c945;
+}
+.at-partner-promo__title {
+  margin: 0.65rem 0 0;
+  font-size: 1.4rem;
+  line-height: 1.25;
+  font-weight: 800;
+  color: #ffffff;
+}
+.at-partner-promo__desc {
+  margin: 0.5rem 0 0;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.86);
+  max-width: 38rem;
+}
+.at-partner-promo__benefits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 1.15rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+}
+.at-partner-promo__benefits li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.at-partner-promo__bicon {
+  width: 0.95rem;
+  height: 0.95rem;
+  color: #f6c945;
+  flex-shrink: 0;
+}
+.at-partner-promo__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.15rem;
+}
+.at-partner-promo__btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.68rem 1.3rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #103322;
+  background: #f6c945;
+  text-decoration: none;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.at-partner-promo__btn-primary:hover {
+  background: #ffd764;
+  color: #103322;
+  text-decoration: none;
+  transform: translateY(-1px);
+}
+.at-partner-promo__btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.65rem 1.2rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.at-partner-promo__btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: #f6c945;
+  color: #ffffff;
+  text-decoration: none;
+  transform: translateY(-1px);
+}
+.at-partner-promo__visual {
+  display: flex;
+  justify-content: center;
+}
+.at-partner-promo__svg {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+}
+@media (min-width: 768px) {
+  .at-partner-promo {
+    padding: 2rem 2.25rem;
+  }
+  .at-partner-promo__title {
+    font-size: 1.65rem;
+  }
+  .at-partner-promo__grid {
+    grid-template-columns: 1.35fr 0.95fr;
+    gap: 2rem;
+  }
+}
+@media (max-width: 639.98px) {
+  .at-partner-promo__svg {
+    max-width: 280px;
+  }
+}
