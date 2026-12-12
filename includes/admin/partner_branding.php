@@ -54,11 +54,22 @@ final class PartnerBrandingService
                 ->fetchColumn());
             if ($configuredUrl !== '') {
                 $urlPath = trim((string) (parse_url($configuredUrl, PHP_URL_PATH) ?? ''), '/');
+                $urlHost = strtolower(trim((string) (parse_url($configuredUrl, PHP_URL_HOST) ?? '')));
+                $docRoot = rtrim((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), '/\\');
                 if ($urlPath !== '') {
                     $candidates[] = $parent . '/' . basename($urlPath);
-                    $docRoot = rtrim((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), '/\\');
+                    $candidates[] = APNI_TOKRI_ROOT . '/' . $urlPath;
                     if ($docRoot !== '') {
                         $candidates[] = $docRoot . '/' . $urlPath;
+                    }
+                }
+                if ($urlHost !== '') {
+                    $candidates[] = $parent . '/' . $urlHost;
+                    $candidates[] = dirname($parent) . '/' . $urlHost;
+                    $subLabel = explode('.', $urlHost)[0] ?? '';
+                    if ($subLabel !== '' && $subLabel !== 'www') {
+                        $candidates[] = APNI_TOKRI_ROOT . '/' . $subLabel;
+                        $candidates[] = $parent . '/' . $subLabel;
                     }
                 }
             }
@@ -73,9 +84,11 @@ final class PartnerBrandingService
             'Partner_Hub',
             'partner_hub',
             'partner-hub',
+            'partners',
             'Apni_Tokri_Partner_Hub',
         ] as $folder) {
             $candidates[] = $parent . '/' . $folder;
+            $candidates[] = APNI_TOKRI_ROOT . '/' . $folder;
         }
 
         foreach (array_unique($candidates) as $dir) {
@@ -259,8 +272,17 @@ final class PartnerBrandingService
      */
     private static function storeUpload(array $file, string $slot): array
     {
-        if ((int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-            return ['ok' => false, 'message' => 'File upload failed.'];
+        $err = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($err !== UPLOAD_ERR_OK) {
+            $errMap = [
+                UPLOAD_ERR_INI_SIZE => 'Uploaded ' . $slot . ' exceeds server upload_max_filesize limit.',
+                UPLOAD_ERR_FORM_SIZE => 'Uploaded ' . $slot . ' exceeds form size limit.',
+                UPLOAD_ERR_PARTIAL => 'Uploaded ' . $slot . ' was only partially received. Please try again.',
+                UPLOAD_ERR_NO_TMP_DIR => 'Server temporary upload directory is missing.',
+                UPLOAD_ERR_CANT_WRITE => 'Server failed to write uploaded ' . $slot . ' to disk.',
+                UPLOAD_ERR_EXTENSION => 'A PHP extension blocked the ' . $slot . ' upload.',
+            ];
+            return ['ok' => false, 'message' => $errMap[$err] ?? ('File upload failed for ' . $slot . '.')];
         }
         if (!isset($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
             return ['ok' => false, 'message' => 'Invalid file upload.'];
@@ -295,7 +317,10 @@ final class PartnerBrandingService
 
         $destDir = self::partnerHubRoot() . '/uploads/branding';
         if (!is_dir($destDir) && !mkdir($destDir, 0775, true) && !is_dir($destDir)) {
-            return ['ok' => false, 'message' => 'Partner Hub branding upload directory is not writable.'];
+            return ['ok' => false, 'message' => 'Partner Hub branding upload directory (' . basename(self::partnerHubRoot()) . '/uploads/branding) could not be created or is not writable.'];
+        }
+        if (!is_writable($destDir)) {
+            return ['ok' => false, 'message' => 'Partner Hub branding upload directory (' . basename(self::partnerHubRoot()) . '/uploads/branding) is not writable.'];
         }
         $ext = $allowed[$mime][0];
         $name = bin2hex(random_bytes(16)) . '.' . $ext;

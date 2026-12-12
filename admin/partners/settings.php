@@ -123,46 +123,46 @@ $phHubRoot = PartnerBrandingService::partnerHubRoot();
             <div>
                 <label class="at-label" for="portal_logo">Portal Logo (PNG, JPG, WebP, GIF — max 2MB)</label>
                 <input id="portal_logo" type="file" name="portal_logo" accept="image/png,image/jpeg,image/webp,image/gif" class="at-input at-focusable">
-                <?php if ($portalBrand['logo_path'] !== ''): ?>
-                    <?php
-                    $logoRel = ltrim($portalBrand['logo_path'], '/');
-                    $logoVer = PartnerBrandingService::assetVersion($logoRel);
-                    $logoUrl = $phPublicBase !== '' ? ($phPublicBase . '/' . $logoRel . ($logoVer !== '' ? '?v=' . $logoVer : '')) : '';
-                    ?>
-                    <div class="mt-2 flex items-center gap-3">
-                        <?php if ($logoUrl !== '' && is_file($phHubRoot . '/' . $logoRel)): ?>
-                            <img src="<?= Security::escape($logoUrl) ?>" alt="Portal Logo" style="max-height:36px;width:auto;">
-                        <?php else: ?>
-                            <span class="text-xs at-muted">Saved path: <code><?= Security::escape($logoRel) ?></code></span>
-                        <?php endif; ?>
+                <?php
+                $logoRel = ltrim((string) $portalBrand['logo_path'], '/');
+                $logoExists = $logoRel !== '' && is_file($phHubRoot . '/' . $logoRel);
+                $logoVer = $logoExists ? PartnerBrandingService::assetVersion($logoRel) : '';
+                $logoUrl = ($logoExists && $phPublicBase !== '') ? ($phPublicBase . '/' . $logoRel . ($logoVer !== '' ? '?v=' . $logoVer : '')) : '';
+                ?>
+                <div class="mt-2 flex items-center gap-3" id="portalLogoPreviewWrap">
+                    <img id="portalLogoPreviewImg" src="<?= Security::escape($logoUrl) ?>" alt="Portal Logo" style="max-height:36px;width:auto;<?= $logoUrl === '' ? 'display:none;' : '' ?>">
+                    <span id="portalLogoEmptyText" class="text-xs at-muted"<?= $logoUrl !== '' ? ' style="display:none;"' : '' ?>>
+                        <?= $logoRel !== '' && !$logoExists ? 'Saved logo file not found (' . Security::escape($logoRel) . '). Upload a new logo to restore.' : 'Default Partner Hub emblem is active.' ?>
+                    </span>
+                    <?php if ($logoRel !== ''): ?>
                         <label class="flex items-center gap-1.5 text-xs text-red-700">
                             <input type="checkbox" name="remove_portal_logo" value="1" class="at-checkbox">
                             <span>Remove custom logo</span>
                         </label>
-                    </div>
-                <?php endif; ?>
+                    <?php endif; ?>
+                </div>
             </div>
             <div>
                 <label class="at-label" for="portal_favicon">Portal Favicon (PNG, JPG, WebP, ICO — max 512KB)</label>
                 <input id="portal_favicon" type="file" name="portal_favicon" accept="image/png,image/jpeg,image/webp,image/x-icon" class="at-input at-focusable">
-                <?php if ($portalBrand['favicon_path'] !== ''): ?>
-                    <?php
-                    $favRel = ltrim($portalBrand['favicon_path'], '/');
-                    $favVer = PartnerBrandingService::assetVersion($favRel);
-                    $favUrl = $phPublicBase !== '' ? ($phPublicBase . '/' . $favRel . ($favVer !== '' ? '?v=' . $favVer : '')) : '';
-                    ?>
-                    <div class="mt-2 flex items-center gap-3">
-                        <?php if ($favUrl !== '' && is_file($phHubRoot . '/' . $favRel)): ?>
-                            <img src="<?= Security::escape($favUrl) ?>" alt="Portal Favicon" style="max-height:24px;width:auto;">
-                        <?php else: ?>
-                            <span class="text-xs at-muted">Saved path: <code><?= Security::escape($favRel) ?></code></span>
-                        <?php endif; ?>
+                <?php
+                $favRel = ltrim((string) $portalBrand['favicon_path'], '/');
+                $favExists = $favRel !== '' && is_file($phHubRoot . '/' . $favRel);
+                $favVer = $favExists ? PartnerBrandingService::assetVersion($favRel) : '';
+                $favUrl = ($favExists && $phPublicBase !== '') ? ($phPublicBase . '/' . $favRel . ($favVer !== '' ? '?v=' . $favVer : '')) : '';
+                ?>
+                <div class="mt-2 flex items-center gap-3" id="portalFaviconPreviewWrap">
+                    <img id="portalFaviconPreviewImg" src="<?= Security::escape($favUrl) ?>" alt="Portal Favicon" style="max-height:24px;width:auto;<?= $favUrl === '' ? 'display:none;' : '' ?>">
+                    <span id="portalFaviconEmptyText" class="text-xs at-muted"<?= $favUrl !== '' ? ' style="display:none;"' : '' ?>>
+                        <?= $favRel !== '' && !$favExists ? 'Saved favicon file not found (' . Security::escape($favRel) . '). Upload a new favicon to restore.' : 'Default Partner Hub favicon is active.' ?>
+                    </span>
+                    <?php if ($favRel !== ''): ?>
                         <label class="flex items-center gap-1.5 text-xs text-red-700">
                             <input type="checkbox" name="remove_portal_favicon" value="1" class="at-checkbox">
                             <span>Remove custom favicon</span>
                         </label>
-                    </div>
-                <?php endif; ?>
+                    <?php endif; ?>
+                </div>
             </div>
         </div>
         <button type="submit" class="at-btn at-btn--primary at-focusable">Save Branding Settings</button>
@@ -565,6 +565,32 @@ $isIntervalStart = in_array($repFreq, ['biweekly', 'custom'], true);
     } else {
         syncFrequencyFields();
     }
+})();
+
+(function () {
+    function bindPreview(inputId, imgId, emptyId) {
+        var input = document.getElementById(inputId);
+        var img = document.getElementById(imgId);
+        var empty = document.getElementById(emptyId);
+        if (!input || !img) {
+            return;
+        }
+        input.addEventListener('change', function () {
+            var file = input.files && input.files[0];
+            if (!file) {
+                return;
+            }
+            if (window.URL && URL.createObjectURL) {
+                img.src = URL.createObjectURL(file);
+                img.style.display = 'inline-block';
+                if (empty) {
+                    empty.style.display = 'none';
+                }
+            }
+        });
+    }
+    bindPreview('portal_logo', 'portalLogoPreviewImg', 'portalLogoEmptyText');
+    bindPreview('portal_favicon', 'portalFaviconPreviewImg', 'portalFaviconEmptyText');
 })();
 </script>
 <?php
