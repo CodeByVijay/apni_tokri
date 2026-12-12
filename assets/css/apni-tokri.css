@@ -16302,42 +16302,7 @@ body:has(.at-admin-layout).at-modal-open {
   background: #f6c945;
   box-shadow: 0 0 8px rgba(246, 201, 69, 0.75);
   pointer-events: none;
-  opacity: 0;
-}
-.at-partner-promo__motion-toggle {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  z-index: 4;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.28rem 0.58rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(12, 41, 27, 0.65);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  color: rgba(255, 255, 255, 0.88);
-  font-size: 0.7rem;
-  font-weight: 600;
-  line-height: 1;
-  cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-}
-.at-partner-promo__motion-toggle:hover {
-  background: rgba(16, 51, 34, 0.9);
-  border-color: rgba(246, 201, 69, 0.6);
-  color: #f6c945;
-}
-.at-partner-promo__motion-icon--play {
-  display: none;
-}
-.at-partner-promo--paused .at-partner-promo__motion-icon--pause {
-  display: none;
-}
-.at-partner-promo--paused .at-partner-promo__motion-icon--play {
-  display: inline-block;
+  opacity: 0.45;
 }
 .at-partner-promo__grid {
   position: relative;
@@ -16710,10 +16675,6 @@ body:has(.at-admin-layout).at-modal-open {
   .at-partner-promo {
     padding: 1.5rem 1.1rem;
   }
-  .at-partner-promo__motion-toggle {
-    top: 0.6rem;
-    right: 0.6rem;
-  }
   .at-pp-stage {
     max-width: 330px;
   }
@@ -16723,18 +16684,9 @@ body:has(.at-admin-layout).at-modal-open {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .at-partner-promo__motion-toggle {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .at-partner-promo--visible {
     --at-partner-promo-play-state: running;
-  }
-  .at-partner-promo.at-partner-promo--paused {
-    --at-partner-promo-play-state: paused;
   }
 
   /* Banner-wide atmosphere & border glow */
@@ -16810,75 +16762,71 @@ body:has(.at-admin-layout).at-modal-open {
     animation: at-pp-board-float 5.6s ease-in-out infinite;
   }
   .at-pp-stage__aura {
-    animation: at-pp-aura-pulse var(--at-partner-promo-cycle) ease-in-out infinite;
+    animation: at-pp-aura-pulse 6s ease-in-out infinite alternate;
   }
 
-  /* 12s Story Beat 1: Partner Profile Card */
+  /* Continuous spotlight & depth on visible dashboard cards (never hidden) */
   .at-pp-profile {
-    animation: at-pp-story-profile var(--at-partner-promo-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    animation: at-pp-card-spotlight-1 var(--at-partner-promo-cycle) ease-in-out infinite;
   }
-
-  /* 12s Story Beat 2: Personalized Coupon Card + Golden Glow + Shimmer */
   .at-pp-coupon {
-    animation: at-pp-story-coupon var(--at-partner-promo-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    animation: at-pp-card-spotlight-2 var(--at-partner-promo-cycle) ease-in-out infinite;
   }
   .at-pp-coupon__shine {
-    animation: at-pp-coupon-shimmer var(--at-partner-promo-cycle) ease-in-out infinite;
+    animation: at-pp-coupon-shimmer 4.2s ease-in-out infinite;
   }
 
-  /* 12s Story Beat 3: Referral Network Card + Lines + Nodes + Signal Pulse */
+  /* Referral Network: always visible flowing connections + nodes + signal pulse */
   .at-pp-referral {
-    animation: at-pp-story-referral var(--at-partner-promo-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    animation: at-pp-card-spotlight-3 var(--at-partner-promo-cycle) ease-in-out infinite;
   }
   .at-pp-net-link {
-    stroke-dasharray: 96;
-    stroke-dashoffset: 96;
-    animation: at-pp-net-draw var(--at-partner-promo-cycle) ease-out infinite;
+    stroke-dasharray: 8 4;
+    animation: at-pp-net-flow 1.8s linear infinite;
   }
   .at-pp-net-node {
     transform-box: fill-box;
     transform-origin: center;
-    animation: at-pp-net-node-pop var(--at-partner-promo-cycle) ease-out infinite;
+    animation: at-pp-net-node-pulse 3.2s ease-in-out infinite alternate;
   }
+  .at-pp-net-node--2 { animation-delay: -0.8s; }
+  .at-pp-net-node--3 { animation-delay: -1.6s; }
+  .at-pp-net-node--4 { animation-delay: -2.4s; }
   .at-pp-net-pulse {
-    animation: at-pp-net-signal var(--at-partner-promo-cycle) ease-in-out infinite;
+    animation: at-pp-net-signal 3.6s ease-in-out infinite;
   }
 
-  /* 12s Story Beat 4: Order Confirmation + Animated Checkmark */
+  /* Order Confirmation: always visible checkmark + halo pulse */
   .at-pp-confirm {
-    animation: at-pp-story-confirm var(--at-partner-promo-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    animation: at-pp-card-spotlight-4 var(--at-partner-promo-cycle) ease-in-out infinite;
   }
-  .at-pp-confirm__check {
-    stroke-dasharray: 24;
-    stroke-dashoffset: 24;
-    animation: at-pp-check-draw var(--at-partner-promo-cycle) ease-out infinite;
+  .at-pp-confirm__svg {
+    animation: at-pp-check-pulse 3.4s ease-in-out infinite alternate;
   }
   .at-pp-confirm__ring {
-    animation: at-pp-confirm-ring var(--at-partner-promo-cycle) ease-out infinite;
+    animation: at-pp-confirm-ring 3.4s ease-out infinite;
   }
 
-  /* 12s Story Beat 5 & 6: Analytics Card + Bars + Progressive Graph Line + Moving Highlight Point */
+  /* Performance Bars + Graph Line + Moving Highlight Point (always visible) */
   .at-pp-analytics {
-    animation: at-pp-story-analytics var(--at-partner-promo-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    animation: at-pp-card-spotlight-5 var(--at-partner-promo-cycle) ease-in-out infinite;
   }
   .at-pp-bar {
     transform-box: fill-box;
     transform-origin: center bottom;
   }
-  .at-pp-bar--1 { animation: at-pp-bar-grow-1 var(--at-partner-promo-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
-  .at-pp-bar--2 { animation: at-pp-bar-grow-2 var(--at-partner-promo-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
-  .at-pp-bar--3 { animation: at-pp-bar-grow-3 var(--at-partner-promo-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
-  .at-pp-bar--4 { animation: at-pp-bar-grow-4 var(--at-partner-promo-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+  .at-pp-bar--1 { animation: at-pp-bar-breathe 2.8s ease-in-out infinite alternate; }
+  .at-pp-bar--2 { animation: at-pp-bar-breathe 3.2s ease-in-out -0.7s infinite alternate; }
+  .at-pp-bar--3 { animation: at-pp-bar-breathe 3.0s ease-in-out -1.4s infinite alternate; }
+  .at-pp-bar--4 { animation: at-pp-bar-breathe 3.4s ease-in-out -2.1s infinite alternate; }
   .at-pp-graph-area {
-    animation: at-pp-graph-area-fade var(--at-partner-promo-cycle) ease-out infinite;
+    animation: at-pp-graph-glow 3.6s ease-in-out infinite alternate;
   }
   .at-pp-graph-line {
-    stroke-dasharray: 160;
-    stroke-dashoffset: 160;
-    animation: at-pp-graph-draw var(--at-partner-promo-cycle) ease-out infinite;
+    animation: at-pp-graph-glow 3.6s ease-in-out infinite alternate;
   }
   .at-pp-graph-point {
-    animation: at-pp-graph-travel var(--at-partner-promo-cycle) ease-in-out infinite;
+    animation: at-pp-graph-travel 4.8s ease-in-out infinite alternate;
   }
 
   /* Play-state controlled by IntersectionObserver + Pause button */
@@ -16905,7 +16853,7 @@ body:has(.at-admin-layout).at-modal-open {
   .at-pp-net-node,
   .at-pp-net-pulse,
   .at-pp-confirm,
-  .at-pp-confirm__check,
+  .at-pp-confirm__svg,
   .at-pp-confirm__ring,
   .at-pp-analytics,
   .at-pp-bar,
@@ -16919,7 +16867,7 @@ body:has(.at-admin-layout).at-modal-open {
 /* Keyframes: Banner Atmosphere */
 @keyframes at-partner-promo-border-glow {
   0% {
-    border-color: rgba(246, 201, 69, 0.3);
+    border-color: rgba(246, 201, 69, 0.34);
     box-shadow: 0 16px 36px rgba(16, 51, 34, 0.2), 0 0 18px rgba(246, 201, 69, 0.08);
   }
   100% {
@@ -16948,18 +16896,18 @@ body:has(.at-admin-layout).at-modal-open {
   100% { stroke-dashoffset: -380; }
 }
 @keyframes at-partner-promo-node-twinkle {
-  0% { opacity: 0.35; transform: scale(0.85); }
-  100% { opacity: 1; transform: scale(1.25); }
+  0% { opacity: 0.45; transform: scale(0.9); }
+  100% { opacity: 1; transform: scale(1.22); }
 }
 @keyframes at-partner-promo-particle-drift {
-  0% { transform: translate3d(0, 8px, 0) scale(0.8); opacity: 0.18; }
+  0% { transform: translate3d(0, 6px, 0) scale(0.9); opacity: 0.35; }
   50% { opacity: 0.85; }
-  100% { transform: translate3d(10px, -16px, 0) scale(1.2); opacity: 0.25; }
+  100% { transform: translate3d(10px, -14px, 0) scale(1.2); opacity: 0.4; }
 }
 @keyframes at-partner-promo-cta-sweep {
-  0%, 58% { transform: translateX(-125%); opacity: 0; }
-  70% { opacity: 0.95; }
-  84%, 100% { transform: translateX(130%); opacity: 0; }
+  0% { transform: translateX(-125%); opacity: 0; }
+  18% { opacity: 0.95; }
+  38%, 100% { transform: translateX(130%); opacity: 0; }
 }
 @keyframes at-partner-promo-arrow-nudge {
   0%, 100% { transform: translateX(0); }
@@ -16968,155 +16916,110 @@ body:has(.at-admin-layout).at-modal-open {
 
 /* Keyframes: Sequential Benefit Highlights */
 @keyframes at-pp-benefit-highlight-1 {
-  0%, 9%, 34%, 100% {
+  0%, 34%, 100% {
     border-color: rgba(255, 255, 255, 0.14);
     background: rgba(255, 255, 255, 0.06);
     box-shadow: none;
   }
-  14%, 28% {
+  8%, 28% {
     border-color: rgba(246, 201, 69, 0.78);
     background: rgba(246, 201, 69, 0.18);
     box-shadow: 0 0 14px rgba(246, 201, 69, 0.28);
   }
 }
 @keyframes at-pp-benefit-highlight-2 {
-  0%, 31%, 57%, 100% {
+  0%, 31%, 64%, 100% {
     border-color: rgba(255, 255, 255, 0.14);
     background: rgba(255, 255, 255, 0.06);
     box-shadow: none;
   }
-  36%, 51% {
+  38%, 58% {
     border-color: rgba(246, 201, 69, 0.78);
     background: rgba(246, 201, 69, 0.18);
     box-shadow: 0 0 14px rgba(246, 201, 69, 0.28);
   }
 }
 @keyframes at-pp-benefit-highlight-3 {
-  0%, 54%, 88%, 100% {
+  0%, 62%, 100% {
     border-color: rgba(255, 255, 255, 0.14);
     background: rgba(255, 255, 255, 0.06);
     box-shadow: none;
   }
-  60%, 82% {
+  68%, 92% {
     border-color: rgba(246, 201, 69, 0.78);
     background: rgba(246, 201, 69, 0.18);
     box-shadow: 0 0 14px rgba(246, 201, 69, 0.28);
   }
 }
 
-/* Keyframes: 12s Layered Dashboard Story */
+/* Keyframes: Continuous Seamless Dashboard Animations (Always Visible) */
 @keyframes at-pp-board-float {
   0%, 100% { transform: translate3d(0, 0, 0); }
   50% { transform: translate3d(0, -6px, 0); }
 }
 @keyframes at-pp-aura-pulse {
-  0%, 100% { opacity: 0.45; transform: scale(0.96); }
-  78% { opacity: 0.95; transform: scale(1.04); }
+  0% { opacity: 0.55; transform: scale(0.96); }
+  100% { opacity: 0.95; transform: scale(1.04); }
 }
-@keyframes at-pp-story-profile {
-  0% { opacity: 0; transform: translate3d(-18px, -10px, 0) scale(0.95); }
-  8%, 88% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  95%, 100% { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.97); }
+@keyframes at-pp-card-spotlight-1 {
+  0%, 22%, 100% { transform: translate3d(0, 0, 0); border-color: rgba(255, 255, 255, 0.15); }
+  10% { transform: translate3d(0, -3px, 0); border-color: rgba(246, 201, 69, 0.65); }
 }
-@keyframes at-pp-story-coupon {
-  0%, 9% { opacity: 0; transform: translate3d(16px, -8px, 0) scale(0.94); box-shadow: none; }
-  17%, 88% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-    box-shadow: 0 0 20px rgba(246, 201, 69, 0.28);
-  }
-  95%, 100% { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.97); box-shadow: none; }
+@keyframes at-pp-card-spotlight-2 {
+  0%, 10%, 40%, 100% { transform: translate3d(0, 0, 0); box-shadow: 0 8px 18px rgba(7, 24, 15, 0.26); }
+  25% { transform: translate3d(0, -3px, 0); box-shadow: 0 0 22px rgba(246, 201, 69, 0.35); }
 }
 @keyframes at-pp-coupon-shimmer {
-  0%, 17% { transform: translateX(-120%); opacity: 0; }
-  23% { opacity: 0.95; }
-  30%, 73% { transform: translateX(130%); opacity: 0; }
-  74% { transform: translateX(-120%); opacity: 0; }
-  80% { opacity: 0.9; }
-  87%, 100% { transform: translateX(130%); opacity: 0; }
+  0% { transform: translateX(-120%); opacity: 0; }
+  22% { opacity: 0.95; }
+  45%, 100% { transform: translateX(130%); opacity: 0; }
 }
-@keyframes at-pp-story-referral {
-  0%, 21% { opacity: 0; transform: translate3d(-14px, 10px, 0) scale(0.95); }
-  29%, 88% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  95%, 100% { opacity: 0; transform: translate3d(0, 4px, 0) scale(0.97); }
+@keyframes at-pp-card-spotlight-3 {
+  0%, 30%, 62%, 100% { transform: translate3d(0, 0, 0); border-color: rgba(255, 255, 255, 0.15); }
+  46% { transform: translate3d(0, -3px, 0); border-color: rgba(246, 201, 69, 0.65); }
 }
-@keyframes at-pp-net-draw {
-  0%, 26% { stroke-dashoffset: 96; opacity: 0.2; }
-  38%, 88% { stroke-dashoffset: 0; opacity: 1; }
-  95%, 100% { stroke-dashoffset: 0; opacity: 0; }
+@keyframes at-pp-net-flow {
+  0% { stroke-dashoffset: 24; }
+  100% { stroke-dashoffset: 0; }
 }
-@keyframes at-pp-net-node-pop {
-  0%, 24% { opacity: 0; transform: scale(0.4); }
-  34%, 88% { opacity: 1; transform: scale(1); }
-  95%, 100% { opacity: 0; transform: scale(0.7); }
+@keyframes at-pp-net-node-pulse {
+  0% { transform: scale(0.94); }
+  100% { transform: scale(1.12); }
 }
 @keyframes at-pp-net-signal {
-  0%, 33% { opacity: 0; transform: translate(0, 0); }
-  37% { opacity: 1; transform: translate(0, 0); }
-  45% { opacity: 1; transform: translate(74px, -2px); }
-  53% { opacity: 1; transform: translate(146px, -8px); }
-  58%, 68% { opacity: 0; transform: translate(146px, -8px); }
-  70% { opacity: 1; transform: translate(0, 0); }
-  78% { opacity: 1; transform: translate(74px, -2px); }
-  85% { opacity: 1; transform: translate(146px, 10px); }
-  90%, 100% { opacity: 0; transform: translate(146px, 10px); }
+  0% { transform: translate(0, 0); }
+  35% { transform: translate(74px, -2px); }
+  70% { transform: translate(146px, -8px); }
+  100% { transform: translate(146px, 10px); }
 }
-@keyframes at-pp-story-confirm {
-  0%, 37% { opacity: 0; transform: translate3d(14px, 10px, 0) scale(0.9); }
-  45%, 88% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  95%, 100% { opacity: 0; transform: translate3d(0, 4px, 0) scale(0.95); }
+@keyframes at-pp-card-spotlight-4 {
+  0%, 46%, 78%, 100% { transform: translate3d(0, 0, 0); border-color: rgba(110, 231, 160, 0.42); }
+  62% { transform: translate3d(0, -3px, 0); border-color: rgba(246, 201, 69, 0.8); }
 }
-@keyframes at-pp-check-draw {
-  0%, 42% { stroke-dashoffset: 24; }
-  51%, 90% { stroke-dashoffset: 0; }
-  96%, 100% { stroke-dashoffset: 24; }
+@keyframes at-pp-check-pulse {
+  0% { transform: scale(0.95); filter: drop-shadow(0 0 0 rgba(246, 201, 69, 0)); }
+  100% { transform: scale(1.08); filter: drop-shadow(0 0 6px rgba(246, 201, 69, 0.65)); }
 }
 @keyframes at-pp-confirm-ring {
-  0%, 44% { opacity: 0; transform: scale(0.7); }
-  50% { opacity: 0.9; transform: scale(1.15); }
-  58%, 100% { opacity: 0; transform: scale(1.45); }
+  0% { opacity: 0.85; transform: scale(0.85); }
+  70%, 100% { opacity: 0; transform: scale(1.45); }
 }
-@keyframes at-pp-story-analytics {
-  0%, 48% { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.96); }
-  56%, 88% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  95%, 100% { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.97); }
+@keyframes at-pp-card-spotlight-5 {
+  0%, 62%, 100% { transform: translate3d(0, 0, 0); border-color: rgba(255, 255, 255, 0.15); }
+  80% { transform: translate3d(0, -3px, 0); border-color: rgba(246, 201, 69, 0.65); }
 }
-@keyframes at-pp-bar-grow-1 {
-  0%, 52% { transform: scaleY(0.08); }
-  61%, 88% { transform: scaleY(1); }
-  95%, 100% { transform: scaleY(0.08); }
+@keyframes at-pp-bar-breathe {
+  0% { transform: scaleY(0.74); }
+  100% { transform: scaleY(1.06); }
 }
-@keyframes at-pp-bar-grow-2 {
-  0%, 54% { transform: scaleY(0.08); }
-  63%, 88% { transform: scaleY(1); }
-  95%, 100% { transform: scaleY(0.08); }
-}
-@keyframes at-pp-bar-grow-3 {
-  0%, 56% { transform: scaleY(0.08); }
-  65%, 88% { transform: scaleY(1); }
-  95%, 100% { transform: scaleY(0.08); }
-}
-@keyframes at-pp-bar-grow-4 {
-  0%, 58% { transform: scaleY(0.08); }
-  68%, 88% { transform: scaleY(1); }
-  95%, 100% { transform: scaleY(0.08); }
-}
-@keyframes at-pp-graph-area-fade {
-  0%, 58% { opacity: 0; }
-  74%, 88% { opacity: 1; }
-  95%, 100% { opacity: 0; }
-}
-@keyframes at-pp-graph-draw {
-  0%, 57% { stroke-dashoffset: 160; }
-  74%, 88% { stroke-dashoffset: 0; }
-  95%, 100% { stroke-dashoffset: 160; }
+@keyframes at-pp-graph-glow {
+  0% { opacity: 0.78; }
+  100% { opacity: 1; }
 }
 @keyframes at-pp-graph-travel {
-  0%, 57% { opacity: 0; transform: translate(0, 0); }
-  60% { opacity: 1; transform: translate(0, 0); }
-  65% { opacity: 1; transform: translate(34px, -14px); }
-  69% { opacity: 1; transform: translate(64px, -9px); }
-  74% { opacity: 1; transform: translate(98px, -28px); }
-  79%, 88% { opacity: 1; transform: translate(132px, -37px); }
-  95%, 100% { opacity: 0; transform: translate(132px, -37px); }
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(34px, -14px); }
+  50% { transform: translate(64px, -9px); }
+  75% { transform: translate(98px, -28px); }
+  100% { transform: translate(132px, -37px); }
 }

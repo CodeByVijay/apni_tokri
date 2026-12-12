@@ -55,21 +55,6 @@ if (empty($svPromo['show_homepage'])) {
             <span class="at-partner-promo__particle" aria-hidden="true"></span>
             <span class="at-partner-promo__particle" aria-hidden="true"></span>
 
-            <button type="button"
-                    class="at-partner-promo__motion-toggle at-focusable"
-                    aria-pressed="false"
-                    aria-label="Pause banner animations"
-                    title="Pause banner animations">
-                <svg class="at-partner-promo__motion-icon at-partner-promo__motion-icon--pause" width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                    <rect x="3.5" y="2.5" width="3" height="11" rx="1"/>
-                    <rect x="9.5" y="2.5" width="3" height="11" rx="1"/>
-                </svg>
-                <svg class="at-partner-promo__motion-icon at-partner-promo__motion-icon--play" width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                    <path d="M4.5 2.8a.75.75 0 0 1 1.14-.64l7.5 4.7a.75.75 0 0 1 0 1.28l-7.5 4.7A.75.75 0 0 1 4.5 12.2V2.8z"/>
-                </svg>
-                <span class="at-partner-promo__motion-label">Pause</span>
-            </button>
-
             <div class="at-partner-promo__grid">
                 <div class="at-partner-promo__content">
                     <span class="at-partner-promo__eyebrow">
@@ -247,31 +232,14 @@ if (empty($svPromo['show_homepage'])) {
 </section>
 <script <?= Security::cspNonceAttr() ?>>
 (() => {
+    if (!('IntersectionObserver' in window)) return;
+
     const section = document.currentScript.previousElementSibling;
     const banner = section ? section.querySelector('.at-partner-promo') : null;
     if (!banner) return;
 
-    const toggleBtn = banner.querySelector('.at-partner-promo__motion-toggle');
-    const toggleLabel = toggleBtn ? toggleBtn.querySelector('.at-partner-promo__motion-label') : null;
-
-    if (toggleBtn) {
-        toggleBtn.addEventListener('click', () => {
-            const isPaused = banner.classList.toggle('at-partner-promo--paused');
-            toggleBtn.setAttribute('aria-pressed', isPaused ? 'true' : 'false');
-            toggleBtn.setAttribute('aria-label', isPaused ? 'Play banner animations' : 'Pause banner animations');
-            toggleBtn.setAttribute('title', isPaused ? 'Play banner animations' : 'Pause banner animations');
-            if (toggleLabel) {
-                toggleLabel.textContent = isPaused ? 'Play' : 'Pause';
-            }
-        });
-    }
-
-    if ('IntersectionObserver' in window) {
-        new IntersectionObserver(([entry]) => {
-            banner.classList.toggle('at-partner-promo--visible', entry.isIntersecting);
-        }, { threshold: 0.08 }).observe(banner);
-    } else {
-        banner.classList.add('at-partner-promo--visible');
-    }
+    new IntersectionObserver(([entry]) => {
+        banner.classList.toggle('at-partner-promo--visible', entry.isIntersecting);
+    }, { threshold: 0.08 }).observe(banner);
 })();
 </script>
