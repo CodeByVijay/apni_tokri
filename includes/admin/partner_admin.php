@@ -1531,7 +1531,8 @@ final class PartnerAdminService
                 return $res;
             }
             $portalBase = rtrim((string) ($res['portal_base'] ?? ''), '/');
-            $resetUrl = ($portalBase !== '' ? $portalBase : '/Partner_Hub') . '/reset-password.php?token=' . rawurlencode($token);
+            $hubFallback = '/' . (class_exists('PartnerBrandingService') ? basename(PartnerBrandingService::partnerHubRoot()) : 'veggie_tokri_partner_hub');
+            $resetUrl = ($portalBase !== '' ? $portalBase : $hubFallback) . '/reset-password.php?token=' . rawurlencode($token);
 
             return [
                 'ok' => true,

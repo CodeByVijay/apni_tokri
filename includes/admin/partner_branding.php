@@ -40,7 +40,93 @@ final class PartnerBrandingService
 
     public static function partnerHubRoot(): string
     {
-        return dirname(APNI_TOKRI_ROOT) . '/Partner_Hub';
+        $envRoot = trim((string) getenv('PARTNER_HUB_ROOT'));
+        if ($envRoot !== '' && self::isPartnerHubDir($envRoot)) {
+            return rtrim($envRoot, '/\\');
+        }
+
+        $parent = dirname(APNI_TOKRI_ROOT);
+        $candidates = [];
+
+        try {
+            $configuredUrl = trim((string) Database::pdo()
+                ->query("SELECT setting_value FROM partner_settings WHERE setting_key = 'partner_hub_base_url' LIMIT 1")
+                ->fetchColumn());
+            if ($configuredUrl !== '') {
+                $urlPath = trim((string) (parse_url($configuredUrl, PHP_URL_PATH) ?? ''), '/');
+                if ($urlPath !== '') {
+                    $candidates[] = $parent . '/' . basename($urlPath);
+                    $docRoot = rtrim((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), '/\\');
+                    if ($docRoot !== '') {
+                        $candidates[] = $docRoot . '/' . $urlPath;
+                    }
+                }
+            }
+        } catch (Throwable $e) {
+            // Fall through to sibling discovery
+        }
+
+        $mainDir = basename(APNI_TOKRI_ROOT);
+        foreach ([
+            $mainDir . '_partner_hub',
+            'veggie_tokri_partner_hub',
+            'Partner_Hub',
+            'partner_hub',
+            'partner-hub',
+            'Apni_Tokri_Partner_Hub',
+        ] as $folder) {
+            $candidates[] = $parent . '/' . $folder;
+        }
+
+        foreach (array_unique($candidates) as $dir) {
+            if (self::isPartnerHubDir($dir)) {
+                return rtrim($dir, '/\\');
+            }
+        }
+
+        return $parent . '/veggie_tokri_partner_hub';
+    }
+
+    private static function isPartnerHubDir(string $dir): bool
+    {
+        return is_dir($dir) && (is_file($dir . '/config/portal.php') || is_file($dir . '/includes/functions.php'));
+    }
+
+    public static function resolvePortalPublicBaseUrl(?PDO $pdo = null): string
+    {
+        if (class_exists('PartnerEmailRenderer')) {
+            $resolved = rtrim(PartnerEmailRenderer::resolvePortalBaseUrl($pdo ?? Database::pdo()), '/');
+            if ($resolved !== '') {
+                return $resolved;
+            }
+        }
+
+        $hubFolder = basename(self::partnerHubRoot());
+        $base = function_exists('url_base') ? rtrim((string) url_base(), '/') : '';
+        if ($base !== '') {
+            $mainFolder = basename(APNI_TOKRI_ROOT);
+            $parentBase = preg_replace('#/(?:' . preg_quote($mainFolder, '#') . '|Apni_Tokri)$#', '', $base);
+            return rtrim((string) $parentBase, '/') . '/' . $hubFolder;
+        }
+
+        return '/' . $hubFolder;
+    }
+
+    public static function assetVersion(string $relativePath): string
+    {
+        $clean = ltrim($relativePath, '/');
+        if ($clean === '') {
+            return '';
+        }
+        $abs = self::partnerHubRoot() . '/' . $clean;
+        if (is_file($abs)) {
+            $mtime = @filemtime($abs);
+            if ($mtime !== false) {
+                return (string) $mtime;
+            }
+        }
+
+        return '';
     }
 
     /** @return array{brand_name: string, logo_path: string, favicon_path: string, email_use_portal: bool} */

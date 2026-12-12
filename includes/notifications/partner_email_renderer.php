@@ -105,8 +105,21 @@ final class PartnerEmailRenderer
             }
             $pLogoRel = trim((string) ($sRows['portal_logo_path'] ?? ''));
             $pBase = rtrim((string) ($ctx['portal_base_url'] ?? ''), '/');
-            if ($pLogoRel !== '' && $pBase !== '' && is_file(dirname(APNI_TOKRI_ROOT) . '/Partner_Hub/' . ltrim($pLogoRel, '/'))) {
-                $ctx['logo_url'] = $pBase . '/' . ltrim($pLogoRel, '/');
+            if ($pLogoRel !== '' && $pBase !== '') {
+                if (!class_exists('PartnerBrandingService') && defined('APNI_TOKRI_ROOT')) {
+                    $pbFile = APNI_TOKRI_ROOT . '/includes/admin/partner_branding.php';
+                    if (is_file($pbFile)) {
+                        require_once $pbFile;
+                    }
+                }
+                $hubRoot = class_exists('PartnerBrandingService')
+                    ? PartnerBrandingService::partnerHubRoot()
+                    : dirname(APNI_TOKRI_ROOT) . '/veggie_tokri_partner_hub';
+                $logoAbs = $hubRoot . '/' . ltrim($pLogoRel, '/');
+                if (is_file($logoAbs)) {
+                    $ver = @filemtime($logoAbs);
+                    $ctx['logo_url'] = $pBase . '/' . ltrim($pLogoRel, '/') . ($ver !== false ? ('?v=' . $ver) : '');
+                }
             }
         } else {
             if (class_exists('BrandingSettings')) {
@@ -1070,7 +1083,16 @@ final class PartnerEmailRenderer
         if (class_exists('PartnerReferralService')) {
             $base = PartnerReferralService::canonicalStorefrontBaseUrl($pdo);
             if ($base !== '') {
-                return preg_replace('#/Apni_Tokri$#', '', $base) . '/Partner_Hub';
+                if (!class_exists('PartnerBrandingService') && defined('APNI_TOKRI_ROOT')) {
+                    $pbFile = APNI_TOKRI_ROOT . '/includes/admin/partner_branding.php';
+                    if (is_file($pbFile)) {
+                        require_once $pbFile;
+                    }
+                }
+                $hubDir = class_exists('PartnerBrandingService') ? basename(PartnerBrandingService::partnerHubRoot()) : 'veggie_tokri_partner_hub';
+                $mainDir = defined('APNI_TOKRI_ROOT') ? basename(APNI_TOKRI_ROOT) : 'veggie_tokri';
+                $rootBase = preg_replace('#/(?:' . preg_quote($mainDir, '#') . '|Apni_Tokri)$#', '', $base);
+                return rtrim((string) $rootBase, '/') . '/' . $hubDir;
             }
         }
 

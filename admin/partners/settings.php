@@ -279,7 +279,8 @@ if (!$tablesReady) {
 
 <?php
 $portalBrand = PartnerBrandingService::getBranding();
-$phPublicBase = class_exists('PartnerEmailRenderer') ? rtrim(PartnerEmailRenderer::resolvePortalBaseUrl(Database::pdo()), '/') : '';
+$phPublicBase = PartnerBrandingService::resolvePortalPublicBaseUrl(Database::pdo());
+$phHubRoot = PartnerBrandingService::partnerHubRoot();
 $repReady = PartnerReportService::tablesReady();
 $repCfg = PartnerReportService::getConfig();
 $repDeliveries = $repReady ? PartnerReportService::listDeliveries(30) : [];
@@ -297,11 +298,13 @@ $activePartnersList = $tablesReady ? PartnerAdminService::searchCreators(['statu
                        value="<?= Security::escape($portalBrand['brand_name']) ?>" placeholder="Partner Hub">
                 <p class="text-xs at-muted mt-1">Displayed in Partner Hub headers, navigation, footer, and page titles.</p>
             </div>
-            <div class="flex items-end pb-1">
-                <label class="flex items-center gap-2 text-sm">
-                    <input type="checkbox" name="portal_email_use_portal_branding" value="1" class="at-checkbox"<?= !empty($portalBrand['email_use_portal']) ? ' checked' : '' ?>>
-                    <span>Use Partner Portal branding in partner emails</span>
-                </label>
+            <div>
+                <label class="at-label" for="portal_email_use_portal_branding">Use Partner Portal branding in emails</label>
+                <select id="portal_email_use_portal_branding" name="portal_email_use_portal_branding" class="at-select at-focusable">
+                    <option value="1"<?= !empty($portalBrand['email_use_portal']) ? ' selected' : '' ?>>Yes — Use Partner Portal name &amp; logo</option>
+                    <option value="0"<?= empty($portalBrand['email_use_portal']) ? ' selected' : '' ?>>No — Use Main Storefront branding</option>
+                </select>
+                <p class="text-xs at-muted mt-1">Controls whether partner emails display Partner Portal or Main Storefront branding.</p>
             </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-black/10 pt-4">
@@ -309,9 +312,16 @@ $activePartnersList = $tablesReady ? PartnerAdminService::searchCreators(['statu
                 <label class="at-label" for="portal_logo">Portal Logo (PNG, JPG, WebP, GIF — max 2MB)</label>
                 <input id="portal_logo" type="file" name="portal_logo" accept="image/png,image/jpeg,image/webp,image/gif" class="at-input at-focusable">
                 <?php if ($portalBrand['logo_path'] !== ''): ?>
+                    <?php
+                    $logoRel = ltrim($portalBrand['logo_path'], '/');
+                    $logoVer = PartnerBrandingService::assetVersion($logoRel);
+                    $logoUrl = $phPublicBase !== '' ? ($phPublicBase . '/' . $logoRel . ($logoVer !== '' ? '?v=' . $logoVer : '')) : '';
+                    ?>
                     <div class="mt-2 flex items-center gap-3">
-                        <?php if ($phPublicBase !== ''): ?>
-                            <img src="<?= Security::escape($phPublicBase . '/' . ltrim($portalBrand['logo_path'], '/')) ?>" alt="Portal Logo" style="max-height:36px;width:auto;">
+                        <?php if ($logoUrl !== '' && is_file($phHubRoot . '/' . $logoRel)): ?>
+                            <img src="<?= Security::escape($logoUrl) ?>" alt="Portal Logo" style="max-height:36px;width:auto;">
+                        <?php else: ?>
+                            <span class="text-xs at-muted">Saved path: <code><?= Security::escape($logoRel) ?></code></span>
                         <?php endif; ?>
                         <label class="flex items-center gap-1.5 text-xs text-red-700">
                             <input type="checkbox" name="remove_portal_logo" value="1" class="at-checkbox">
@@ -324,9 +334,16 @@ $activePartnersList = $tablesReady ? PartnerAdminService::searchCreators(['statu
                 <label class="at-label" for="portal_favicon">Portal Favicon (PNG, JPG, WebP, ICO — max 512KB)</label>
                 <input id="portal_favicon" type="file" name="portal_favicon" accept="image/png,image/jpeg,image/webp,image/x-icon" class="at-input at-focusable">
                 <?php if ($portalBrand['favicon_path'] !== ''): ?>
+                    <?php
+                    $favRel = ltrim($portalBrand['favicon_path'], '/');
+                    $favVer = PartnerBrandingService::assetVersion($favRel);
+                    $favUrl = $phPublicBase !== '' ? ($phPublicBase . '/' . $favRel . ($favVer !== '' ? '?v=' . $favVer : '')) : '';
+                    ?>
                     <div class="mt-2 flex items-center gap-3">
-                        <?php if ($phPublicBase !== ''): ?>
-                            <img src="<?= Security::escape($phPublicBase . '/' . ltrim($portalBrand['favicon_path'], '/')) ?>" alt="Portal Favicon" style="max-height:24px;width:auto;">
+                        <?php if ($favUrl !== '' && is_file($phHubRoot . '/' . $favRel)): ?>
+                            <img src="<?= Security::escape($favUrl) ?>" alt="Portal Favicon" style="max-height:24px;width:auto;">
+                        <?php else: ?>
+                            <span class="text-xs at-muted">Saved path: <code><?= Security::escape($favRel) ?></code></span>
                         <?php endif; ?>
                         <label class="flex items-center gap-1.5 text-xs text-red-700">
                             <input type="checkbox" name="remove_portal_favicon" value="1" class="at-checkbox">
@@ -336,7 +353,7 @@ $activePartnersList = $tablesReady ? PartnerAdminService::searchCreators(['statu
                 <?php endif; ?>
             </div>
         </div>
-        <button type="submit" class="at-btn at-btn--primary at-focusable">Save Portal Branding</button>
+        <button type="submit" class="at-btn at-btn--primary at-focusable">Save Branding Settings</button>
     </form>
 </div>
 
