@@ -93,7 +93,81 @@ admin_flash_render();
 if (!$tablesReady) {
     partner_admin_render_schema_notice();
 }
+
+$portalBrand = PartnerBrandingService::getBranding();
+$phPublicBase = PartnerBrandingService::resolvePortalPublicBaseUrl(Database::pdo());
+$phHubRoot = PartnerBrandingService::partnerHubRoot();
 ?>
+<div class="at-admin-card mb-6" id="portalBranding">
+    <div class="at-admin-card__head"><h3 class="font-bold">Portal Branding (Independent from Main Storefront)</h3></div>
+    <form method="post" enctype="multipart/form-data" class="at-admin-card__body space-y-4">
+        <?= Csrf::field() ?>
+        <input type="hidden" name="settings_action" value="portal_branding">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+                <label class="at-label" for="portal_brand_name">Portal Name</label>
+                <input id="portal_brand_name" name="portal_brand_name" class="at-input at-focusable" maxlength="80"
+                       value="<?= Security::escape($portalBrand['brand_name']) ?>" placeholder="Partner Hub">
+                <p class="text-xs at-muted mt-1">Displayed in Partner Hub headers, navigation, footer, and page titles.</p>
+            </div>
+            <div>
+                <label class="at-label" for="portal_email_use_portal_branding">Use Partner Portal branding in emails</label>
+                <select id="portal_email_use_portal_branding" name="portal_email_use_portal_branding" class="at-select at-focusable">
+                    <option value="1"<?= !empty($portalBrand['email_use_portal']) ? ' selected' : '' ?>>Yes — Use Partner Portal name &amp; logo</option>
+                    <option value="0"<?= empty($portalBrand['email_use_portal']) ? ' selected' : '' ?>>No — Use Main Storefront branding</option>
+                </select>
+                <p class="text-xs at-muted mt-1">Controls whether partner emails display Partner Portal or Main Storefront branding.</p>
+            </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-black/10 pt-4">
+            <div>
+                <label class="at-label" for="portal_logo">Portal Logo (PNG, JPG, WebP, GIF — max 2MB)</label>
+                <input id="portal_logo" type="file" name="portal_logo" accept="image/png,image/jpeg,image/webp,image/gif" class="at-input at-focusable">
+                <?php if ($portalBrand['logo_path'] !== ''): ?>
+                    <?php
+                    $logoRel = ltrim($portalBrand['logo_path'], '/');
+                    $logoVer = PartnerBrandingService::assetVersion($logoRel);
+                    $logoUrl = $phPublicBase !== '' ? ($phPublicBase . '/' . $logoRel . ($logoVer !== '' ? '?v=' . $logoVer : '')) : '';
+                    ?>
+                    <div class="mt-2 flex items-center gap-3">
+                        <?php if ($logoUrl !== '' && is_file($phHubRoot . '/' . $logoRel)): ?>
+                            <img src="<?= Security::escape($logoUrl) ?>" alt="Portal Logo" style="max-height:36px;width:auto;">
+                        <?php else: ?>
+                            <span class="text-xs at-muted">Saved path: <code><?= Security::escape($logoRel) ?></code></span>
+                        <?php endif; ?>
+                        <label class="flex items-center gap-1.5 text-xs text-red-700">
+                            <input type="checkbox" name="remove_portal_logo" value="1" class="at-checkbox">
+                            <span>Remove custom logo</span>
+                        </label>
+                    </div>
+                <?php endif; ?>
+            </div>
+            <div>
+                <label class="at-label" for="portal_favicon">Portal Favicon (PNG, JPG, WebP, ICO — max 512KB)</label>
+                <input id="portal_favicon" type="file" name="portal_favicon" accept="image/png,image/jpeg,image/webp,image/x-icon" class="at-input at-focusable">
+                <?php if ($portalBrand['favicon_path'] !== ''): ?>
+                    <?php
+                    $favRel = ltrim($portalBrand['favicon_path'], '/');
+                    $favVer = PartnerBrandingService::assetVersion($favRel);
+                    $favUrl = $phPublicBase !== '' ? ($phPublicBase . '/' . $favRel . ($favVer !== '' ? '?v=' . $favVer : '')) : '';
+                    ?>
+                    <div class="mt-2 flex items-center gap-3">
+                        <?php if ($favUrl !== '' && is_file($phHubRoot . '/' . $favRel)): ?>
+                            <img src="<?= Security::escape($favUrl) ?>" alt="Portal Favicon" style="max-height:24px;width:auto;">
+                        <?php else: ?>
+                            <span class="text-xs at-muted">Saved path: <code><?= Security::escape($favRel) ?></code></span>
+                        <?php endif; ?>
+                        <label class="flex items-center gap-1.5 text-xs text-red-700">
+                            <input type="checkbox" name="remove_portal_favicon" value="1" class="at-checkbox">
+                            <span>Remove custom favicon</span>
+                        </label>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+        <button type="submit" class="at-btn at-btn--primary at-focusable">Save Branding Settings</button>
+    </form>
+</div>
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
     <div class="lg:col-span-2">
         <form method="post" class="at-admin-card">
@@ -278,87 +352,21 @@ if (!$tablesReady) {
 </div>
 
 <?php
-$portalBrand = PartnerBrandingService::getBranding();
-$phPublicBase = PartnerBrandingService::resolvePortalPublicBaseUrl(Database::pdo());
-$phHubRoot = PartnerBrandingService::partnerHubRoot();
 $repReady = PartnerReportService::tablesReady();
 $repCfg = PartnerReportService::getConfig();
+$repFreq = (string) ($repCfg['auto_report_frequency'] ?? 'weekly');
+$repNextRun = PartnerReportService::nextScheduledRunDisplay($repCfg);
 $repDeliveries = $repReady ? PartnerReportService::listDeliveries(30) : [];
+$repDeliveriesError = PartnerReportService::lastDeliveryQueryError();
 $activePartnersList = $tablesReady ? PartnerAdminService::searchCreators(['status' => 'active'], 1, 100)['rows'] : [];
+$isWeekly = $repFreq === 'weekly';
+$isMonthly = $repFreq === 'monthly';
+$isCustom = $repFreq === 'custom';
+$isIntervalStart = in_array($repFreq, ['biweekly', 'custom'], true);
 ?>
-<div class="at-admin-card mt-6" id="portalBranding">
-    <div class="at-admin-card__head"><h3 class="font-bold">Portal Branding (Independent from Main Storefront)</h3></div>
-    <form method="post" enctype="multipart/form-data" class="at-admin-card__body space-y-4">
-        <?= Csrf::field() ?>
-        <input type="hidden" name="settings_action" value="portal_branding">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-                <label class="at-label" for="portal_brand_name">Portal Name</label>
-                <input id="portal_brand_name" name="portal_brand_name" class="at-input at-focusable" maxlength="80"
-                       value="<?= Security::escape($portalBrand['brand_name']) ?>" placeholder="Partner Hub">
-                <p class="text-xs at-muted mt-1">Displayed in Partner Hub headers, navigation, footer, and page titles.</p>
-            </div>
-            <div>
-                <label class="at-label" for="portal_email_use_portal_branding">Use Partner Portal branding in emails</label>
-                <select id="portal_email_use_portal_branding" name="portal_email_use_portal_branding" class="at-select at-focusable">
-                    <option value="1"<?= !empty($portalBrand['email_use_portal']) ? ' selected' : '' ?>>Yes — Use Partner Portal name &amp; logo</option>
-                    <option value="0"<?= empty($portalBrand['email_use_portal']) ? ' selected' : '' ?>>No — Use Main Storefront branding</option>
-                </select>
-                <p class="text-xs at-muted mt-1">Controls whether partner emails display Partner Portal or Main Storefront branding.</p>
-            </div>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-black/10 pt-4">
-            <div>
-                <label class="at-label" for="portal_logo">Portal Logo (PNG, JPG, WebP, GIF — max 2MB)</label>
-                <input id="portal_logo" type="file" name="portal_logo" accept="image/png,image/jpeg,image/webp,image/gif" class="at-input at-focusable">
-                <?php if ($portalBrand['logo_path'] !== ''): ?>
-                    <?php
-                    $logoRel = ltrim($portalBrand['logo_path'], '/');
-                    $logoVer = PartnerBrandingService::assetVersion($logoRel);
-                    $logoUrl = $phPublicBase !== '' ? ($phPublicBase . '/' . $logoRel . ($logoVer !== '' ? '?v=' . $logoVer : '')) : '';
-                    ?>
-                    <div class="mt-2 flex items-center gap-3">
-                        <?php if ($logoUrl !== '' && is_file($phHubRoot . '/' . $logoRel)): ?>
-                            <img src="<?= Security::escape($logoUrl) ?>" alt="Portal Logo" style="max-height:36px;width:auto;">
-                        <?php else: ?>
-                            <span class="text-xs at-muted">Saved path: <code><?= Security::escape($logoRel) ?></code></span>
-                        <?php endif; ?>
-                        <label class="flex items-center gap-1.5 text-xs text-red-700">
-                            <input type="checkbox" name="remove_portal_logo" value="1" class="at-checkbox">
-                            <span>Remove custom logo</span>
-                        </label>
-                    </div>
-                <?php endif; ?>
-            </div>
-            <div>
-                <label class="at-label" for="portal_favicon">Portal Favicon (PNG, JPG, WebP, ICO — max 512KB)</label>
-                <input id="portal_favicon" type="file" name="portal_favicon" accept="image/png,image/jpeg,image/webp,image/x-icon" class="at-input at-focusable">
-                <?php if ($portalBrand['favicon_path'] !== ''): ?>
-                    <?php
-                    $favRel = ltrim($portalBrand['favicon_path'], '/');
-                    $favVer = PartnerBrandingService::assetVersion($favRel);
-                    $favUrl = $phPublicBase !== '' ? ($phPublicBase . '/' . $favRel . ($favVer !== '' ? '?v=' . $favVer : '')) : '';
-                    ?>
-                    <div class="mt-2 flex items-center gap-3">
-                        <?php if ($favUrl !== '' && is_file($phHubRoot . '/' . $favRel)): ?>
-                            <img src="<?= Security::escape($favUrl) ?>" alt="Portal Favicon" style="max-height:24px;width:auto;">
-                        <?php else: ?>
-                            <span class="text-xs at-muted">Saved path: <code><?= Security::escape($favRel) ?></code></span>
-                        <?php endif; ?>
-                        <label class="flex items-center gap-1.5 text-xs text-red-700">
-                            <input type="checkbox" name="remove_portal_favicon" value="1" class="at-checkbox">
-                            <span>Remove custom favicon</span>
-                        </label>
-                    </div>
-                <?php endif; ?>
-            </div>
-        </div>
-        <button type="submit" class="at-btn at-btn--primary at-focusable">Save Branding Settings</button>
-    </form>
-</div>
 
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-6" id="autoReports">
-    <form method="post" class="at-admin-card">
+    <form method="post" class="at-admin-card" id="autoReportForm">
         <div class="at-admin-card__head"><h3 class="font-bold">Automatic Partner Reports</h3></div>
         <div class="at-admin-card__body space-y-4">
             <?= Csrf::field() ?>
@@ -367,53 +375,59 @@ $activePartnersList = $tablesReady ? PartnerAdminService::searchCreators(['statu
                 <input type="checkbox" name="auto_report_enabled" value="1" class="at-checkbox"<?= ($repCfg['auto_report_enabled'] ?? '0') === '1' ? ' checked' : '' ?>>
                 <span>Enable Automatic Partner Performance Report Emails</span>
             </label>
+            <div class="rounded border border-black/10 bg-black/[0.02] px-3 py-2 text-xs">
+                <?php if ($repNextRun !== null): ?>
+                    <strong>Next Scheduled Report:</strong> <?= Security::escape($repNextRun) ?>
+                <?php else: ?>
+                    <span class="at-muted">Automatic reports are currently paused. Enable the checkbox above and save to schedule.</span>
+                <?php endif; ?>
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label class="at-label" for="auto_report_frequency">Frequency</label>
                     <select id="auto_report_frequency" name="auto_report_frequency" class="at-select at-focusable">
                         <?php foreach (PartnerReportService::FREQUENCIES as $fk => $fl): ?>
-                            <option value="<?= Security::escape($fk) ?>"<?= ($repCfg['auto_report_frequency'] ?? 'weekly') === $fk ? ' selected' : '' ?>><?= Security::escape($fl) ?></option>
+                            <option value="<?= Security::escape($fk) ?>"<?= $repFreq === $fk ? ' selected' : '' ?>><?= Security::escape($fl) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                 <div>
                     <label class="at-label" for="auto_report_send_time_ist">Sending Time (IST)</label>
-                    <input id="auto_report_send_time_ist" type="time" name="auto_report_send_time_ist" class="at-input at-focusable"
+                    <input id="auto_report_send_time_ist" type="time" name="auto_report_send_time_ist" class="at-input at-focusable" required
                            value="<?= Security::escape($repCfg['auto_report_send_time_ist'] ?? '09:00') ?>">
                 </div>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
+            <div id="autoReportFreqFields" class="grid grid-cols-1 <?= $isCustom ? 'sm:grid-cols-2 ' : '' ?>gap-4">
+                <div data-freq-group="weekly"<?= !$isWeekly ? ' hidden' : '' ?>>
                     <label class="at-label" for="auto_report_weekly_day">Weekly Day</label>
-                    <select id="auto_report_weekly_day" name="auto_report_weekly_day" class="at-select at-focusable">
+                    <select id="auto_report_weekly_day" name="auto_report_weekly_day" class="at-select at-focusable" data-freq-required="1"<?= $isWeekly ? ' required' : ' disabled' ?>>
                         <?php foreach ([1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'] as $dk => $dl): ?>
                             <option value="<?= $dk ?>"<?= (int) ($repCfg['auto_report_weekly_day'] ?? 1) === $dk ? ' selected' : '' ?>><?= Security::escape($dl) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div>
+                <div data-freq-group="monthly"<?= !$isMonthly ? ' hidden' : '' ?>>
                     <label class="at-label" for="auto_report_monthly_day">Monthly Date (1–28)</label>
-                    <input id="auto_report_monthly_day" type="number" min="1" max="28" name="auto_report_monthly_day" class="at-input at-focusable"
+                    <input id="auto_report_monthly_day" type="number" min="1" max="28" name="auto_report_monthly_day" class="at-input at-focusable" data-freq-required="1"<?= $isMonthly ? ' required' : ' disabled' ?>
                            value="<?= Security::escape($repCfg['auto_report_monthly_day'] ?? '1') ?>">
                 </div>
-                <div>
+                <div data-freq-group="custom"<?= !$isCustom ? ' hidden' : '' ?>>
                     <label class="at-label" for="auto_report_custom_days">Custom Interval (Days)</label>
-                    <input id="auto_report_custom_days" type="number" min="1" max="90" name="auto_report_custom_days" class="at-input at-focusable"
+                    <input id="auto_report_custom_days" type="number" min="1" max="90" name="auto_report_custom_days" class="at-input at-focusable" data-freq-required="1"<?= $isCustom ? ' required' : ' disabled' ?>
                            value="<?= Security::escape($repCfg['auto_report_custom_days'] ?? '14') ?>">
                 </div>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
+                <div data-freq-group="biweekly custom"<?= !$isIntervalStart ? ' hidden' : '' ?>>
                     <label class="at-label" for="auto_report_interval_start_ist">Interval Start Date (IST, optional)</label>
-                    <input id="auto_report_interval_start_ist" type="date" name="auto_report_interval_start_ist" class="at-input at-focusable"
+                    <input id="auto_report_interval_start_ist" type="date" name="auto_report_interval_start_ist" class="at-input at-focusable"<?= !$isIntervalStart ? ' disabled' : '' ?>
                            value="<?= Security::escape($repCfg['auto_report_interval_start_ist'] ?? '') ?>">
+                    <p class="text-xs at-muted mt-1">Optional. If left blank, the schedule defaults to starting 15 days (or Custom Interval days) before today at the configured Sending Time.</p>
                 </div>
-                <div>
-                    <label class="at-label" for="auto_report_format">Attachment Format</label>
-                    <select id="auto_report_format" name="auto_report_format" class="at-select at-focusable">
-                        <option value="csv" selected>CSV (Excel-compatible UTF-8 BOM)</option>
-                    </select>
-                </div>
+            </div>
+            <div>
+                <label class="at-label" for="auto_report_format">Attachment Format</label>
+                <select id="auto_report_format" name="auto_report_format" class="at-select at-focusable">
+                    <option value="csv" selected>CSV (Excel-compatible UTF-8 BOM)</option>
+                </select>
             </div>
             <div class="space-y-2 text-sm">
                 <label class="flex items-center gap-2">
@@ -472,7 +486,9 @@ $activePartnersList = $tablesReady ? PartnerAdminService::searchCreators(['statu
     <div class="at-admin-card mt-5">
         <div class="at-admin-card__head"><h3 class="font-bold">Report Delivery History</h3></div>
         <div class="at-admin-card__body">
-            <?php if ($repDeliveries === []): ?>
+            <?php if ($repDeliveriesError !== null): ?>
+                <div class="at-alert at-alert--error text-sm"><?= Security::escape($repDeliveriesError) ?></div>
+            <?php elseif ($repDeliveries === []): ?>
                 <p class="text-sm at-muted">No partner performance reports have been queued yet.</p>
             <?php else: ?>
                 <div class="overflow-x-auto">
@@ -511,5 +527,45 @@ $activePartnersList = $tablesReady ? PartnerAdminService::searchCreators(['statu
         </div>
     </div>
 <?php endif; ?>
+<script>
+(function () {
+    var freqSelect = document.getElementById('auto_report_frequency');
+    var container = document.getElementById('autoReportFreqFields');
+    if (!freqSelect || !container) {
+        return;
+    }
+    var groups = container.querySelectorAll('[data-freq-group]');
+
+    function syncFrequencyFields() {
+        var freq = freqSelect.value || 'weekly';
+        var visibleCount = 0;
+        for (var i = 0; i < groups.length; i++) {
+            var group = groups[i];
+            var allowed = (group.getAttribute('data-freq-group') || '').split(/\s+/);
+            var show = allowed.indexOf(freq) !== -1;
+            group.hidden = !show;
+            if (show) {
+                visibleCount++;
+            }
+            var controls = group.querySelectorAll('input, select');
+            for (var j = 0; j < controls.length; j++) {
+                var ctrl = controls[j];
+                ctrl.disabled = !show;
+                if (ctrl.getAttribute('data-freq-required') === '1') {
+                    ctrl.required = show;
+                }
+            }
+        }
+        container.classList.toggle('sm:grid-cols-2', visibleCount > 1);
+    }
+
+    freqSelect.addEventListener('change', syncFrequencyFields);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', syncFrequencyFields);
+    } else {
+        syncFrequencyFields();
+    }
+})();
+</script>
 <?php
 admin_layout_end();

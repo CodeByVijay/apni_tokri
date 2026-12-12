@@ -86,22 +86,40 @@ final class PartnerReportService
         if (!array_key_exists($freq, self::FREQUENCIES)) {
             return ['ok' => false, 'message' => 'Invalid report frequency.'];
         }
-        $weeklyDay = (int) ($input['auto_report_weekly_day'] ?? 1);
-        if ($weeklyDay < 1 || $weeklyDay > 7) {
-            return ['ok' => false, 'message' => 'Weekly sending day must be Monday (1) through Sunday (7).'];
+        $before = self::getConfig();
+
+        $weeklyDay = (int) ($before['auto_report_weekly_day'] ?? 1);
+        if ($freq === 'weekly') {
+            $weeklyDay = (int) ($input['auto_report_weekly_day'] ?? 1);
+            if ($weeklyDay < 1 || $weeklyDay > 7) {
+                return ['ok' => false, 'message' => 'Weekly sending day must be Monday (1) through Sunday (7).'];
+            }
         }
-        $monthlyDay = (int) ($input['auto_report_monthly_day'] ?? 1);
-        if ($monthlyDay < 1 || $monthlyDay > 28) {
-            return ['ok' => false, 'message' => 'Monthly sending date must be between 1 and 28.'];
+
+        $monthlyDay = (int) ($before['auto_report_monthly_day'] ?? 1);
+        if ($freq === 'monthly') {
+            $monthlyDay = (int) ($input['auto_report_monthly_day'] ?? 1);
+            if ($monthlyDay < 1 || $monthlyDay > 28) {
+                return ['ok' => false, 'message' => 'Monthly sending date must be between 1 and 28.'];
+            }
         }
-        $customDays = (int) ($input['auto_report_custom_days'] ?? 14);
-        if ($customDays < 1 || $customDays > 90) {
-            return ['ok' => false, 'message' => 'Custom interval must be between 1 and 90 days.'];
+
+        $customDays = (int) ($before['auto_report_custom_days'] ?? 14);
+        if ($freq === 'custom') {
+            $customDays = (int) ($input['auto_report_custom_days'] ?? 14);
+            if ($customDays < 1 || $customDays > 90) {
+                return ['ok' => false, 'message' => 'Custom interval must be between 1 and 90 days.'];
+            }
         }
-        $intervalStart = trim((string) ($input['auto_report_interval_start_ist'] ?? ''));
-        if ($intervalStart !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $intervalStart) !== 1) {
-            return ['ok' => false, 'message' => 'Interval start date must be YYYY-MM-DD.'];
+
+        $intervalStart = (string) ($before['auto_report_interval_start_ist'] ?? '');
+        if (in_array($freq, ['biweekly', 'custom'], true)) {
+            $intervalStart = trim((string) ($input['auto_report_interval_start_ist'] ?? ''));
+            if ($intervalStart !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $intervalStart) !== 1) {
+                return ['ok' => false, 'message' => 'Interval start date must be YYYY-MM-DD.'];
+            }
         }
+
         $sendTime = trim((string) ($input['auto_report_send_time_ist'] ?? '09:00'));
         if (preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $sendTime) !== 1) {
             return ['ok' => false, 'message' => 'Sending time (IST) must be in HH:MM 24-hour format.'];
@@ -126,7 +144,6 @@ final class PartnerReportService
         ];
 
         try {
-            $before = self::getConfig();
             Database::transaction(static function (PDO $pdo) use ($newValues, $before, $actingAdminUserId): void {
                 $stmt = $pdo->prepare(
                     'INSERT INTO partner_settings (setting_key, setting_value)
@@ -742,32 +759,110 @@ final class PartnerReportService
         }
     }
 
+    /**
+     * Compute the next scheduled report date & time in IST using existing schedule rules.
+     *
+     * @param array<string, string> $cfg
+     */
+    public static function nextScheduledRunDisplay(array $cfg, ?DateTimeImmutable $nowIst = null): ?string
+    {
+        if (($cfg['auto_report_enabled'] ?? '0') !== '1') {
+            return null;
+        }
+        $tzIst = new DateTimeZone('Asia/Kolkata');
+        $now = $nowIst ? $nowIst->setTimezone($tzIst) : new DateTimeImmutable('now', $tzIst);
+        $sendTime = trim((string) ($cfg['auto_report_send_time_ist'] ?? '09:00'));
+        if (preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $sendTime) !== 1) {
+            $sendTime = '09:00';
+        }
+        $freq = (string) ($cfg['auto_report_frequency'] ?? 'weekly');
+        $lastEnd = trim((string) ($cfg['auto_report_last_period_end_ist'] ?? ''));
+
+        $nextAt = null;
+        if ($freq === 'weekly') {
+            $targetDow = max(1, min(7, (int) ($cfg['auto_report_weekly_day'] ?? 1)));
+            $curDow = (int) $now->format('N');
+            $daysUntil = ($targetDow - $curDow + 7) % 7;
+            $candDate = $now->modify('+' . $daysUntil . ' days')->format('Y-m-d');
+            $nextAt = DateTimeImmutable::createFromFormat('Y-m-d H:i', $candDate . ' ' . $sendTime, $tzIst);
+            if ($nextAt && $nextAt <= $now) {
+                $nextAt = $nextAt->modify('+7 days');
+            }
+        } elseif ($freq === 'monthly') {
+            $targetDom = max(1, min(28, (int) ($cfg['auto_report_monthly_day'] ?? 1)));
+            $candDate = $now->format('Y-m-') . str_pad((string) $targetDom, 2, '0', STR_PAD_LEFT);
+            $nextAt = DateTimeImmutable::createFromFormat('Y-m-d H:i', $candDate . ' ' . $sendTime, $tzIst);
+            if ($nextAt && $nextAt <= $now) {
+                $nextAt = $nextAt->modify('first day of next month')->setDate(
+                    (int) $nextAt->modify('first day of next month')->format('Y'),
+                    (int) $nextAt->modify('first day of next month')->format('m'),
+                    $targetDom
+                );
+            }
+        } else {
+            $intervalDays = $freq === 'biweekly' ? 15 : max(1, min(90, (int) ($cfg['auto_report_custom_days'] ?? 14)));
+            if ($lastEnd !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $lastEnd) === 1) {
+                $nextStart = DateTimeImmutable::createFromFormat('Y-m-d', $lastEnd, $tzIst)->modify('+1 day');
+                $dueDate = $nextStart->modify('+' . $intervalDays . ' days')->format('Y-m-d');
+                $nextAt = DateTimeImmutable::createFromFormat('Y-m-d H:i', $dueDate . ' ' . $sendTime, $tzIst);
+            } else {
+                $anchorStr = trim((string) ($cfg['auto_report_interval_start_ist'] ?? ''));
+                if ($anchorStr === '' || preg_match('/^\d{4}-\d{2}-\d{2}$/', $anchorStr) !== 1) {
+                    $anchorStr = $now->format('Y-m-d');
+                }
+                $anchor = DateTimeImmutable::createFromFormat('Y-m-d H:i', $anchorStr . ' ' . $sendTime, $tzIst);
+                if ($anchor) {
+                    $nextAt = $anchor->modify('+' . $intervalDays . ' days');
+                    while ($nextAt <= $now) {
+                        $nextAt = $nextAt->modify('+' . $intervalDays . ' days');
+                    }
+                }
+            }
+        }
+
+        return $nextAt ? $nextAt->format('d M Y, H:i') . ' IST' : null;
+    }
+
+    private static ?string $lastDeliveryQueryError = null;
+
+    public static function lastDeliveryQueryError(): ?string
+    {
+        return self::$lastDeliveryQueryError;
+    }
+
     /** @return list<array<string, mixed>> */
     public static function listDeliveries(int $limit = 50, ?int $creatorId = null): array
     {
+        self::$lastDeliveryQueryError = null;
         if (!self::tablesReady()) {
             return [];
         }
-        $pdo = Database::pdo();
-        $where = $creatorId !== null && $creatorId > 0 ? 'WHERE d.creator_id = ?' : '';
-        $sql = "SELECT d.*, c.application_ref, c.email AS partner_email, p.full_name AS partner_name,
-                       nq.status AS queue_status, nq.sent_at, nq.last_error
-                FROM partner_report_deliveries d
-                INNER JOIN partner_creators c ON c.id = d.creator_id
-                INNER JOIN partner_creator_profiles p ON p.creator_id = d.creator_id
-                LEFT JOIN notification_queue nq ON nq.id = d.queue_id
-                {$where}
-                ORDER BY d.id DESC
-                LIMIT ?";
-        $stmt = $pdo->prepare($sql);
-        $idx = 1;
-        if ($creatorId !== null && $creatorId > 0) {
-            $stmt->bindValue($idx++, $creatorId, PDO::PARAM_INT);
-        }
-        $stmt->bindValue($idx, max(1, min(200, $limit)), PDO::PARAM_INT);
-        $stmt->execute();
+        try {
+            $pdo = Database::pdo();
+            $where = $creatorId !== null && $creatorId > 0 ? 'WHERE d.creator_id = ?' : '';
+            $sql = "SELECT d.*, c.application_ref, c.email AS partner_email, p.full_name AS partner_name,
+                           nq.status AS queue_status, nq.sent_at, nq.error_message AS last_error
+                    FROM partner_report_deliveries d
+                    INNER JOIN partner_creators c ON c.id = d.creator_id
+                    INNER JOIN partner_creator_profiles p ON p.creator_id = d.creator_id
+                    LEFT JOIN notification_queue nq ON nq.id = d.queue_id
+                    {$where}
+                    ORDER BY d.id DESC
+                    LIMIT ?";
+            $stmt = $pdo->prepare($sql);
+            $idx = 1;
+            if ($creatorId !== null && $creatorId > 0) {
+                $stmt->bindValue($idx++, $creatorId, PDO::PARAM_INT);
+            }
+            $stmt->bindValue($idx, max(1, min(200, $limit)), PDO::PARAM_INT);
+            $stmt->execute();
 
-        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } catch (Throwable $e) {
+            error_log('PartnerReportService::listDeliveries failed: ' . $e->getMessage());
+            self::$lastDeliveryQueryError = 'Unable to load report delivery history right now. Please check server logs.';
+            return [];
+        }
     }
 
     public static function paiseToInr(int $paise): string
