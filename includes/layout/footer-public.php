@@ -43,7 +43,7 @@ $showFooterPartner = !empty($svFooter['show_footer']);
                    target="_blank" rel="noopener noreferrer"
                    title="<?= Security::escape($socialLink['label']) ?>"
                    aria-label="<?= Security::escape($socialLink['label']) ?>">
-                    <?= at_social_icon($socialLink['id'], 'at-footer-social__icon') ?>
+                    <?= at_footer_social_icon($socialLink['id']) ?>
                 </a>
                 <?php endforeach; ?>
             </nav>
