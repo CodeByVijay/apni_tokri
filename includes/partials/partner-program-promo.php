@@ -234,12 +234,11 @@ if (empty($svPromo['show_homepage'])) {
 (() => {
     if (!('IntersectionObserver' in window)) return;
 
-    const section = document.currentScript.previousElementSibling;
-    const banner = section ? section.querySelector('.at-partner-promo') : null;
+    const banner = document.querySelector('#partner-program .at-partner-promo');
     if (!banner) return;
 
     new IntersectionObserver(([entry]) => {
-        banner.classList.toggle('at-partner-promo--visible', entry.isIntersecting);
-    }, { threshold: 0.08 }).observe(banner);
+        banner.classList.toggle('at-partner-promo--offscreen', !entry.isIntersecting);
+    }, { threshold: 0.05 }).observe(banner);
 })();
 </script>

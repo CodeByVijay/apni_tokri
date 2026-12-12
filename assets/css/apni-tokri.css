@@ -16246,7 +16246,7 @@ body:has(.at-admin-layout).at-modal-open {
 }
 .at-partner-promo {
   --at-partner-promo-cycle: 12s;
-  --at-partner-promo-play-state: paused;
+  --at-partner-promo-play-state: running;
   position: relative;
   overflow: hidden;
   border-radius: 1.25rem;
@@ -16685,8 +16685,8 @@ body:has(.at-admin-layout).at-modal-open {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .at-partner-promo--visible {
-    --at-partner-promo-play-state: running;
+  .at-partner-promo--offscreen {
+    --at-partner-promo-play-state: paused;
   }
 
   /* Banner-wide atmosphere & border glow */
@@ -16815,21 +16815,21 @@ body:has(.at-admin-layout).at-modal-open {
     transform-box: fill-box;
     transform-origin: center bottom;
   }
-  .at-pp-bar--1 { animation: at-pp-bar-breathe 2.8s ease-in-out infinite alternate; }
-  .at-pp-bar--2 { animation: at-pp-bar-breathe 3.2s ease-in-out -0.7s infinite alternate; }
-  .at-pp-bar--3 { animation: at-pp-bar-breathe 3.0s ease-in-out -1.4s infinite alternate; }
-  .at-pp-bar--4 { animation: at-pp-bar-breathe 3.4s ease-in-out -2.1s infinite alternate; }
+  .at-pp-bar--1 { animation: at-pp-bar-breathe 2.2s ease-in-out infinite alternate; }
+  .at-pp-bar--2 { animation: at-pp-bar-breathe 2.5s ease-in-out -0.6s infinite alternate; }
+  .at-pp-bar--3 { animation: at-pp-bar-breathe 2.3s ease-in-out -1.2s infinite alternate; }
+  .at-pp-bar--4 { animation: at-pp-bar-breathe 2.7s ease-in-out -1.8s infinite alternate; }
   .at-pp-graph-area {
-    animation: at-pp-graph-glow 3.6s ease-in-out infinite alternate;
+    animation: at-pp-graph-glow 2.8s ease-in-out infinite alternate;
   }
   .at-pp-graph-line {
-    animation: at-pp-graph-glow 3.6s ease-in-out infinite alternate;
+    animation: at-pp-graph-glow 2.8s ease-in-out infinite alternate;
   }
   .at-pp-graph-point {
-    animation: at-pp-graph-travel 4.8s ease-in-out infinite alternate;
+    animation: at-pp-graph-travel 4s ease-in-out infinite alternate;
   }
 
-  /* Play-state controlled by IntersectionObserver + Pause button */
+  /* Play-state defaults to running; pauses only when offscreen */
   .at-partner-promo,
   .at-partner-promo__bg-flow,
   .at-partner-promo__glow,
@@ -16860,7 +16860,7 @@ body:has(.at-admin-layout).at-modal-open {
   .at-pp-graph-area,
   .at-pp-graph-line,
   .at-pp-graph-point {
-    animation-play-state: var(--at-partner-promo-play-state, paused);
+    animation-play-state: var(--at-partner-promo-play-state, running);
   }
 }
 
@@ -16963,11 +16963,11 @@ body:has(.at-admin-layout).at-modal-open {
 }
 @keyframes at-pp-card-spotlight-1 {
   0%, 22%, 100% { transform: translate3d(0, 0, 0); border-color: rgba(255, 255, 255, 0.15); }
-  10% { transform: translate3d(0, -3px, 0); border-color: rgba(246, 201, 69, 0.65); }
+  10% { transform: translate3d(0, -5px, 0); border-color: rgba(246, 201, 69, 0.78); box-shadow: 0 10px 22px rgba(246, 201, 69, 0.22); }
 }
 @keyframes at-pp-card-spotlight-2 {
   0%, 10%, 40%, 100% { transform: translate3d(0, 0, 0); box-shadow: 0 8px 18px rgba(7, 24, 15, 0.26); }
-  25% { transform: translate3d(0, -3px, 0); box-shadow: 0 0 22px rgba(246, 201, 69, 0.35); }
+  25% { transform: translate3d(0, -5px, 0); box-shadow: 0 0 26px rgba(246, 201, 69, 0.45); }
 }
 @keyframes at-pp-coupon-shimmer {
   0% { transform: translateX(-120%); opacity: 0; }
@@ -16976,15 +16976,15 @@ body:has(.at-admin-layout).at-modal-open {
 }
 @keyframes at-pp-card-spotlight-3 {
   0%, 30%, 62%, 100% { transform: translate3d(0, 0, 0); border-color: rgba(255, 255, 255, 0.15); }
-  46% { transform: translate3d(0, -3px, 0); border-color: rgba(246, 201, 69, 0.65); }
+  46% { transform: translate3d(0, -5px, 0); border-color: rgba(246, 201, 69, 0.78); box-shadow: 0 10px 22px rgba(246, 201, 69, 0.22); }
 }
 @keyframes at-pp-net-flow {
   0% { stroke-dashoffset: 24; }
   100% { stroke-dashoffset: 0; }
 }
 @keyframes at-pp-net-node-pulse {
-  0% { transform: scale(0.94); }
-  100% { transform: scale(1.12); }
+  0% { transform: scale(0.92); }
+  100% { transform: scale(1.18); }
 }
 @keyframes at-pp-net-signal {
   0% { transform: translate(0, 0); }
@@ -16994,23 +16994,23 @@ body:has(.at-admin-layout).at-modal-open {
 }
 @keyframes at-pp-card-spotlight-4 {
   0%, 46%, 78%, 100% { transform: translate3d(0, 0, 0); border-color: rgba(110, 231, 160, 0.42); }
-  62% { transform: translate3d(0, -3px, 0); border-color: rgba(246, 201, 69, 0.8); }
+  62% { transform: translate3d(0, -5px, 0); border-color: rgba(246, 201, 69, 0.85); box-shadow: 0 10px 22px rgba(246, 201, 69, 0.25); }
 }
 @keyframes at-pp-check-pulse {
-  0% { transform: scale(0.95); filter: drop-shadow(0 0 0 rgba(246, 201, 69, 0)); }
-  100% { transform: scale(1.08); filter: drop-shadow(0 0 6px rgba(246, 201, 69, 0.65)); }
+  0% { transform: scale(0.94); filter: drop-shadow(0 0 0 rgba(246, 201, 69, 0)); }
+  100% { transform: scale(1.12); filter: drop-shadow(0 0 8px rgba(246, 201, 69, 0.75)); }
 }
 @keyframes at-pp-confirm-ring {
-  0% { opacity: 0.85; transform: scale(0.85); }
-  70%, 100% { opacity: 0; transform: scale(1.45); }
+  0% { opacity: 0.9; transform: scale(0.85); }
+  70%, 100% { opacity: 0; transform: scale(1.55); }
 }
 @keyframes at-pp-card-spotlight-5 {
   0%, 62%, 100% { transform: translate3d(0, 0, 0); border-color: rgba(255, 255, 255, 0.15); }
-  80% { transform: translate3d(0, -3px, 0); border-color: rgba(246, 201, 69, 0.65); }
+  80% { transform: translate3d(0, -5px, 0); border-color: rgba(246, 201, 69, 0.78); box-shadow: 0 10px 22px rgba(246, 201, 69, 0.22); }
 }
 @keyframes at-pp-bar-breathe {
-  0% { transform: scaleY(0.74); }
-  100% { transform: scaleY(1.06); }
+  0% { transform: scaleY(0.45); }
+  100% { transform: scaleY(1.08); }
 }
 @keyframes at-pp-graph-glow {
   0% { opacity: 0.78; }
