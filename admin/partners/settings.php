@@ -17,6 +17,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: ' . $base . '/settings.php#portalBranding', true, 302);
         exit;
     }
+    if ($postAction === 'storefront_visibility') {
+        $res = PartnerStorefrontVisibility::saveFromRequest($_POST, AdminAuth::id());
+        admin_flash_set($res['message'], $res['ok'] ? 'success' : 'error');
+        header('Location: ' . $base . '/settings.php#storefrontVisibility', true, 302);
+        exit;
+    }
     if ($postAction === 'auto_reports') {
         $res = PartnerReportService::saveConfig($_POST, AdminAuth::id());
         admin_flash_set($res['message'], $res['ok'] ? 'success' : 'error');
@@ -166,6 +172,108 @@ $phHubRoot = PartnerBrandingService::partnerHubRoot();
             </div>
         </div>
         <button type="submit" class="at-btn at-btn--primary at-focusable">Save Branding Settings</button>
+    </form>
+</div>
+
+<?php $svCfg = PartnerStorefrontVisibility::getConfig(); ?>
+<div class="at-admin-card mb-6" id="storefrontVisibility">
+    <div class="at-admin-card__head"><h3 class="font-bold">Storefront Visibility (Main Website)</h3></div>
+    <form method="post" class="at-admin-card__body space-y-4">
+        <?= Csrf::field() ?>
+        <input type="hidden" name="settings_action" value="storefront_visibility">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-black/10">
+            <label class="flex items-center gap-2 text-sm font-semibold">
+                <input type="checkbox" name="storefront_partner_visible" value="1" class="at-checkbox"<?= !empty($svCfg['enabled']) ? ' checked' : '' ?>>
+                <span>Enable Partner Program visibility on the main website</span>
+            </label>
+            <span class="text-xs at-muted">Master switch overrides all placements below. Disabling only hides storefront links &amp; promo.</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+                <label class="at-label" for="sv_partner_hub_base_url">Partner Portal URL (shared with Partner Hub Base URL)</label>
+                <input id="sv_partner_hub_base_url" type="url" name="partner_hub_base_url" class="at-input at-focusable" maxlength="255"
+                       value="<?= Security::escape((string) $svCfg['partner_hub_base_url']) ?>" placeholder="<?= Security::escape((string) $svCfg['portal_url']) ?>">
+                <p class="text-xs at-muted mt-1">Leave blank to auto-resolve locally, or enter your production HTTPS URL.</p>
+            </div>
+            <div>
+                <label class="at-label" for="storefront_partner_nav_title">Navigation Link Title</label>
+                <input id="storefront_partner_nav_title" name="storefront_partner_nav_title" class="at-input at-focusable" maxlength="40"
+                       value="<?= Security::escape((string) $svCfg['nav_title']) ?>" placeholder="Become a Partner">
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-black/10 pt-4 text-sm">
+            <label class="flex items-center gap-2">
+                <input type="checkbox" name="storefront_partner_show_desktop_header" value="1" class="at-checkbox"<?= !empty($svCfg['raw_show_desktop_header']) ? ' checked' : '' ?>>
+                <span>Desktop Header</span>
+            </label>
+            <label class="flex items-center gap-2">
+                <input type="checkbox" name="storefront_partner_show_mobile_nav" value="1" class="at-checkbox"<?= !empty($svCfg['raw_show_mobile_nav']) ? ' checked' : '' ?>>
+                <span>Mobile Menu</span>
+            </label>
+            <label class="flex items-center gap-2">
+                <input type="checkbox" name="storefront_partner_show_homepage" value="1" class="at-checkbox"<?= !empty($svCfg['raw_show_homepage']) ? ' checked' : '' ?>>
+                <span>Homepage Section</span>
+            </label>
+            <label class="flex items-center gap-2">
+                <input type="checkbox" name="storefront_partner_show_footer" value="1" class="at-checkbox"<?= !empty($svCfg['raw_show_footer']) ? ' checked' : '' ?>>
+                <span>Footer Section</span>
+            </label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-black/10 pt-4">
+            <div>
+                <label class="at-label" for="storefront_partner_footer_title">Footer Section Title</label>
+                <input id="storefront_partner_footer_title" name="storefront_partner_footer_title" class="at-input at-focusable" maxlength="40"
+                       value="<?= Security::escape((string) $svCfg['footer_title']) ?>" placeholder="Partner Program">
+            </div>
+            <div>
+                <label class="at-label" for="storefront_partner_footer_primary_label">Footer Primary Link Title</label>
+                <input id="storefront_partner_footer_primary_label" name="storefront_partner_footer_primary_label" class="at-input at-focusable" maxlength="40"
+                       value="<?= Security::escape((string) $svCfg['footer_primary_label']) ?>" placeholder="Become a Partner">
+            </div>
+            <div>
+                <label class="at-label" for="storefront_partner_footer_login_label">Footer Login Link Title</label>
+                <input id="storefront_partner_footer_login_label" name="storefront_partner_footer_login_label" class="at-input at-focusable" maxlength="40"
+                       value="<?= Security::escape((string) $svCfg['footer_login_label']) ?>" placeholder="Partner Login">
+            </div>
+        </div>
+
+        <div class="space-y-3 border-t border-black/10 pt-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="at-label" for="storefront_partner_home_heading">Homepage Section Heading</label>
+                    <input id="storefront_partner_home_heading" name="storefront_partner_home_heading" class="at-input at-focusable" maxlength="100"
+                           value="<?= Security::escape((string) $svCfg['home_heading']) ?>">
+                </div>
+                <div>
+                    <label class="at-label" for="storefront_partner_home_description">Homepage Section Description</label>
+                    <input id="storefront_partner_home_description" name="storefront_partner_home_description" class="at-input at-focusable" maxlength="250"
+                           value="<?= Security::escape((string) $svCfg['home_description']) ?>">
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+                <div>
+                    <label class="at-label" for="storefront_partner_home_primary_cta">Primary CTA Text</label>
+                    <input id="storefront_partner_home_primary_cta" name="storefront_partner_home_primary_cta" class="at-input at-focusable" maxlength="40"
+                           value="<?= Security::escape((string) $svCfg['home_primary_cta']) ?>">
+                </div>
+                <div>
+                    <label class="at-label" for="storefront_partner_home_secondary_cta">Secondary CTA Text</label>
+                    <input id="storefront_partner_home_secondary_cta" name="storefront_partner_home_secondary_cta" class="at-input at-focusable" maxlength="40"
+                           value="<?= Security::escape((string) $svCfg['home_secondary_cta']) ?>">
+                </div>
+                <div class="pb-2">
+                    <label class="flex items-center gap-2 text-sm">
+                        <input type="checkbox" name="storefront_partner_home_show_secondary" value="1" class="at-checkbox"<?= !empty($svCfg['home_show_secondary']) ? ' checked' : '' ?>>
+                        <span>Show Secondary CTA (Partner Login)</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <button type="submit" class="at-btn at-btn--primary at-focusable">Save Storefront Visibility</button>
     </form>
 </div>
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">

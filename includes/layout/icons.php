@@ -98,5 +98,5 @@ function at_social_icon(string $platform, string $class = ''): string
     $inner = $paths[$platform] ?? $paths['instagram'];
     $cls = $class !== '' ? ' class="' . htmlspecialchars($class, ENT_QUOTES, 'UTF-8') . '"' : '';
 
-    return '<svg' . $cls . ' width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' . $inner . '</svg>';
+    return '<svg' . $cls . ' width="20" height="20" viewBox="0 0 24 24" fill-rule="evenodd" clip-rule="evenodd" aria-hidden="true" focusable="false">' . $inner . '</svg>';
 }

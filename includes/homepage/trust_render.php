@@ -33,6 +33,7 @@ final class HomepageTrustRenderer
         } elseif ($type === 'testimonials') {
             self::renderTestimonials($section, $base);
         } elseif ($type === 'faq_support') {
+            require APNI_TOKRI_ROOT . '/includes/partials/partner-program-promo.php';
             self::renderFaqSupport($section, $base, $catalogue);
         }
     }

@@ -20,9 +20,11 @@ foreach ($cmsFooterLinks as $cmsFooterLink) {
     }
     $cmsPolicyFooterLinks[] = $cmsFooterLink;
 }
+$svFooter = class_exists('PartnerStorefrontVisibility') ? PartnerStorefrontVisibility::getConfig() : [];
+$showFooterPartner = !empty($svFooter['show_footer']);
 ?>
 <footer class="at-footer mt-auto<?= $showBottomNav ? ' at-footer--with-bottom-nav' : '' ?>" role="contentinfo">
-    <div class="at-container at-footer__grid">
+    <div class="at-container at-footer__grid<?= $showFooterPartner ? ' at-footer__grid--with-partner' : '' ?>">
         <div class="at-footer__brand">
             <a href="<?= Security::escape($base) ?>/" class="at-logo !text-white">
                 <img src="<?= Security::escape(BrandingSettings::footerLogoUrl()) ?>" alt="<?= Security::escape(BrandingSettings::logoAlt()) ?>" width="44" height="44">
@@ -36,8 +38,11 @@ foreach ($cmsFooterLinks as $cmsFooterLink) {
             <?php if ($footerSocialLinks !== []): ?>
             <nav class="at-footer-social" aria-label="Social media">
                 <?php foreach ($footerSocialLinks as $socialLink): ?>
-                <a href="<?= Security::escape($socialLink['url']) ?>" class="at-footer-social__link at-focusable"
-                   target="_blank" rel="noopener noreferrer" aria-label="<?= Security::escape($socialLink['label']) ?>">
+                <a href="<?= Security::escape($socialLink['url']) ?>"
+                   class="at-footer-social__link at-footer-social__link--<?= Security::escape($socialLink['id']) ?> at-focusable"
+                   target="_blank" rel="noopener noreferrer"
+                   title="<?= Security::escape($socialLink['label']) ?>"
+                   aria-label="<?= Security::escape($socialLink['label']) ?>">
                     <?= at_social_icon($socialLink['id'], 'at-footer-social__icon') ?>
                 </a>
                 <?php endforeach; ?>
@@ -68,6 +73,17 @@ foreach ($cmsFooterLinks as $cmsFooterLink) {
                 <li><button type="button" class="at-footer__consent-link at-focusable" data-consent-manage>Cookie Preferences</button></li>
             </ul>
         </div>
+        <?php if ($showFooterPartner): ?>
+        <div class="at-footer__partner">
+            <h3><?= Security::escape((string) $svFooter['footer_title']) ?></h3>
+            <ul>
+                <li><a class="at-focusable" href="<?= Security::escape((string) $svFooter['portal_url']) ?>" target="_blank" rel="noopener noreferrer"><?= Security::escape((string) $svFooter['footer_primary_label']) ?></a></li>
+                <?php if ((string) ($svFooter['login_url'] ?? '') !== ''): ?>
+                <li><a class="at-focusable" href="<?= Security::escape((string) $svFooter['login_url']) ?>" target="_blank" rel="noopener noreferrer"><?= Security::escape((string) $svFooter['footer_login_label']) ?></a></li>
+                <?php endif; ?>
+            </ul>
+        </div>
+        <?php endif; ?>
         <div class="at-footer__support">
             <h3><?= Security::escape(__('footer_support')) ?></h3>
             <p><?= Security::escape(__('need_help')) ?></p>

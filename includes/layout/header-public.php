@@ -117,7 +117,11 @@ $navIsCategoryPage = $activeNav === 'categories';
                 <li class="at-dnav__item"><a href="<?= Security::escape($base) ?>/" class="at-dnav__link at-focusable <?= $activeNav === 'home' ? 'is-active' : '' ?>"><span><?= Security::escape(__('nav_home')) ?></span></a></li>
                 <?= catalogue_render_desktop_nav($navTree, $currentSlug, $navIsCategoryPage) ?>
             </ul>
+            <?php $svHeader = class_exists('PartnerStorefrontVisibility') ? PartnerStorefrontVisibility::getConfig() : []; ?>
             <div class="at-catnav -mr-3">
+                <?php if (!empty($svHeader['show_desktop_header'])): ?>
+                    <a href="<?= Security::escape((string) $svHeader['portal_url']) ?>" target="_blank" rel="noopener noreferrer" class="at-focusable"><?= Security::escape((string) $svHeader['nav_title']) ?></a>
+                <?php endif; ?>
                 <a href="<?= Security::escape($base) ?>/faqs" class="at-focusable"><?= Security::escape(__('nav_faqs')) ?></a>
                 <a href="<?= Security::escape($base) ?>/contact" class="at-focusable"><?= Security::escape(__('nav_contact')) ?></a>
             </div>
@@ -152,6 +156,9 @@ $navIsCategoryPage = $activeNav === 'categories';
             <a href="<?= Security::escape($base) ?>/my-subscriptions" class="at-drawer-link at-focusable"><?= at_icon('repeat') ?>My subscriptions</a>
             <a href="<?= Security::escape($base) ?>/faqs" class="at-drawer-link at-focusable"><?= at_icon('help') ?><?= Security::escape(__('nav_faqs')) ?></a>
             <a href="<?= Security::escape($base) ?>/contact" class="at-drawer-link at-focusable"><?= at_icon('chat') ?><?= Security::escape(__('nav_contact')) ?></a>
+            <?php if (!empty($svHeader['show_mobile_nav'])): ?>
+                <a href="<?= Security::escape((string) $svHeader['portal_url']) ?>" target="_blank" rel="noopener noreferrer" class="at-drawer-link at-focusable"><?= at_icon('users') ?><?= Security::escape((string) $svHeader['nav_title']) ?></a>
+            <?php endif; ?>
             <a href="<?= Security::escape($base . $atAuthHref) ?>" class="at-btn at-btn--primary at-btn--block at-focusable mt-4"><?= Security::escape($atAuthLabel) ?></a>
         </div>
     </div>

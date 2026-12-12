@@ -193,6 +193,7 @@ require_once APNI_TOKRI_ROOT . '/includes/commerce/partner_referral.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/partner_attribution.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/partner_commission.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/partner_payout.php';
+require_once APNI_TOKRI_ROOT . '/includes/commerce/partner_storefront_visibility.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/offer.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/offer_admin.php';
 require_once APNI_TOKRI_ROOT . '/includes/commerce/coupon_admin.php';
