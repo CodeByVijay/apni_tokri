@@ -238,7 +238,14 @@ foreach ($channels as $chKey => $chCard) {
                                 <input class="vt-input" id="<?= $channel ?>-access-token" name="capi_access_token" type="password"
                                        autocomplete="new-password" maxlength="512"
                                        placeholder="<?= $tokenState === MetaAdsSettings::TOKEN_STATE_CONFIGURED ? '•••••••••••••••••••• (Saved)' : 'Paste Meta Conversions API access token' ?>">
-                                <button type="button" class="vt-pc-eye-btn" data-pc-toggle-token="<?= $channel ?>-access-token" aria-label="Show or hide access token" aria-pressed="false">Show</button>
+                                <button type="button"
+                                        class="vt-pc-eye-btn"
+                                        data-pc-toggle-token="<?= $channel ?>-access-token"
+                                        data-pc-channel="<?= Security::escape($channel) ?>"
+                                        data-pc-has-token="<?= $tokenState === MetaAdsSettings::TOKEN_STATE_CONFIGURED ? '1' : '0' ?>"
+                                        data-pc-reveal-url="<?= Security::escape($actionUrl) ?>"
+                                        aria-label="Show or hide access token"
+                                        aria-pressed="false">Show</button>
                             </div>
                             <small class="vt-help"><?= match ($tokenState) {
                                 MetaAdsSettings::TOKEN_STATE_CONFIGURED => 'Encrypted token saved. Leaving this field blank retains the existing saved token.',

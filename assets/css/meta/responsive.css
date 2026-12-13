@@ -12,6 +12,9 @@
   .meta-marketing .vt-grid--4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .meta-marketing .vt-ask-workspace {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 1023.98px) {

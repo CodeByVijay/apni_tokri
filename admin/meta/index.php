@@ -15,6 +15,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ? $_POST['meta_action']
         : '';
     $channel = $_POST['channel'] ?? null;
+    if ($action === 'reveal_channel_token') {
+        header('Content-Type: application/json; charset=UTF-8');
+        header('Cache-Control: no-store, no-cache, must-revalidate');
+        if (!$useDb) {
+            http_response_code(503);
+            echo json_encode(['ok' => false, 'message' => 'Database persistence is unavailable.']);
+            exit;
+        }
+        if (!in_array($channel, [MetaAdsSettings::WEBSITE, MetaAdsSettings::PARTNER], true)) {
+            http_response_code(422);
+            echo json_encode(['ok' => false, 'message' => 'Invalid channel.']);
+            exit;
+        }
+        $cred = MetaAdsSettings::credential($channel);
+        if ($cred['state'] !== MetaAdsSettings::TOKEN_STATE_CONFIGURED || !is_string($cred['value']) || $cred['value'] === '') {
+            http_response_code(404);
+            echo json_encode(['ok' => false, 'message' => 'No saved token is available for this channel.']);
+            exit;
+        }
+        echo json_encode(['ok' => true, 'token' => $cred['value']]);
+        exit;
+    }
     $channelAction = in_array($action, ['save_channel', 'test_connection', 'remove_channel_token'], true);
     $redirectTo = $channelAction ? url_base() . '/admin/meta/index.php?page=pixel-capi' : MetaAdsSettings::sectionUrl($metaSection);
 

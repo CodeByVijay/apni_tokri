@@ -272,14 +272,20 @@ final class MetaCapi
         unset($_SESSION['meta_browser_checkout']);
         try {
             return Database::transaction(static function (PDO $pdo) use ($orderNumber, $customerId): ?array {
+                $mode = MetaAdsSettings::mode();
+                $env = MetaAdsSettings::environment();
+                $browserDataset = MetaAdsSettings::browserPixelId();
+                if (!in_array($mode, ['production', 'test'], true) || $env === null || $browserDataset === null) {
+                    return null;
+                }
                 $stmt = $pdo->prepare(
                     "SELECT * FROM meta_capi_events WHERE event_id = ? AND customer_id = ?
-                     AND tracking_mode = 'production' AND tracking_environment = 'production' AND dataset_id = ?
+                     AND tracking_mode = ? AND tracking_environment = ? AND dataset_id = ?
                      AND browser_claimed_at IS NULL AND browser_data IS NOT NULL
                      AND status NOT IN ('quarantined','suppressed')
                      AND created_at > NOW() - INTERVAL " . self::BROWSER_MINUTES . " MINUTE"
                 );
-                $stmt->execute([MetaPixel::purchaseEventId($orderNumber), $customerId, MetaAdsSettings::pixelId()]);
+                $stmt->execute([MetaPixel::purchaseEventId($orderNumber), $customerId, $mode, $env, $browserDataset]);
                 $row = $stmt->fetch();
                 $grant = MetaConsent::purchaseGrant($customerId);
                 if (!$row || $grant === null || $grant !== $row['consent_grant_id']

@@ -7,25 +7,15 @@ if (!defined('APNI_TOKRI_ROOT')) {
     exit('Forbidden');
 }
 ?>
-<div class="vt-card vt-ask-hero vt-animate-in">
-    <div>
-        <h2 class="vt-ask-hero-title">Ask AI &amp; Investigations</h2>
-        <p class="vt-ask-hero-sub">Run evidence-backed marketing investigations and ask strategic business questions.</p>
-    </div>
-    <span class="vt-badge vt-badge--ai">Evidence-Backed Workspace</span>
-</div>
-
-<div id="vt-ai-ask-banner" class="vt-alert vt-alert--info" role="status">
-    <span><strong>AI Investigation &amp; Conversations:</strong> Every response cites real backend tool outputs and tracks live job status.</span>
-</div>
+<div id="vt-ai-ask-banner" class="vt-alert vt-alert--info" role="status" hidden></div>
 
 <div class="vt-ask-workspace">
-    <!-- Left (35%): AI Conversations -->
-    <section class="vt-card vt-ask-conv-card vt-animate-in" aria-label="AI Conversations">
-        <div class="vt-card-head">
+    <!-- Left Column: AI Conversations -->
+    <aside class="vt-card vt-ask-conv-card vt-animate-in" aria-label="AI Conversations">
+        <div class="vt-ask-card-head">
             <div>
                 <h3 class="vt-card-title">AI Conversations</h3>
-                <p class="vt-card-sub">Thread follow-ups with context from up to 4 prior completed turns.</p>
+                <p class="vt-card-sub">Follow-up threads with up to 4 prior turns of context.</p>
             </div>
         </div>
 
@@ -37,35 +27,38 @@ if (!defined('APNI_TOKRI_ROOT')) {
         <div id="vt-ai-conv-list" class="vt-ask-conv-list" aria-label="Conversation threads"></div>
 
         <div class="vt-ask-thread-wrap">
-            <div class="vt-ask-thread-head">Thread History</div>
+            <div class="vt-ask-thread-head">Conversation History</div>
             <div id="vt-ai-conv-messages" class="vt-ask-conv-messages">
-                <div class="vt-ask-empty">Select or create a conversation to view thread history.</div>
+                <div class="vt-ask-empty">
+                    <span class="vt-ask-empty-ico" aria-hidden="true"><?= vt_meta_mod_icon('message-square') ?></span>
+                    <strong>No thread selected</strong>
+                    <span>Select a conversation above or create a new one to view history.</span>
+                </div>
             </div>
         </div>
-    </section>
+    </aside>
 
-    <!-- Right (65%): Start Investigation / Ask Strategist -->
+    <!-- Right Column: Start Investigation -->
     <section class="vt-card vt-ask-form-card vt-animate-in" aria-label="Start AI Investigation">
-        <div class="vt-card-head">
+        <div class="vt-ask-card-head">
             <div>
-                <h3 class="vt-card-title">Start Investigation or Ask Strategist</h3>
+                <h3 class="vt-card-title">Start Investigation</h3>
                 <p class="vt-card-sub" id="vt-ai-active-conv-label">Standalone request (or select a conversation on the left)</p>
             </div>
+            <span class="vt-badge vt-badge--ai">Evidence-Backed</span>
         </div>
 
         <form id="vt-ai-ask-form" class="vt-ask-form" onsubmit="return false;">
-            <!-- Group 1: Investigation Details -->
-            <div class="vt-ask-group">
-                <h4 class="vt-ask-group-title">Investigation Details</h4>
+            <div class="vt-ask-section">
                 <div class="vt-form-grid vt-form-grid--2">
                     <div class="vt-field">
-                        <label class="vt-label" for="ask-type">Investigation / Mode</label>
+                        <label class="vt-label" for="ask-type">Investigation Type</label>
                         <select class="vt-select" id="ask-type">
                             <option value="_general">General Marketing Analysis (Ask AI)</option>
                         </select>
                     </div>
                     <div class="vt-field">
-                        <label class="vt-label" for="ask-account">Meta Account (for Campaign Workflows)</label>
+                        <label class="vt-label" for="ask-account">Meta Account</label>
                         <select class="vt-select" id="ask-account"><option value="">None / Storefront Only</option></select>
                     </div>
                     <div class="vt-field">
@@ -78,37 +71,27 @@ if (!defined('APNI_TOKRI_ROOT')) {
                         </select>
                     </div>
                     <div class="vt-field">
-                        <label class="vt-label" for="ask-entity-id">Entity ID (for Campaign/AdSet/Ad)</label>
-                        <input type="text" class="vt-input" id="ask-entity-id" placeholder="e.g. 181001">
+                        <label class="vt-label" for="ask-entity-id">Entity ID</label>
+                        <input type="text" class="vt-input" id="ask-entity-id" placeholder="Optional (Campaign / AdSet / Ad ID)">
                     </div>
-                </div>
-            </div>
-
-            <!-- Group 2: Reporting Period -->
-            <div class="vt-ask-group">
-                <h4 class="vt-ask-group-title">Reporting Period</h4>
-                <div class="vt-form-grid vt-form-grid--2">
                     <div class="vt-field">
-                        <label class="vt-label" for="ask-from">From Date (Optional)</label>
+                        <label class="vt-label" for="ask-from">From Date</label>
                         <input type="date" class="vt-input" id="ask-from">
                     </div>
                     <div class="vt-field">
-                        <label class="vt-label" for="ask-to">To Date (Optional)</label>
+                        <label class="vt-label" for="ask-to">To Date</label>
                         <input type="date" class="vt-input" id="ask-to">
                     </div>
                 </div>
             </div>
 
-            <!-- Group 3: Business Question -->
-            <div class="vt-ask-group">
-                <h4 class="vt-ask-group-title">Business Question</h4>
+            <div class="vt-ask-section vt-ask-section--question">
                 <div class="vt-field" style="margin-bottom:0;">
-                    <label class="vt-label" for="ask-question">Question or Investigation Prompt</label>
-                    <textarea class="vt-input vt-ask-textarea" id="ask-question" rows="4" maxlength="6000" placeholder="e.g. Why did website-attributed ROAS drop this week, and which Indore delivery zones or ads are driving negative contribution?"></textarea>
+                    <label class="vt-label" for="ask-question">Business Question</label>
+                    <textarea class="vt-input vt-ask-textarea" id="ask-question" rows="4" maxlength="6000" placeholder="e.g. Why did website-attributed ROAS drop this week, and which delivery zones or ads are driving negative contribution?"></textarea>
                 </div>
             </div>
 
-            <!-- Actions -->
             <div class="vt-ask-actions">
                 <button type="button" class="vt-btn vt-btn--primary" id="vt-ai-submit-btn">Queue Analysis</button>
                 <button type="button" class="vt-btn vt-btn--secondary" id="vt-ai-clear-conv-btn" hidden>Detach Conversation</button>
@@ -134,12 +117,12 @@ if (!defined('APNI_TOKRI_ROOT')) {
     <div id="vt-ai-job-body"></div>
 </section>
 
-<!-- Previous Investigations / Jobs -->
-<section class="vt-card vt-animate-in" aria-label="Previous Investigations">
+<!-- Investigation History -->
+<section class="vt-card vt-animate-in" aria-label="Investigation History">
     <div class="vt-card-head">
         <div>
-            <h3 class="vt-card-title">Your Investigations &amp; Analysis Jobs</h3>
-            <p class="vt-card-sub">Owner-scoped history of queued, running, completed, failed, and cancelled jobs.</p>
+            <h3 class="vt-card-title">Investigation History</h3>
+            <p class="vt-card-sub">Queued, running, completed, failed, and cancelled analysis jobs.</p>
         </div>
         <div class="vt-table-actions">
             <button type="button" class="vt-btn vt-btn--secondary vt-btn--sm" id="vt-ai-jobs-prev" disabled>Previous</button>

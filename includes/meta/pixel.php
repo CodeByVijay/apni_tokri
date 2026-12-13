@@ -134,7 +134,7 @@ final class MetaPixel
         return [
             'configured' => $configured,
             'currency' => self::CURRENCY,
-            'pixelId' => $configured ? MetaAdsSettings::pixelId() : null,
+            'pixelId' => $configured ? MetaAdsSettings::browserPixelId() : null,
             'consent' => MetaConsent::clientConfig(),
             'events' => self::$events,
             'gtm' => $gtm,

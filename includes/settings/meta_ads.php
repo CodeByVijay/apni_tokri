@@ -118,11 +118,29 @@ final class MetaAdsSettings
 
     public static function pixelReady(): bool
     {
-        $id = self::pixelId();
-        return self::pixelEnabled()
-            && self::mode() === 'production'
-            && self::destinationAllowed('production', $id, self::testEventCode())
-            && (!self::capiEnabled() || self::effectiveDatasetId() === $id);
+        $mode = self::mode();
+        if (!self::pixelEnabled()) {
+            return false;
+        }
+        if ($mode === 'production') {
+            $id = self::pixelId();
+            return self::destinationAllowed('production', $id, self::testEventCode())
+                && (!self::capiEnabled() || self::effectiveDatasetId() === $id);
+        }
+        if ($mode === 'test') {
+            $dataset = self::effectiveDatasetId();
+            return self::destinationAllowed('test', $dataset, self::testEventCode());
+        }
+        return false;
+    }
+
+    /** Dataset ID used by browser Pixel; uses test dataset in test mode, production pixelId in production. */
+    public static function browserPixelId(): ?string
+    {
+        if (!self::pixelReady()) {
+            return null;
+        }
+        return self::mode() === 'test' ? self::effectiveDatasetId() : self::pixelId();
     }
 
     public static function capiDestinationReady(): bool
@@ -356,11 +374,15 @@ final class MetaAdsSettings
             return ['ok' => false, 'message' => 'Enter the Test Event Code from the channel’s dataset in Meta Events Manager.'];
         }
         $dataset = $partner ? MetaPartnerEvents::DATASET_ID : self::WEBSITE_DATASET_ID;
-        if (self::environment() !== 'production' && !$partner) {
+        $channelMode = $settings['tracking_mode'] ?? 'disabled';
+        if ($partner) {
+            $allowed = ($channelMode === 'test' && in_array(self::environment(), ['staging', 'testing', null], true))
+                || (self::environment() === 'production' && in_array($channelMode, ['test', 'production'], true));
+        } elseif (self::environment() !== 'production') {
             $dataset = self::effectiveDatasetId();
-            $allowed = self::mode() === 'test' && self::destinationAllowed('test', $dataset, $code);
+            $allowed = $channelMode === 'test' && self::destinationAllowed('test', $dataset, $code);
         } else {
-            $allowed = self::environment() === 'production' && ($partner || self::destinationAllowed('production', $dataset, null));
+            $allowed = self::environment() === 'production' && self::destinationAllowed('production', $dataset, null);
         }
         $token = $allowed ? self::credential($channel)['value'] : null;
         if ($token === null) {

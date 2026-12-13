@@ -68,13 +68,70 @@
     });
 
     root.querySelectorAll('[data-pc-toggle-token]').forEach(function (btn) {
+      var input = document.getElementById(btn.getAttribute('data-pc-toggle-token'));
+      if (!input) return;
+
+      input.addEventListener('input', function () {
+        delete input.dataset.pcAutoFilled;
+      });
+
       btn.addEventListener('click', function () {
-        var input = document.getElementById(btn.getAttribute('data-pc-toggle-token'));
-        if (!input) return;
-        var show = input.type === 'password';
-        input.type = show ? 'text' : 'password';
-        btn.textContent = show ? 'Hide' : 'Show';
-        btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+        var isHidden = input.type === 'password';
+        if (!isHidden) {
+          input.type = 'password';
+          btn.textContent = 'Show';
+          btn.setAttribute('aria-pressed', 'false');
+          if (input.dataset.pcAutoFilled === '1') {
+            input.value = '';
+            delete input.dataset.pcAutoFilled;
+          }
+          return;
+        }
+
+        if (input.value === '' && btn.getAttribute('data-pc-has-token') === '1') {
+          var revealUrl = btn.getAttribute('data-pc-reveal-url') || '';
+          var channel = btn.getAttribute('data-pc-channel') || '';
+          var csrfMeta = root.getAttribute('data-csrf-token') || '';
+          if (!revealUrl || !channel) return;
+
+          btn.disabled = true;
+          btn.textContent = 'Loading…';
+          var body = new URLSearchParams({
+            _csrf_token: csrfMeta,
+            meta_action: 'reveal_channel_token',
+            channel: channel
+          });
+          fetch(revealUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded',
+              Accept: 'application/json'
+            },
+            body: body.toString()
+          }).then(function (r) {
+            return r.json().then(function (d) {
+              if (!r.ok || !d || !d.ok || !d.token) {
+                throw new Error((d && d.message) || 'Could not reveal saved token.');
+              }
+              input.value = d.token;
+              input.dataset.pcAutoFilled = '1';
+              input.type = 'text';
+              btn.textContent = 'Hide';
+              btn.setAttribute('aria-pressed', 'true');
+            });
+          }).catch(function () {
+            btn.textContent = 'Show';
+            btn.setAttribute('aria-pressed', 'false');
+          }).finally(function () {
+            btn.disabled = false;
+          });
+          return;
+        }
+
+        input.type = 'text';
+        btn.textContent = 'Hide';
+        btn.setAttribute('aria-pressed', 'true');
       });
     });
 
