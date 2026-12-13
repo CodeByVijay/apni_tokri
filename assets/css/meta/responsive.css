@@ -69,8 +69,14 @@
   .meta-marketing .vt-kpi-grid--3,
   .meta-marketing .vt-kpi-grid--5,
   .meta-marketing .vt-form-grid,
-  .meta-marketing .vt-form-grid--2 {
+  .meta-marketing .vt-form-grid--2,
+  .meta-marketing .vt-compare-rows,
+  .meta-marketing .vt-health-grid {
     grid-template-columns: 1fr;
+  }
+  .meta-marketing .vt-channel-tab {
+    flex: 1 1 100%;
+    justify-content: flex-start;
   }
   .meta-marketing .vt-mod-main {
     padding: 12px 12px 24px;

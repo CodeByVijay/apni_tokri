@@ -328,3 +328,225 @@
   padding-top: 12px;
   border-top: 1px solid rgba(26, 88, 78, 0.14);
 }
+
+/* Channel Tabs (Combined / Website / Partner Hub) */
+.meta-marketing .vt-channel-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  background: var(--vt-surface);
+  border: 1px solid var(--vt-line);
+  border-radius: var(--vt-radius);
+  box-shadow: var(--vt-shadow-xs);
+  flex-wrap: wrap;
+}
+
+.meta-marketing .vt-channel-tab {
+  flex: 1 1 200px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--vt-ink-2);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.meta-marketing .vt-channel-tab:hover {
+  background: var(--vt-cream);
+  color: var(--vt-green-deep);
+}
+
+.meta-marketing .vt-channel-tab.is-active {
+  background: var(--vt-green);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(27, 74, 46, 0.22);
+}
+
+.meta-marketing .vt-channel-tab[data-vt-tab="partner"].is-active {
+  background: var(--vt-orange);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(232, 131, 37, 0.26);
+}
+
+.meta-marketing .vt-channel-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.meta-marketing .vt-channel-dot--combined {
+  background: linear-gradient(135deg, var(--vt-green) 50%, var(--vt-orange) 50%);
+}
+
+.meta-marketing .vt-channel-dot--website {
+  background: var(--vt-green);
+}
+
+.meta-marketing .vt-channel-dot--partner {
+  background: var(--vt-orange);
+}
+
+.meta-marketing .vt-channel-tab.is-active .vt-channel-dot {
+  background: #ffffff;
+}
+
+.meta-marketing .vt-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.meta-marketing .vt-tab-panel[hidden] {
+  display: none !important;
+}
+
+/* Channel Context Banner & Comparison Cards */
+.meta-marketing .vt-channel-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 18px;
+  border-radius: var(--vt-radius);
+  background: var(--vt-surface);
+  border: 1px solid var(--vt-line);
+  border-left: 4px solid var(--vt-green);
+  box-shadow: var(--vt-shadow-xs);
+}
+
+.meta-marketing .vt-channel-banner--partner {
+  border-left-color: var(--vt-orange);
+}
+
+.meta-marketing .vt-channel-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--vt-muted);
+}
+
+.meta-marketing .vt-compare-card {
+  border-top: 3px solid var(--vt-green);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+}
+
+.meta-marketing .vt-compare-card--partner {
+  border-top-color: var(--vt-orange);
+}
+
+.meta-marketing .vt-compare-rows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.meta-marketing .vt-compare-stat {
+  padding: 10px 12px;
+  border-radius: var(--vt-radius-sm);
+  background: var(--vt-paper);
+  border: 1px solid var(--vt-line);
+}
+
+.meta-marketing .vt-compare-stat-label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--vt-muted);
+  margin-bottom: 3px;
+}
+
+.meta-marketing .vt-compare-stat-val {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--vt-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Contribution Split Bar */
+.meta-marketing .vt-split-bar {
+  height: 12px;
+  border-radius: 999px;
+  background: #ebe5d5;
+  overflow: hidden;
+  display: flex;
+}
+
+.meta-marketing .vt-split-seg--website {
+  background: var(--vt-green);
+  transition: width 0.3s ease;
+}
+
+.meta-marketing .vt-split-seg--partner {
+  background: var(--vt-orange);
+  transition: width 0.3s ease;
+}
+
+.meta-marketing .vt-split-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--vt-ink-2);
+  margin-top: 8px;
+}
+
+/* Dual-Channel Dataset & Tracking Health Cards */
+.meta-marketing .vt-health-card {
+  border-top: 3px solid var(--vt-green);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+}
+
+.meta-marketing .vt-health-card--partner {
+  border-top-color: var(--vt-orange);
+}
+
+.meta-marketing .vt-health-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.meta-marketing .vt-health-item {
+  padding: 10px 12px;
+  border-radius: var(--vt-radius-sm);
+  background: var(--vt-paper);
+  border: 1px solid var(--vt-line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.meta-marketing .vt-health-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vt-muted);
+}
+
+.meta-marketing .vt-health-value {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--vt-ink);
+  word-break: break-word;
+}
