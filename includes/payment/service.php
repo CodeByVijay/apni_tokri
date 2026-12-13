@@ -357,7 +357,7 @@ final class PaymentService
         ?DateTimeInterface $sessionExpires,
         array $checkoutPayload
     ): array {
-        return Database::transaction(static function () use ($orderId, $paymentId, $gateway, $gatewayPersist, $sessionExpires, $checkoutPayload): array {
+        $result = Database::transaction(static function () use ($orderId, $paymentId, $gateway, $gatewayPersist, $sessionExpires, $checkoutPayload): array {
             $pdo = Database::pdo();
             $stmt = $pdo->prepare('SELECT * FROM orders WHERE id = ? LIMIT 1 FOR UPDATE');
             $stmt->execute([$orderId]);
@@ -399,6 +399,10 @@ final class PaymentService
                 'checkout' => $checkoutPayload,
             ];
         });
+        if (!empty($result['ok']) && in_array($gateway, ['cashfree', 'razorpay'], true)) {
+            WebsiteAnalytics::orderEvent('payment_initiated', $orderId, $paymentId);
+        }
+        return $result;
     }
 
     /** @param array{gateway_order_id?: string, payment_session_id?: string} $gatewayPersist */
@@ -1371,7 +1375,9 @@ final class PaymentService
                 $amount,
                 $currency,
                 $idempotency,
-                $eventId
+                $eventId,
+                PaymentGatewayConfig::cashfreeOrderStatusHostLabel($recordedCashfreeEnv) === 'sandbox'
+                    ? 'sandbox' : 'production'
             );
             $orderAfter = PaymentRepository::orderByNumber($orderNumber);
             $newOrderPayStatus = (string) ($orderAfter['payment_status'] ?? $oldOrderPayStatus);
@@ -1945,7 +1951,8 @@ final class PaymentService
         float $amountInr,
         string $currency,
         string $idempotencyKey,
-        ?string $gatewayEventId = null
+        ?string $gatewayEventId = null,
+        ?string $verifiedPaymentEnvironment = null
     ): array {
         if (strtoupper($currency) !== 'INR') {
             return ['ok' => false, 'message' => 'Invalid currency.'];
@@ -1963,7 +1970,8 @@ final class PaymentService
                 $gatewayOrderId,
                 $amountInr,
                 $idempotencyKey,
-                $gatewayEventId
+                $gatewayEventId,
+                $verifiedPaymentEnvironment
             ): array {
                 $pdo = Database::pdo();
                 $stmt = $pdo->prepare('SELECT * FROM orders WHERE order_number = ? LIMIT 1 FOR UPDATE');
@@ -2084,10 +2092,15 @@ final class PaymentService
                     PartnerCommissionService::onOrderPaid($pdo, $orderId);
                 }
 
-                // Meta CAPI outbox — same transaction as the authoritative
-                // paid update; self-gates on storefront source, real gateway
-                // and checkout-time marketing consent. Never throws.
-                MetaCapi::enqueuePurchase($pdo, $order, $items, $gateway);
+                // Only the local outbox write belongs in the verified payment transaction.
+                $recordedEnvironment = self::paymentRecordedEnvironmentFromPaymentRow($payment);
+                $captureEnvironment = (string) $meta['payment_environment'];
+                if (($verifiedPaymentEnvironment === null || $verifiedPaymentEnvironment === $captureEnvironment)
+                    && $gateway === ($payment['gateway'] ?? null)
+                    && (AppEnvironment::isProduction() ? !PaymentGatewayConfig::storedTestModeEnabled()
+                        : PaymentGatewayConfig::storedTestModeEnabled())) {
+                    MetaCapi::enqueuePurchase($pdo, $order, $items, $payment, $recordedEnvironment, $captureEnvironment);
+                }
 
                 $coupon = $order['coupon_code'] ?? null;
                 if ($coupon) {
@@ -2128,10 +2141,6 @@ final class PaymentService
                     }
                     CartService::ensureDeferredCleanupQueued($oid);
                 }
-                // Post-commit CAPI delivery — outside the transaction, fully
-                // guarded; also covers events whose first attempt was lost to
-                // a crash between commit and send (idempotent re-entry).
-                MetaCapi::afterOrderPaid($oid);
                 if (class_exists('CartRecoveryAttributionService', false)) {
                     CartRecoveryAttributionService::afterOrderPaid($oid);
                 }
@@ -2222,7 +2231,8 @@ final class PaymentService
     {
         try {
             $markOrderFailed = false;
-            Database::transaction(static function () use ($orderNumber, $idempotencyKey, $note, &$markOrderFailed): void {
+            $measuredPayment = null;
+            Database::transaction(static function () use ($orderNumber, $idempotencyKey, $note, &$markOrderFailed, &$measuredPayment): void {
                 $pdo = Database::pdo();
                 $stmt = $pdo->prepare('SELECT id, status, payment_status FROM orders WHERE order_number = ? FOR UPDATE');
                 $stmt->execute([$orderNumber]);
@@ -2232,6 +2242,13 @@ final class PaymentService
                 }
                 $orderId = (int) $order['id'];
                 $orderStatus = (string) ($order['status'] ?? '');
+                $payment = $pdo->prepare("SELECT id FROM payments WHERE order_id = ? AND idempotency_key = ?
+                    AND gateway IN ('cashfree', 'razorpay') AND status IN ('created', 'pending', 'failed') LIMIT 1");
+                $payment->execute([$orderId, $idempotencyKey]);
+                $paymentId = (int) $payment->fetchColumn();
+                if ($paymentId > 0) {
+                    $measuredPayment = [$orderId, $paymentId];
+                }
                 $pdo->prepare('UPDATE payments SET status = ? WHERE order_id = ? AND idempotency_key = ?')
                     ->execute(['failed', $orderId, $idempotencyKey]);
                 $openStmt = $pdo->prepare(
@@ -2259,6 +2276,9 @@ final class PaymentService
                 }
             });
 
+            if ($measuredPayment !== null) {
+                WebsiteAnalytics::orderEvent('payment_failed', $measuredPayment[0], $measuredPayment[1], true);
+            }
             if ($markOrderFailed) {
                 NotificationDispatcher::orderPaymentFailed($orderNumber);
             }
@@ -2477,6 +2497,10 @@ final class PaymentService
             );
         }
 
+        if (!in_array($payload['event'] ?? '', ['payment.captured', 'order.paid'], true)
+            || ($entity['status'] ?? '') !== 'captured') {
+            return ['ok' => false, 'message' => 'Ignored non-captured storefront payment event.'];
+        }
         $payRow = null;
         Install::ensureConnection();
         if ($orderId !== '') {

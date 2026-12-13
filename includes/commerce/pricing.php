@@ -244,6 +244,13 @@ final class PricingService
         $totals['delivery_fee'] = round((float) ($quote['delivery_fee'] ?? 0), 2);
         $totals['total'] = round((float) ($quote['grand_total'] ?? 0), 2);
         $totals['delivery_serviceable'] = true;
+        $totals['website_zone_id'] = $quote['zone_id'] ?? null;
+        if (isset($quote['distance_km'])) {
+            foreach (['min', 'max'] as $bound) {
+                $value = $quote['zone'][$bound . '_distance_km'] ?? null;
+                $totals['website_band_' . $bound . '_m'] = is_numeric($value) ? (float) $value * 1000 : null;
+            }
+        }
         $totals['delivery_zone'] = $quote['zone_name'] ?? ($totals['delivery_zone'] ?? null);
         $totals['free_delivery_threshold'] = (float) ($quote['free_delivery_threshold'] ?? $totals['free_delivery_threshold'] ?? 0);
         $totals['amount_to_free_delivery'] = max(

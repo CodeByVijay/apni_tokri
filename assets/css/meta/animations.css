@@ -1,0 +1,19 @@
+/* Veggie Tokri Marketing Intelligence — Lightweight Animations */
+@keyframes vtFadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.meta-marketing .vt-animate-in {
+  animation: vtFadeUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meta-marketing *,
+  .meta-marketing *::before,
+  .meta-marketing *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

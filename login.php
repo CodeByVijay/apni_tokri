@@ -27,6 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: ' . url_base() . '/verify-otp', true, 302);
             exit;
         } catch (OtpRequestException $e) {
+            WebsiteAnalytics::event('otp_request_failure', ['reason' => 'request_rejected'], null, true);
             if ($e->errorCode() === OtpSmsService::ERR_RESEND_COOLDOWN) {
                 $state = OtpSendPolicy::restrictionState($normalized, $clientIp !== '' ? $clientIp : null);
                 $otpSendWaitMessage = (string) ($state['message'] !== '' ? $state['message'] : OtpSendPolicy::WAIT_MESSAGE);
@@ -35,6 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = $e->getMessage();
             }
         } catch (Throwable $e) {
+            WebsiteAnalytics::event('otp_request_failure', ['reason' => 'request_unavailable'], null, true);
             error_log('login OTP request failed: ' . get_class($e));
             $error = OtpSmsService::publicErrorMessage(OtpSmsService::ERR_SERVER_ERROR);
         }

@@ -1,0 +1,76 @@
+/* Veggie Tokri AI Marketing Intelligence — Responsive Breakpoints (360px to 1920px) */
+@media (max-width: 1280px) {
+  .meta-marketing .vt-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .meta-marketing .vt-grid--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1023.98px) {
+  .meta-marketing .vt-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    transform: translateX(-100%);
+    width: var(--vt-sidebar-w);
+  }
+  .meta-marketing.is-mobile-nav-open .vt-sidebar {
+    transform: translateX(0);
+  }
+  .meta-marketing.is-mobile-nav-open .vt-backdrop {
+    display: block;
+  }
+  .meta-marketing .vt-topbar {
+    padding: 10px 14px;
+  }
+  .meta-marketing .vt-content {
+    padding: 14px 14px 32px;
+  }
+  .meta-marketing .vt-grid--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767.98px) {
+  .meta-marketing .vt-topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .meta-marketing .vt-topbar-actions {
+    justify-content: flex-start;
+  }
+  .meta-marketing .vt-filter-group,
+  .meta-marketing .vt-select--inline,
+  .meta-marketing .vt-input--inline {
+    width: 100%;
+  }
+  .meta-marketing .vt-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .meta-marketing .vt-grid--2,
+  .meta-marketing .vt-grid--3,
+  .meta-marketing .vt-grid--4 {
+    grid-template-columns: 1fr;
+  }
+  .meta-marketing .vt-funnel-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .meta-marketing .vt-filter-bar {
+    padding: 10px 12px;
+  }
+}
+
+@media (max-width: 479.98px) {
+  .meta-marketing .vt-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .meta-marketing .vt-ai-stages {
+    grid-template-columns: 1fr;
+  }
+}

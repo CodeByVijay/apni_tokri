@@ -1,66 +1,58 @@
-/*
- * Veggie Tokri — Meta Pixel event dispatcher (Phase 2).
- *
- * Loads fbevents.js ONLY when:
- *   1. server config says the pixel is configured (enabled + valid ID + env), and
- *   2. ATConsent.marketingAllowed() is true right now.
- * Any event call while those conditions fail is a silent no-op — nothing is
- * queued to Meta, no network request is made.
- * Purchase events carry a deterministic eventID (server-generated) and are
- * additionally guarded by localStorage so revisiting order.php cannot refire.
- */
+/* Consent-gated Meta Pixel and Google tag loading. */
 (function () {
     'use strict';
 
     var cfg = window.__AT_META__ || {};
-    var inited = false;
-    var loading = false;
-    var revoked = false;
-    var pageViewFired = false;
-    var queue = [];
+    var pixelStarted = false;
+    var pixelGranted = false;
+    var googleStarted = false;
 
-    function marketingAllowed() {
-        return !!(window.ATConsent && window.ATConsent.marketingAllowed());
+    function load(url) {
+        var script = document.createElement('script');
+        script.async = true;
+        script.src = url;
+        document.head.appendChild(script);
     }
 
     function ready() {
-        return !revoked && !!cfg.configured && !!cfg.pixelId && marketingAllowed();
+        return !!(cfg.configured && cfg.pixelId && window.ATConsent && window.ATConsent.marketingAllowed());
     }
 
-    function loadFbevents() {
-        if (inited || loading) return;
-        loading = true;
-        // Standard Meta snippet — stub fbq then async-load fbevents.js.
-        var n = window.fbq = window.fbq || function () {
-            n.queue = n.queue || [];
-            n.queue.push(arguments);
-        };
-        n._queue = n._queue || [];
-        n.queue = n.queue || [];
-        n.loaded = true;
-        n.version = '2.0';
-        var s = document.createElement('script');
-        s.async = true;
-        s.src = 'https://connect.facebook.net/en_US/fbevents.js';
-        var f = document.getElementsByTagName('script')[0];
-        f.parentNode.insertBefore(s, f);
-    }
-
-    function pixelInit() {
-        loadFbevents();
-        if (!inited) {
-            inited = true;
-            window.fbq('init', String(cfg.pixelId));
-            if (!pageViewFired) {
-                pageViewFired = true;
-                window.fbq('track', 'PageView');
+    function updatePixel() {
+        if (!ready()) {
+            cfg.events = [];
+            if (pixelGranted) window.fbq('consent', 'revoke');
+            pixelGranted = false;
+            return;
+        }
+        if (!pixelStarted) {
+            pixelStarted = true;
+            if (!window.fbq) {
+                var fbq = window.fbq = function () {
+                    if (fbq.callMethod) fbq.callMethod.apply(fbq, arguments);
+                    else fbq.queue.push(arguments);
+                };
+                window._fbq = window._fbq || fbq;
+                fbq.push = fbq;
+                fbq.loaded = true;
+                fbq.version = '2.0';
+                fbq.queue = [];
+                load('https://connect.facebook.net/en_US/fbevents.js');
             }
+            window.fbq('consent', 'grant');
+            pixelGranted = true;
+            window.fbq('set', 'autoConfig', false, String(cfg.pixelId));
+            window.fbq('init', String(cfg.pixelId));
+            window.fbq('track', 'PageView');
+        } else if (!pixelGranted) {
+            window.fbq('consent', 'grant');
+            pixelGranted = true;
         }
     }
 
-    function fire(name, params, options) {
-        if (!ready()) return;
-        pixelInit();
+    function track(name, params, options) {
+        updatePixel();
+        if (!pixelGranted || !name) return;
         if (options && options.eventID) {
             window.fbq('track', name, params || {}, { eventID: String(options.eventID) });
         } else {
@@ -68,75 +60,56 @@
         }
     }
 
-    function purchaseGuard(eventId) {
-        var key = 'at_meta_evt_' + eventId;
-        try {
-            if (window.localStorage && localStorage.getItem(key)) {
-                return false;
-            }
-            localStorage.setItem(key, String(Date.now()));
-            return true;
-        } catch (e) {
-            return true; // Storage unavailable — Meta still dedups by eventID.
-        }
-    }
-
-    function dispatch(event) {
-        if (!event || !event.name) return;
-        if (event.name === 'Purchase' && event.options && event.options.eventID
-            && !purchaseGuard(String(event.options.eventID))) {
+    function updateGoogle(isSaving) {
+        if (!window.ATConsent || (!cfg.gtm && !cfg.ga4)) return;
+        var analytics = window.ATConsent.analyticsAllowed();
+        // The site's GTM container can include both analytics and advertising tags.
+        var allowed = analytics && (!cfg.gtm || window.ATConsent.marketingAllowed());
+        if (cfg.ga4) window['ga-disable-' + cfg.ga4] = !allowed;
+        if (googleStarted) {
+            if (cfg.gtm && !allowed && !isSaving) window.location.reload();
             return;
         }
-        fire(event.name, event.params, event.options);
-    }
-
-    function flush() {
-        var events = Array.isArray(cfg.events) ? cfg.events.slice() : [];
-        cfg.events = [];
-        events.concat(queue).forEach(dispatch);
-        queue = [];
-    }
-
-    function init() {
-        if (!ready()) return;
-        pixelInit(); // performs init + PageView (each at most once)
-        flush();
-    }
-
-    // Public API.
-    window.ATMeta = {
-        track: function (name, params, options) { dispatch({ name: name, params: params, options: options }); },
-        ready: ready
-    };
-
-    document.addEventListener('at:consent:change', function (e) {
-        var granted = !!(e && e.detail && e.detail.marketing);
-        if (granted) {
-            revoked = false;
-            init(); // first opt-in mid-visit → init + PageView + pending events
+        if (!allowed) return;
+        googleStarted = true;
+        window.dataLayer = window.dataLayer || [];
+        if (cfg.gtm) {
+            window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+            load('https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(cfg.gtm));
         } else {
-            revoked = true;
-            queue = [];
-            cfg.events = [];
-            // Meta consent API: stop the pixel from recording further events.
-            if (inited && typeof window.fbq === 'function') {
-                try { window.fbq('consent', 'revoke'); } catch (err) {}
-            }
-        }
-    });
-
-    // Cart add-to-cart success dispatches this DOM event (assets/js/cart.js).
-    document.addEventListener('at:meta:event', function (e) {
-        var d = e && e.detail;
-        if (d && d.name) dispatch(d);
-    });
-
-    // Consent was already granted on a previous visit → init immediately.
-    if (ready()) {
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', init);
-        } else {
-            init();
+            window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+            window.gtag('js', new Date());
+            window.gtag('config', cfg.ga4);
+            load('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(cfg.ga4));
         }
     }
+
+    window.ATMeta = { track: track, ready: ready };
+    document.addEventListener('at:consent:change', function (event) {
+        updatePixel();
+        updateGoogle(!!(event.detail && event.detail.saving));
+    });
+    document.addEventListener('at:meta:event', function (event) {
+        var data = event.detail;
+        if (data) track(data.name, data.params, data.options);
+    });
+    document.addEventListener('change', function (event) {
+        var variant = event.target;
+        if (!variant || !variant.matches || !variant.matches('[data-at-product-form] [data-meta-content-id]') || !variant.checked) return;
+        var params = { content_ids: [variant.dataset.metaContentId], content_type: 'product', currency: cfg.currency };
+        var price = Number(variant.dataset.price);
+        if (price > 0) params.value = price;
+        track('ViewContent', params);
+    });
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) return;
+        updatePixel();
+        updateGoogle(false);
+    });
+    updatePixel();
+    updateGoogle(false);
+    var events = cfg.events || [];
+    cfg.events = [];
+    events.forEach(function (event) { track(event.name, event.params, event.options); });
 })();

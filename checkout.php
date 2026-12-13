@@ -83,6 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'customer_email' => $_POST['customer_email'] ?? '',
         ]);
         if (!$result['ok']) {
+            WebsiteAnalytics::event('checkout_validation_failure', ['reason' => 'order_not_placed'], 'checkout', true);
             $error = $result['message'] ?? 'Checkout failed.';
             $checkoutNonce = CheckoutService::freshNonce();
         } elseif (!empty($result['redirect'])) {
@@ -251,6 +252,10 @@ $totals = CartService::totals($defaultAddressId, $defaultSlotSlug, $defaultSlotD
 // checkout; POST re-renders (failed place_order, address saves) must not refire.
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     MetaPixel::queueInitiateCheckout(DemoCart::items(), $totals);
+    if (DemoCart::items() !== []) {
+        WebsiteAnalytics::page();
+        WebsiteAnalytics::delivery($totals);
+    }
 }
 $paymentGwMeta = PaymentGatewayConfig::publicCheckoutConfig();
 $paymentGatewayLabel = PaymentGatewayConfig::gatewayLabel((string) ($paymentGwMeta['gateway'] ?? 'simulate'));

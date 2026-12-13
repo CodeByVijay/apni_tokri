@@ -231,5 +231,8 @@ if ($loadPushJs):
     <script defer src="<?= Security::escape(asset_url('assets/js/ai-support.js')) ?>"></script>
 <?php endif; ?>
 <?php MetaPixel::renderBootstrap(); ?>
+<?php if (WebsiteAnalytics::browserEnabled()): ?>
+    <script defer src="<?= Security::escape(asset_url('assets/js/website-analytics.js')) ?>"></script>
+<?php endif; ?>
 </body>
 </html>

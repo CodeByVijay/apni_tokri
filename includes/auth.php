@@ -304,6 +304,7 @@ final class CustomerAuth
         $now = time();
         $_SESSION['customer_auth_issued_at'] = $now;
         $_SESSION['customer_auth_last_activity'] = $now;
+        WebsiteAnalytics::onLogin($customerId);
     }
 
     public static function check(): bool
@@ -391,7 +392,10 @@ final class CustomerAuth
         unset(
             $_SESSION[self::SESSION_CUSTOMER_ID],
             $_SESSION['customer_auth_issued_at'],
-            $_SESSION['customer_auth_last_activity']
+            $_SESSION['customer_auth_last_activity'],
+            $_SESSION['meta_marketing_grant'],
+            $_SESSION['meta_browser_checkout'],
+            $_SESSION['meta_checkout_view']
         );
     }
 
@@ -455,6 +459,7 @@ final class CustomerAuth
     public static function logout(): void
     {
         unset($_SESSION[self::SESSION_AUTH_NOTICE]);
+        WebsiteAnalytics::resetIdentity();
         self::clearCustomerAuthKeys();
         AppSession::regenerate();
     }

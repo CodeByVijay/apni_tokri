@@ -2,14 +2,9 @@
 
 declare(strict_types=1);
 
-/**
- * Meta Ads integration settings (`meta.*` AppSettings keys).
- *
- * Phase 1 stores configuration only — no Meta Pixel script is emitted and no
- * Conversions API traffic is sent from this class or its admin screens.
- */
 final class MetaAdsSettings
 {
+    public const KEY_TRACKING_MODE = 'meta.tracking_mode';
     public const KEY_PIXEL_ENABLED = 'meta.pixel_enabled';
     public const KEY_PIXEL_ID = 'meta.pixel_id';
     public const KEY_CAPI_ENABLED = 'meta.capi_enabled';
@@ -83,50 +78,92 @@ final class MetaAdsSettings
         );
     }
 
-    /** Enabled AND a valid ID stored. The pixel script itself ships in Phase 2. */
+    public static function mode(): string
+    {
+        return AppSettings::get(self::KEY_TRACKING_MODE, 'disabled') ?? 'disabled';
+    }
+
+    public static function environment(): ?string
+    {
+        if (AppEnvironment::isProduction()) {
+            return AppEnvironment::databaseRoleIsProduction() ? 'production' : null;
+        }
+        return match (AppEnvironment::env()) {
+            'staging' => AppEnvironment::databaseRoleIsProduction() ? null : 'staging',
+            'testing', 'test' => AppEnvironment::databaseRoleIsProduction() ? null : 'testing',
+            default => null,
+        };
+    }
+
+    /** Deployment-owned destination pins are independent of a copied database. */
+    public static function destinationAllowed(string $mode, ?string $dataset, ?string $testCode): bool
+    {
+        $environment = self::environment();
+        $pins = (array) (App::config()['meta_tracking'] ?? []);
+        $production = self::normalizeNumericId((string) ($pins['production_dataset_id'] ?? ''));
+        $test = self::normalizeNumericId((string) ($pins['test_dataset_id'] ?? ''));
+        if ($dataset === null || $production === null || $production === $test) {
+            return false;
+        }
+        if ($mode === 'production') {
+            return $environment === 'production' && $dataset === $production && $testCode === null;
+        }
+        return $mode === 'test' && in_array($environment, ['staging', 'testing'], true)
+            && $dataset === $test && $testCode !== null;
+    }
+
     public static function pixelReady(): bool
     {
-        return self::pixelEnabled() && self::pixelConfigured();
+        $id = self::pixelId();
+        return self::pixelEnabled()
+            && self::mode() === 'production'
+            && self::destinationAllowed('production', $id, self::testEventCode())
+            && (!self::capiEnabled() || self::effectiveDatasetId() === $id);
     }
 
-    /** Enabled AND dataset resolvable AND a readable token. No events are sent yet (Phase 3). */
+    public static function capiDestinationReady(): bool
+    {
+        $dataset = self::effectiveDatasetId();
+        return self::capiEnabled()
+            && self::destinationAllowed(self::mode(), $dataset, self::testEventCode())
+            && (self::mode() === 'test' || !self::pixelEnabled() || self::pixelId() === $dataset);
+    }
+
     public static function capiReady(): bool
     {
-        return self::capiEnabled()
-            && self::effectiveDatasetId() !== null
-            && self::accessTokenState() === self::TOKEN_STATE_CONFIGURED;
+        return self::capiDestinationReady() && self::hasAccessToken();
     }
 
-    /**
-     * Whether an access token row exists and can be decrypted.
-     *
-     * @return 'not_set'|'configured'|'unreadable'
-     */
-    public static function accessTokenState(): string
+    public static function credential(): array
     {
         if (!Install::isSchemaReady()) {
-            return self::TOKEN_STATE_NOT_SET;
+            return ['state' => self::TOKEN_STATE_NOT_SET, 'value' => null];
         }
         try {
             Install::ensureConnection();
             $stmt = Database::pdo()->prepare(
-                'SELECT setting_value FROM settings WHERE setting_key = ? LIMIT 1'
+                'SELECT setting_value, is_encrypted FROM settings WHERE setting_key = ? LIMIT 1'
             );
             $stmt->execute([self::KEY_CAPI_ACCESS_TOKEN]);
             $row = $stmt->fetch(PDO::FETCH_ASSOC);
-            if (!$row || trim((string) ($row['setting_value'] ?? '')) === '') {
-                return self::TOKEN_STATE_NOT_SET;
+            if (!$row || ($row['setting_value'] ?? '') === '') {
+                return ['state' => self::TOKEN_STATE_NOT_SET, 'value' => null];
             }
-            $plain = AppSettings::getSecret(self::KEY_CAPI_ACCESS_TOKEN, '');
-
-            return is_string($plain) && $plain !== ''
-                ? self::TOKEN_STATE_CONFIGURED
-                : self::TOKEN_STATE_UNREADABLE;
+            if ((int) $row['is_encrypted'] === 1) {
+                $value = SecretStore::decrypt((string) $row['setting_value']);
+                if (self::accessTokenLooksValid($value)) {
+                    return ['state' => self::TOKEN_STATE_CONFIGURED, 'value' => $value];
+                }
+            }
         } catch (Throwable $e) {
-            error_log('MetaAdsSettings::accessTokenState: ' . $e->getMessage());
-
-            return self::TOKEN_STATE_UNREADABLE;
+            error_log('Meta tracking credential could not be read.');
         }
+        return ['state' => self::TOKEN_STATE_UNREADABLE, 'value' => null];
+    }
+
+    public static function accessTokenState(): string
+    {
+        return self::credential()['state'];
     }
 
     public static function hasAccessToken(): bool
@@ -134,10 +171,11 @@ final class MetaAdsSettings
         return self::accessTokenState() === self::TOKEN_STATE_CONFIGURED;
     }
 
-    /** @return array{pixel_enabled: bool, pixel_id: string, capi_enabled: bool, dataset_id: string, test_event_code: string, token_state: string} */
+    /** @return array{tracking_mode: string, pixel_enabled: bool, pixel_id: string, capi_enabled: bool, dataset_id: string, test_event_code: string, token_state: string} */
     public static function adminFormState(): array
     {
         return [
+            'tracking_mode' => self::mode(),
             'pixel_enabled' => self::pixelEnabled(),
             'pixel_id' => trim((string) (AppSettings::get(self::KEY_PIXEL_ID, '') ?? '')),
             'capi_enabled' => self::capiEnabled(),
@@ -154,6 +192,7 @@ final class MetaAdsSettings
         $datasetId = self::effectiveDatasetId();
 
         return [
+            'tracking_mode' => self::mode(),
             'pixel_enabled' => self::pixelEnabled(),
             'pixel_configured' => self::pixelConfigured(),
             'pixel_ready' => self::pixelReady(),
@@ -178,10 +217,15 @@ final class MetaAdsSettings
         }
         $unexpected = self::unexpectedFields($post, ['pixel_enabled', 'pixel_id']);
         if ($unexpected !== []) {
-            return ['ok' => false, 'message' => 'Unexpected form fields: ' . implode(', ', $unexpected)];
+            return ['ok' => false, 'message' => 'Unexpected form fields.'];
         }
 
-        $enabled = !empty($post['pixel_enabled']);
+        foreach ($post as $value) {
+            if (!is_string($value)) {
+                return ['ok' => false, 'message' => 'Invalid form values.'];
+            }
+        }
+        $enabled = ($post['pixel_enabled'] ?? '') === '1';
         $idRaw = trim((string) ($post['pixel_id'] ?? ''));
         $id = self::normalizeNumericId($idRaw);
 
@@ -192,6 +236,11 @@ final class MetaAdsSettings
         if ($enabled && $id === null) {
             $errors['pixel_id'] = $errors['pixel_id']
                 ?? 'Enter a valid Meta Pixel ID to enable the pixel.';
+        }
+        if ($enabled && (self::mode() !== 'production'
+            || !self::destinationAllowed('production', $id, self::testEventCode())
+            || (self::capiEnabled() && self::datasetId() !== null && self::datasetId() !== $id))) {
+            $errors['pixel_id'] ??= 'Select production mode first and use the approved production Dataset ID.';
         }
         if ($errors !== []) {
             return ['ok' => false, 'message' => 'Fix the highlighted fields.', 'errors' => $errors];
@@ -208,8 +257,10 @@ final class MetaAdsSettings
             $changed[] = self::KEY_PIXEL_ID;
         }
 
-        AppSettings::set(self::KEY_PIXEL_ENABLED, $newEnabled);
-        AppSettings::set(self::KEY_PIXEL_ID, $id);
+        Database::transaction(static function () use ($newEnabled, $id): void {
+            AppSettings::set(self::KEY_PIXEL_ENABLED, $newEnabled);
+            AppSettings::set(self::KEY_PIXEL_ID, $id);
+        });
 
         return ['ok' => true, 'message' => 'Pixel settings saved.', 'changed' => $changed];
     }
@@ -225,13 +276,22 @@ final class MetaAdsSettings
         }
         $unexpected = self::unexpectedFields(
             $post,
-            ['capi_enabled', 'dataset_id', 'test_event_code', 'capi_access_token']
+            ['tracking_mode', 'capi_enabled', 'dataset_id', 'test_event_code', 'capi_access_token']
         );
         if ($unexpected !== []) {
-            return ['ok' => false, 'message' => 'Unexpected form fields: ' . implode(', ', $unexpected)];
+            return ['ok' => false, 'message' => 'Unexpected form fields.'];
         }
 
-        $enabled = !empty($post['capi_enabled']);
+        foreach ($post as $value) {
+            if (!is_string($value)) {
+                return ['ok' => false, 'message' => 'Invalid form values.'];
+            }
+        }
+        $enabled = ($post['capi_enabled'] ?? '') === '1';
+        $mode = $post['tracking_mode'] ?? '';
+        if (!in_array($mode, ['disabled', 'test', 'production'], true)) {
+            return ['ok' => false, 'message' => 'Choose a valid tracking mode.'];
+        }
         $datasetRaw = trim((string) ($post['dataset_id'] ?? ''));
         $dataset = self::normalizeNumericId($datasetRaw);
         $codeRaw = trim((string) ($post['test_event_code'] ?? ''));
@@ -242,16 +302,19 @@ final class MetaAdsSettings
         if ($datasetRaw !== '' && $dataset === null) {
             $errors['dataset_id'] = 'Dataset ID must be 5–25 digits (numbers only).';
         }
-        if ($codeRaw !== '' && $code === null) {
+        if ($mode === 'production' && $codeRaw !== '') {
+            $errors['test_event_code'] = 'Clear the test event code before selecting production mode.';
+        } elseif ($codeRaw !== '' && $code === null) {
             $errors['test_event_code'] = 'Test event code must be 4–32 letters or digits (for example TEST12345).';
         }
         if ($tokenRaw !== '' && !self::accessTokenLooksValid($tokenRaw)) {
             $errors['capi_access_token'] = 'Access token looks invalid (20–512 characters, no spaces).';
         }
-        if ($enabled) {
-            // Post-save resolution: submitted dataset, else stored Pixel ID.
-            if ($dataset === null && self::pixelId() === null) {
-                $errors['dataset_id'] = 'Set a Dataset ID or configure the Meta Pixel ID first.';
+        if ($enabled && $mode !== 'disabled') {
+            $effective = $dataset ?? self::pixelId();
+            if (!self::destinationAllowed($mode, $effective, $code)
+                || ($mode === 'production' && self::pixelEnabled() && self::pixelId() !== $effective)) {
+                $errors['dataset_id'] = 'Use the approved Dataset ID for this environment and match the enabled production Pixel. A test code is required only in test mode.';
             }
             $willHaveToken = $tokenRaw !== ''
                 || self::accessTokenState() === self::TOKEN_STATE_CONFIGURED;
@@ -263,8 +326,8 @@ final class MetaAdsSettings
             return ['ok' => false, 'message' => 'Fix the highlighted fields.', 'errors' => $errors];
         }
 
-        $changed = [];
-        $newEnabled = $enabled ? '1' : '0';
+        $changed = self::mode() === $mode ? [] : [self::KEY_TRACKING_MODE];
+        $newEnabled = $enabled && $mode !== 'disabled' ? '1' : '0';
         if ((string) (AppSettings::get(self::KEY_CAPI_ENABLED, '0') ?? '0') !== $newEnabled) {
             $changed[] = self::KEY_CAPI_ENABLED;
         }
@@ -275,12 +338,16 @@ final class MetaAdsSettings
             $changed[] = self::KEY_TEST_EVENT_CODE;
         }
 
-        AppSettings::set(self::KEY_CAPI_ENABLED, $newEnabled);
-        AppSettings::set(self::KEY_DATASET_ID, $dataset);
-        AppSettings::set(self::KEY_TEST_EVENT_CODE, $code);
+        Database::transaction(static function () use ($mode, $newEnabled, $dataset, $code, $tokenRaw): void {
+            AppSettings::set(self::KEY_TRACKING_MODE, $mode);
+            AppSettings::set(self::KEY_CAPI_ENABLED, $newEnabled);
+            AppSettings::set(self::KEY_DATASET_ID, $dataset);
+            AppSettings::set(self::KEY_TEST_EVENT_CODE, $code);
+            if ($tokenRaw !== '') {
+                AppSettings::set(self::KEY_CAPI_ACCESS_TOKEN, $tokenRaw, true);
+            }
+        });
         if ($tokenRaw !== '') {
-            AppSettings::set(self::KEY_CAPI_ACCESS_TOKEN, $tokenRaw, true);
-            // Record the setting name only — the token value must never be logged.
             $changed[] = self::KEY_CAPI_ACCESS_TOKEN;
         }
 
@@ -301,26 +368,31 @@ final class MetaAdsSettings
         }
         $unexpected = self::unexpectedFields($post, ['confirm_clear']);
         if ($unexpected !== []) {
-            return ['ok' => false, 'message' => 'Unexpected form fields: ' . implode(', ', $unexpected)];
+            return ['ok' => false, 'message' => 'Unexpected form fields.'];
         }
         if (($post['confirm_clear'] ?? '') !== '1') {
             return ['ok' => false, 'message' => 'Token removal was not confirmed.'];
         }
-        $changed = [];
-        if (self::accessTokenState() !== self::TOKEN_STATE_NOT_SET) {
-            AppSettings::set(self::KEY_CAPI_ACCESS_TOKEN, null);
-            $changed[] = self::KEY_CAPI_ACCESS_TOKEN;
-        }
-        if (self::capiEnabled()) {
+        Database::transaction(static function (): void {
             AppSettings::set(self::KEY_CAPI_ENABLED, '0');
-            $changed[] = self::KEY_CAPI_ENABLED;
-        }
+            AppSettings::set(self::KEY_CAPI_ACCESS_TOKEN, null);
+        });
 
-        return [
-            'ok' => true,
-            'message' => $changed !== [] ? 'Access token removed.' : 'No access token was stored.',
-            'changed' => $changed,
-        ];
+        return ['ok' => true, 'message' => 'Access token removed.', 'changed' => [
+            self::KEY_CAPI_ENABLED, self::KEY_CAPI_ACCESS_TOKEN,
+        ]];
+    }
+
+    public static function disableTracking(): array
+    {
+        Database::transaction(static function (): void {
+            AppSettings::set(self::KEY_TRACKING_MODE, 'disabled');
+            AppSettings::set(self::KEY_PIXEL_ENABLED, '0');
+            AppSettings::set(self::KEY_CAPI_ENABLED, '0');
+        });
+        return ['ok' => true, 'message' => 'Meta tracking disabled.', 'changed' => [
+            self::KEY_TRACKING_MODE, self::KEY_PIXEL_ENABLED, self::KEY_CAPI_ENABLED,
+        ]];
     }
 
     /** Meta Pixel and Dataset IDs are numeric strings. */

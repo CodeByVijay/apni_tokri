@@ -1,0 +1,44 @@
+/* Veggie Tokri AI Marketing Intelligence — Lightweight Animations & Motion */
+@keyframes vtFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vtShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.meta-marketing .vt-animate-in {
+  animation: vtFadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.meta-marketing .vt-skeleton {
+  height: 16px;
+  width: 65%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #efeae0 25%, #f8f5ee 50%, #efeae0 75%);
+  background-size: 200% 100%;
+  animation: vtShimmer 1.4s infinite linear;
+}
+
+.meta-marketing.is-tab-paused .vt-skeleton {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meta-marketing *,
+  .meta-marketing *::before,
+  .meta-marketing *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

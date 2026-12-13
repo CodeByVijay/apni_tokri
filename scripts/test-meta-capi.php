@@ -2,431 +2,396 @@
 
 declare(strict_types=1);
 
-/**
- * Phase 3 Meta CAPI test suite — local dev only.
- *
- * Uses real completePayment() calls against disposable orders and a mocked
- * PaymentHttp handler. No request ever reaches Meta.
- *
- * Run: php scripts/test-meta-capi.php
- */
-
+/** Mocked transport and real MySQL. Run using scripts/run-in-disposable-db.php. */
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
+require_once __DIR__ . '/lib/test_script_safety.php';
+require_once __DIR__ . '/includes/disposable_db_runner.php';
 
-$failures = [];
-$count = 0;
-function check(bool $cond, string $label): void
-{
-    global $failures, $count;
-    $count++;
-    if (!$cond) {
-        $failures[] = $label;
-        echo "FAIL {$label}\n";
-    }
-}
-
+TestScriptSafety::assertDisposableDatabaseOrAbort();
 $pdo = Database::pdo();
-
-/* ---------- helpers ---------- */
-
-function consentCookie(bool $marketing, ?int $t = null): string
-{
-    return rtrim(strtr(base64_encode(json_encode([
-        'v' => MetaConsent::POLICY_VERSION,
-        't' => $t ?? time(),
-        'a' => false,
-        'm' => $marketing,
-    ])), '+/', '-_'), '=');
+if ($pdo->query('SELECT DATABASE()')->fetchColumn() !== AppEnvironment::databaseName()) {
+    throw new RuntimeException('Test database mismatch.');
 }
 
-/** Insert a minimal storefront order + items + payment row for completion.
- *  Uses a real customer/address/variant so delivery revalidation passes. */
-function makeOrder(PDO $pdo, string $consent, string $orderSource = 'storefront', string $ip = '49.36.1.23'): array
+$checks = 0;
+function trackingCheck(bool $passed, string $label): void
 {
-    static $seq = 0;
-    $seq++;
-    $orderNumber = 'TC' . substr((string) (time() % 100000), -5) . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
-    $customerId = 259;           // real customer with valid address 381
-    $addressId = 381;            // verified deliverable (zone 1)
-    $metaJson = json_encode(['meta_tracking' => [
-        'marketing_consent' => $consent,
-        'consent_version' => MetaConsent::POLICY_VERSION,
-        'captured_at' => date('c'),
-        'client_user_agent' => 'Mozilla/5.0 (Test)',
-        'client_ip' => $ip,
-    ]]);
+    if (!$passed) {
+        throw new RuntimeException('FAIL ' . $label);
+    }
+    $GLOBALS['checks']++;
+    echo "PASS {$label}\n";
+}
+
+function trackingEnvironment(string $env, ?string $databaseRole = null): void
+{
+    $config = $GLOBALS['config'];
+    $config['app']['env'] = $env;
+    $config['database']['role'] = $databaseRole ?? ($env === 'production' ? 'production' : 'development');
+    App::setConfig($config);
+}
+
+function trackingCookie(bool $allowed, ?int $timestamp = null): void
+{
+    $_COOKIE[MetaConsent::COOKIE_NAME] = rtrim(strtr(base64_encode(json_encode([
+        'v' => MetaConsent::POLICY_VERSION, 't' => $timestamp ?? time(), 'a' => false, 'm' => $allowed,
+    ], JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
+}
+
+function trackingDecision(int $customer, bool $allowed): void
+{
+    $_SESSION['meta_marketing_grant'] = MetaConsent::saveMarketingDecision($customer, $allowed);
+    trackingCookie($allowed);
+}
+
+function trackingRow(array $fixture): ?array
+{
+    $stmt = Database::pdo()->prepare('SELECT * FROM meta_capi_events WHERE order_id = ?');
+    $stmt->execute([$fixture['id']]);
+    return $stmt->fetch() ?: null;
+}
+
+function trackingFixture(string $gateway, string $mode, bool $failed = false): array
+{
+    $pdo = Database::pdo();
+    $number = 'MT' . bin2hex(random_bytes(7));
+    $customer = $GLOBALS['customer'];
+    $address = $GLOBALS['address'];
+    $variant = $GLOBALS['variant'];
+    $meta = json_decode(MetaCapi::checkoutTrackingSnapshot() ?? '{}', true);
+    $meta['notes_test'] = 'preserve other metadata';
     $pdo->prepare(
         "INSERT INTO orders (order_number, order_source, customer_id, customer_address_id, status,
          subtotal, discount_total, delivery_fee, grand_total, payment_status, delivery_slot,
-         delivery_zone_id, admin_meta_json, placed_at)
-         VALUES (?, ?, ?, ?, 'pending_payment', 48, 0, 0, 48, 'pending', 'tomorrow', 1, ?, NULL)"
-    )->execute([$orderNumber, $orderSource, $customerId, $addressId, $metaJson]);
-    $orderId = (int) $pdo->lastInsertId();
+         delivery_zone_id, admin_meta_json)
+         VALUES (?, 'storefront', ?, ?, 'pending_payment', 100, 0, 0, 100, ?, 'tomorrow', ?, ?)"
+    )->execute([$number, $customer, $address, $failed ? 'failed' : 'pending', $GLOBALS['zone'], json_encode($meta)]);
+    $id = (int) $pdo->lastInsertId();
     $pdo->prepare(
-        'INSERT INTO order_items (order_id, variant_id, product_name, variant_name, sku, quantity, unit_price, line_total)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-    )->execute([$orderId, 3, 'Green Capsicum', '500 g', 'VEG-CAP-002-1', 1, 48.0, 48.0]);
-    $idem = 'tidem_' . $orderNumber;
+        "INSERT INTO order_items (order_id, variant_id, product_name, variant_name, sku, quantity, unit_price, line_total)
+         VALUES (?, ?, 'Test product', '500 g', 'NOT-THE-RETAILER-ID', 1, 100, 100)"
+    )->execute([$id, $variant]);
     $pdo->prepare(
-        "INSERT INTO payments (order_id, gateway, gateway_order_id, idempotency_key, amount, currency, status)
-         VALUES (?, 'cashfree', ?, ?, 48, 'INR', 'pending')"
-    )->execute([$orderId, 'cf_ord_' . $orderNumber, $idem]);
+        "INSERT INTO payments (order_id, gateway, gateway_order_id, idempotency_key, amount, currency, status, metadata_json)
+         VALUES (?, ?, ?, ?, 100, 'INR', ?, ?)"
+    )->execute([$id, $gateway, 'gw_' . $number, 'idem_' . $number, $failed ? 'failed' : 'pending',
+        json_encode(['payment_environment' => $mode])]);
 
-    return ['id' => $orderId, 'order_number' => $orderNumber, 'customer_id' => $customerId, 'idempotency' => $idem];
+    return ['number' => $number, 'id' => $id, 'gateway' => $gateway, 'payment_id' => (int) $pdo->lastInsertId()];
 }
 
-function capiRows(PDO $pdo, int $orderId): array
+function trackingComplete(array $fixture, ?string $verified = null): array
 {
-    $s = $pdo->prepare('SELECT * FROM meta_capi_events WHERE order_id = ?');
-    $s->execute([$orderId]);
-    return $s->fetchAll(PDO::FETCH_ASSOC);
+    $number = $fixture['number'];
+    $result = PaymentService::completePayment(
+        $number, $fixture['gateway'], 'paid_' . $number, 'gw_' . $number, 100, 'INR', 'idem_' . $number, 'evt_' . $number, $verified
+    );
+    if (empty($result['ok'])) {
+        throw new RuntimeException('Fixture payment failed: ' . ($result['message'] ?? 'unknown'));
+    }
+    return $result;
 }
 
-function complete(string $orderNumber, string $gateway, string $idem, float $amount = 48.0): array
+$config = App::config();
+$child = $argv[1] ?? '';
+if ($child !== '') {
+    $path = $argv[2];
+    $config['encryption']['master_key_path'] = $path;
+    $config['app']['base_url'] = 'https://tracking.example.test';
+    $config['meta_tracking'] = ['production_dataset_id' => '123456789', 'test_dataset_id' => '987654321'];
+    trackingEnvironment('staging');
+    if ($child === '--worker') {
+        PaymentHttp::$testHandler = static function () use ($path): array {
+            file_put_contents($path . '-transport', "attempt\n", FILE_APPEND | LOCK_EX);
+            usleep(500_000);
+            return ['status' => 200, 'json' => ['events_received' => 1]];
+        };
+        echo json_encode(MetaCapi::processDue(), JSON_THROW_ON_ERROR);
+        exit;
+    }
+    PaymentHttp::$testHandler = static function (): array {
+        throw new RuntimeException('Unexpected outbound call during payment race.');
+    };
+    $fixture = json_decode($argv[3], true, 512, JSON_THROW_ON_ERROR);
+    $number = $fixture['number'];
+    if ($child === '--webhook') {
+        $result = PaymentService::handleRazorpayWebhook(['event' => 'payment.captured', 'payload' => [
+            'payment' => ['entity' => ['id' => 'paid_' . $number, 'order_id' => 'gw_' . $number,
+                'status' => 'captured', 'amount' => 10000, 'currency' => 'INR']],
+        ]], 'webhook_' . $number);
+    } elseif ($child === '--complete') {
+        $result = trackingComplete($fixture);
+    } else {
+        exit(2);
+    }
+    echo json_encode($result, JSON_THROW_ON_ERROR);
+    exit;
+}
+
+function trackingStartChild(string $action, string $key, array $fixture = []): array
 {
-    // gateway_order_id must match the stored payments row (cf_ord_<num>).
-    return PaymentService::completePayment($orderNumber, $gateway, 'pay_' . $orderNumber, 'cf_ord_' . $orderNumber, $amount, 'INR', $idem, 'evt_' . $orderNumber);
+    $process = proc_open(
+        [PHP_BINARY, __FILE__, $action, $key, json_encode($fixture, JSON_THROW_ON_ERROR)],
+        [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        $pipes
+    );
+    if (!is_resource($process)) {
+        throw new RuntimeException('Could not launch tracking fixture process.');
+    }
+    return [$process, $pipes];
 }
 
-/* ---------- setup: enable CAPI with test dataset + token ---------- */
-
-$stockBefore = (int) $pdo->query('SELECT stock_qty FROM product_variants WHERE id = 3')->fetchColumn();
-// Revalidation zone requires per-variant weight; tests also decrement stock —
-// set both temporarily, restored in cleanup.
-$pdo->exec('UPDATE product_variants SET weight_kg = 0.5, stock_qty = 100 WHERE id = 3');
-AppSettings::set('meta.capi_enabled', '1');
-AppSettings::set('meta.dataset_id', '999000111222333');
-AppSettings::set('meta.test_event_code', 'TEST99999');
-AppSettings::set(MetaAdsSettings::KEY_CAPI_ACCESS_TOKEN, 'TEST_TOKEN_abc123', true);
-AppSettings::resetCache();
-
-check(MetaCapi::tableReady(), 'outbox table installed');
-check(MetaAdsSettings::capiReady(), 'capiReady with dataset+token');
-
-/* env gate: local dev + veggietokri base → sendable() false; payload/send paths
-   still exercised via direct transmit/processDue which gate per-call. */
-
-/* ---------- 1. eligible storefront payment → exactly one outbox event ---------- */
-$o1 = makeOrder($pdo, 'granted');
-$r = complete($o1['order_number'], 'cashfree', $o1['idempotency']);
-check(!empty($r['ok']), 'completePayment ok (eligible)');
-$rows = capiRows($pdo, $o1['id']);
-check(count($rows) === 1, 'exactly one outbox row for eligible order');
-if ($rows) {
-    check($rows[0]['status'] === 'pending' || $rows[0]['status'] === 'failed' || $rows[0]['status'] === 'sent',
-        'row has valid post-send status');
-    check($rows[0]['event_id'] === MetaPixel::purchaseEventId($o1['order_number']),
-        'event_id matches browser purchaseEventId (test 19)');
-    $payload = json_decode((string) $rows[0]['payload_json'], true);
-    check(is_array($payload) && ($payload['event_name'] ?? '') === 'Purchase', 'payload event_name=Purchase');
-    check(($payload['action_source'] ?? '') === 'website', 'action_source=website');
-    check(($payload['event_id'] ?? '') === MetaPixel::purchaseEventId($o1['order_number']), 'payload event_id stable');
-    check(str_contains((string) ($payload['event_source_url'] ?? ''), '/order.php?id='), 'event_source_url present');
-    $cd = $payload['custom_data'] ?? [];
-    check(($cd['currency'] ?? '') === 'INR' && ($cd['value'] ?? 0) == 48.0, 'custom_data currency+value');
-    check(($cd['order_id'] ?? '') === $o1['order_number'], 'custom_data order_id');
-    check(in_array('VEG-CAP-002-1', $cd['content_ids'] ?? [], true), 'content_ids has SKU');
-    check(($cd['num_items'] ?? 0) === 1, 'num_items correct');
-    $ud = $payload['user_data'] ?? [];
-    check(isset($ud['ph'][0]) && preg_match('/^[a-f0-9]{64}$/', (string) $ud['ph'][0]) === 1, 'ph hashed sha256');
-    $custEmail = $pdo->query('SELECT email FROM customers WHERE id = 259')->fetchColumn();
-    $emOk = $custEmail !== false && $custEmail !== null && $custEmail !== ''
-        ? (isset($ud['em'][0]) && preg_match('/^[a-f0-9]{64}$/', (string) $ud['em'][0]) === 1)
-        : !isset($ud['em']);
-    check($emOk, 'em hashed sha256 (or correctly absent when email is NULL)');
-    check(($ud['client_ip_address'] ?? '') === '49.36.1.23', 'public client_ip captured');
-    check(($ud['client_user_agent'] ?? '') === 'Mozilla/5.0 (Test)', 'client_user_agent captured');
-    $payloadStr = (string) $rows[0]['payload_json'];
-    $custMobile = (string) $pdo->query('SELECT mobile FROM customers WHERE id = 259')->fetchColumn();
-    check(!str_contains($payloadStr, $custMobile) && !str_contains($payloadStr, '@'),
-        'no raw mobile/email in payload (test 21)');
-    check(!str_contains($payloadStr, 'TEST_TOKEN'), 'no token in payload (test 20)');
+function trackingFinishChild(array $child): array
+{
+    [$process, $pipes] = $child;
+    $output = stream_get_contents($pipes[1]);
+    $error = stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    if (proc_close($process) !== 0) {
+        throw new RuntimeException('Tracking fixture process failed: ' . $error . $output);
+    }
+    return json_decode($output, true, 512, JSON_THROW_ON_ERROR);
 }
 
-/* ---------- private/reserved IP is never sent (review item 6) ---------- */
-$oIp = makeOrder($pdo, 'granted', 'storefront', '10.0.0.5');
-complete($oIp['order_number'], 'cashfree', $oIp['idempotency']);
-$rowIp = capiRows($pdo, $oIp['id'])[0] ?? null;
-$udIp = json_decode((string) ($rowIp['payload_json'] ?? ''), true)['user_data'] ?? [];
-check(!isset($udIp['client_ip_address']), 'private client_ip omitted from payload (item 6)');
-// capture side: REMOTE_ADDR is unset in CLI → snapshot must carry null, not a guess
-$snapT = json_decode(MetaCapi::checkoutTrackingSnapshot(), true);
-check(array_key_exists('client_ip', $snapT['meta_tracking'] ?? [])
-    && $snapT['meta_tracking']['client_ip'] === null,
-    'untrusted REMOTE_ADDR → client_ip null');
+function trackingWait(callable $ready): void
+{
+    $end = hrtime(true) + 5_000_000_000;
+    do {
+        if ($ready()) {
+            return;
+        }
+        usleep(20_000);
+    } while (hrtime(true) < $end);
+    throw new RuntimeException('Timed out waiting for tracking fixture.');
+}
 
-/* ---------- 2. second completePayment → no duplicate ---------- */
-$r2 = complete($o1['order_number'], 'cashfree', $o1['idempotency']);
-check(!empty($r2['ok']) && !empty($r2['idempotent']), 'second call idempotent');
-check(count(capiRows($pdo, $o1['id'])) === 1, 'no duplicate event after idempotent re-entry (tests 2,4,5)');
+$config = App::config();
+$key = tempnam(sys_get_temp_dir(), 'meta-test-key-');
+file_put_contents($key, random_bytes(32));
+chmod($key, 0600);
+$invoices = $key . '-invoices';
+mkdir($invoices, 0700);
+register_shutdown_function(static function () use ($key, $invoices): void {
+    if (is_file($key . '-transport')) {
+        unlink($key . '-transport');
+    }
+    unlink($key);
+    rmdir($invoices);
+});
+$config['encryption']['master_key_path'] = $key;
+$config['storage']['invoices_path'] = $invoices;
+$config['app']['base_url'] = 'https://tracking.example.test';
+$config['meta_tracking'] = ['production_dataset_id' => '123456789', 'test_dataset_id' => '987654321'];
 
-/* ---------- 6/7/8. pending / failed / cancelled → no event ---------- */
-$oP = makeOrder($pdo, 'granted');
-check(count(capiRows($pdo, $oP['id'])) === 0, 'pending order → no event (test 6)');
-$oidC = (int) $pdo->query("SELECT id FROM orders WHERE order_number='{$oP['order_number']}'")->fetchColumn();
-$pdo->prepare("UPDATE orders SET status='cancelled' WHERE id=?")->execute([$oidC]);
-$rc = complete($oP['order_number'], 'cashfree', $oP['idempotency']);
-check(empty($rc['ok']), 'cancelled order → completion rejected');
-check(count(capiRows($pdo, $oidC)) === 0, 'cancelled order → no event (test 8)');
+trackingEnvironment('development');
+trackingCheck(MetaCapi::tableReady(), 'clean-install tracking schema');
+trackingCheck(MetaAdsSettings::mode() === 'disabled', 'safe default tracking mode');
+trackingCheck(!MetaAdsSettings::destinationAllowed('production', '123456789', null), 'development blocks production');
+trackingCheck(!MetaAdsSettings::destinationAllowed('test', '987654321', 'TEST45678'), 'development blocks test delivery');
+trackingEnvironment('staging');
+trackingCheck(!MetaAdsSettings::destinationAllowed('production', '123456789', null), 'staging blocks production');
+trackingCheck(!MetaAdsSettings::destinationAllowed('test', '123456789', 'TEST45678'), 'test code cannot select production dataset');
+trackingCheck(!MetaAdsSettings::destinationAllowed('test', '987654321', null), 'test mode requires test code');
+trackingEnvironment('testing');
+trackingCheck(MetaAdsSettings::destinationAllowed('test', '987654321', 'TEST45678'), 'explicit testing environment accepts pinned test dataset');
+trackingEnvironment('production', 'development');
+trackingCheck(!MetaAdsSettings::destinationAllowed('production', '123456789', null), 'production mode requires the production database role');
+trackingEnvironment('production');
+trackingCheck(!MetaAdsSettings::destinationAllowed('test', '987654321', 'TEST45678'), 'production blocks test delivery');
+trackingCheck(!MetaAdsSettings::destinationAllowed('production', '123456789', 'TEST45678'), 'production requires no test code');
+trackingEnvironment('staging');
 
-$oF = makeOrder($pdo, 'granted');
-PaymentService::markPaymentFailed($oF['order_number'], $oF['idempotency'], 'test failure');
-check(count(capiRows($pdo, $oF['id'])) === 0, 'failed payment → no event (test 7)');
+$pdo->exec("INSERT INTO customers (mobile, name, email, is_active) VALUES ('9700012345', 'Meta test', 'fixture@example.test', 1)");
+$customer = (int) $pdo->lastInsertId();
+$_SESSION['customer_id'] = $customer;
+$_SERVER['HTTP_USER_AGENT'] = 'TrackingFixture/1.0';
+$pdo->prepare("INSERT INTO customer_addresses (customer_id, label, line1, city, state, pincode, is_default)
+    VALUES (?, 'Home', 'Test road', 'Indore', 'Madhya Pradesh', '452001', 1)")->execute([$customer]);
+$address = (int) $pdo->lastInsertId();
+$zone = (int) $pdo->query("SELECT id FROM delivery_zones WHERE is_active = 1 ORDER BY id LIMIT 1")->fetchColumn();
+if (!$zone) {
+    throw new RuntimeException('Fixture requires a delivery zone.');
+}
+$pdo->prepare("UPDATE delivery_zones SET match_value = ?, minimum_order_amount = 0 WHERE id = ?")->execute(['452001', $zone]);
+$pdo->exec('UPDATE delivery_store SET slots_enabled = 0 WHERE id = 1');
+$variant = (int) $pdo->query('SELECT MIN(id) FROM product_variants WHERE is_active = 1')->fetchColumn();
+$pdo->prepare('UPDATE product_variants SET weight_kg = 0.5, stock_qty = 500 WHERE id = ?')->execute([$variant]);
 
-/* ---------- 9/10/11. offline / simulate / subscription ---------- */
-$oOff = makeOrder($pdo, 'granted');
-$rOff = complete($oOff['order_number'], 'offline', $oOff['idempotency']);
-check(!empty($rOff['ok']), 'offline completion succeeds');
-check(count(capiRows($pdo, $oOff['id'])) === 0, 'offline gateway → no event (test 9)');
-
-$oSim = makeOrder($pdo, 'granted');
-$rSim = complete($oSim['order_number'], 'simulate', $oSim['idempotency']);
-check(!empty($rSim['ok']), 'simulate completion succeeds');
-check(count(capiRows($pdo, $oSim['id'])) === 0, 'simulate gateway → no event (test 10)');
-
-$oSub = makeOrder($pdo, 'granted', 'subscription');
-$rSub = complete($oSub['order_number'], 'cashfree', $oSub['idempotency']);
-check(!empty($rSub['ok']), 'subscription-source completion succeeds');
-check(count(capiRows($pdo, $oSub['id'])) === 0, 'subscription order → no event (test 11)');
-
-/* ---------- 12/13. consent denied / absent ---------- */
-$oDen = makeOrder($pdo, 'denied');
-complete($oDen['order_number'], 'cashfree', $oDen['idempotency']);
-check(count(capiRows($pdo, $oDen['id'])) === 0, 'consent denied → no event (test 12)');
-
-$oAbs = makeOrder($pdo, 'absent');
-complete($oAbs['order_number'], 'cashfree', $oAbs['idempotency']);
-check(count(capiRows($pdo, $oAbs['id'])) === 0, 'consent absent → no event (test 13)');
-
-/* ---------- 15. withdrawal suppression via observeVisitorConsent ---------- */
-/* The exact review scenario, simulated as one session:
-   A) session start, consent not yet answered  → observer sweeps, stores sig
-   B) customer grants marketing consent         → early return (nothing to do)
-   C) purchase completes                        → pending outbox event
-   D) customer withdraws in the SAME session    → new state signature → sweep
-   E) re-grant → another purchase → withdraw    → must suppress AGAIN
-   Under the old once-per-session flag, step D was silently missed. */
-$_SESSION['customer_id'] = 259;
-unset($_SESSION['meta_capi_suppress_sig'], $_SESSION['meta_capi_suppress_swept']);
-
-// A) absent consent observed first
-unset($_COOKIE['at_consent']);
-MetaCapi::observeVisitorConsent();
-check(!empty($_SESSION['meta_capi_suppress_sig']), 'absent consent observed, signature stored');
-
-// B) grant → observer early-returns (allowed), signature unchanged
-$_COOKIE['at_consent'] = consentCookie(true);
-MetaCapi::observeVisitorConsent();
-
-// C) purchase → pending event
-$oW = makeOrder($pdo, 'granted');
-complete($oW['order_number'], 'cashfree', $oW['idempotency']);
-$rowW = capiRows($pdo, $oW['id'])[0] ?? null;
-check($rowW && $rowW['status'] === 'pending', 'pre-withdrawal event pending');
-
-// D) same-session withdrawal — a NEW signature, must still be swept
-$_COOKIE['at_consent'] = consentCookie(false, time() - 300);
-check(MetaConsent::marketingAllowed() === false, 'withdrawn state reads as denied');
-MetaCapi::observeVisitorConsent();
-$rowW = capiRows($pdo, $oW['id'])[0];
-check($rowW['status'] === 'suppressed', 'same-session withdrawal suppresses pending event (test 15)');
-
-// suppressed payload is scrubbed — hashed ids/IP/UA gone, audit stub remains
-$pW = json_decode((string) $rowW['payload_json'], true);
-check(isset($pW['scrubbed']) && !isset($pW['user_data']), 'suppressed payload scrubbed to audit stub (item 3)');
-
-// E) re-grant → second purchase → withdraw again → suppressed again
-$_COOKIE['at_consent'] = consentCookie(true);
-MetaCapi::observeVisitorConsent();
-$oW2 = makeOrder($pdo, 'granted');
-complete($oW2['order_number'], 'cashfree', $oW2['idempotency']);
-check((capiRows($pdo, $oW2['id'])[0]['status'] ?? '') === 'pending', 'second purchase pending after re-grant');
-$_COOKIE['at_consent'] = consentCookie(false); // new recorded_at → new signature
-MetaCapi::observeVisitorConsent();
-check((capiRows($pdo, $oW2['id'])[0]['status'] ?? '') === 'suppressed', 'repeat withdrawal suppresses again');
-unset($_SESSION['customer_id'], $_COOKIE['at_consent'], $_SESSION['meta_capi_suppress_sig']);
-
-/* ---------- 16/17/18/22/23. send path via mock ---------- */
-$oS = makeOrder($pdo, 'granted');
-complete($oS['order_number'], 'cashfree', $oS['idempotency']);
-$rowS = capiRows($pdo, $oS['id'])[0] ?? null;
-check($rowS !== null && $rowS['status'] === 'pending', 'event pending before send');
-
-// CAPI disabled → no send (test 23): capiReady false blocks processDue caller;
-// simulate by disabling and confirming sendable gate via stats/flag
-AppSettings::set('meta.capi_enabled', '0');
-AppSettings::resetCache();
-check(!MetaAdsSettings::capiReady(), 'capi disabled → not ready (test 23)');
-AppSettings::set('meta.capi_enabled', '1');
-AppSettings::resetCache();
-
-// Meta timeout → payment already succeeded; event retryable (test 16/17)
-PaymentHttp::$testHandler = function () {
-    return ['ok' => false, 'status' => 0, 'body' => '', 'json' => null, 'error' => 'timeout'];
+$transportCalls = [];
+$response = ['status' => 200, 'json' => ['events_received' => 1]];
+PaymentHttp::$testHandler = static function (string $method, string $url, array $body) use (&$transportCalls, &$response): array {
+    $transportCalls[] = [$url, $body];
+    return $response;
 };
-$res = MetaCapi::processDue(5);
-$rowS2 = capiRows($pdo, $oS['id'])[0];
-check($rowS2['status'] === 'failed' && (int) $rowS2['attempts'] === 1, 'timeout → failed, attempt counted (test 16)');
-check($rowS2['next_attempt_at'] !== null, 'retryable failure schedules backoff');
-check($rowS2['last_error'] !== null && !str_contains((string) $rowS2['last_error'], 'TEST_TOKEN'), 'error sanitized (test 20)');
+AppSettings::set(MetaAdsSettings::KEY_TRACKING_MODE, 'test');
+AppSettings::set(MetaAdsSettings::KEY_CAPI_ENABLED, '1');
+AppSettings::set(MetaAdsSettings::KEY_DATASET_ID, '987654321');
+AppSettings::set(MetaAdsSettings::KEY_TEST_EVENT_CODE, 'TEST45678');
+AppSettings::set(MetaAdsSettings::KEY_CAPI_ACCESS_TOKEN, 'synthetic-fixture-token-0123', true);
 
-// lease exclusivity: claim same row twice → second denied (test 18)
-$rp = new ReflectionClass('MetaCapi');
-$m = $rp->getMethod('claim');
-$m->setAccessible(true);
-$t1 = $m->invoke(null, $pdo, (int) $rowS2['id'], true);
-$t2 = $m->invoke(null, $pdo, (int) $rowS2['id'], true);
-check($t1 !== null && $t2 === null, 'second concurrent claim denied (test 18)');
-// release lease back to failed for further tests
-$pdo->prepare("UPDATE meta_capi_events SET status='failed', worker_token=NULL, processing_started_at=NULL WHERE id=?")
-    ->execute([(int) $rowS2['id']]);
+trackingCookie(true);
+trackingCheck(MetaCapi::checkoutTrackingSnapshot() === null, 'browser cookie alone cannot grant CAPI consent');
+trackingDecision($customer, false);
+trackingCheck(MetaCapi::checkoutTrackingSnapshot() === null, 'denial collects no checkout context');
+trackingDecision($customer, true);
+trackingCookie(true, time() - MetaConsent::TTL_SECONDS - 1);
+trackingCheck(MetaCapi::checkoutTrackingSnapshot() === null, 'expired browser consent collects no context');
+trackingCookie(true);
+$fixture = trackingFixture('cashfree', 'sandbox');
+trackingComplete($fixture);
+trackingCheck($transportCalls === [], 'real payment completion performs no outbound Meta I/O');
+trackingCheck(!empty(trackingComplete($fixture)['idempotent']), 'duplicate payment completion remains idempotent');
+$row = trackingRow($fixture);
+trackingCheck($row['status'] === 'pending' && $row['event_id'] === MetaPixel::purchaseEventId($fixture['number']), 'one pending immutable Purchase ID');
+trackingCheck((int) $pdo->query("SELECT JSON_CONTAINS_PATH(admin_meta_json, 'one', '$.meta_tracking')
+    FROM orders WHERE id = " . $fixture['id'])->fetchColumn() === 0, 'capture scrubs order tracking context');
+$event = json_decode($row['payload_json'], true);
+trackingCheck($event['custom_data']['content_ids'] === ['v' . $variant]
+    && $event['custom_data']['value'] === 100 && $event['custom_data']['currency'] === 'INR', 'canonical item identifiers and captured amount');
+trackingCheck(!str_contains($row['payload_json'], 'fixture@example.test') && !str_contains($row['payload_json'], $fixture['number']),
+    'outbox excludes raw contact details and order number from payload');
+trackingCheck(MetaCapi::processDue()['sent'] === 1, 'worker accepts explicit positive response');
+trackingCheck(str_ends_with($transportCalls[0][0], '/987654321/events') && $transportCalls[0][1]['test_event_code'] === 'TEST45678',
+    'captured dataset and test code honored');
 
-// Meta API error (400) → non-retryable terminal; requeue first (backoff was set)
-$pdo->prepare('UPDATE meta_capi_events SET next_attempt_at = NULL WHERE id = ?')->execute([(int) $rowS2['id']]);
-PaymentHttp::$testHandler = function () {
-    return ['ok' => false, 'status' => 400, 'body' => '{"error":{"message":"Invalid parameter"}}',
-        'json' => ['error' => ['message' => 'Invalid parameter']], 'error' => null];
-};
-MetaCapi::processDue(5);
-$rowS3 = capiRows($pdo, $oS['id'])[0];
-check($rowS3['status'] === 'failed' && $rowS3['next_attempt_at'] === null, 'Meta 400 → terminal failed (test 17)');
+$fixture = trackingFixture('cashfree', 'sandbox', true);
+trackingComplete($fixture);
+$response = ['status' => 200, 'json' => ['events_received' => 0]];
+MetaCapi::processDue();
+$row = trackingRow($fixture);
+trackingCheck($row['status'] === 'failed' && $row['attempts'] === 1 && strtotime($row['next_attempt_at']) > time()
+    && !isset(json_decode($row['payload_json'], true)['scrubbed']), 'failed-to-captured transition queues and zero acceptance schedules retry');
+trackingCheck(MetaCapi::processDue()['sent'] === 0, 'retry is held until due');
+$pdo->exec("UPDATE meta_capi_events SET status = 'processing', worker_token = 'expired',
+    processing_started_at = NOW() - INTERVAL 5 MINUTE WHERE id = " . $row['id']);
+$response = ['status' => 200, 'json' => ['events_received' => 1]];
+trackingCheck(MetaCapi::processDue()['sent'] === 1, 'expired processing lease reclaimed');
+$stats = MetaCapi::stats();
+trackingCheck((bool) $stats['last_sent_at'] && (bool) $stats['last_failure_at']
+    && $stats['last_error'] === 'Meta accepted zero events.', 'success and failure reported independently');
 
-// success path: retryFromAdmin is env-gated — business.website_url takes
-// precedence in storefrontBaseUrl(), so set the authorized staging host live.
-$calls = [];
-PaymentHttp::$testHandler = function ($method, $url, $body, $headers) use (&$calls) {
-    $calls[] = ['method' => $method, 'url' => $url, 'body' => $body, 'headers' => $headers];
-    return ['ok' => true, 'status' => 200, 'body' => '{"events_received":1,"messages":[]}',
-        'json' => ['events_received' => 1], 'error' => null];
-};
-$prevUrl = AppSettings::get('business.website_url');
-AppSettings::set('business.website_url', 'https://apnitokri.manconnect.club');
-AppSettings::resetCache();
+foreach ([[0, [], true], [429, [], true], [503, [], true], [400, ['error' => ['is_transient' => true]], true],
+    [400, ['error' => ['code' => 190, 'message' => 'synthetic-fixture-token-0123 fixture@example.test']], false],
+    [400, ['error' => ['code' => 100]], false]] as [$status, $json, $retryable]) {
+    [$ok, $retry, $detail] = MetaCapi::classifyResponse(['status' => $status, 'json' => $json]);
+    trackingCheck(!$ok && $retry === $retryable && !str_contains($detail, 'fixture'), 'safe Graph classification ' . $status . ' ' . ($retryable ? 'retryable' : 'terminal'));
+}
+
+$fixture = trackingFixture('cashfree', 'sandbox');
+trackingComplete($fixture);
+$row = trackingRow($fixture);
+$pdo->exec("UPDATE meta_capi_events SET status = 'processing', worker_token = 'held',
+    processing_started_at = NOW() WHERE id = " . $row['id']);
+$before = count($transportCalls);
+trackingDecision($customer, false);
+$pdo->exec("UPDATE meta_capi_events SET processing_started_at = NOW() - INTERVAL 5 MINUTE WHERE id = " . $row['id']);
+trackingDecision($customer, true);
+trackingCheck(MetaCapi::processDue()['suppressed'] === 1 && count($transportCalls) === $before,
+    'withdrawal invalidates a leased event and re-grant cannot resurrect it');
+
+$fixture = trackingFixture('cashfree', 'sandbox');
+trackingComplete($fixture);
+AppSettings::set(MetaAdsSettings::KEY_TEST_EVENT_CODE, 'TEST98765');
+trackingCheck(MetaCapi::processDue()['quarantined'] === 1 && count($transportCalls) === $before, 'changed test destination scope is quarantined');
+AppSettings::set(MetaAdsSettings::KEY_TEST_EVENT_CODE, 'TEST45678');
+
+$fixture = trackingFixture('cashfree', 'sandbox');
+trackingComplete($fixture);
+AppSettings::set(MetaAdsSettings::KEY_DATASET_ID, '123456789');
+trackingCheck(MetaCapi::processDue()['quarantined'] === 1 && count($transportCalls) === $before, 'dataset swap cannot redirect an existing event');
+AppSettings::set(MetaAdsSettings::KEY_DATASET_ID, '987654321');
+
+foreach (['cancelled', 'refund'] as $action) {
+    $fixture = trackingFixture('cashfree', 'sandbox');
+    trackingComplete($fixture);
+    if ($action === 'cancelled') {
+        $pdo->exec("UPDATE orders SET status = 'cancelled' WHERE id = " . $fixture['id']);
+    } else {
+        $pdo->exec('UPDATE payments SET amount_refunded_inr = 1 WHERE id = ' . $fixture['payment_id']);
+    }
+    trackingCheck(MetaCapi::processDue()['suppressed'] === 1 && count($transportCalls) === $before, $action . ' prevents pending Purchase delivery');
+}
+
+$fixture = trackingFixture('cashfree', 'sandbox');
+trackingComplete($fixture);
+$first = trackingStartChild('--worker', $key);
+trackingWait(static fn (): bool => is_file($key . '-transport'));
+$second = trackingStartChild('--worker', $key);
+$firstResult = trackingFinishChild($first);
+$secondResult = trackingFinishChild($second);
+trackingCheck($firstResult['sent'] + $secondResult['sent'] === 1
+    && count(file($key . '-transport')) === 1, 'two independent workers submit exactly one request');
+
+$fixture = trackingFixture('cashfree', 'sandbox');
+trackingComplete($fixture);
+$pdo->beginTransaction();
+$pdo->query("SELECT grant_id FROM meta_marketing_consent WHERE customer_id = " . $customer . " FOR UPDATE");
+$worker = trackingStartChild('--worker', $key);
 try {
-    check(MetaPixel::environmentAllowed(), 'env allowed under staging host for retry test');
-    $retry = MetaCapi::retryFromAdmin(1);
+    $separate = disposable_connect_pdo(AppEnvironment::databaseConfig(), AppEnvironment::databaseName());
+    trackingWait(static function () use ($separate, $fixture): bool {
+        return $separate->query("SELECT status FROM meta_capi_events WHERE order_id = " . $fixture['id'])->fetchColumn()
+            === 'processing';
+    });
+    $pdo->exec("UPDATE meta_marketing_consent SET grant_id = NULL, expires_at = NULL WHERE customer_id = " . $customer);
+    $pdo->commit();
 } finally {
-    AppSettings::set('business.website_url', $prevUrl === null ? null : (string) $prevUrl);
-    AppSettings::resetCache();
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
 }
-$rowS4 = capiRows($pdo, $oS['id'])[0];
-check(isset($retry) && !empty($retry['ok']), 'retryFromAdmin returned ok');
-check($rowS4['status'] === 'sent' && $rowS4['sent_at'] !== null, 'admin retry sends event');
+trackingCheck(trackingFinishChild($worker)['suppressed'] === 1
+    && count(file($key . '-transport')) === 1, 'withdrawal commits while worker holds lease but before dispatch');
+trackingDecision($customer, true);
 
-// sent payload is scrubbed to a non-sensitive audit stub (item 3)
-$pSent = json_decode((string) $rowS4['payload_json'], true);
-check(isset($pSent['scrubbed']) && !isset($pSent['user_data']), 'sent payload scrubbed after delivery (item 3)');
+AppSettings::set('razorpay.key_id', 'rzp_test_SyntheticTracking');
+$fixture = trackingFixture('razorpay', 'test', true);
+$rejected = PaymentService::handleRazorpayWebhook(['event' => 'payment.failed', 'payload' => [
+    'payment' => ['entity' => ['id' => 'fail', 'order_id' => 'gw_' . $fixture['number'],
+        'status' => 'failed', 'amount' => 10000, 'currency' => 'INR']],
+]], 'webhook_fail_' . $fixture['number']);
+trackingCheck(!$rejected['ok'] && trackingRow($fixture) === null, 'Razorpay failed webhook cannot complete or enqueue');
+$pdo->beginTransaction();
+$pdo->query("SELECT id FROM orders WHERE id = " . $fixture['id'] . " FOR UPDATE");
+$webhook = trackingStartChild('--webhook', $key, $fixture);
+$verification = trackingStartChild('--complete', $key, $fixture);
+$pdo->commit();
+$webhookResult = trackingFinishChild($webhook);
+$verificationResult = trackingFinishChild($verification);
+trackingCheck($webhookResult['ok'] && $verificationResult['ok']
+    && (int) !empty($webhookResult['idempotent']) + (int) !empty($verificationResult['idempotent']) === 1
+    && trackingRow($fixture)['status'] === 'pending', 'Razorpay webhook and verification completion race queues once');
+trackingDecision($customer, false);
+trackingDecision($customer, true);
 
-// suppressed rows are never requeued or transmitted by admin retry (item 5)
-$sentOrders = array_map(
-    fn($c) => (string) ($c['body']['data'][0]['custom_data']['order_id'] ?? ''),
-    $calls
-);
-check(!in_array($oW['order_number'], $sentOrders, true) && !in_array($oW2['order_number'], $sentOrders, true),
-    'suppressed events never transmitted during admin retry (item 5)');
-$supCount = (int) $pdo->query(
-    "SELECT COUNT(*) FROM meta_capi_events WHERE order_id IN ({$oW['id']},{$oW2['id']}) AND status='suppressed'"
-)->fetchColumn();
-check($supCount === 2, 'suppressed rows untouched by retry requeue (item 5)');
+trackingEnvironment('production');
+AppSettings::set('payment.active_gateway', 'cashfree');
+AppSettings::set('payment.test_mode', '0');
+AppSettings::set('cashfree.enabled', '1');
+AppSettings::set('cashfree.app_id', 'syntheticAppId');
+AppSettings::set('cashfree.secret_key', 'syntheticCashfreeKey', true);
+AppSettings::set(MetaAdsSettings::KEY_TRACKING_MODE, 'production');
+AppSettings::set(MetaAdsSettings::KEY_TEST_EVENT_CODE, null);
+AppSettings::set(MetaAdsSettings::KEY_DATASET_ID, '123456789');
+AppSettings::set(MetaAdsSettings::KEY_PIXEL_ENABLED, '1');
+AppSettings::set(MetaAdsSettings::KEY_PIXEL_ID, '123456789');
+$fixture = trackingFixture('cashfree', 'sandbox');
+trackingComplete($fixture);
+trackingCheck(trackingRow($fixture) === null, 'sandbox initiation cannot produce a production Purchase');
 
-$captured = end($calls) ?: null;
-check($captured !== null && $captured['method'] === 'POST', 'POST request');
-check(str_contains((string) $captured['url'], 'graph.facebook.com/'), 'graph.facebook.com host (not .net)');
-check(str_contains((string) $captured['url'], '/' . MetaCapi::GRAPH_API_VERSION . '/999000111222333/events'), 'versioned dataset endpoint');
-check(($captured['body']['test_event_code'] ?? '') === 'TEST99999', 'test_event_code sent');
-check(is_array($captured['body']['data'] ?? null) && count($captured['body']['data']) === 1, 'single data event');
-check(str_contains(implode(' ', $captured['headers']), 'Bearer'), 'bearer auth header');
-check(!str_contains((string) $captured['url'], 'TEST_TOKEN') && !str_contains(json_encode($captured['body']), 'TEST_TOKEN'), 'token not in URL/body');
+$_SERVER['HTTPS'] = 'on';
+$_SERVER['HTTP_HOST'] = 'staging.example.test';
+trackingCheck(!MetaPixel::configured(), 'production Pixel requires the configured HTTPS storefront host');
+$_SERVER['HTTP_HOST'] = 'tracking.example.test';
+$fixture = trackingFixture('cashfree', 'production');
+trackingComplete($fixture);
+trackingCheck(MetaCapi::claimBrowserPurchase($fixture['number'], $customer) === null, 'historical or different session cannot emit browser Purchase');
+MetaCapi::rememberBrowserCheckout($fixture['number']);
+$browser = MetaCapi::claimBrowserPurchase($fixture['number'], $customer);
+trackingCheck($browser['content_ids'] === ['v' . $variant], 'checkout session claims the original browser Purchase');
+MetaCapi::rememberBrowserCheckout($fixture['number']);
+trackingCheck(MetaCapi::claimBrowserPurchase($fixture['number'], $customer) === null, 'refresh and repeated browser claims do not emit another Purchase');
+trackingCheck(count($transportCalls) === $before, 'production-shaped fixtures sent no Meta traffic');
 
-// already-sent row: processDue must skip it (no duplicate send)
-$calls = [];
-$res = MetaCapi::processDue(5);
-check($calls === [], 'sent row not re-transmitted');
-
-/* ---------- 14. granted consent → event exists (covered by o1/oS) ---------- */
-check(count(capiRows($pdo, $o1['id'])) === 1, 'consent granted → eligible event (test 14)');
-
-/* ---------- missing token/dataset → no send (test 22) ---------- */
-$oT = makeOrder($pdo, 'granted');
-complete($oT['order_number'], 'cashfree', $oT['idempotency']);
-AppSettings::set('meta.dataset_id', null);
-AppSettings::resetCache();
-PaymentHttp::$testHandler = function () use (&$captured) {
-    $captured = 'CALLED';
-    return ['ok' => true, 'status' => 200, 'body' => '{}', 'json' => [], 'error' => null];
-};
-$captured = null;
-MetaCapi::processDue(5);
-$rowT = capiRows($pdo, $oT['id'])[0];
-check($captured === null && $rowT['status'] === 'failed', 'missing dataset → no HTTP call, marked failed (test 22)');
-AppSettings::set('meta.dataset_id', '999000111222333');
-AppSettings::resetCache();
-
-/* ---------- enqueue failure: payment survives, error is visible (item 4) ---------- */
-/* Renaming the outbox table makes the INSERT throw (1146 — INSERT IGNORE only
-   downgrades data errors). tableReady() is already cached true in-process, so
-   enqueuePurchase reaches the INSERT and its catch must contain the failure
-   inside the transaction and record an audit-trail error. */
-$pdo->exec('RENAME TABLE meta_capi_events TO meta_capi_events_bak');
-$oE = null;
-$rE = [];
-try {
-    $oE = makeOrder($pdo, 'granted');
-    $rE = complete($oE['order_number'], 'cashfree', $oE['idempotency']);
-} finally {
-    $pdo->exec('RENAME TABLE meta_capi_events_bak TO meta_capi_events');
-}
-check(!empty($rE['ok']), 'payment succeeds despite outbox insert failure (item 4)');
-check($oE !== null && count(capiRows($pdo, $oE['id'])) === 0, 'failed enqueue leaves no outbox row');
-$audit = $pdo->prepare(
-    "SELECT payload_json FROM admin_audit_logs WHERE action = 'meta.capi.enqueue_failed'
-     AND entity_id = ? ORDER BY id DESC LIMIT 1"
-);
-$audit->execute([$oE['order_number']]);
-$auditRow = $audit->fetch(PDO::FETCH_ASSOC);
-check($auditRow !== false, 'enqueue failure recorded in admin audit log (item 4)');
-check($auditRow !== false && !str_contains((string) $auditRow['payload_json'], 'TEST_TOKEN'), 'enqueue audit sanitized (item 4)');
-$st4 = MetaCapi::stats();
-check(($st4['enqueue_failures'] ?? 0) >= 1 && !empty($st4['last_enqueue_failure']),
-    'enqueue failure visible in admin status stats (item 4)');
-
-/* ---------- retention: stale unsent event terminalized + scrubbed ---------- */
-$oSt = makeOrder($pdo, 'granted');
-complete($oSt['order_number'], 'cashfree', $oSt['idempotency']);
-$pdo->prepare("UPDATE meta_capi_events SET created_at = DATE_SUB(NOW(), INTERVAL 8 DAY) WHERE order_id = ?")
-    ->execute([$oSt['id']]);
-$calls = [];
-PaymentHttp::$testHandler = function ($method, $url, $body, $headers) use (&$calls) {
-    $calls[] = ['url' => $url, 'body' => $body];
-    return ['ok' => true, 'status' => 200, 'body' => '{"events_received":1}', 'json' => ['events_received' => 1], 'error' => null];
-};
-MetaCapi::processDue(5);
-$rowSt = capiRows($pdo, $oSt['id'])[0];
-check($rowSt['status'] === 'failed' && (int) $rowSt['attempts'] === (int) $rowSt['max_attempts']
-    && $rowSt['next_attempt_at'] === null, 'stale unsent event terminalized (item 3)');
-$pSt = json_decode((string) $rowSt['payload_json'], true);
-check(isset($pSt['scrubbed']) && !isset($pSt['user_data']), 'stale payload scrubbed (item 3)');
-check($calls === [], 'stale event never transmitted (item 3)');
-
-/* ---------- cleanup ---------- */
-PaymentHttp::$testHandler = null;
-$orderIds = [$o1['id'], $oIp['id'], $oP['id'], $oF['id'], $oOff['id'], $oSim['id'], $oSub['id'],
-    $oDen['id'], $oAbs['id'], $oW['id'], $oW2['id'], $oS['id'], $oT['id'], $oE['id'] ?? 0, $oSt['id']];
-foreach ($orderIds as $id) {
-    $pdo->prepare('DELETE FROM meta_capi_events WHERE order_id=?')->execute([$id]);
-    $pdo->prepare('DELETE FROM payments WHERE order_id=?')->execute([$id]);
-    $pdo->prepare('DELETE FROM order_items WHERE order_id=?')->execute([$id]);
-    $pdo->prepare('DELETE FROM order_status_history WHERE order_id=?')->execute([$id]);
-    $pdo->prepare('DELETE FROM orders WHERE id=?')->execute([$id]);
-}
-AppSettings::set('meta.capi_enabled', '0');
-AppSettings::set('meta.dataset_id', null);
-AppSettings::set('meta.test_event_code', null);
-AppSettings::set('business.website_url', $prevUrl ?? null);
-$pdo->exec('DELETE FROM settings WHERE setting_key = \'meta.capi_access_token\'');
-$pdo->exec("DELETE FROM admin_audit_logs WHERE action = 'meta.capi.enqueue_failed'");
-AppSettings::resetCache();
-$pdo->prepare('UPDATE product_variants SET stock_qty = ?, weight_kg = NULL WHERE id = 3')->execute([$stockBefore]);
-
-echo "\n" . ($failures === [] ? "ALL {$count} CHECKS PASSED" : count($failures) . " FAILURES") . "\n";
-exit($failures === [] ? 0 : 1);
+echo "PASS {$checks} tracking checks\n";

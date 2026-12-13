@@ -2911,3 +2911,9 @@ Add the following work to the existing stages:
 - Recommendations do not expose private customer data.
 - Customer can understand the final payable amount before payment.
 - Conversion reports include complaint/refund guardrails.
+
+## 32.18 AI Marketing Intelligence and provider administration
+
+The Meta module's tracking foundation, reporting roadmap and AI requirements are defined in the [Marketing Intelligence requirements](docs/meta-marketing/REQUIREMENTS.md) and [architecture](docs/meta-marketing/ARCHITECTURE.md).
+
+Dynamic AI Provider Management is mandatory in the Claude AI Foundation phase. Administrators will configure providers and models, credentials, feature routing, fallback authorization, schedules, usage controls and analysis settings at runtime. Phase 1 records these requirements and implements tracking and security. Antigravity owns the premium provider management UI.

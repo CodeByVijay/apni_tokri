@@ -609,19 +609,27 @@
             verifyPayload.order_number = $b.data('order-number');
           }
           setPayBusy($b, true, 'Verifying payment…');
-          $.post(cfg.verifyUrl, verifyPayload).done(function (res) {
-            if (res && res.success && res.data && res.data.redirect) {
-              window.location.href = res.data.redirect;
-            } else {
+          function verifyCapture(attempt) {
+            $.post(cfg.verifyUrl, verifyPayload).done(function (res) {
+              if (res && res.success && res.data && res.data.redirect) {
+                window.location.href = res.data.redirect;
+              } else if (res && res.success && res.data && res.data.pending) {
+                setPayBusy($b, true, attempt < 3
+                  ? (res.data.message || 'Waiting for Razorpay to confirm this payment.')
+                  : 'Payment confirmation is still pending. Refresh this page in a moment for the latest status.');
+                if (attempt < 3) window.setTimeout(function () { verifyCapture(attempt + 1); }, 1500);
+              } else {
+                setPayBusy($b, false);
+                $b.removeClass('hidden');
+                alert((res && res.error && res.error.message) || 'Payment not confirmed yet.');
+              }
+            }).fail(function () {
               setPayBusy($b, false);
               $b.removeClass('hidden');
-              alert((res && res.error && res.error.message) || 'Payment not confirmed yet.');
-            }
-          }).fail(function () {
-            setPayBusy($b, false);
-            $b.removeClass('hidden');
-            alert('Server could not verify payment.');
-          });
+              alert('Server could not verify payment.');
+            });
+          }
+          verifyCapture(1);
         },
         modal: {
           ondismiss: function () {

@@ -142,27 +142,7 @@ final class SeoRedirectPath
         if (!is_string($query) || $query === '') {
             return '';
         }
-        $params = [];
-        parse_str($query, $params);
-        if (!is_array($params)) {
-            return '';
-        }
-        $parts = [];
-        foreach ($params as $key => $value) {
-            if (!is_string($key) || !is_string($value)) {
-                continue;
-            }
-            if (!preg_match('/^utm_[a-z_]+$/i', $key)) {
-                continue;
-            }
-            if ($value === '' || strlen($value) > 200 || preg_match('/[\x00-\x1F\x7F]/', $value)) {
-                continue;
-            }
-            $parts[] = rawurlencode($key) . '=' . rawurlencode($value);
-        }
-        sort($parts);
-
-        return implode('&', $parts);
+        return http_build_query(WebsiteAttribution::redirectParameters($query), '', '&', PHP_QUERY_RFC3986);
     }
 
     /**

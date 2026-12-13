@@ -1,0 +1,25 @@
+# Phase 7 campaign investigation workflows
+
+## Analysis and expert selection
+
+The [campaign endpoint](AI_CAMPAIGN_INTELLIGENCE_CONTRACT.md) routes each investigation to the existing per-feature AI configuration. Playbooks select relevant advertising, creative, financial, conversion, psychology, product, retention, local market or growth experts. A critical reviewer can challenge unsupported claims in deeper modes. The strategist consolidates evidence, unresolved disagreements and manual actions. The feature limits and available verified tool capabilities determine how many rounds execute. Use `GET report=workflows` for the exact supported slugs.
+
+| Investigation | Starting evidence and checks |
+| --- | --- |
+| Account, exact campaign/ad set/ad, explicit comparison, rankings, period comparison and unexpected changes | Stored objective/age/status where available. Compare spend, impressions, native reach, frequency, link CTR, CPC, CPM, landing views, Meta purchases, website purchases, CPA, CAC and ROAS. Ranking reports high/low values on a bounded page. Ask for another page when needed and disclose the eligible sample. |
+| High spend with low sales, low ROAS, high CPA or CAC | Check source and sample differences, attribution delay, click-to-capture performance, comparable acquisition spend, finance records and break-even. Separate blended and acquisition-only CAC. |
+| Low CTR, few landing views, weak product engagement or add-to-cart activity | Evaluate the objective, placement and available delivery evidence. Ask for landing, catalogue, product and funnel data. Test audience, creative, offer, product, inventory and measurement explanations as hypotheses. |
+| Low checkout completion, payment failure, high delivery cost or poor serviceability | Use the strict funnel, checkout, payment, delivery quote and serviceability observations. Contrast fee, distance, minimum order, free delivery and observed drop-offs. Website diagnostics are generally shopwide. Treat them as supporting context if there is no entity-level funnel breakdown. |
+| Low order value, high refunds, negative contribution or low repeat purchase | Use actual finance summaries, historical cost snapshots, gateway expenses, delivery subsidies, Partner commissions and reversal evidence. Distinguish product mix, recorded expenses, confirmed refunds and cohort follow-up from timing or measurement hypotheses. |
+| Meta versus website discrepancy | Compare stored attribution windows, available ad set attribution rules, click/view attribution settings, date/timezone compatibility, capture verification, refunds, consent and unmatched tags. Read local Pixel configuration and CAPI queue evidence. One shared event ID is evidence of local deduplication design. Vendor-side deduplication, browser acceptance and reporting attribution delay remain unverified. A count difference can be expected under differing populations and is insufficient grounds to recommend pausing. |
+| Explain metric, next actions, expert review and follow-up | Reload the authoritative metric, selected account, exact entities and period. Retrieve limited owner-scoped conversation summaries. Include counter-evidence, uncertainty and a concrete validation step before resolving a hypothesis. |
+
+Data sources remain read-only and calculations use earlier reporting services. Tools always enforce the queued owner, input bounds and exact requested scope for campaign evidence. Business knowledge supplies the current operating area and approved recruiting or marketing context when configured. Use actual delivery zones and catalogue evidence for work on Indore, and separate observed behavior from hypotheses about segments and languages. The system has no external local-market research or ad mutation tool.
+
+## Safeguards
+
+The model receives a brief and selected context, then requests bounded reports and can compare historical periods or alternative explanations. Published structured findings must reference substantive evidence. The backend validates the source of each recommendation metric and substitutes exact measured values. A reviewer can flag interpretations that numeric validation cannot establish. Evidence association does not establish causality, and agreement among models is not independent verification. Approvals and actions stay with administrators.
+
+Missing cost inputs remain unknown. Contribution is refund-adjusted and includes only the evidenced variable cost components. It is distinct from business net profit. Historical estimates do not predict the outcome of a proposed action. The backend can withhold a spend action if data are immature, stale, incomplete, undersampled, lacking comparable scopes, or otherwise insufficient for the proposed change.
+
+The Phase 6 cron executes investigations and evaluates configured proactive triggers. No provider calls occur on ordinary dashboard reads. Live outbound traffic remains subject to the existing deployment gate, provider verification and data authorization.

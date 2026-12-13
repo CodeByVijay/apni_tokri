@@ -52,6 +52,8 @@
     }
 
     var current = readCookie();
+    var saving = false;
+    var syncKey = 'at_consent_updated';
     var bannerEl = document.getElementById('at-consent');
     var modalEl = document.getElementById('at-consent-modal');
     var lastFocus = null;
@@ -95,15 +97,67 @@
             lastFocus = null;
         }
         // Re-show the banner if the visitor closed the dialog without deciding.
-        if (!current && bannerEl) show(bannerEl);
+        if ((!current || cfg.needsAccountDecision) && bannerEl) show(bannerEl);
+    }
+
+    function announce(pending) {
+        document.dispatchEvent(new CustomEvent('at:consent:change', {
+            detail: { analytics: !!(current && current.analytics), marketing: !!(current && current.marketing), saving: pending }
+        }));
+    }
+
+    function apply(state, pending) {
+        current = state;
+        writeCookie(current);
+        try { window.localStorage.setItem(syncKey, String(Date.now())); } catch (err) {}
+        announce(pending);
     }
 
     function save(state) {
-        current = { analytics: !!state.analytics, marketing: !!state.marketing };
-        writeCookie(current);
-        hide(bannerEl);
-        if (modalEl && !modalEl.hidden) closeModal();
-        document.dispatchEvent(new CustomEvent('at:consent:change', { detail: current }));
+        if (saving) return;
+        var status = document.querySelector('#at-consent-save-status');
+        if (status) status.textContent = '';
+        function complete() {
+            cfg.needsAccountDecision = false;
+            apply(state, false);
+            hide(bannerEl);
+            if (modalEl && !modalEl.hidden) closeModal();
+        }
+        if (!cfg.account) {
+            complete();
+            return;
+        }
+        saving = true;
+        // Withdraw locally immediately; wait for the server before granting account tracking.
+        if (!state.marketing) cfg.accountAccepted = false;
+        if (!state.marketing || !state.analytics) {
+            apply({
+                analytics: state.analytics && !!(current && current.analytics),
+                marketing: state.marketing && !!(current && current.marketing)
+            }, true);
+        }
+        var csrf = document.querySelector('meta[name="csrf-token"]');
+        fetch((window.AT_BASE || '') + '/ajax/privacy/tracking-consent.php', {
+            method: 'POST',
+            keepalive: true,
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'Accept': 'application/json',
+                'X-CSRF-Token': csrf ? csrf.content : ''
+            },
+            body: 'marketing=' + (state.marketing ? '1' : '0')
+        }).then(function (response) {
+            if (!response.ok) throw new Error('Consent save failed');
+            return response.json();
+        }).then(function (data) {
+            if (!data.success) throw new Error('Consent save failed');
+            cfg.accountAccepted = !!(data.data && data.data.account_accepted);
+            complete();
+        }).catch(function () {
+            if (!modalEl || modalEl.hidden) openModal();
+            if (status) status.textContent = 'Could not save your account preference. Please try again.';
+        }).finally(function () { saving = false; });
     }
 
     function choicesFromModal() {
@@ -152,16 +206,23 @@
     document.addEventListener('click', onClick);
     document.addEventListener('keydown', onKeydown);
 
+    window.addEventListener('storage', function (event) {
+        if (event.key !== syncKey) return;
+        current = readCookie();
+        if (!current || !current.marketing) cfg.accountAccepted = false;
+        announce(false);
+    });
+
     // Public API — footer "Cookie Preferences" link calls ATConsent.open().
     window.ATConsent = {
         open: openModal,
         state: function () { return current ? { analytics: current.analytics, marketing: current.marketing } : null; },
-        marketingAllowed: function () { return !!(current && current.marketing); },
-        analyticsAllowed: function () { return !!(current && current.analytics); }
+        marketingAllowed: function () { var state = readCookie(); return !!(state && state.marketing && (!cfg.account || cfg.accountAccepted)); },
+        analyticsAllowed: function () { var state = readCookie(); return !!(state && state.analytics); }
     };
 
     // First visit (or expired/invalid record): show the banner.
-    if (!current && bannerEl) {
+    if ((!current || cfg.needsAccountDecision) && bannerEl) {
         show(bannerEl);
     }
 })();

@@ -72,6 +72,7 @@ $categoryFiltered = $sort !== 'relevance' || $availability !== 'all';
 $seoCategory = SeoResolver::forStorefrontCategory($category, $categoryFiltered);
 layout_public_start([
     'seo' => $seoCategory,
+    'websiteLanding' => '/category/' . $slug,
     'jsonLd' => $categoryFiltered ? null : SeoStructuredData::forCategoryPage($category, $seoCategory),
     'activeNav' => 'categories',
     'loadCategoryMobileCss' => true,

@@ -48,6 +48,9 @@ if (!PaymentService::storeWebhookEvent('razorpay', $eventId, $raw)) {
 if ($eventName !== '' && strpos($eventName, 'refund.') === 0) {
     $result = RefundWebhookService::handleRazorpay(is_array($payload) ? $payload : [], $eventId);
 } else {
+    if ($eventName === 'payment.failed' && ($paymentEntity['status'] ?? null) === 'failed') {
+        WebsiteAnalytics::gatewayDiagnostic('razorpay', (string) ($paymentEntity['order_id'] ?? ''), 'payment_failed');
+    }
     $result = PaymentService::handleRazorpayWebhook(is_array($payload) ? $payload : [], $eventId);
 }
 PaymentService::finishWebhookEvent('razorpay', $eventId, $result['ok'], $result['message'] ?? null);

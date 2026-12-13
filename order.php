@@ -28,9 +28,8 @@ if ($order === null && $id !== '' && AppEnvironment::allowsSessionDemoCommerce()
     $order = DemoCustomer::order($id);
     $loadedFromDatabase = false;
 }
-// Meta Purchase — only DB-loaded, payment-confirmed orders pass the gate.
-if ($order !== null) {
-    MetaPixel::queuePurchaseIfEligible($order, $loadedFromDatabase);
+if ($loadedFromDatabase && CustomerAuth::id() !== null) {
+    MetaPixel::queuePurchaseIfEligible($id, (int) CustomerAuth::id());
 }
 
 $orderEnvironmentBadge = $order !== null

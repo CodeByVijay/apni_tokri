@@ -1,0 +1,172 @@
+/* Veggie Tokri AI Marketing Intelligence — Dashboard & KPI Cards */
+.meta-marketing .vt-filter-bar {
+  background: var(--vt-surface);
+  border: 1px solid var(--vt-line);
+  border-radius: var(--vt-radius);
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.meta-marketing .vt-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.meta-marketing .vt-status-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--vt-muted);
+}
+
+.meta-marketing .vt-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  display: inline-block;
+}
+.meta-marketing .vt-dot--good { background: var(--vt-success); }
+.meta-marketing .vt-dot--warn { background: var(--vt-yellow); }
+.meta-marketing .vt-dot--ai { background: var(--vt-ai-accent); }
+
+.meta-marketing .vt-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.meta-marketing .vt-kpi-card {
+  background: var(--vt-surface);
+  border: 1px solid var(--vt-line);
+  border-radius: var(--vt-radius);
+  padding: 14px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--vt-shadow-xs);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.meta-marketing .vt-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--vt-shadow-sm);
+  border-color: var(--vt-line-strong);
+}
+
+.meta-marketing .vt-kpi-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.meta-marketing .vt-kpi-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--vt-ink-2);
+  margin: 0;
+}
+
+.meta-marketing .vt-kpi-val-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.meta-marketing .vt-kpi-val {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--vt-ink);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.meta-marketing .vt-kpi-prev {
+  font-size: 11.5px;
+  color: var(--vt-muted);
+}
+
+.meta-marketing .vt-kpi-spark {
+  height: 28px;
+  width: 100%;
+}
+
+.meta-marketing .vt-kpi-desc {
+  font-size: 11.5px;
+  color: var(--vt-muted);
+  margin: 0;
+  line-height: 1.35;
+}
+
+.meta-marketing .vt-kpi-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--vt-line);
+  margin-top: auto;
+}
+
+/* Checklist */
+.meta-marketing .vt-checklist {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.meta-marketing .vt-check-item {
+  border: 1px solid var(--vt-line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--vt-paper);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Funnel */
+.meta-marketing .vt-funnel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.meta-marketing .vt-funnel-row {
+  display: grid;
+  grid-template-columns: 180px 1fr 90px 80px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.meta-marketing .vt-funnel-bar-bg {
+  background: #f1ede2;
+  border-radius: 999px;
+  height: 22px;
+  overflow: hidden;
+  position: relative;
+}
+
+.meta-marketing .vt-funnel-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--vt-green) 0%, #3d8c5d 100%);
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  padding-left: 10px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}

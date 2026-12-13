@@ -163,14 +163,34 @@ if ($gateway === 'razorpay') {
     if (!RazorpayGateway::verifyPaymentSignature($gatewayOrderId, $paymentId, $signature)) {
         Ajax::error('Payment verification failed.', 403, 'invalid_signature');
     }
-    $amount = (float) $order['grand_total'];
+    if (($order['payment_status'] ?? '') === 'paid') {
+        Ajax::success(['redirect' => url_base() . '/order.php?id=' . rawurlencode($orderNumber)]);
+    }
+    $attempt = PaymentRepository::paymentByIdempotency($idempotency);
+    if (!$attempt || (int) $attempt['order_id'] !== (int) $order['id']
+        || $attempt['gateway'] !== 'razorpay' || $attempt['gateway_order_id'] !== $gatewayOrderId) {
+        Ajax::error('Payment does not match this order.', 422);
+    }
+    // Checkout signatures authenticate the references. Capture status comes from Razorpay.
+    $lookup = RazorpayGateway::fetchOrderPayments($gatewayOrderId, 5);
+    $capture = RazorpayGateway::findCapturedPayment(array_filter(
+        $lookup['payments'] ?? [],
+        static fn ($payment): bool => is_array($payment) && ($payment['id'] ?? '') === $paymentId
+    ));
+    if ($capture === null) {
+        $latest = PaymentRepository::orderByNumberForCustomer($orderNumber, $customerId);
+        if (($latest['payment_status'] ?? '') === 'paid') {
+            Ajax::success(['redirect' => url_base() . '/order.php?id=' . rawurlencode($orderNumber)]);
+        }
+        Ajax::success(['pending' => true, 'message' => 'Waiting for Razorpay to confirm this payment.']);
+    }
     $result = PaymentService::completePayment(
         $orderNumber,
         'razorpay',
         $paymentId,
         $gatewayOrderId,
-        $amount,
-        'INR',
+        (int) ($capture['amount'] ?? 0) / 100,
+        (string) ($capture['currency'] ?? ''),
         $idempotency
     );
     if (!$result['ok']) {

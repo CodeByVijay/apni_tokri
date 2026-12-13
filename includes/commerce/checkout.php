@@ -613,9 +613,6 @@ final class CheckoutService
             return ['ok' => false, 'message' => 'The receiver phone on this address is not valid. Please edit the address.'];
         }
         $snapshot = json_encode(DeliveryQuoteService::buildSnapshot($quote, $addrSnapshot), JSON_UNESCAPED_UNICODE);
-        // Marketing-consent + browser-context snapshot for Meta CAPI (Phase 3):
-        // this is the last point where the visitor's cookie, User-Agent and IP
-        // exist — payment webhooks carry none of them.
         $metaTracking = MetaCapi::checkoutTrackingSnapshot();
         $checkoutSpec = CheckoutIdempotencyService::buildSpec(
             $customerId,
@@ -780,6 +777,7 @@ final class CheckoutService
         }
 
         if (!$orderReused) {
+            WebsiteAnalytics::snapshot($orderId);
             NotificationDispatcher::orderPlacedPendingPayment($orderId);
             if (CartActivityService::tableReady()) {
                 $pdoCart = Database::pdo();
@@ -816,6 +814,7 @@ final class CheckoutService
         }
         unset($_SESSION['checkout_pending_order']);
         $_SESSION['checkout_payment'][$orderNumber] = $init['checkout'] ?? [];
+        MetaCapi::rememberBrowserCheckout($orderNumber);
         $checkoutMode = is_array($init['checkout'] ?? null) ? (string) ($init['checkout']['mode'] ?? '') : '';
         if (in_array($checkoutMode, ['cashfree', 'razorpay'], true)) {
             $_SESSION['checkout_payment_autolaunch'][$orderNumber] = true;

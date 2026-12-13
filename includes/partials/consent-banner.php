@@ -49,7 +49,7 @@ $consentPrivacyUrl = url_base() . '/page/privacy-policy';
         <div class="at-consent-cat">
             <div class="at-consent-cat__info">
                 <label class="at-consent-cat__name" for="at-consent-analytics">Analytics cookies</label>
-                <span class="at-consent-cat__desc">Anonymous usage statistics that help us understand which pages and products are useful.</span>
+                <span class="at-consent-cat__desc">Usage statistics that help us understand which pages and products are useful.</span>
             </div>
             <label class="at-switch">
                 <input type="checkbox" id="at-consent-analytics" data-consent-pref="analytics">
@@ -70,6 +70,7 @@ $consentPrivacyUrl = url_base() . '/page/privacy-policy';
             </label>
         </div>
 
+        <p id="at-consent-save-status" role="status"></p>
         <div class="at-consent-modal__actions">
             <button type="button" class="at-consent__btn at-consent__btn--secondary at-focusable" data-consent-reject>Reject optional</button>
             <button type="button" class="at-consent__btn at-consent__btn--primary at-focusable" data-consent-save>Save my preferences</button>

@@ -115,6 +115,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $fieldErrors = $result['field_errors'];
                 $error = 'Please correct the highlighted fields.';
             } else {
+                WebsiteAnalytics::event('otp_verification_failure', ['reason' => 'verification_rejected'], null, true);
                 $error = (string) ($result['error'] ?? 'Incorrect or expired OTP.');
             }
         }

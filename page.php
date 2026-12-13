@@ -92,6 +92,7 @@ if ($cmsPage === null) {
 
 $seoCms = SeoResolver::forCmsPage($cmsPage);
 layout_public_start([
+    'websiteLanding' => '/page/' . $slug,
     'seo' => $seoCms,
     'jsonLd' => SeoStructuredData::forCmsPage($cmsPage, $seoCms),
     'activeNav' => '',

@@ -43,8 +43,12 @@ $cat = demo_catalogue()->category((string) $product['category_slug']);
 
 $seoProduct = SeoResolver::forStorefrontProduct($product);
 $productSharePayload = ProductShare::clientPayload($product);
+$dbProdForIng = CommerceGateway::useDatabase() ? ProductRepository::findBySlug($slug, true) : null;
+$pdpDbProductId = (int) ($dbProdForIng['id'] ?? 0);
 layout_public_start([
     'seo' => $seoProduct,
+    'websiteLanding' => '/product/' . $slug,
+    'websiteProduct' => ['product_id' => $pdpDbProductId, 'variant_id' => $defaultVariant['id'] ?? null],
     'jsonLd' => SeoStructuredData::forProductPage($product, $cat ?: null, $rating, $reviews, $seoProduct),
     'activeNav' => 'categories',
     'aiSupportProduct' => $slug,
@@ -56,17 +60,7 @@ require APNI_TOKRI_ROOT . '/includes/partials/demo-banner.php';
 $prices = $defaultVariant ? catalogue_variant_prices($defaultVariant) : ['display' => 0, 'regular' => 0, 'on_sale' => false];
 $saveAmt = $prices['on_sale'] ? $prices['regular'] - $prices['display'] : 0;
 $savePct = $prices['on_sale'] && $prices['regular'] > 0 ? (int) round($saveAmt / $prices['regular'] * 100) : 0;
-$pdpIngredientByVariant = [];
-$pdpDbProductId = 0;
-if (CommerceGateway::useDatabase() && Install::isSchemaReady()) {
-    $dbProdForIng = ProductRepository::findBySlug($slug, true);
-    if ($dbProdForIng !== null) {
-        $pdpDbProductId = (int) ($dbProdForIng['id'] ?? 0);
-        if ($pdpDbProductId > 0) {
-            $pdpIngredientByVariant = ProductIngredientSync::customerTextByVariant($pdpDbProductId);
-        }
-    }
-}
+$pdpIngredientByVariant = $pdpDbProductId > 0 ? ProductIngredientSync::customerTextByVariant($pdpDbProductId) : [];
 $pdpIngredientDefault = '';
 if ($defaultVariant !== null && $pdpIngredientByVariant !== []) {
     $defVid = (int) ($defaultVariant['id'] ?? 0);
@@ -89,8 +83,7 @@ $pdpShowCoverageTeaser = $pdpSelAddr !== null && ($pdpSelAddr['serviceable'] ?? 
 $pdpOfferBundle = ['pdp' => null, 'hint' => null];
 $pdpOfferMap = [];
 if (CommerceGateway::useDatabase() && Install::isSchemaReady() && $pdpDbProductId > 0) {
-    $dbProdPdp = ProductRepository::findBySlug($slug, true);
-    $pdpCatId = $dbProdPdp !== null ? (int) ($dbProdPdp['category_id'] ?? 0) : 0;
+    $pdpCatId = (int) ($dbProdForIng['category_id'] ?? 0);
     $defVid = $defaultVariant !== null ? (int) ($defaultVariant['id'] ?? 0) : 0;
     $custId = CustomerAuth::id();
     $variantIds = [];
@@ -153,7 +146,7 @@ if (CommerceGateway::useDatabase() && Install::isSchemaReady() && $pdpDbProductI
             </div>
         </div>
 
-        <form class="space-y-5" data-at-product-form action="#" method="post"
+        <form class="space-y-5" data-at-product-form data-website-product-id="<?= $pdpDbProductId ?>" action="#" method="post"
             data-product-slug="<?= Security::escape((string) $product['slug']) ?>"
             data-checkout-url="<?= Security::escape(url_base()) ?>/checkout"
             data-cart-url="<?= Security::escape($pdpCartUrl) ?>"
@@ -176,6 +169,7 @@ if (CommerceGateway::useDatabase() && Install::isSchemaReady() && $pdpDbProductI
                             <label class="inline-flex">
                                 <input type="radio" name="variant_id" id="<?= $id ?>" class="sr-only"
                                     value="<?= Security::escape((string) $v['id']) ?>"
+                                    data-meta-content-id="<?= Security::escape(MetaPixel::contentId($product, $v)) ?>"
                                     data-ingredients="<?= Security::escape($pdpIngText) ?>"
                                     data-price="<?= Security::escape((string) $vp['display']) ?>"
                                     data-regular="<?= Security::escape((string) $vp['regular']) ?>"

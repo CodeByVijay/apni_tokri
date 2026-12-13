@@ -1,0 +1,194 @@
+/* Veggie Tokri Marketing Intelligence — Charts, Funnel & Modal */
+.meta-marketing .vt-filter-bar {
+  background: var(--vt-surface);
+  border: 1px solid var(--vt-line);
+  border-radius: var(--vt-radius);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  box-shadow: var(--vt-shadow-xs);
+}
+
+.meta-marketing .vt-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.meta-marketing .vt-select--inline,
+.meta-marketing .vt-input--inline {
+  width: auto;
+  min-width: 130px;
+}
+
+.meta-marketing .vt-chart-stage {
+  position: relative;
+  min-height: 220px;
+}
+
+.meta-marketing .vt-chart-canvas {
+  width: 100%;
+  height: 220px;
+  display: block;
+}
+
+.meta-marketing .vt-chart-state {
+  display: none;
+  min-height: 220px;
+  border: 1px dashed var(--vt-line-strong);
+  border-radius: var(--vt-radius-sm);
+  background: var(--vt-paper);
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  text-align: center;
+  padding: 20px;
+  gap: 6px;
+  color: var(--vt-muted);
+  font-size: 13px;
+}
+
+.meta-marketing .vt-chart-card[data-state="loading"] .vt-chart-canvas,
+.meta-marketing .vt-chart-card[data-state="empty"] .vt-chart-canvas,
+.meta-marketing .vt-chart-card[data-state="unavailable"] .vt-chart-canvas {
+  display: none;
+}
+
+.meta-marketing .vt-chart-card[data-state="loading"] .vt-chart-state--loading,
+.meta-marketing .vt-chart-card[data-state="empty"] .vt-chart-state--empty,
+.meta-marketing .vt-chart-card[data-state="unavailable"] .vt-chart-state--unavailable {
+  display: flex;
+}
+
+.meta-marketing .vt-chart-tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: var(--vt-green-deep);
+  color: #fff;
+  font-size: 12px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  z-index: 10;
+  white-space: nowrap;
+}
+
+.meta-marketing .vt-chart-legend {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--vt-ink-2);
+}
+
+.meta-marketing .vt-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.meta-marketing .vt-legend-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+/* Funnel Bars */
+.meta-marketing .vt-funnel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.meta-marketing .vt-funnel-row {
+  display: grid;
+  grid-template-columns: 185px 1fr 85px 95px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.meta-marketing .vt-funnel-bar-bg {
+  background: #f1ede2;
+  border-radius: 999px;
+  height: 22px;
+  overflow: hidden;
+}
+
+.meta-marketing .vt-funnel-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--vt-green) 0%, #3d8c5d 100%);
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  padding-left: 10px;
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  min-width: 28px;
+}
+
+/* Modal */
+.meta-marketing .vt-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(19, 52, 33, 0.5);
+  z-index: 85;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.meta-marketing .vt-modal-backdrop.is-open {
+  display: flex;
+}
+
+.meta-marketing .vt-modal {
+  background: var(--vt-surface);
+  border-radius: var(--vt-radius);
+  width: min(740px, 100%);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.meta-marketing .vt-modal-head {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--vt-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.meta-marketing .vt-modal-body {
+  padding: 16px;
+}
+
+.meta-marketing .vt-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+
+@media (max-width: 767.98px) {
+  .meta-marketing .vt-funnel-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .meta-marketing .vt-select--inline,
+  .meta-marketing .vt-input--inline {
+    width: 100%;
+  }
+}

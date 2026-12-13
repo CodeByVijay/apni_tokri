@@ -11,6 +11,11 @@ declare(strict_types=1);
  */
 
 return [
+    'meta_tracking' => [
+        // Deployment-owned allowlist. Never copy the production deployment config to staging.
+        'production_dataset_id' => '',
+        'test_dataset_id' => '',
+    ],
     'ai_support' => [
         // Use 'queries' only on hosts that cannot create the public views.
         'public_data_source' => 'views',
@@ -50,6 +55,7 @@ return [
         'user' => 'apni_tokri_user',
         'password' => 'CHANGE_ME',
         'charset' => 'utf8mb4',
+        // Meta production tracking requires database.role = 'production'.
         // 'role' => 'development',
     ],
 

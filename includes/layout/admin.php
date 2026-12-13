@@ -35,7 +35,7 @@ function admin_nav_items(): array
         ['slug' => 'seo', 'module' => 'seo', 'href' => $base . '/seo/index.php', 'label' => 'SEO & redirects'],
         ['slug' => 'marketing', 'module' => 'marketing', 'href' => $base . '/marketing/index.php', 'label' => 'Marketing & conversion'],
         ['slug' => 'abandoned_carts', 'module' => 'marketing', 'href' => $base . '/marketing/abandoned-carts/index.php', 'label' => 'Abandoned carts'],
-        ['slug' => 'meta', 'module' => 'meta', 'href' => $base . '/meta/index.php', 'label' => 'Meta Ads'],
+        ['slug' => 'meta', 'module' => 'meta', 'href' => $base . '/meta/index.php', 'label' => 'Marketing Intelligence'],
         ['slug' => 'reports', 'module' => 'reports', 'href' => $base . '/reports/index.php', 'label' => 'Reports'],
         ['slug' => 'notifications', 'module' => 'notifications', 'href' => $base . '/notifications/delivery-logs.php', 'label' => 'Notification delivery logs'],
         ['slug' => 'firebase', 'module' => 'firebase', 'href' => $base . '/firebase/index.php', 'label' => 'Firebase push'],

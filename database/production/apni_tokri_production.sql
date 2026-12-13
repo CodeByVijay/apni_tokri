@@ -3849,3 +3849,425 @@ UNLOCK TABLES;
 -- Dump completed on 2026-12-09 18:07:45
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- Apply after the installed migration chain, before enabling Phase 1 tracking.
+-- Also compatible with the clean installer baseline (1.65.0). See rollback notes.
+CREATE TABLE IF NOT EXISTS meta_marketing_consent (
+    customer_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+    grant_id CHAR(32) DEFAULT NULL,
+    expires_at DATETIME DEFAULT NULL,
+    CONSTRAINT fk_meta_consent_customer FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+ALTER TABLE meta_capi_events
+    ADD COLUMN tracking_mode VARCHAR(10) DEFAULT NULL,
+    ADD COLUMN tracking_environment VARCHAR(16) DEFAULT NULL,
+    ADD COLUMN dataset_id VARCHAR(25) DEFAULT NULL,
+    ADD COLUMN test_event_code VARCHAR(32) DEFAULT NULL,
+    ADD COLUMN payment_id BIGINT UNSIGNED DEFAULT NULL,
+    ADD COLUMN consent_grant_id CHAR(32) DEFAULT NULL,
+    ADD COLUMN browser_claimed_at DATETIME DEFAULT NULL,
+    ADD COLUMN browser_data JSON DEFAULT NULL,
+    ADD COLUMN tracking_failure_at DATETIME DEFAULT NULL,
+    ADD COLUMN tracking_failure_reason VARCHAR(255) DEFAULT NULL,
+    ADD INDEX idx_meta_tracking_expiry (created_at, id);
+
+UPDATE meta_capi_events
+SET status = 'quarantined', attempts = max_attempts, next_attempt_at = NULL,
+    worker_token = NULL, processing_started_at = NULL,
+    last_error = 'Legacy event has no verified destination or consent.',
+    payload_json = JSON_OBJECT('scrubbed', 'legacy')
+WHERE tracking_mode IS NULL AND status IN ('pending', 'failed', 'processing');
+
+UPDATE orders SET admin_meta_json = JSON_REMOVE(admin_meta_json, '$.meta_tracking')
+WHERE JSON_CONTAINS_PATH(admin_meta_json, 'one', '$.meta_tracking');
+
+ALTER TABLE orders
+    ADD COLUMN meta_checkout_context_at BIGINT UNSIGNED GENERATED ALWAYS AS (
+        CAST(JSON_UNQUOTE(JSON_EXTRACT(admin_meta_json, '$.meta_tracking.context_time')) AS UNSIGNED)
+    ) VIRTUAL,
+    ADD INDEX idx_meta_checkout_context (meta_checkout_context_at);
+
+INSERT IGNORE INTO settings (setting_key, setting_value, is_encrypted)
+VALUES ('meta.tracking_mode', 'disabled', 0);
+
+-- Leave the baseline label intact on a clean installer that lacks intervening releases.
+UPDATE settings SET setting_value = '1.74.0-meta-tracking-foundation'
+WHERE setting_key = 'schema_version' AND setting_value LIKE '1.73.0%';
+
+-- Website attribution and conversion. All tracking settings default to disabled.
+CREATE TABLE website_visitors (
+    id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+    account_id BIGINT UNSIGNED NULL,
+    last_seen_at DATETIME(6) NOT NULL,
+    marketing_touches JSON NULL,
+    marketing_revision INT UNSIGNED NOT NULL DEFAULT 0,
+    oldest_touch_at DATETIME NULL,
+    KEY website_touch_retention (oldest_touch_at),
+    KEY website_visitor_retention (last_seen_at),
+    CONSTRAINT website_visitor_customer FOREIGN KEY (account_id) REFERENCES customers(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE website_visits (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    visitor_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    started_at DATETIME(6) NOT NULL,
+    last_seen_at DATETIME(6) NOT NULL,
+    landing_path VARCHAR(180) NOT NULL,
+    device_category VARCHAR(12) NULL,
+    KEY website_visit_cohort (started_at, id),
+    KEY website_visitor_visits (visitor_id, id),
+    CONSTRAINT website_visit_visitor FOREIGN KEY (visitor_id) REFERENCES website_visitors(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE website_funnel_events (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    visit_id BIGINT UNSIGNED NOT NULL,
+    event_name VARCHAR(40) NOT NULL,
+    occurred_at DATETIME(6) NOT NULL,
+    dedupe_key CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    product_id BIGINT UNSIGNED NULL,
+    variant_id BIGINT UNSIGNED NULL,
+    order_id BIGINT UNSIGNED NULL,
+    quantity INT UNSIGNED NULL,
+    amount_paise BIGINT UNSIGNED NULL,
+    cart_value_paise BIGINT UNSIGNED NULL,
+    zone_id INT UNSIGNED NULL,
+    band_min_m DECIMAL(11,2) NULL,
+    band_max_m DECIMAL(11,2) NULL,
+    free_delivery TINYINT UNSIGNED NULL,
+    minimum_met TINYINT UNSIGNED NULL,
+    serviceable TINYINT UNSIGNED NULL,
+    reason VARCHAR(40) NULL,
+    UNIQUE KEY website_event_dedupe (visit_id, event_name, dedupe_key),
+    KEY website_event_stage (visit_id, event_name, id),
+    KEY website_event_reporting (event_name, occurred_at, product_id, variant_id),
+    KEY website_event_retention (occurred_at, id),
+    CONSTRAINT website_event_visit FOREIGN KEY (visit_id) REFERENCES website_visits(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE website_order_attribution (
+    order_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+    visitor_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    visit_id BIGINT UNSIGNED NULL,
+    created_at DATETIME(6) NOT NULL,
+    marketing_observed TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    first_touch JSON NULL,
+    last_touch JSON NULL,
+    current_touch JSON NULL,
+    KEY website_order_retention (created_at, order_id),
+    KEY website_visit_orders (visit_id, order_id),
+    KEY website_visitor_orders (visitor_id, order_id),
+    CONSTRAINT website_attribution_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    CONSTRAINT website_attribution_visitor FOREIGN KEY (visitor_id) REFERENCES website_visitors(id) ON DELETE SET NULL,
+    CONSTRAINT website_attribution_visit FOREIGN KEY (visit_id) REFERENCES website_visits(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT IGNORE INTO settings (setting_key, setting_value, is_encrypted) VALUES
+    ('website.analytics_enabled', '0', 0),
+    ('website.attribution_enabled', '0', 0),
+    ('website.diagnostics_enabled', '0', 0),
+    ('website.referrer_enabled', '0', 0),
+    ('website.attribution_days', '30', 0),
+    ('website.event_days', '90', 0),
+    ('website.analytics_days', '180', 0);
+
+UPDATE settings SET setting_value = '1.75.0-website-conversion'
+WHERE setting_key = 'schema_version' AND setting_value LIKE '1.74.0%';
+
+CREATE TABLE meta_marketing_accounts (
+    account_id VARCHAR(25) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+    name VARCHAR(191) NULL,
+    currency CHAR(3) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    timezone_name VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    portfolio_id VARCHAR(25) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    account_status INT NULL,
+    checked_revision CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    connection_status VARCHAR(32) NOT NULL DEFAULT 'configured',
+    permission_status VARCHAR(24) NOT NULL DEFAULT 'unknown',
+    last_connected_at DATETIME NULL,
+    last_verified_at DATETIME NULL,
+    last_failed_at DATETIME NULL,
+    last_error_code VARCHAR(40) NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE meta_marketing_entities (
+    account_id VARCHAR(25) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    entity_level VARCHAR(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    entity_id VARCHAR(25) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    campaign_id VARCHAR(25) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    adset_id VARCHAR(25) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    name VARCHAR(191) NULL,
+    configured_status VARCHAR(32) NULL,
+    effective_status VARCHAR(32) NULL,
+    attributes JSON NOT NULL,
+    synced_at DATETIME NOT NULL,
+    PRIMARY KEY (account_id, entity_level, entity_id),
+    KEY meta_mkt_entity_campaign (account_id, entity_level, campaign_id, entity_id),
+    KEY meta_mkt_entity_adset (account_id, entity_level, adset_id, entity_id),
+    CONSTRAINT meta_mkt_entity_account FOREIGN KEY (account_id) REFERENCES meta_marketing_accounts(account_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE meta_marketing_slices (
+    account_id VARCHAR(25) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    series_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    report_date DATE NOT NULL,
+    reporting_level VARCHAR(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    dataset VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    version VARCHAR(12) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    currency CHAR(3) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    timezone_name VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    attribution JSON NOT NULL,
+    active_generation CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    published_quality VARCHAR(12) NULL,
+    status VARCHAR(18) NOT NULL,
+    last_error_code VARCHAR(40) NULL,
+    row_count INT UNSIGNED NULL,
+    attempted_at DATETIME NOT NULL,
+    synced_at DATETIME NULL,
+    PRIMARY KEY (account_id,series_key,report_date,reporting_level,dataset),
+    KEY meta_mkt_slice_report (account_id,series_key,reporting_level,dataset,report_date),
+    CONSTRAINT meta_mkt_slice_account FOREIGN KEY (account_id) REFERENCES meta_marketing_accounts(account_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE meta_marketing_insights (
+    account_id VARCHAR(25) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    series_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    report_date DATE NOT NULL,
+    reporting_level VARCHAR(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    dataset VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    generation CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    entity_id VARCHAR(25) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    dimensions_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    campaign_id VARCHAR(25) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    adset_id VARCHAR(25) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    dimensions JSON NOT NULL,
+    metrics JSON NOT NULL,
+    received_at DATETIME NOT NULL,
+    PRIMARY KEY (account_id,series_key,report_date,reporting_level,dataset,generation,entity_id,dimensions_key),
+    KEY meta_mkt_insight_retention (received_at),
+    KEY meta_mkt_insight_entity (account_id,series_key,reporting_level,dataset,entity_id,report_date),
+    CONSTRAINT meta_mkt_insight_slice FOREIGN KEY (account_id,series_key,report_date,reporting_level,dataset)
+       REFERENCES meta_marketing_slices (account_id,series_key,report_date,reporting_level,dataset)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE meta_marketing_sync_state (
+    account_id VARCHAR(25) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+    revision CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    requested VARCHAR(12) NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'idle',
+    checkpoint JSON NULL,
+    due_at DATETIME NULL,
+    last_completed_at DATETIME NULL,
+    last_success_at DATETIME NULL,
+    last_partial_at DATETIME NULL,
+    last_failed_at DATETIME NULL,
+    last_synced_date DATE NULL,
+    last_synced_series_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    last_error_code VARCHAR(40) NULL,
+    result JSON NULL,
+    verification_result JSON NULL,
+    rate_percent SMALLINT UNSIGNED NULL,
+    retry_at DATETIME NULL,
+    retry_count SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    CONSTRAINT meta_mkt_state_account FOREIGN KEY (account_id) REFERENCES meta_marketing_accounts(account_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+UPDATE settings SET setting_value = '1.76.0-meta-marketing-sync'
+WHERE setting_key = 'schema_version' AND setting_value LIKE '1.75.0%';
+-- Migration 1.73.0: Smart Pricing — Immutable historical production cost snapshot per order item.
+-- Do NOT execute on production without owner approval.
+--
+-- Creates:
+--   order_item_cost_snapshots — stores configured production cost at order placement time.
+--   Enforces at most one snapshot per order_item_id via UNIQUE KEY uq_oics_order_item.
+--   Safe to re-run (CREATE TABLE IF NOT EXISTS).
+
+SET NAMES utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `order_item_cost_snapshots` (
+    `id`                         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `order_id`                   BIGINT UNSIGNED NOT NULL,
+    `order_item_id`              BIGINT UNSIGNED NOT NULL,
+    `product_id`                 BIGINT UNSIGNED NULL DEFAULT NULL,
+    `variant_id`                 BIGINT UNSIGNED NULL DEFAULT NULL,
+    `quantity`                   INT UNSIGNED    NOT NULL,
+    `cost_status`                VARCHAR(32)     NOT NULL COMMENT 'available | unavailable',
+    `unavailable_reason`         VARCHAR(255)    NULL DEFAULT NULL,
+    `raw_material_cost_per_pack` DECIMAL(12,4)   NULL DEFAULT NULL,
+    `processing_cost_per_pack`   DECIMAL(12,4)   NULL DEFAULT NULL,
+    `packaging_cost_per_pack`    DECIMAL(12,4)   NULL DEFAULT NULL,
+    `prep_cost_per_pack`         DECIMAL(12,4)   NULL DEFAULT NULL,
+    `other_cost_per_pack`        DECIMAL(12,4)   NULL DEFAULT NULL,
+    `total_cost_per_pack`        DECIMAL(12,4)   NULL DEFAULT NULL,
+    `total_cost`                 DECIMAL(12,4)   NULL DEFAULT NULL COMMENT 'total_cost_per_pack * quantity',
+    `calculated_at`              DATETIME        NOT NULL,
+    `created_at`                 TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_oics_order_item` (`order_item_id`),
+    KEY `idx_oics_order` (`order_id`),
+    KEY `idx_oics_variant` (`variant_id`),
+    CONSTRAINT `fk_oics_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_oics_order_item` FOREIGN KEY (`order_item_id`) REFERENCES `order_items` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Optional reconciled variable cost evidence for financial reporting.
+CREATE TABLE IF NOT EXISTS marketing_order_expense_evidence (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    order_id BIGINT UNSIGNED NOT NULL,
+    expense_kind ENUM('delivery','gateway') NOT NULL,
+    amount_inr DECIMAL(12,2) NOT NULL,
+    source_reference VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    recorded_at_utc DATETIME NOT NULL,
+    UNIQUE KEY uq_moee_source (order_id, expense_kind, source_reference),
+    KEY idx_moee_latest (order_id, expense_kind, id DESC),
+    CONSTRAINT fk_moee_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+UPDATE settings SET setting_value = '1.77.0-marketing-financial-evidence'
+WHERE setting_key = 'schema_version' AND setting_value LIKE '1.76.0%';
+CREATE TABLE IF NOT EXISTS marketing_ai_providers (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    protocol VARCHAR(24) NOT NULL,
+    config JSON NOT NULL,
+    active TINYINT NOT NULL DEFAULT 0,
+    revision CHAR(32) CHARACTER SET ascii NOT NULL,
+    removed_at DATETIME NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS marketing_ai_models (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    provider_id BIGINT UNSIGNED NOT NULL,
+    identifier VARCHAR(191) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    active TINYINT NOT NULL DEFAULT 0,
+    config JSON NOT NULL,
+    revision CHAR(32) CHARACTER SET ascii NOT NULL,
+    removed_at DATETIME NULL,
+    verification JSON NULL,
+    UNIQUE KEY uq_marketing_ai_model (provider_id,identifier),
+    CONSTRAINT fk_marketing_ai_model_provider FOREIGN KEY (provider_id) REFERENCES marketing_ai_providers(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS marketing_ai_conversations (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    owner_id INT UNSIGNED NOT NULL,
+    title VARCHAR(160) NOT NULL,
+    created_at DATETIME NOT NULL,
+    KEY ix_marketing_ai_conversation_owner (owner_id,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS marketing_ai_jobs (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    owner_id INT UNSIGNED NOT NULL,
+    conversation_id BIGINT UNSIGNED NULL,
+    feature VARCHAR(32) NOT NULL,
+    kind VARCHAR(20) NOT NULL,
+    payload JSON NOT NULL,
+    checkpoint JSON NULL,
+    result JSON NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'queued',
+    stage VARCHAR(32) NOT NULL DEFAULT 'queued',
+    fingerprint CHAR(64) CHARACTER SET ascii NULL,
+    attempts SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    lease_until DATETIME NULL,
+    available_at DATETIME NOT NULL,
+    started_at DATETIME NULL,
+    finished_at DATETIME NULL,
+    created_at DATETIME NOT NULL,
+    error_code VARCHAR(48) NULL,
+    UNIQUE KEY uq_marketing_ai_fingerprint (fingerprint),
+    KEY ix_marketing_ai_job_ready (status,available_at,id),
+    KEY ix_marketing_ai_job_owner (owner_id,id),
+    KEY ix_marketing_ai_job_conversation (conversation_id,id),
+    CONSTRAINT fk_marketing_ai_job_conversation FOREIGN KEY (conversation_id) REFERENCES marketing_ai_conversations(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS marketing_ai_stages (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    job_id BIGINT UNSIGNED NOT NULL,
+    stage VARCHAR(32) NOT NULL,
+    event VARCHAR(24) NOT NULL,
+    detail VARCHAR(48) NULL,
+    created_at DATETIME NOT NULL,
+    KEY ix_marketing_ai_stage_job (job_id,id),
+    CONSTRAINT fk_marketing_ai_stage_job FOREIGN KEY (job_id) REFERENCES marketing_ai_jobs(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS marketing_ai_usage (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    job_id BIGINT UNSIGNED NOT NULL,
+    provider_id BIGINT UNSIGNED NOT NULL,
+    model_id BIGINT UNSIGNED NOT NULL,
+    feature VARCHAR(32) NOT NULL,
+    expert VARCHAR(32) NOT NULL,
+    retry_no SMALLINT UNSIGNED NOT NULL,
+    created_at DATETIME NOT NULL,
+    reserved_tokens INT UNSIGNED NOT NULL,
+    input_tokens INT UNSIGNED NULL,
+    output_tokens INT UNSIGNED NULL,
+    tool_calls SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    duration_ms INT UNSIGNED NULL,
+    status VARCHAR(32) NOT NULL,
+    estimated_cost DECIMAL(20,8) NULL,
+    cost_currency CHAR(3) CHARACTER SET ascii NULL,
+    KEY ix_marketing_ai_usage_provider (provider_id,created_at),
+    KEY ix_marketing_ai_usage_feature (feature,created_at),
+    KEY ix_marketing_ai_usage_time (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+UPDATE settings SET setting_value='1.78.0-marketing-ai-foundation'
+WHERE setting_key='schema_version' AND setting_value LIKE '1.77.0%';
+
+-- Preserve unknown first observations for entities imported before this migration.
+SET @marketing_first_seen_sql = IF(EXISTS (
+    SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE()
+        AND TABLE_NAME='meta_marketing_entities' AND COLUMN_NAME='first_observed_at_utc'
+), 'SELECT 1', 'ALTER TABLE meta_marketing_entities ADD COLUMN first_observed_at_utc DATETIME NULL DEFAULT NULL,
+    ADD INDEX ix_meta_marketing_first_observed (account_id,entity_level,first_observed_at_utc,entity_id)');
+PREPARE marketing_first_seen_stmt FROM @marketing_first_seen_sql;
+EXECUTE marketing_first_seen_stmt;
+DEALLOCATE PREPARE marketing_first_seen_stmt;
+
+-- UTC_TIMESTAMP() as an expression is evaluated on insertion and does not rewrite preexisting NULLs.
+ALTER TABLE meta_marketing_entities ALTER COLUMN first_observed_at_utc SET DEFAULT (UTC_TIMESTAMP());
+
+UPDATE settings SET setting_value='1.79.0-campaign-investigation-observations'
+WHERE setting_key='schema_version' AND setting_value LIKE '1.78.0%';
+
+-- Reporting indexes for workspace totals, review lists, and automation history.
+
+SET @ui08_index_sql = IF(NOT EXISTS (
+    SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE()
+        AND TABLE_NAME='marketing_ai_jobs' AND INDEX_NAME='ix_marketing_ai_jobs_created'
+), 'ALTER TABLE marketing_ai_jobs ADD INDEX ix_marketing_ai_jobs_created (created_at,owner_id)', 'SELECT 1');
+PREPARE ui08_index_stmt FROM @ui08_index_sql;
+EXECUTE ui08_index_stmt;
+DEALLOCATE PREPARE ui08_index_stmt;
+
+SET @ui08_index_sql = IF(NOT EXISTS (
+    SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE()
+        AND TABLE_NAME='marketing_ai_jobs' AND INDEX_NAME='ix_marketing_ai_jobs_finished'
+), 'ALTER TABLE marketing_ai_jobs ADD INDEX ix_marketing_ai_jobs_finished (kind,status,finished_at,owner_id)', 'SELECT 1');
+PREPARE ui08_index_stmt FROM @ui08_index_sql;
+EXECUTE ui08_index_stmt;
+DEALLOCATE PREPARE ui08_index_stmt;
+
+SET @ui08_index_sql = IF(NOT EXISTS (
+    SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE()
+        AND TABLE_NAME='marketing_ai_conversations' AND INDEX_NAME='ix_marketing_ai_conversations_created'
+), 'ALTER TABLE marketing_ai_conversations ADD INDEX ix_marketing_ai_conversations_created (created_at,owner_id)', 'SELECT 1');
+PREPARE ui08_index_stmt FROM @ui08_index_sql;
+EXECUTE ui08_index_stmt;
+DEALLOCATE PREPARE ui08_index_stmt;
+
+SET @ui08_index_sql = IF(NOT EXISTS (
+    SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE()
+        AND TABLE_NAME='admin_audit_logs' AND INDEX_NAME='ix_audit_action_datetime'
+), 'ALTER TABLE admin_audit_logs ADD INDEX ix_audit_action_datetime (action,created_at)', 'SELECT 1');
+PREPARE ui08_index_stmt FROM @ui08_index_sql;
+EXECUTE ui08_index_stmt;
+DEALLOCATE PREPARE ui08_index_stmt;
+
+UPDATE settings SET setting_value='1.80.0-ui08-backend-readiness'
+WHERE setting_key='schema_version' AND setting_value='1.79.0-campaign-investigation-observations';

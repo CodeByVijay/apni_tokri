@@ -15,7 +15,7 @@ $actionUrl = MetaAdsSettings::sectionUrl('pixel');
                 <label class="flex items-center gap-2 text-sm mb-3">
                     <input type="checkbox" name="pixel_enabled" value="1" <?= !empty($metaForm['pixel_enabled']) ? 'checked' : '' ?>>
                     <span><strong>Enable Meta Pixel</strong><br>
-                        <small class="text-slate-500">When on with a valid ID, the pixel loads on the storefront — but only for visitors who grant marketing consent.</small></span>
+                        <small class="text-slate-500">The Pixel loads in production with the approved ID and visitor marketing consent.</small></span>
                 </label>
                 <div class="at-field">
                     <label class="at-label" for="meta-pixel-id">Meta Pixel ID</label>
@@ -41,9 +41,9 @@ $actionUrl = MetaAdsSettings::sectionUrl('pixel');
             <h3 class="font-bold mb-2">Notes</h3>
             <ul class="list-disc pl-5 text-sm text-slate-600 space-y-1">
                 <li>Enabling the Pixel in settings does <strong>not</strong> override visitor marketing consent — tracking only starts after a visitor accepts marketing cookies.</li>
-                <li>Consent is managed in the storefront banner and the footer “Cookie Preferences” link; withdrawing it stops all future events immediately.</li>
+                <li>Consent is managed in the storefront banner and the footer “Cookie Preferences” link; withdrawing it stops subsequent eligible tracking.</li>
                 <li>The same numeric ID is normally reused as the Conversions API dataset ID.</li>
-                <li>Tracked events: PageView, ViewContent, Search, AddToCart, InitiateCheckout and Purchase (paid orders only, deduplicated).</li>
+                <li>Tracked events: PageView, ViewContent, AddToCart, InitiateCheckout and eligible verified Purchase events.</li>
             </ul>
         </div>
     </div>

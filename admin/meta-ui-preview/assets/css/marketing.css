@@ -1,0 +1,320 @@
+/* Veggie Tokri AI Marketing Intelligence — Scoped Core Tokens & Layout */
+.meta-marketing {
+  --vt-green: #245c3a;
+  --vt-green-dark: #1b4a2e;
+  --vt-green-deep: #133421;
+  --vt-green-100: #dfece4;
+  --vt-green-50: #f2f7f4;
+  --vt-yellow: #f5a623;
+  --vt-yellow-100: #fdebc8;
+  --vt-yellow-ink: #7a4a00;
+  --vt-cream: #fff8e9;
+  --vt-paper: #fffdf8;
+  --vt-surface: #ffffff;
+  --vt-ink: #292d29;
+  --vt-ink-2: #4a514b;
+  --vt-muted: #66705f;
+  --vt-line: #e8e2d1;
+  --vt-line-strong: #d4ccb6;
+  --vt-success: #1f7a3f;
+  --vt-success-bg: #e5f4ea;
+  --vt-danger: #b42318;
+  --vt-danger-bg: #fdecea;
+  --vt-warn: #9a5b00;
+  --vt-warn-bg: #fff3d6;
+  --vt-info: #1d4e89;
+  --vt-info-bg: #e7f0fb;
+  --vt-ai: #1f5c52;
+  --vt-ai-accent: #0f766e;
+  --vt-ai-bg: #eef7f5;
+  --vt-radius-sm: 8px;
+  --vt-radius: 12px;
+  --vt-radius-lg: 16px;
+  --vt-shadow-xs: 0 1px 2px rgba(41, 45, 41, 0.05);
+  --vt-shadow-sm: 0 2px 8px -2px rgba(19, 52, 33, 0.08);
+  --vt-shadow-md: 0 10px 24px -8px rgba(19, 52, 33, 0.14);
+  --vt-sidebar-w: 264px;
+  --vt-sidebar-collapsed-w: 72px;
+  --vt-topbar-h: 64px;
+  --vt-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  font-family: var(--vt-font);
+  color: var(--vt-ink);
+  background-color: var(--vt-cream);
+  min-height: 100vh;
+  margin: 0;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.meta-marketing *,
+.meta-marketing *::before,
+.meta-marketing *::after {
+  box-sizing: border-box;
+}
+
+.meta-marketing a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.meta-marketing button,
+.meta-marketing input,
+.meta-marketing select,
+.meta-marketing textarea {
+  font-family: inherit;
+}
+
+.meta-marketing :focus-visible {
+  outline: 2px solid var(--vt-yellow);
+  outline-offset: 2px;
+}
+
+/* Prototype Banner */
+.meta-marketing .vt-proto-banner {
+  background: linear-gradient(90deg, var(--vt-green-deep) 0%, var(--vt-green) 100%);
+  color: #fff;
+  font-size: 12px;
+  padding: 6px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.meta-marketing .vt-proto-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(245, 166, 35, 0.2);
+  color: #fdebc8;
+  border: 1px solid rgba(245, 166, 35, 0.45);
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* App Shell */
+.meta-marketing .vt-shell {
+  display: flex;
+  min-height: calc(100vh - 33px);
+  position: relative;
+}
+
+.meta-marketing .vt-sidebar {
+  width: var(--vt-sidebar-w);
+  background: var(--vt-green-deep);
+  color: #f4f7f5;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  transition: width 0.22s ease, transform 0.22s ease;
+  z-index: 40;
+}
+
+.meta-marketing.is-sidebar-collapsed .vt-sidebar {
+  width: var(--vt-sidebar-collapsed-w);
+}
+
+.meta-marketing .vt-sidebar-brand {
+  padding: 16px 16px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.meta-marketing .vt-sidebar-brand img {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  background: #fff;
+  padding: 3px;
+}
+
+.meta-marketing .vt-brand-text {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.meta-marketing .vt-brand-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  display: block;
+}
+
+.meta-marketing .vt-brand-sub {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.68);
+  white-space: nowrap;
+  display: block;
+}
+
+.meta-marketing.is-sidebar-collapsed .vt-brand-text,
+.meta-marketing.is-sidebar-collapsed .vt-nav-group-btn span,
+.meta-marketing.is-sidebar-collapsed .vt-nav-link span,
+.meta-marketing.is-sidebar-collapsed .vt-nav-badge,
+.meta-marketing.is-sidebar-collapsed .vt-sidebar-foot-text {
+  display: none;
+}
+
+.meta-marketing .vt-nav-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 10px 20px;
+}
+
+.meta-marketing .vt-nav-group {
+  margin-bottom: 8px;
+}
+
+.meta-marketing .vt-nav-group-btn {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 8px 10px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+}
+
+.meta-marketing .vt-nav-group-btn:hover {
+  color: #fff;
+}
+
+.meta-marketing .vt-nav-group.is-collapsed .vt-nav-items {
+  display: none;
+}
+
+.meta-marketing .vt-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.84);
+  margin-bottom: 2px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.meta-marketing .vt-nav-link:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.meta-marketing .vt-nav-link.is-active {
+  background: var(--vt-yellow);
+  color: var(--vt-green-deep);
+  font-weight: 700;
+}
+
+.meta-marketing .vt-nav-icon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.meta-marketing .vt-nav-badge {
+  margin-left: auto;
+  background: rgba(245, 166, 35, 0.22);
+  color: #fdebc8;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.meta-marketing .vt-nav-link.is-active .vt-nav-badge {
+  background: var(--vt-green-deep);
+  color: #fff;
+}
+
+.meta-marketing .vt-sidebar-foot {
+  padding: 12px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Main Column */
+.meta-marketing .vt-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.meta-marketing .vt-topbar {
+  min-height: var(--vt-topbar-h);
+  background: var(--vt-paper);
+  border-bottom: 1px solid var(--vt-line);
+  padding: 10px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+.meta-marketing .vt-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.meta-marketing .vt-page-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--vt-green-deep);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meta-marketing .vt-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.meta-marketing .vt-content {
+  padding: 20px 24px 40px;
+  max-width: 1480px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.meta-marketing .vt-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(19, 52, 33, 0.45);
+  z-index: 35;
+}

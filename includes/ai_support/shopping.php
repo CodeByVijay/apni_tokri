@@ -402,7 +402,7 @@ final class AiSupportShopping
             if (!empty($result['ok'])) {
                 $done[] = $change['label'];
                 if ($change['kind'] === 'add') {
-                    $event = MetaPixel::addToCartPayload($change['slug'], $change['variant'], $change['qty']);
+                    $event = MetaPixel::addToCartPayload($result);
                     if ($event) {
                         $analytics[] = $event;
                     }

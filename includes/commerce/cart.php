@@ -8,7 +8,10 @@ final class CartService
     public static function add(string $productSlug, string $variantId, int $qty): array
     {
         if (AppEnvironment::usePersistedStorefront()) {
-            return self::dbAdd($productSlug, $variantId, $qty);
+            $result = self::dbAdd($productSlug, $variantId, $qty);
+            WebsiteAnalytics::cartMutation($result);
+            unset($result['website_event']);
+            return $result;
         }
 
         return SessionCartBackend::add($productSlug, $variantId, $qty);
@@ -18,7 +21,10 @@ final class CartService
     public static function updateQty(string $lineKey, int $qty): array
     {
         if (AppEnvironment::usePersistedStorefront()) {
-            return self::dbUpdateQty($lineKey, $qty);
+            $result = self::dbUpdateQty($lineKey, $qty);
+            WebsiteAnalytics::cartMutation($result);
+            unset($result['website_event']);
+            return $result;
         }
 
         return SessionCartBackend::updateQty($lineKey, $qty);
@@ -28,7 +34,10 @@ final class CartService
     public static function remove(string $lineKey): array
     {
         if (AppEnvironment::usePersistedStorefront()) {
-            return self::dbRemove($lineKey);
+            $result = self::dbRemove($lineKey);
+            WebsiteAnalytics::cartMutation($result);
+            unset($result['website_event']);
+            return $result;
         }
 
         return SessionCartBackend::remove($lineKey);
@@ -1022,6 +1031,7 @@ final class CartService
             return ['ok' => false, 'message' => 'Product not found.'];
         }
         $vid = (int) $variantId;
+        $productId = (int) $product['id'];
         $variant = null;
         foreach (ProductRepository::variants((int) $product['id']) as $v) {
             if ((int) $v['id'] === $vid && (int) $v['is_active']) {
@@ -1030,7 +1040,8 @@ final class CartService
             }
         }
         if ($variant === null) {
-            return ['ok' => false, 'message' => 'Please select a valid variant.'];
+            return ['ok' => false, 'message' => 'Please select a valid variant.',
+                'website_event' => ['product_unavailable', ['product_id' => $productId], true]];
         }
 
         $prices = catalogue_variant_prices([
@@ -1044,11 +1055,12 @@ final class CartService
         Install::ensureConnection();
 
         try {
-            return Database::transaction(static function () use ($cartId, $vid, $qty, $prices): array {
+            return Database::transaction(static function () use ($cartId, $vid, $qty, $prices, $productId): array {
                 $pdo = Database::pdo();
                 $caps = CartQuantityRules::lockedSellableCaps($pdo, $vid);
                 if ($caps === null) {
-                    return ['ok' => false, 'message' => 'Please select a valid variant.'];
+                    return ['ok' => false, 'message' => 'Please select a valid variant.',
+                        'website_event' => ['product_unavailable', ['product_id' => $productId, 'variant_id' => $vid], true]];
                 }
                 $exist = $pdo->prepare('SELECT id, quantity FROM cart_items WHERE cart_id = ? AND variant_id = ? FOR UPDATE');
                 $exist->execute([$cartId, $vid]);
@@ -1062,7 +1074,11 @@ final class CartService
                     $caps['cap']
                 );
                 if (!$check['ok']) {
-                    return ['ok' => false, 'message' => $check['message'] ?? 'Quantity not allowed.'];
+                    $result = ['ok' => false, 'message' => $check['message'] ?? 'Quantity not allowed.'];
+                    if ($targetQty > $caps['stock']) {
+                        $result['website_event'] = ['insufficient_stock', ['product_id' => $productId, 'variant_id' => $vid], true];
+                    }
+                    return $result;
                 }
                 $targetQty = (int) $targetQty;
                 $qtyBefore = $row ? (int) $row['quantity'] : 0;
@@ -1086,7 +1102,13 @@ final class CartService
                     );
                 }
 
-                return ['ok' => true, 'message' => 'Added to cart.', 'count' => self::itemCount()];
+                return [
+                    'ok' => true, 'message' => 'Added to cart.', 'count' => self::itemCount(),
+                    'variant_id' => $vid, 'added_qty' => $targetQty - $qtyBefore,
+                    'unit_price' => $prices['display'],
+                    'website_event' => ['add_to_cart', ['product_id' => $productId, 'variant_id' => $vid,
+                        'quantity' => $targetQty - $qtyBefore, 'amount_paise' => WebsiteAnalytics::paise($prices['display'] * ($targetQty - $qtyBefore))], false],
+                ];
             });
         } catch (Throwable $e) {
             error_log('Cart add: ' . $e->getMessage());
@@ -1155,7 +1177,8 @@ final class CartService
                     true
                 );
 
-                return ['ok' => true, 'totals' => self::totals()];
+                return ['ok' => true, 'totals' => self::totals(),
+                    'website_event' => ['cart_quantity_update', ['variant_id' => $vid, 'quantity' => $qty], false]];
             });
         } catch (Throwable $e) {
             error_log('Cart update qty: ' . $e->getMessage());
@@ -1194,7 +1217,11 @@ final class CartService
                     );
                 }
 
-                return ['ok' => true, 'count' => self::itemCount(), 'totals' => self::totals()];
+                $result = ['ok' => true, 'count' => self::itemCount(), 'totals' => self::totals()];
+                if ($row) {
+                    $result['website_event'] = ['remove_from_cart', ['variant_id' => $vid, 'quantity' => $before], false];
+                }
+                return $result;
             });
         } catch (Throwable $e) {
             error_log('Cart remove: ' . $e->getMessage());
@@ -1424,7 +1451,11 @@ final class SessionCartBackend
         }
         self::save($state);
 
-        return ['ok' => true, 'message' => 'Added to cart.', 'count' => self::itemCount()];
+        return [
+            'ok' => true, 'message' => 'Added to cart.', 'count' => self::itemCount(),
+            'variant_id' => $variantId, 'added_qty' => $targetQty - $existingQty,
+            'unit_price' => $prices['display'],
+        ];
     }
 
     /** @return array{ok: bool, message?: string, totals?: array<string, mixed>} */

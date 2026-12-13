@@ -1,0 +1,242 @@
+/* Veggie Tokri Marketing Intelligence — Components */
+.meta-marketing .vt-card {
+  background: var(--vt-surface);
+  border: 1px solid var(--vt-line);
+  border-radius: var(--vt-radius);
+  box-shadow: var(--vt-shadow-xs);
+  padding: 16px 18px;
+}
+
+.meta-marketing .vt-card--soft {
+  background: var(--vt-paper);
+}
+
+.meta-marketing .vt-card--ai {
+  background: linear-gradient(135deg, #ffffff 0%, var(--vt-ai-bg) 100%);
+  border-color: #bfe0d8;
+}
+
+.meta-marketing .vt-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.meta-marketing .vt-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--vt-ink);
+}
+
+.meta-marketing .vt-card-sub {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--vt-muted);
+}
+
+/* Badges */
+.meta-marketing .vt-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.meta-marketing .vt-badge--good { background: var(--vt-success-bg); color: var(--vt-success); }
+.meta-marketing .vt-badge--warn { background: var(--vt-warn-bg); color: var(--vt-warn); }
+.meta-marketing .vt-badge--danger { background: var(--vt-danger-bg); color: var(--vt-danger); }
+.meta-marketing .vt-badge--info { background: var(--vt-info-bg); color: var(--vt-info); }
+.meta-marketing .vt-badge--neutral { background: #f1efe8; color: var(--vt-ink-2); }
+.meta-marketing .vt-badge--ai { background: var(--vt-ai-bg); color: var(--vt-ai); border: 1px solid #b5dcd3; }
+
+/* Buttons */
+.meta-marketing .vt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: var(--vt-radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+  white-space: nowrap;
+}
+.meta-marketing .vt-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.meta-marketing .vt-btn--primary { background: var(--vt-green); color: #fff; }
+.meta-marketing .vt-btn--primary:hover:not(:disabled) { background: var(--vt-green-dark); }
+.meta-marketing .vt-btn--secondary { background: var(--vt-surface); color: var(--vt-ink); border-color: var(--vt-line-strong); }
+.meta-marketing .vt-btn--secondary:hover:not(:disabled) { background: var(--vt-cream); }
+.meta-marketing .vt-btn--danger { background: var(--vt-danger-bg); color: var(--vt-danger); border-color: #f0b6b0; }
+.meta-marketing .vt-btn--sm { padding: 5px 10px; font-size: 12px; }
+
+/* Form controls */
+.meta-marketing .vt-field {
+  margin-bottom: 12px;
+}
+.meta-marketing .vt-label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--vt-ink-2);
+  margin-bottom: 4px;
+}
+.meta-marketing .vt-input,
+.meta-marketing .vt-select {
+  width: 100%;
+  padding: 8px 11px;
+  border: 1px solid var(--vt-line-strong);
+  border-radius: var(--vt-radius-sm);
+  background: var(--vt-surface);
+  color: var(--vt-ink);
+  font-size: 13px;
+}
+.meta-marketing .vt-help {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--vt-muted);
+}
+.meta-marketing .vt-field-error {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--vt-danger);
+}
+
+/* Grids & Tables */
+.meta-marketing .vt-grid { display: grid; gap: 16px; }
+.meta-marketing .vt-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.meta-marketing .vt-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.meta-marketing .vt-grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.meta-marketing .vt-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--vt-line);
+  border-radius: var(--vt-radius-sm);
+}
+.meta-marketing .vt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.meta-marketing .vt-table th {
+  background: var(--vt-paper);
+  color: var(--vt-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--vt-line);
+  text-align: left;
+}
+.meta-marketing .vt-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--vt-line);
+  vertical-align: middle;
+}
+.meta-marketing .vt-table tr:last-child td { border-bottom: 0; }
+
+/* Alerts */
+.meta-marketing .vt-alert {
+  padding: 11px 14px;
+  border-radius: var(--vt-radius-sm);
+  border: 1px solid var(--vt-line);
+  font-size: 13px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.meta-marketing .vt-alert[hidden] {
+  display: none !important;
+}
+.meta-marketing .vt-alert--info { background: var(--vt-info-bg); border-color: #bfd6f2; color: #153b68; }
+.meta-marketing .vt-alert--warn { background: var(--vt-warn-bg); border-color: #f3d796; color: #6e4100; }
+.meta-marketing .vt-alert--danger { background: var(--vt-danger-bg); border-color: #f2bcbc; color: #8c1b12; }
+.meta-marketing .vt-alert--good { background: var(--vt-success-bg); border-color: #b7dfc5; color: #16592d; }
+
+/* Modern Toggle Switch */
+.meta-marketing .vt-toggle-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--vt-line);
+  border-radius: var(--vt-radius-sm);
+  background: var(--vt-paper);
+  cursor: pointer;
+}
+.meta-marketing .vt-toggle-row:hover {
+  border-color: var(--vt-line-strong);
+}
+.meta-marketing .vt-switch {
+  position: relative;
+  display: inline-block;
+  width: 42px;
+  height: 24px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.meta-marketing .vt-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+.meta-marketing .vt-switch-slider {
+  position: absolute;
+  inset: 0;
+  background: #cfc9b8;
+  border-radius: 999px;
+  transition: background-color 0.18s ease;
+}
+.meta-marketing .vt-switch-slider::before {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  left: 3px;
+  top: 3px;
+  background: #fff;
+  border-radius: 999px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.18s ease;
+}
+.meta-marketing .vt-switch input:checked + .vt-switch-slider {
+  background: var(--vt-green);
+}
+.meta-marketing .vt-switch input:checked + .vt-switch-slider::before {
+  transform: translateX(18px);
+}
+.meta-marketing .vt-switch input:focus-visible + .vt-switch-slider {
+  outline: 2px solid var(--vt-yellow);
+  outline-offset: 2px;
+}
+
+.meta-marketing .vt-val--neg {
+  color: #8c1b12;
+}
+.meta-marketing .vt-val--pos {
+  color: #16592d;
+}
+.meta-marketing .vt-kpi-card--negative {
+  border-top: 3px solid #c62828;
+}

@@ -127,4 +127,5 @@ $payload['checkout'] = [
     'action' => $smartAction,
 ];
 
+WebsiteAnalytics::delivery($totals);
 Ajax::success($payload);

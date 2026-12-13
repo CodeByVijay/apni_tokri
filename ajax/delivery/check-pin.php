@@ -30,6 +30,16 @@ if ($result['serviceable']) {
 }
 
 $requiresMap = !empty($result['requires_map_pin']);
+$checked = !$requiresMap && preg_match('/^[0-9]{6}$/D', (string) ($result['pin'] ?? '')) === 1;
+if ($checked) {
+    $state = (bool) $result['serviceable'];
+    WebsiteAnalytics::event('delivery_serviceability_checked', [
+        'serviceable' => $state, 'zone_id' => $result['zone']['id'] ?? null,
+    ]);
+    if (!$state) {
+        WebsiteAnalytics::event('delivery_not_serviceable', ['serviceable' => false], null, true);
+    }
+}
 if (!empty($result['serviceable'])) {
     $customerMessage = (string) $result['message'];
 } elseif ($requiresMap) {

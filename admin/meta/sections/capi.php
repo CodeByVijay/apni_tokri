@@ -19,10 +19,19 @@ $tokenState = (string) ($metaForm['token_state'] ?? MetaAdsSettings::TOKEN_STATE
                 <?= Csrf::field() ?>
                 <input type="hidden" name="meta_action" value="save_capi">
                 <input type="hidden" name="section" value="capi">
+                <div class="at-field">
+                    <label class="at-label" for="meta-tracking-mode">Tracking mode</label>
+                    <select class="at-input" name="tracking_mode" id="meta-tracking-mode">
+                        <?php foreach (['disabled' => 'Disabled', 'test' => 'Test dataset', 'production' => 'Production'] as $mode => $label): ?>
+                            <option value="<?= Security::escape($mode) ?>" <?= ($metaForm['tracking_mode'] ?? '') === $mode ? 'selected' : '' ?>><?= Security::escape($label) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small class="text-slate-500">Applies to both channels. Test mode sends server events only.</small>
+                </div>
                 <label class="flex items-center gap-2 text-sm mb-3">
                     <input type="checkbox" name="capi_enabled" value="1" <?= !empty($metaForm['capi_enabled']) ? 'checked' : '' ?>>
                     <span><strong>Enable Conversions API</strong><br>
-                        <small class="text-slate-500">Stores the flag only — no events are sent to Meta yet (Phase 3).</small></span>
+                        <small class="text-slate-500">The background worker sends eligible prepaid purchases to the approved dataset.</small></span>
                 </label>
                 <div class="at-field">
                     <label class="at-label" for="meta-dataset-id">Dataset ID</label>
@@ -61,7 +70,7 @@ $tokenState = (string) ($metaForm['token_state'] ?? MetaAdsSettings::TOKEN_STATE
                         <p class="at-field-error"><?= Security::escape($metaErrors['test_event_code']) ?></p>
                     <?php endif; ?>
                     <small class="text-slate-500 mt-1 block">
-                        Optional — used by Meta Events Manager “Test events” during Phase 3 verification.
+                        Required in test mode. Leave blank in production.
                     </small>
                 </div>
                 <div class="mt-4">
@@ -86,7 +95,7 @@ $tokenState = (string) ($metaForm['token_state'] ?? MetaAdsSettings::TOKEN_STATE
             <h3 class="font-bold mb-2">Notes</h3>
             <ul class="list-disc pl-5 text-sm text-slate-600 space-y-1">
                 <li>Enabling CAPI requires a dataset (explicit or the Pixel ID) and a saved access token.</li>
-                <li>No outbound requests are made to Meta in Phase 1 — settings are stored only.</li>
+                <li>Changing the dataset or test code cannot redirect events already in the queue.</li>
                 <li>The token is encrypted with the site secret store; removing it requires confirmation and also disables CAPI.</li>
             </ul>
         </div>

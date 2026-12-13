@@ -119,6 +119,14 @@ function production_migration_sequence(): array
         'database/migrations/1.63.0_admin_push_delivery_stages.sql',
         'database/migrations/1.64.0_admin_notification_channels.sql',
         'database/migrations/1.65.0_admin_payment_pending_notification.sql',
+        'database/migrations/1.73.0_order_item_cost_snapshots.sql',
+        'database/migrations/1.74.0_meta_tracking_foundation.sql',
+        'database/migrations/1.75.0_website_conversion.sql',
+        'database/migrations/1.76.0_meta_marketing_sync.sql',
+        'database/migrations/1.77.0_marketing_financial_evidence.sql',
+        'database/migrations/1.78.0_marketing_ai_foundation.sql',
+        'database/migrations/1.79.0_campaign_investigation_observations.sql',
+        'database/migrations/1.80.0_ui08_backend_readiness.sql',
     ];
 }
 

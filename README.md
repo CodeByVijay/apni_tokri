@@ -97,3 +97,7 @@ See [CODING_CONVENTIONS.md](./CODING_CONVENTIONS.md).
 ## License
 
 Proprietary — Veggie Tokri business project.
+
+## Marketing Intelligence
+
+See the [module requirements](docs/meta-marketing/REQUIREMENTS.md) and [architecture](docs/meta-marketing/ARCHITECTURE.md) for the tracking foundation and future AI provider controls.

@@ -9,7 +9,9 @@ Security::sendSecurityHeaders(Security::isHttps());
 
 $q = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
 $loadCatalogueJs = true;
-MetaPixel::queueSearch($q);
+// The SDKs can read the current URL, including the shopper's free-text query.
+MetaPixel::disablePageTracking();
+header('Referrer-Policy: no-referrer');
 
 layout_public_start([
     'seo' => SeoResolver::forSearchPage($q, $q !== ''),

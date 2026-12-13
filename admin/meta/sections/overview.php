@@ -9,16 +9,16 @@ $tokenBadge = match ($tokenState) {
     default => admin_status_badge('inactive', 'Not configured'),
 };
 $pixelBadge = !empty($metaStatus['pixel_enabled'])
-    ? (!empty($metaStatus['pixel_configured'])
-        ? admin_status_badge('active', 'Enabled')
-        : admin_status_badge('error', 'Missing Pixel ID'))
+    ? (!empty($metaStatus['pixel_ready'])
+        ? admin_status_badge('active', 'Ready')
+        : admin_status_badge('error', 'Blocked by configuration'))
     : (!empty($metaStatus['pixel_configured'])
         ? admin_status_badge('processing', 'Configured — disabled')
         : admin_status_badge('inactive', 'Not configured'));
 $capiBadge = !empty($metaStatus['capi_enabled'])
-    ? (!empty($metaStatus['capi_configured'])
-        ? admin_status_badge('active', 'Enabled')
-        : admin_status_badge('error', 'Incomplete configuration'))
+    ? (!empty($metaStatus['capi_ready'])
+        ? admin_status_badge('active', 'Configured')
+        : admin_status_badge('error', 'Blocked by configuration'))
     : (!empty($metaStatus['capi_configured'])
         ? admin_status_badge('processing', 'Configured — disabled')
         : admin_status_badge('inactive', 'Not configured'));
@@ -36,8 +36,7 @@ $consentBadge = MetaConsent::marketingAllowed()
     : admin_status_badge('processing', 'Awaiting visitor consent');
 ?>
 <div class="at-alert at-alert--info mb-4" role="status">
-    Phase 2 is live: the Meta Pixel loads on the storefront only for visitors who grant
-    marketing consent. The Conversions API (Phase 3) still sends no events.
+    Browser tracking requires marketing consent. The Conversions API worker sends eligible purchases in the background.
 </div>
 <div class="grid gap-4 lg:grid-cols-2 max-w-5xl">
     <div class="at-card">
@@ -64,6 +63,7 @@ $consentBadge = MetaConsent::marketingAllowed()
             <div class="at-page-actions mt-3 flex flex-wrap gap-2">
                 <a class="at-btn at-btn--secondary" href="<?= Security::escape(MetaAdsSettings::sectionUrl('pixel')) ?>">Pixel settings</a>
                 <a class="at-btn at-btn--secondary" href="<?= Security::escape(MetaAdsSettings::sectionUrl('capi')) ?>">Conversions API</a>
+                <a class="at-btn at-btn--secondary" href="<?= Security::escape(url_base() . '/admin/meta/website-settings.php') ?>">Website measurement</a>
             </div>
         </div>
     </div>
@@ -75,9 +75,8 @@ $consentBadge = MetaConsent::marketingAllowed()
                 Instagram can be measured: product views, add-to-cart, checkout and purchases.
             </p>
             <ul class="list-disc pl-5 text-sm text-slate-600 space-y-1">
-                <li><strong>Phase 1:</strong> Pixel ID, dataset and credentials stored safely.</li>
-                <li><strong>Phase 2 (live):</strong> consent banner + Meta Pixel with standard events — PageView, ViewContent, Search, AddToCart, InitiateCheckout, Purchase.</li>
-                <li><strong>Phase 3 (pending):</strong> server-side Conversions API events deduplicated against the pixel.</li>
+                <li>Review the environment, destination and queue health in Connection &amp; status.</li>
+                <li>Meta API acceptance records delivery to the dataset. Attribution is reported separately in Meta.</li>
             </ul>
             <p class="text-sm text-slate-500 mt-3">
                 Visitors control marketing cookies via the storefront consent banner and

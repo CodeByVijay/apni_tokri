@@ -345,6 +345,12 @@ final class OrderCancellationService
             return ['ok' => false, 'message' => 'Could not cancel order. Please try again or contact support.'];
         }
 
+        if (!empty($result['ok']) && empty($result['idempotent'])) {
+            WebsiteAnalytics::orderEvent('order_cancelled', $orderId, $orderId, true);
+            if ($reasonCode === self::REASON_PAYMENT_TIMEOUT) {
+                WebsiteAnalytics::orderEvent('payment_cancelled', $orderId, $orderId, true);
+            }
+        }
         if (!empty($result['ok']) && empty($result['idempotent']) && !empty($result['refund_request_id'])) {
             AdminNotificationService::notifyOrderCancellationRefundRequired((int) $result['refund_request_id']);
         }
@@ -509,8 +515,9 @@ final class OrderCancellationService
             $note = 'Cancelled by admin';
         }
 
+        $cancelled = false;
         try {
-            $refundRequestId = Database::transaction(static function () use ($orderId, $adminUserId, $note): ?int {
+            $refundRequestId = Database::transaction(static function () use ($orderId, $adminUserId, $note, &$cancelled): ?int {
                 $pdo = Database::pdo();
                 $stmt = $pdo->prepare('SELECT * FROM orders WHERE id = ? LIMIT 1 FOR UPDATE');
                 $stmt->execute([$orderId]);
@@ -519,6 +526,7 @@ final class OrderCancellationService
                     return null;
                 }
 
+                $cancelled = true;
                 $idempotencyKey = 'admin_cancel:order:' . $orderId;
                 if (self::eventsTableReady() && self::cancellationEventForOrder($orderId) === null) {
                     $dup = $pdo->prepare('SELECT order_id FROM order_cancellation_events WHERE idempotency_key = ? LIMIT 1');
@@ -555,6 +563,9 @@ final class OrderCancellationService
             return ['ok' => false];
         }
 
+        if ($cancelled) {
+            WebsiteAnalytics::orderEvent('order_cancelled', $orderId, $orderId, true);
+        }
         if ($refundRequestId === null) {
             return ['ok' => true, 'refund_request_id' => null, 'created' => false];
         }

@@ -128,25 +128,26 @@ if (stripos($type, 'REFUND') !== false) {
             $retryable = false;
         } else {
             $orderRow = $merchantOrderId !== '' ? PaymentRepository::orderByNumber($merchantOrderId) : null;
-            if ($orderRow) {
-            $pay = PaymentRepository::latestPaymentForOrder((int) $orderRow['id']);
-            $idempotency = $pay ? (string) ($pay['idempotency_key'] ?? '') : '';
-            $result = PaymentService::completePayment(
-                $merchantOrderId,
-                'cashfree',
-                $paymentId,
-                $cfOrderId,
-                $amount,
-                'INR',
-                $idempotency,
-                $eventId
-            );
-            $ok = $result['ok'];
-            $err = $result['message'] ?? null;
-            $retryable = false;
+            if ($orderRow && ($paymentData['payment_status'] ?? '') === 'SUCCESS'
+                && ($paymentData['payment_currency'] ?? '') === 'INR' && $paymentId !== '') {
+                $pay = PaymentRepository::latestPaymentForOrder((int) $orderRow['id']);
+                $idempotency = ($pay['gateway'] ?? '') === 'cashfree' ? (string) $pay['idempotency_key'] : '';
+                $result = PaymentService::completePayment(
+                    $merchantOrderId,
+                    'cashfree',
+                    $paymentId,
+                    $cfOrderId,
+                    (float) ($paymentData['payment_amount'] ?? 0),
+                    'INR',
+                    $idempotency,
+                    $eventId
+                );
+                $ok = $result['ok'];
+                $err = $result['message'] ?? null;
+                $retryable = false;
             } else {
                 $ok = false;
-                $err = 'Order not found';
+                $err = $orderRow ? 'Payment capture was not confirmed.' : 'Order not found';
                 $retryable = false;
             }
         }
@@ -156,6 +157,13 @@ if (stripos($type, 'REFUND') !== false) {
         $retryable = false;
     }
 } else {
+    $state = $payload['data']['payment']['payment_status'] ?? '';
+    $reference = (string) ($payload['data']['order']['order_id'] ?? '');
+    if ($type === 'PAYMENT_FAILED_WEBHOOK' && $state === 'FAILED') {
+        WebsiteAnalytics::gatewayDiagnostic('cashfree', $reference, 'payment_failed');
+    } elseif ($type === 'PAYMENT_USER_DROPPED_WEBHOOK' && $state === 'USER_DROPPED') {
+        WebsiteAnalytics::gatewayDiagnostic('cashfree', $reference, 'payment_cancelled');
+    }
     $ok = true;
     $retryable = false;
 }

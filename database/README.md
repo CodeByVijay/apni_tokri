@@ -444,3 +444,27 @@ Adds `price_suggestions` (persistent review rows: price/cost snapshot at calcula
 ### 1.50.0 — `1.50.0_pricing_bulk_history.sql` (Phase 5)
 
 Adds `raw_material_rates.source` + `import_id` (manual/CSV origin), `price_history.restored_from_history_id` (restoration self-reference), and `pricing_imports` (minimal CSV import log — individual rate changes stay in `raw_material_rates` and reference the import). Powers **Pricing management → Purchase rates** (daily bulk updates + CSV import/export) and **Pricing management → History** (selling prices with Restore Old Price, purchase rates, CSV imports). Idempotent (INFORMATION_SCHEMA-guarded ALTERs, safe to re-run). Rollback drops the import log and metadata columns — destructive to import/restoration origin data only; rate and price history rows survive.
+
+## Meta tracking foundation
+
+Apply [1.74.0](migrations/1.74.0_meta_tracking_foundation.sql) once to existing installations after the installed migration chain. The consolidated clean installer already contains its schema. Follow the [Phase 1 deployment and rollback instructions](../docs/meta-marketing/DEVELOPMENT_PROGRESS.md) before enabling either channel.
+
+## Website attribution and conversion
+
+Apply [1.75.0](migrations/1.75.0_website_conversion.sql) once to existing installations after 1.74.0. The consolidated clean installer includes the Phase 2 schema with collection disabled. Use the [Phase 2 deployment and retention guide](../docs/meta-marketing/PHASE_2_REPORT.md) before activation.
+
+## Meta Marketing API synchronization
+
+Apply [1.76.0](migrations/1.76.0_meta_marketing_sync.sql) to existing installations after 1.75.0. New installations use the updated consolidated schema. The migration adds Meta account metadata, entities, report coverage, insight observations and resumable worker state. It does not share credentials with CAPI. The [operational rollback](migrations/rollback/1.76.0_meta_marketing_sync_rollback.sql) disables synchronization and clears queued work while retaining published observations and credential storage. See the [Phase 3 report](../docs/meta-marketing/PHASE_3_REPORT.md) for deployment and the cPanel cron command.
+
+## Marketing financial evidence
+
+Apply [1.77.0](migrations/1.77.0_marketing_financial_evidence.sql) after the Meta synchronization schema when the deployment needs reconciled delivery or gateway expense reporting. Historical production costs use [1.73.0](migrations/1.73.0_order_item_cost_snapshots.sql). The consolidated installer includes both. See the [financial evidence contract](../docs/meta-marketing/FINANCIAL_DATA_CONTRACT.md#actual-expense-evidence) and [Phase 5 rollout](../docs/meta-marketing/PHASE_5_REPORT.md#production-verification).
+
+## Marketing AI Foundation
+
+Apply [1.78.0](migrations/1.78.0_marketing_ai_foundation.sql) after Phase 5 for the protected provider and workflow backend. See the [Phase 6 report](../docs/meta-marketing/PHASE_6_REPORT.md) for the optional CLI schedule and [operational rollback](migrations/rollback/1.78.0_marketing_ai_foundation_rollback.sql).
+
+## Campaign investigation observation migration
+
+[1.79.0](migrations/1.79.0_campaign_investigation_observations.sql) adds a nullable first-observed UTC value to Meta entities. Historical rows retain NULL. New observations support the optional new-campaign trigger. Apply only to an approved database after Phase 6. The [operational rollback](migrations/rollback/1.79.0_campaign_investigation_observations_rollback.sql) disables campaign-specific automation and cancels open investigation work while retaining evidence and previous results. Stop the AI worker first.

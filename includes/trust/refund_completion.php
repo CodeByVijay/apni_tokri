@@ -57,12 +57,16 @@ final class RefundCompletionService
                     self::applyOrderPaymentRefund($pdo, $requestId, $paymentId, $amount);
                 }
 
-                return ['ok' => true, 'request_id' => $requestId > 0 ? $requestId : null];
+                return ['ok' => true, 'request_id' => $requestId > 0 ? $requestId : null, 'website_order_id' => (int) $payment['order_id']];
             });
         } catch (Throwable $e) {
             error_log('Refund completion: ' . $e->getMessage());
 
             return ['ok' => false, 'message' => 'Could not complete refund.'];
+        }
+        if (!empty($result['website_order_id'])) {
+            WebsiteAnalytics::orderEvent('confirmed_refund', $result['website_order_id'], $paymentRefundId, true);
+            unset($result['website_order_id']);
         }
         if (!empty($result['ok']) && empty($result['idempotent']) && !empty($result['request_id'])) {
             NotificationDispatcher::refundCompletedForRequest((int) $result['request_id']);

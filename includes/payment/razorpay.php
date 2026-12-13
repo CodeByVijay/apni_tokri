@@ -135,7 +135,7 @@ final class RazorpayGateway
      *     network_error?: bool
      * }
      */
-    public static function fetchOrderPayments(string $razorpayOrderId): array
+    public static function fetchOrderPayments(string $razorpayOrderId, ?int $timeoutSeconds = null): array
     {
         $razorpayOrderId = trim($razorpayOrderId);
         if ($razorpayOrderId === '') {
@@ -150,7 +150,8 @@ final class RazorpayGateway
             null,
             [],
             self::keyId(),
-            self::keySecret()
+            self::keySecret(),
+            $timeoutSeconds
         );
         $status = (int) ($resp['status'] ?? 0);
         if ($status === 0 && !empty($resp['error'])) {

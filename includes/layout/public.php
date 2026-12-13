@@ -36,6 +36,7 @@ function layout_public_start(array $vars): void
     if (!isset($loadAddressMap) && DeliveryPolicies::isDistanceHybridEnabled()) {
         $loadAddressMap = true;
     }
+    WebsiteAnalytics::page($vars['websiteLanding'] ?? null, $vars['websiteProduct'] ?? null);
     require APNI_TOKRI_ROOT . '/includes/layout/head-public.php';
     require APNI_TOKRI_ROOT . '/includes/layout/header-public.php';
     $mainClass = 'at-main--with-bottom-nav flex-1';

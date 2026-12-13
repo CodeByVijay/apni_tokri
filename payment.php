@@ -145,6 +145,9 @@ if ($fulfilmentReconciliation !== null) {
     }
 }
 
+if (is_array($checkout) && in_array($checkout['mode'] ?? null, ['cashfree', 'razorpay'], true)) {
+    MetaCapi::rememberBrowserCheckout($orderNumber);
+}
 $amount = (float) $order['grand_total'];
 $mode = is_array($checkout) ? (string) ($checkout['mode'] ?? 'simulate') : 'simulate';
 $cashfreeTestMode = PaymentGatewayConfig::usesSandboxPayments();

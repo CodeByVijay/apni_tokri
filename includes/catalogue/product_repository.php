@@ -427,6 +427,32 @@ final class ProductRepository
         return $out;
     }
 
+    /** @return array<int, string> Primary or first available catalogue image by product ID. */
+    public static function thumbnailsByProductIds(array $ids): array
+    {
+        $ids = self::normalizePositiveIntIds($ids);
+        if ($ids === []) {
+            return [];
+        }
+        Install::ensureConnection();
+        $marks = implode(',', array_fill(0, count($ids), '?'));
+        $mediaEnabled = MediaLibrary::isEnabled();
+        $hash = $mediaEnabled ? 'm.file_sha256' : 'NULL';
+        $join = $mediaEnabled ? 'LEFT JOIN media_assets m ON m.id = pi.media_id' : '';
+        $active = $mediaEnabled ? ' AND (pi.media_id IS NULL OR m.deleted_at IS NULL)' : '';
+        $query = Database::pdo()->prepare("SELECT * FROM (
+                SELECT pi.product_id, pi.file_path, pi.media_id, $hash AS media_file_sha256,
+                       ROW_NUMBER() OVER (PARTITION BY pi.product_id ORDER BY pi.is_primary DESC, pi.sort_order, pi.id) AS image_rank
+                FROM product_images pi $join WHERE pi.product_id IN ($marks) AND pi.file_path <> '' $active
+            ) images WHERE image_rank = 1");
+        $query->execute($ids);
+        $result = [];
+        foreach ($query->fetchAll() as $image) {
+            $result[(int) $image['product_id']] = product_image_asset_url($image);
+        }
+        return $result;
+    }
+
     /**
      * @param list<mixed> $ids
      * @return list<int>
