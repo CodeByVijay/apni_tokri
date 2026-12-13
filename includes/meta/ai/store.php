@@ -295,14 +295,44 @@ final class MarketingAiStore
         if (!$row) {
             return null;
         }
+        return self::modelRecord($row,self::hasKey((int) $row['provider_id']));
+    }
+
+    private static function modelRecord(array $row, bool $keyConfigured): array
+    {
         $row['active'] = (bool) $row['active'];
         $row['provider_active'] = (bool) $row['provider_active'];
-        $row['key_configured'] = self::hasKey((int) $row['provider_id']);
+        $row['key_configured'] = $keyConfigured;
         $row['config'] = self::decode($row['config']);
         $row['verification'] = self::decode($row['verification']);
         $row['verification_current'] = ($row['verification']['provider_revision'] ?? null) === $row['provider_revision'] &&
             ($row['verification']['model_revision'] ?? null) === $row['revision'];
         return $row;
+    }
+
+    /** Called under the configuration lock, in the transaction completing the discovery job. */
+    public static function registerDiscoveredModels(array $provider, array $models, int $actor): int
+    {
+        $id = (int) $provider['id'];
+        $current = self::provider($id);
+        if (!$current || !$current['key_configured'] || $current['revision'] !== $provider['revision']) {
+            throw new MarketingAiFailure('route_unavailable');
+        }
+        $config = self::json([
+            'context_window'=>null,'max_input_tokens'=>null,'max_output_tokens'=>null,
+            'input_price_per_million'=>null,'output_price_per_million'=>null,'price_currency'=>'',
+            'capabilities'=>self::bools([],self::CAPS),'default_model'=>false,
+        ]);
+        $inserted = 0;
+        foreach ($models as $model) {
+            // The existing unique key also protects profiles an administrator removed.
+            $inserted += self::query('INSERT INTO marketing_ai_models(provider_id,identifier,name,config,revision) VALUES (?,?,?,?,?)
+                ON DUPLICATE KEY UPDATE id=id',[$id,$model['identifier'],$model['display_name'],$config,bin2hex(random_bytes(16))])->rowCount();
+        }
+        if ($inserted > 0) {
+            AuditLog::write('marketing_ai.models_discovered','marketing_ai_provider',(string) $id,['imported_count'=>$inserted],$actor);
+        }
+        return $inserted;
     }
 
     public static function saveProvider(array $input, int $actor): int
@@ -530,9 +560,13 @@ final class MarketingAiStore
             $providers[] = $row;
         }
         $models = [];
-        foreach (self::query('SELECT m.id FROM marketing_ai_models m JOIN marketing_ai_providers p ON p.id=m.provider_id
-            WHERE m.removed_at IS NULL AND p.removed_at IS NULL ORDER BY m.id LIMIT 500')->fetchAll(PDO::FETCH_COLUMN) as $id) {
-            $row = self::model((int) $id);
+        $providerKeys = array_column($providers,'key_configured','id');
+        foreach (self::query('SELECT m.*,p.active AS provider_active,p.revision AS provider_revision
+            FROM marketing_ai_models m JOIN marketing_ai_providers p ON p.id=m.provider_id
+            WHERE m.removed_at IS NULL AND p.removed_at IS NULL ORDER BY m.id')->fetchAll() as $row) {
+            $providerId = (int) $row['provider_id'];
+            $providerKeys[$providerId] ??= self::hasKey($providerId);
+            $row = self::modelRecord($row,$providerKeys[$providerId]);
             unset($row['revision'],$row['provider_revision'],$row['verification']['provider_revision'],$row['verification']['model_revision']);
             $models[] = $row;
         }

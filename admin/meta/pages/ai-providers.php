@@ -130,7 +130,7 @@ if (!defined('APNI_TOKRI_ROOT')) {
     <div class="vt-card-head">
         <div>
             <h3 class="vt-card-title">Configured Models &amp; Verification</h3>
-            <p class="vt-card-sub">Verify models before assigning them to Campaign Intelligence or multi-round tool workflows.</p>
+            <p class="vt-card-sub">Discovered models start inactive and unverified. Configure their token limits before verification.</p>
         </div>
         <button type="button" class="vt-btn vt-btn--primary vt-btn--sm" id="vt-ai-model-new-btn">+ Add Model</button>
     </div>
@@ -161,11 +161,11 @@ if (!defined('APNI_TOKRI_ROOT')) {
         <div class="vt-field"><label class="vt-label" for="mod-provider">Provider *</label><select class="vt-select" id="mod-provider"></select></div>
         <div class="vt-field"><label class="vt-label" for="mod-identifier">Model Identifier *</label><input type="text" class="vt-input" id="mod-identifier" placeholder="e.g. claude-3-7-sonnet-20250219" required></div>
         <div class="vt-field"><label class="vt-label" for="mod-name">Display Name *</label><input type="text" class="vt-input" id="mod-name" placeholder="e.g. Claude Sonnet" required></div>
-        <div class="vt-field"><label class="vt-label" for="mod-ctx">Context Window</label><input type="number" min="1024" class="vt-input" id="mod-ctx" value="200000"></div>
-        <div class="vt-field"><label class="vt-label" for="mod-max-in">Max Input Tokens</label><input type="number" min="512" class="vt-input" id="mod-max-in" value="150000"></div>
-        <div class="vt-field"><label class="vt-label" for="mod-max-out">Max Output Tokens</label><input type="number" min="128" class="vt-input" id="mod-max-out" value="8192"></div>
-        <div class="vt-field"><label class="vt-label" for="mod-in-price">Input Price / 1M</label><input type="number" step="0.01" min="0" class="vt-input" id="mod-in-price" placeholder="e.g. 3.00"></div>
-        <div class="vt-field"><label class="vt-label" for="mod-out-price">Output Price / 1M</label><input type="number" step="0.01" min="0" class="vt-input" id="mod-out-price" placeholder="e.g. 15.00"></div>
+        <div class="vt-field"><label class="vt-label" for="mod-ctx">Context Window</label><input type="number" min="256" max="10000000" class="vt-input" id="mod-ctx" value="200000" required></div>
+        <div class="vt-field"><label class="vt-label" for="mod-max-in">Max Input Tokens</label><input type="number" min="128" max="9000000" class="vt-input" id="mod-max-in" value="150000" required></div>
+        <div class="vt-field"><label class="vt-label" for="mod-max-out">Max Output Tokens</label><input type="number" min="64" max="1000000" class="vt-input" id="mod-max-out" value="8192" required></div>
+        <div class="vt-field"><label class="vt-label" for="mod-in-price">Input Price / 1M</label><input type="number" step="any" min="0" class="vt-input" id="mod-in-price" placeholder="e.g. 3.00"></div>
+        <div class="vt-field"><label class="vt-label" for="mod-out-price">Output Price / 1M</label><input type="number" step="any" min="0" class="vt-input" id="mod-out-price" placeholder="e.g. 15.00"></div>
         <div class="vt-field"><label class="vt-label" for="mod-currency">Price Currency</label><input type="text" class="vt-input" id="mod-currency" value="USD" maxlength="8"></div>
         <div class="vt-field"><label class="vt-label" for="mod-active">Active</label><select class="vt-select" id="mod-active"><option value="1">Active</option><option value="0">Inactive</option></select></div>
     </form>

@@ -216,8 +216,45 @@ foreach ([$m1,$m2] as $modelId) {
 aiCheck(in_array('https://messages.example.net/custom/inference',$sent,true) && in_array('https://chat.example.net/api/completion',$sent,true),
     'both adapters use configured URLs and paths');
 $discovery = drain(MarketingAiJobs::queue('discover',['provider_id'=>$p1],$owner),$owner,$mock);
-aiCheck(count($discovery['result']['models'])===1 && $discovery['result']['models'][0]['identifier']==='fixture-available-model',
-    'discovery strips credential-like returned model entry and does not adopt it');
+aiCheck(count($discovery['result']['models'])===1 && $discovery['result']['models'][0]['identifier']==='fixture-available-model' &&
+    $discovery['result']['imported_count']===1 && !str_contains(MarketingAiStore::json(MarketingAiStore::inventory()),$fixtureKey),
+    'discovery registers a safe model and rejects a returned credential');
+$existing = MarketingAiStore::model($m1);
+$listed = array_map(fn(int $i) => ['id'=>'fixture-discovered-' . $i,'display_name'=>'Discovered Model ' . $i],range(1,16));
+$listed[] = ['id'=>$existing['identifier'],'display_name'=>'Vendor name for the existing profile'];
+$listed[] = $listed[0];
+$discoverList = static fn () => ['status'=>200,'body'=>MarketingAiStore::json(['data'=>$listed])];
+$received = drain(MarketingAiJobs::queue('discover',['provider_id'=>$p1],$owner),$owner,$discoverList);
+$discoveredId = (int) MarketingAiStore::query('SELECT id FROM marketing_ai_models WHERE provider_id=? AND identifier=?',
+    [$p1,'fixture-discovered-1'])->fetchColumn();
+$registered = MarketingAiStore::model($discoveredId);
+aiCheck($received['status']==='completed' && count($received['result']['models'])===17 && $received['result']['imported_count']===16 &&
+    $registered['name']==='Discovered Model 1' && !$registered['active'] && !$registered['verification_current'] &&
+    $registered['verification']===[] && $registered['config']['context_window']===null && $registered['config']['max_input_tokens']===null &&
+    $registered['config']['max_output_tokens']===null && $registered['config']['input_price_per_million']===null &&
+    $registered['config']['output_price_per_million']===null && !in_array(true,$registered['config']['capabilities'],true) &&
+    !MarketingAiStore::global()['enabled'] && !MarketingAiStore::feature('campaign')['enabled'] && MarketingAiStore::providerDefault($p1)===$m1,
+    '17 discovered models yield unique inactive drafts with unknown limits and prices while preserving defaults and disabled automation');
+$repeat = drain(MarketingAiJobs::queue('discover',['provider_id'=>$p1],$owner),$owner,$discoverList);
+aiCheck($repeat['result']['imported_count']===0 && MarketingAiStore::model($discoveredId)===$registered && MarketingAiStore::model($m1)===$existing,
+    'repeated discovery leaves manual and discovered models, their settings and their verification unchanged');
+$other = drain(MarketingAiJobs::queue('discover',['provider_id'=>$p2],$owner),$owner,$discoverList);
+aiCheck($other['result']['imported_count']===17 && (int) MarketingAiStore::query('SELECT COUNT(*) FROM marketing_ai_models WHERE identifier=?',
+    ['fixture-discovered-1'])->fetchColumn()===2,'model identifiers are unique within each provider');
+$verifyDraft = drain(MarketingAiJobs::queue('verify',['model_id'=>$discoveredId],$owner),$owner,$mock);
+aiCheck($verifyDraft['error_code']==='model_configuration_required' && MarketingAiStore::model($discoveredId)===$registered,
+    'verification of an unconfigured model does not send a request or change its verification');
+MarketingAiStore::remove('model',$discoveredId,$owner);
+$afterRemoval = drain(MarketingAiJobs::queue('discover',['provider_id'=>$p1],$owner),$owner,$discoverList);
+aiCheck($afterRemoval['result']['imported_count']===0 && MarketingAiStore::model($discoveredId)===null,
+    'discovery does not restore a deliberately removed model');
+$cancelDiscovery = MarketingAiJobs::queue('discover',['provider_id'=>$p1],$owner);
+$cancelled = MarketingAiWorker::run(static function () use ($cancelDiscovery,$owner): array {
+    MarketingAiJobs::cancel($cancelDiscovery,$owner);
+    return ['status'=>200,'body'=>'{"data":[{"id":"cancelled-discovery-model"}]}'];
+});
+aiCheck($cancelled['status']==='cancelled' && !MarketingAiStore::query('SELECT id FROM marketing_ai_models WHERE identifier=?',
+    ['cancelled-discovery-model'])->fetchColumn(),'a cancelled discovery does not register models');
 aiCheck(rejects(fn()=>MarketingAiJobs::queue('verify',['model_id'=>$m1],403),MarketingAiFailure::class,'permission_denied'),
     'analysis-only administrators cannot queue provider tests');
 

@@ -138,24 +138,31 @@
     var providerDetails = providerForm.querySelector('details');
     var providerFields = providerForm.querySelectorAll('[data-provider-config]');
     var providerCapabilities = providerForm.querySelectorAll('[data-provider-capability]');
+    var modelForm = document.getElementById('vt-ai-model-form');
 
     function pollJob(jobId, label) {
       var box = document.getElementById('vt-ai-prov-job-status');
       if (box) { box.hidden = false; box.className = 'vt-alert vt-alert--info'; box.textContent = label + ' queued (Job #' + jobId + ')…'; }
-      var tries = 0;
-      var timer = setInterval(function () {
-        tries++;
+      var stopAt = Date.now() + 5 * 60 * 1000;
+      function poll() {
         jsonGet(aiUrl, { report: 'job', id: jobId }).then(function (j) {
-          if (j.status === 'completed' || j.status === 'failed' || j.status === 'cancelled' || tries > 15) {
-            clearInterval(timer);
-            if (box) {
-              box.className = 'vt-alert vt-alert--' + (j.status === 'completed' ? 'good' : 'warn');
-              box.textContent = label + ' ' + j.status + (j.error_message ? (': ' + j.error_message) : '');
+          if (['completed', 'failed', 'cancelled'].includes(j.status)) {
+            var detail = j.error_message || '';
+            if (j.kind === 'discover' && j.status === 'completed' && j.result) {
+              detail = (j.result.models || []).length + ' found, ' + (j.result.imported_count ?? 0) + ' newly registered.';
+              if (j.result.truncated) detail += ' The provider list was truncated.';
             }
-            load();
+            showBanner('vt-ai-prov-job-status', label + ' ' + j.status + (detail ? ': ' + detail : ''), j.status === 'completed' ? 'good' : 'warn');
+            return load();
           }
-        }).catch(function () { clearInterval(timer); });
-      }, 1500);
+          if (Date.now() < stopAt) {
+            setTimeout(poll, 3000);
+          } else {
+            showBanner('vt-ai-prov-job-status', label + ' is ' + j.status + ' (Job #' + jobId + '). Refresh this page to see available models.', 'info');
+          }
+        }).catch(function (err) { showBanner('vt-ai-prov-job-status', err.message, 'warn'); });
+      }
+      setTimeout(poll, 1500);
     }
 
     function fillProviderSelects(providers, models, globalCfg) {
@@ -169,9 +176,11 @@
         gp.value = globalCfg.default_provider_id || '';
       }
       if (mp) {
+        var selectedProvider = mp.value;
         mp.innerHTML = providers.map(function (p) {
           return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>';
         }).join('');
+        if (providers.some(function (p) { return String(p.id) === selectedProvider; })) mp.value = selectedProvider;
       }
       if (gm) {
         gm.innerHTML = '<option value="">None</option>' + models.map(function (m) {
@@ -251,29 +260,44 @@
       });
     }
 
+    function modelNeedsLimits(model) {
+      var config = model.config || {};
+      return [config.context_window, config.max_input_tokens, config.max_output_tokens].some(function (limit) { return limit == null; });
+    }
+
     function renderModels(models, providers) {
       var tbody = document.getElementById('vt-ai-models-body');
       if (!tbody) return;
       var pMap = {};
       providers.forEach(function (p) { pMap[p.id] = p.name; });
       tbody.innerHTML = models.length ? models.map(function (m) {
-        var ver = m.verification_current ? badgeHtml('Verified Current', 'good') : (m.verification ? badgeHtml('Verification Stale', 'warn') : badgeHtml('Unverified', 'neutral'));
-        var price = (m.input_price_per_million !== null && m.output_price_per_million !== null)
-          ? (esc(m.price_currency || 'USD') + ' ' + m.input_price_per_million + ' / ' + m.output_price_per_million)
-          : 'Not Set';
+        var config = m.config || {};
+        var needsLimits = modelNeedsLimits(m);
+        var ver = m.verification_current ? badgeHtml('Verified Current', 'good') : (m.verification?.checked_at_utc ? badgeHtml('Verification Stale', 'warn') : badgeHtml('Unverified', 'neutral'));
+        var price = config.input_price_per_million == null && config.output_price_per_million == null
+          ? 'Not set'
+          : esc(config.price_currency) + ' ' + esc(config.input_price_per_million ?? 'Not set') + ' / ' + esc(config.output_price_per_million ?? 'Not set');
         return '<tr>' +
           '<td><strong>' + esc(m.name) + '</strong><br><small><code>' + esc(m.identifier) + '</code></small></td>' +
           '<td>' + esc(pMap[m.provider_id] || ('#' + m.provider_id)) + '</td>' +
-          '<td>' + fmtNum(m.context_window) + ' / ' + fmtNum(m.max_output_tokens) + '</td>' +
+          '<td>' + (needsLimits ? 'Not set' : fmtNum(config.context_window) + ' / ' + fmtNum(config.max_output_tokens)) + '</td>' +
           '<td>' + price + '</td>' +
-          '<td>' + ver + '</td>' +
+          '<td>' + ver + (m.active ? '' : ' ' + badgeHtml('Inactive', 'neutral')) + '</td>' +
           '<td style="display:flex;gap:4px;flex-wrap:wrap;">' +
-            '<button type="button" class="vt-btn vt-btn--secondary vt-btn--sm" data-mod-verify="' + esc(m.id) + '">Verify</button>' +
+            (needsLimits
+              ? '<button type="button" class="vt-btn vt-btn--secondary vt-btn--sm" data-mod-configure="' + esc(m.id) + '">Configure</button>'
+              : '<button type="button" class="vt-btn vt-btn--secondary vt-btn--sm" data-mod-verify="' + esc(m.id) + '">Verify</button>') +
             '<button type="button" class="vt-btn vt-btn--secondary vt-btn--sm" data-mod-del="' + esc(m.id) + '">Delete</button>' +
           '</td>' +
         '</tr>';
       }).join('') : '<tr><td colspan="6">No models configured yet.</td></tr>';
 
+      tbody.querySelectorAll('[data-mod-configure]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var model = models.find(function (m) { return String(m.id) === b.getAttribute('data-mod-configure'); });
+          if (model) openModelEditor(model);
+        });
+      });
       tbody.querySelectorAll('[data-mod-verify]').forEach(function (b) {
         b.addEventListener('click', function () {
           jsonPost(aiUrl, 'verify', { model_id: Number(b.getAttribute('data-mod-verify')) }).then(function (r) {
@@ -355,10 +379,13 @@
         document.getElementById('ai-glob-max-req').value = g.max_requests_daily || 200;
         document.getElementById('ai-glob-max-tok').value = g.max_tokens_daily || 500000;
         document.getElementById('ai-glob-max-pend').value = g.max_pending_jobs_per_admin || 5;
-        fillProviderSelects(data.providers || [], data.models || [], g);
-        renderProviders(data.providers || []);
-        renderModels(data.models || [], data.providers || []);
-        renderFeatures(data.features || {}, data.models || [], data.modes || ['standard', 'deep']);
+        var providers = data.providers || [];
+        var models = data.models || [];
+        var routingModels = models.filter(function (model) { return !modelNeedsLimits(model); });
+        fillProviderSelects(providers, routingModels, g);
+        renderProviders(providers);
+        renderModels(models, providers);
+        renderFeatures(data.features || {}, routingModels, data.modes || ['standard', 'deep']);
       }).catch(function (err) {
         showBanner('vt-ai-prov-banner', err.message, 'warn');
       });
@@ -425,22 +452,43 @@
       }).catch(function (e) { showBanner('vt-ai-prov-banner', e.message, 'danger'); });
     });
 
-    document.getElementById('vt-ai-model-new-btn')?.addEventListener('click', function () {
+    function openModelEditor(model) {
+      modelForm.reset();
+      document.getElementById('mod-id').value = model?.id ?? '';
+      document.getElementById('vt-ai-model-editor-title').textContent = model ? 'Configure Model' : 'Add Model';
+      document.getElementById('mod-provider').disabled = Boolean(model);
+      if (model) {
+        var config = model.config || {};
+        document.getElementById('mod-provider').value = model.provider_id;
+        document.getElementById('mod-identifier').value = model.identifier;
+        document.getElementById('mod-name').value = model.name;
+        document.getElementById('mod-ctx').value = config.context_window ?? '';
+        document.getElementById('mod-max-in').value = config.max_input_tokens ?? '';
+        document.getElementById('mod-max-out').value = config.max_output_tokens ?? '';
+        document.getElementById('mod-in-price').value = config.input_price_per_million ?? '';
+        document.getElementById('mod-out-price').value = config.output_price_per_million ?? '';
+        document.getElementById('mod-currency').value = config.price_currency ?? '';
+        document.getElementById('mod-active').value = model.active ? '1' : '0';
+      }
       document.getElementById('vt-ai-model-editor').hidden = false;
-      document.getElementById('mod-id').value = '';
-    });
+    }
+
+    document.getElementById('vt-ai-model-new-btn')?.addEventListener('click', function () { openModelEditor(); });
     document.getElementById('vt-ai-model-cancel')?.addEventListener('click', function () { document.getElementById('vt-ai-model-editor').hidden = true; });
     document.getElementById('vt-ai-model-save')?.addEventListener('click', function () {
+      if (!modelForm.reportValidity()) return;
       var payload = {
         provider_id: Number(document.getElementById('mod-provider').value),
         identifier: document.getElementById('mod-identifier').value.trim(),
         name: document.getElementById('mod-name').value.trim(),
-        context_window: Number(document.getElementById('mod-ctx').value || 200000),
-        max_input_tokens: Number(document.getElementById('mod-max-in').value || 150000),
-        max_output_tokens: Number(document.getElementById('mod-max-out').value || 8192),
+        context_window: document.getElementById('mod-ctx').valueAsNumber,
+        max_input_tokens: document.getElementById('mod-max-in').valueAsNumber,
+        max_output_tokens: document.getElementById('mod-max-out').valueAsNumber,
         active: document.getElementById('mod-active').value === '1',
-        price_currency: document.getElementById('mod-currency').value.trim() || 'USD'
+        price_currency: document.getElementById('mod-currency').value.trim()
       };
+      var id = document.getElementById('mod-id').value;
+      if (id) payload.id = Number(id);
       var ip = document.getElementById('mod-in-price').value;
       var op = document.getElementById('mod-out-price').value;
       if (ip !== '') payload.input_price_per_million = Number(ip);

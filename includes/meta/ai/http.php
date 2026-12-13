@@ -27,6 +27,7 @@ final class MarketingAiFailure extends RuntimeException
             'context_limit' => 'The AI request exceeded the configured context budget.',
             'usage_limit' => 'An administrator-configured daily AI usage limit was reached.',
             'route_unavailable' => 'An approved, verified AI route is unavailable.',
+            'model_configuration_required' => 'Configure the model token limits before running verification.',
             'capability_unavailable' => 'The AI model has not verified the tool capability required by this investigation.',
             'execution_limit' => 'The AI job exceeded its configured execution time.',
             'rate_limited' => 'The AI provider reported a usage limit.',

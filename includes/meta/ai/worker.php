@@ -81,8 +81,11 @@ final class MarketingAiWorker
             }
             $this->check();
             if ($this->job['kind'] !== 'analysis') {
-                $result = $this->job['kind'] === 'verify' ? $this->verify() : $this->discover();
-                $this->finish('completed', $result);
+                if ($this->job['kind'] === 'verify') {
+                    $this->finish('completed',$this->verify());
+                } else {
+                    $this->discover();
+                }
                 return ['status'=>'completed','job_id'=>$id];
             }
             $checkpoint = $this->job['checkpoint'];
@@ -508,7 +511,7 @@ final class MarketingAiWorker
         return (int) Database::pdo()->lastInsertId();
     }
 
-    private function discover(): array
+    private function discover(): void
     {
         $provider = MarketingAiStore::provider($this->job['payload']['id']);
         if (!$provider || !$provider['key_configured'] || $provider['config']['models_endpoint'] === null) {
@@ -526,17 +529,32 @@ final class MarketingAiWorker
             if (!is_string($id) || !preg_match('#^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,190}$#D',$id) || str_contains($id,$key)) {
                 continue;
             }
-            $name = $row['display_name'] ?? $id;
-            $models[] = ['identifier'=>$id,'display_name'=>is_string($name) ? mb_substr(MarketingAiSafety::clean($name,$key),0,100) : $id];
+            $name = $row['display_name'] ?? $row['name'] ?? null;
+            $name = is_string($name) ? mb_substr(MarketingAiSafety::clean($name,$key),0,100) : '';
+            $models[$id] ??= ['identifier'=>$id,'display_name'=>$name !== '' ? $name : mb_substr($id,0,100)];
         }
-        return ['models'=>$models,'truncated'=>count($raw['data'])>100 || !empty($raw['has_more']),
+        $result = ['models'=>array_values($models),'truncated'=>count($raw['data'])>100 || !empty($raw['has_more']),
             'source'=>$this->exchange === null ? 'live' : 'mock'];
+        MarketingAiStore::configLock(function () use ($result,$provider): void {
+            Database::transaction(function () use ($result,$provider): void {
+                $status = MarketingAiStore::query('SELECT status FROM marketing_ai_jobs WHERE id=? FOR UPDATE',[$this->job['id']])->fetchColumn();
+                if ($status !== 'running') {
+                    throw new MarketingAiFailure('cancelled');
+                }
+                $this->check();
+                $result['imported_count'] = MarketingAiStore::registerDiscoveredModels($provider,$result['models'],(int) $this->job['owner_id']);
+                $this->finish('completed',$result);
+            });
+        });
     }
 
     private function verify(): array
     {
         $route = $this->route($this->job['payload']['id'],true);
         [$provider,$model] = $route;
+        if (!isset($model['config']['context_window'],$model['config']['max_input_tokens'],$model['config']['max_output_tokens'])) {
+            throw new MarketingAiFailure('model_configuration_required');
+        }
         $checks = [];
         $probe = static fn (string $text): array => [['role'=>'user','text'=>$text]];
         $system = 'This is a synthetic capability test. Follow the requested response format without contacting external services.';
