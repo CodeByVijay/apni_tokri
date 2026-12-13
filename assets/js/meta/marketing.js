@@ -66,5 +66,26 @@
         }
       });
     });
+
+    root.querySelectorAll('[data-pc-toggle-token]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var input = document.getElementById(btn.getAttribute('data-pc-toggle-token'));
+        if (!input) return;
+        var show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.textContent = show ? 'Hide' : 'Show';
+        btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+      });
+    });
+
+    root.querySelectorAll('[data-pc-test-form]').forEach(function (form) {
+      form.addEventListener('submit', function () {
+        var btn = form.querySelector('[data-pc-test-submit]');
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = 'Sending…';
+        }
+      });
+    });
   });
 })();

@@ -18,6 +18,9 @@
   .meta-marketing .vt-mobile-rail-btn {
     display: inline-flex;
   }
+  .meta-marketing .vt-pc-grid {
+    grid-template-columns: 1fr;
+  }
   .meta-marketing .vt-mod-rail {
     position: fixed;
     top: 0;
@@ -71,8 +74,18 @@
   .meta-marketing .vt-form-grid,
   .meta-marketing .vt-form-grid--2,
   .meta-marketing .vt-compare-rows,
-  .meta-marketing .vt-health-grid {
+  .meta-marketing .vt-health-grid,
+  .meta-marketing .vt-pc-status-grid,
+  .meta-marketing .vt-pc-two-col {
     grid-template-columns: 1fr;
+  }
+  .meta-marketing .vt-pc-card {
+    padding: 16px;
+  }
+  .meta-marketing .vt-pc-save-row .vt-btn,
+  .meta-marketing .vt-pc-test-row .vt-btn,
+  .meta-marketing .vt-pc-remove-form .vt-btn {
+    width: 100%;
   }
   .meta-marketing .vt-channel-tab {
     flex: 1 1 100%;
