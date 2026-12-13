@@ -682,9 +682,10 @@
         if (!box) return;
         box.innerHTML = rows.length ? rows.map(function (c) {
           var active = String(activeConvId) === String(c.id);
-          return '<button type="button" class="vt-btn vt-btn--' + (active ? 'primary' : 'secondary') + ' vt-btn--sm" style="justify-content:space-between;width:100%;text-align:left;" data-conv-open="' + esc(c.id) + '">' +
-            '<span>' + esc(c.title) + '</span><small>#' + esc(c.id) + '</small></button>';
-        }).join('') : '<p style="font-size:12.5px;color:var(--vt-muted);">No conversations yet.</p>';
+          return '<button type="button" class="vt-conv-item' + (active ? ' is-active' : '') + '" data-conv-open="' + esc(c.id) + '">' +
+            '<span class="vt-conv-item-title">' + esc(c.title) + '</span>' +
+            '<span class="vt-conv-item-id">#' + esc(c.id) + '</span></button>';
+        }).join('') : '<div class="vt-ask-empty">No conversations yet. Enter a title above and click New to start a thread.</div>';
 
         box.querySelectorAll('[data-conv-open]').forEach(function (b) {
           b.addEventListener('click', function () { openConversation(Number(b.getAttribute('data-conv-open'))); });
@@ -703,12 +704,13 @@
         var box = document.getElementById('vt-ai-conv-messages');
         box.innerHTML = msgs.length ? msgs.map(function (m) {
           var sum = (m.result && m.result.summary) ? m.result.summary : (m.error_message || ('Status: ' + m.status));
-          return '<div style="padding:8px 10px;border:1px solid var(--vt-line);border-radius:8px;background:var(--vt-paper);">' +
-            '<div style="font-size:12px;font-weight:600;">Q: ' + esc(m.question || 'Investigation') + ' ' + badgeHtml(m.status, m.status === 'completed' ? 'good' : 'info') + '</div>' +
-            '<div style="font-size:12.5px;margin-top:4px;">' + esc(sum) + '</div>' +
-            '<div style="margin-top:4px;"><button type="button" class="vt-btn vt-btn--secondary vt-btn--sm" data-job-open="' + esc(m.id) + '">Inspect Evidence (Job #' + esc(m.id) + ')</button></div>' +
+          var stClass = m.status === 'completed' ? 'good' : (m.status === 'failed' || m.status === 'cancelled' ? 'danger' : 'info');
+          return '<div class="vt-ask-turn">' +
+            '<div class="vt-ask-turn-q"><span>Q: ' + esc(m.question || 'Investigation') + '</span>' + badgeHtml(m.status, stClass) + '</div>' +
+            '<div class="vt-ask-turn-sum">' + esc(sum) + '</div>' +
+            '<div><button type="button" class="vt-btn vt-btn--secondary vt-btn--sm" data-job-open="' + esc(m.id) + '">Inspect Evidence (Job #' + esc(m.id) + ')</button></div>' +
           '</div>';
-        }).join('') : '<p style="font-size:12.5px;color:var(--vt-muted);">No messages in this thread yet. Submit a question on the right.</p>';
+        }).join('') : '<div class="vt-ask-empty">No messages in this thread yet. Submit a question on the right.</div>';
 
         box.querySelectorAll('[data-job-open]').forEach(function (b) {
           b.addEventListener('click', function () { loadJob(Number(b.getAttribute('data-job-open'))); });
@@ -719,7 +721,10 @@
     function loadJob(jobId) {
       activeJobId = jobId;
       var panel = document.getElementById('vt-ai-job-panel');
-      if (panel) panel.hidden = false;
+      if (panel) {
+        panel.hidden = false;
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
 
       function fetchOnce() {
@@ -776,11 +781,12 @@
         var tbody = document.getElementById('vt-ai-jobs-body');
         var rows = data.rows || [];
         tbody.innerHTML = rows.length ? rows.map(function (j) {
+          var stClass = j.status === 'completed' ? 'good' : (j.status === 'failed' || j.status === 'cancelled' ? 'danger' : (j.status === 'running' ? 'warn' : 'info'));
           return '<tr>' +
-            '<td>#' + esc(j.id) + '</td>' +
-            '<td><strong>' + esc(j.feature) + '</strong>' + (j.investigation && j.investigation.type ? ('<br><small>' + esc(j.investigation.type) + '</small>') : '') + '</td>' +
+            '<td><strong>#' + esc(j.id) + '</strong></td>' +
+            '<td><strong>' + esc(j.feature) + '</strong>' + (j.investigation && j.investigation.type ? ('<span class="vt-table-sub">' + esc(j.investigation.type) + '</span>') : '') + '</td>' +
             '<td>' + esc((j.question || '—').slice(0, 90)) + '</td>' +
-            '<td>' + badgeHtml(j.status, j.status === 'completed' ? 'good' : (j.status === 'failed' || j.status === 'cancelled' ? 'danger' : 'info')) + '<br><small>' + esc(j.stage || '') + '</small></td>' +
+            '<td>' + badgeHtml(j.status, stClass) + (j.stage ? '<span class="vt-table-sub">' + esc(j.stage) + '</span>' : '') + '</td>' +
             '<td><small>' + esc(j.created_at || '—') + '</small></td>' +
             '<td><button type="button" class="vt-btn vt-btn--secondary vt-btn--sm" data-job-view="' + esc(j.id) + '">Inspect</button></td>' +
           '</tr>';

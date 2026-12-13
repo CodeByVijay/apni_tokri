@@ -18,7 +18,8 @@
   .meta-marketing .vt-mobile-rail-btn {
     display: inline-flex;
   }
-  .meta-marketing .vt-pc-grid {
+  .meta-marketing .vt-pc-grid,
+  .meta-marketing .vt-ask-workspace {
     grid-template-columns: 1fr;
   }
   .meta-marketing .vt-mod-rail {
@@ -84,7 +85,8 @@
   }
   .meta-marketing .vt-pc-save-row .vt-btn,
   .meta-marketing .vt-pc-test-row .vt-btn,
-  .meta-marketing .vt-pc-remove-form .vt-btn {
+  .meta-marketing .vt-pc-remove-form .vt-btn,
+  .meta-marketing .vt-ask-actions .vt-btn {
     width: 100%;
   }
   .meta-marketing .vt-channel-tab {

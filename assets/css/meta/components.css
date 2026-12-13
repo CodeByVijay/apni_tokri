@@ -699,3 +699,202 @@
   display: flex;
   justify-content: flex-end;
 }
+
+/* Ask AI & Investigations Workspace */
+.meta-marketing .vt-ask-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.meta-marketing .vt-ask-hero-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--vt-green-deep);
+}
+
+.meta-marketing .vt-ask-hero-sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--vt-muted);
+}
+
+.meta-marketing .vt-ask-workspace {
+  display: grid;
+  grid-template-columns: minmax(290px, 35%) minmax(0, 65%);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.meta-marketing .vt-ask-conv-card,
+.meta-marketing .vt-ask-form-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.meta-marketing .vt-ask-conv-create {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.meta-marketing .vt-ask-conv-create .vt-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.meta-marketing .vt-ask-conv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  margin-bottom: 14px;
+}
+
+.meta-marketing .vt-conv-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: var(--vt-radius-sm);
+  border: 1px solid var(--vt-line);
+  background: var(--vt-paper);
+  color: var(--vt-ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.meta-marketing .vt-conv-item:hover {
+  background: var(--vt-cream);
+  border-color: var(--vt-line-strong);
+}
+
+.meta-marketing .vt-conv-item.is-active {
+  background: var(--vt-green);
+  border-color: var(--vt-green);
+  color: #ffffff;
+}
+
+.meta-marketing .vt-conv-item-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta-marketing .vt-conv-item-id {
+  font-size: 11px;
+  opacity: 0.78;
+  flex-shrink: 0;
+}
+
+.meta-marketing .vt-ask-thread-wrap {
+  border-top: 1px solid var(--vt-line);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+}
+
+.meta-marketing .vt-ask-thread-head {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--vt-muted);
+}
+
+.meta-marketing .vt-ask-conv-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.meta-marketing .vt-ask-empty {
+  padding: 16px 14px;
+  border: 1px dashed var(--vt-line-strong);
+  border-radius: var(--vt-radius-sm);
+  background: var(--vt-paper);
+  font-size: 12.5px;
+  color: var(--vt-muted);
+  text-align: center;
+}
+
+.meta-marketing .vt-ask-turn {
+  padding: 10px 12px;
+  border: 1px solid var(--vt-line);
+  border-radius: var(--vt-radius-sm);
+  background: var(--vt-paper);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.meta-marketing .vt-ask-turn-q {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--vt-ink);
+}
+
+.meta-marketing .vt-ask-turn-sum {
+  font-size: 12.5px;
+  color: var(--vt-ink-2);
+  line-height: 1.45;
+}
+
+.meta-marketing .vt-ask-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1 1 auto;
+}
+
+.meta-marketing .vt-ask-group {
+  padding: 14px 16px;
+  border-radius: var(--vt-radius-sm);
+  background: var(--vt-paper);
+  border: 1px solid var(--vt-line);
+}
+
+.meta-marketing .vt-ask-group-title {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--vt-green-deep);
+}
+
+.meta-marketing .vt-ask-textarea {
+  min-height: 104px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.meta-marketing .vt-ask-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: auto;
+}
+
+.meta-marketing .vt-ask-jobs-table tbody tr:hover {
+  background: var(--vt-paper);
+}
