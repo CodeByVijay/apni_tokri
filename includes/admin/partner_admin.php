@@ -606,6 +606,11 @@ final class PartnerAdminService
                     $actingAdminUserId
                 );
 
+                if ($currentStatus === 'pending' && $targetStatus === 'active' && $locked['approved_at'] === null
+                    && MetaAdsSettings::environment() === 'production') {
+                    MetaPartnerEvents::firstActivation($pdo, $creatorId);
+                }
+
                 return [
                     'ok' => true,
                     'message' => sprintf(
@@ -1069,6 +1074,10 @@ final class PartnerAdminService
                         ['request_id' => $requestId, 'reason' => $reason, 'internal_notes' => $internalNotes],
                         $actingAdminUserId
                     );
+
+                    if ($creator['approved_at'] === null && MetaAdsSettings::environment() === 'production') {
+                        MetaPartnerEvents::firstActivation($pdo, $creatorId);
+                    }
 
                     return ['ok' => true, 'message' => 'Reconsideration approved. Partner account is now Active.', 'creator_id' => $creatorId, 'decision' => 'approved'];
                 }

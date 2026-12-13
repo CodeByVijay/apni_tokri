@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 final class MetaAdsSettings
 {
+    public const WEBSITE = 'website';
+    public const PARTNER = 'partner';
+    public const WEBSITE_DATASET_ID = '1681995776719108';
     public const KEY_TRACKING_MODE = 'meta.tracking_mode';
     public const KEY_PIXEL_ENABLED = 'meta.pixel_enabled';
     public const KEY_PIXEL_ID = 'meta.pixel_id';
@@ -102,7 +105,8 @@ final class MetaAdsSettings
         $pins = (array) (App::config()['meta_tracking'] ?? []);
         $production = self::normalizeNumericId((string) ($pins['production_dataset_id'] ?? ''));
         $test = self::normalizeNumericId((string) ($pins['test_dataset_id'] ?? ''));
-        if ($dataset === null || $production === null || $production === $test) {
+        if ($dataset === null || $dataset === MetaPartnerEvents::DATASET_ID
+            || $production !== self::WEBSITE_DATASET_ID || $production === $test) {
             return false;
         }
         if ($mode === 'production') {
@@ -134,7 +138,15 @@ final class MetaAdsSettings
         return self::capiDestinationReady() && self::hasAccessToken();
     }
 
-    public static function credential(): array
+    private static function credentialKey(string $channel): string
+    {
+        return match ($channel) {
+            self::WEBSITE => self::KEY_CAPI_ACCESS_TOKEN,
+            self::PARTNER => 'meta.partner.capi_access_token',
+        };
+    }
+
+    public static function credential(string $channel = self::WEBSITE): array
     {
         if (!Install::isSchemaReady()) {
             return ['state' => self::TOKEN_STATE_NOT_SET, 'value' => null];
@@ -144,7 +156,7 @@ final class MetaAdsSettings
             $stmt = Database::pdo()->prepare(
                 'SELECT setting_value, is_encrypted FROM settings WHERE setting_key = ? LIMIT 1'
             );
-            $stmt->execute([self::KEY_CAPI_ACCESS_TOKEN]);
+            $stmt->execute([self::credentialKey($channel)]);
             $row = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!$row || ($row['setting_value'] ?? '') === '') {
                 return ['state' => self::TOKEN_STATE_NOT_SET, 'value' => null];
@@ -161,9 +173,9 @@ final class MetaAdsSettings
         return ['state' => self::TOKEN_STATE_UNREADABLE, 'value' => null];
     }
 
-    public static function accessTokenState(): string
+    public static function accessTokenState(string $channel = self::WEBSITE): string
     {
-        return self::credential()['state'];
+        return self::credential($channel)['state'];
     }
 
     public static function hasAccessToken(): bool
@@ -204,6 +216,169 @@ final class MetaAdsSettings
             'test_event_code' => self::testEventCode(),
             'environment' => AppEnvironment::env(),
         ];
+    }
+
+    public static function partnerFormState(): array
+    {
+        $settings = MetaPartnerEvents::configuration(Database::pdo());
+        return [
+            'tracking_mode' => $settings[self::KEY_TRACKING_MODE] ?? 'disabled',
+            'pixel_enabled' => ($settings[self::KEY_PIXEL_ENABLED] ?? '') === '1',
+            'pixel_id' => MetaPartnerEvents::DATASET_ID,
+            'capi_enabled' => ($settings[self::KEY_CAPI_ENABLED] ?? '') === '1',
+            'dataset_id' => MetaPartnerEvents::DATASET_ID,
+            'test_event_code' => $settings[self::KEY_TEST_EVENT_CODE] ?? '',
+            'token_state' => self::accessTokenState(self::PARTNER),
+        ];
+    }
+
+    public static function saveChannel(string $channel, array $post): array
+    {
+        $partner = $channel === self::PARTNER;
+        if ($partner && !MetaCapi::partnerTableReady()) {
+            return ['ok' => false, 'message' => 'Apply the Partner Hub tracking migration before saving settings.'];
+        }
+        $fields = ['tracking_mode', 'pixel_enabled', 'pixel_id', 'capi_enabled', 'dataset_id', 'test_event_code', 'capi_access_token'];
+        if (self::unexpectedFields($post, array_merge($fields, ['channel'])) !== []
+            || array_filter($post, static fn($value) => !is_string($value))) {
+            return ['ok' => false, 'message' => 'Invalid form values.'];
+        }
+        $mode = $post['tracking_mode'] ?? '';
+        if (!in_array($mode, ['disabled', 'test', 'production'], true)) {
+            return ['ok' => false, 'message' => 'Choose a valid tracking mode.'];
+        }
+        $pixelEnabled = ($post['pixel_enabled'] ?? '') === '1';
+        $capiEnabled = ($post['capi_enabled'] ?? '') === '1';
+        $id = $partner ? MetaPartnerEvents::DATASET_ID : self::WEBSITE_DATASET_ID;
+        $pixel = trim($post['pixel_id'] ?? '');
+        $dataset = trim($post['dataset_id'] ?? '') ?: $id;
+        $codeRaw = trim($post['test_event_code'] ?? '');
+        $code = self::normalizeTestEventCode($codeRaw);
+        $token = trim($post['capi_access_token'] ?? '');
+        $errors = [];
+        if ($pixel !== $id) {
+            $errors['pixel_id'] = 'Use the Pixel ID assigned to this portal.';
+        }
+        if ((!$partner && $mode === 'test') ? !self::destinationAllowed('test', $dataset, $code) : $dataset !== $id) {
+            $errors['dataset_id'] = 'Use the dataset assigned to this portal and environment.';
+        }
+        if (($mode === 'production' && $codeRaw !== '') || ($codeRaw !== '' && $code === null)
+            || ($mode === 'test' && $code === null)) {
+            $errors['test_event_code'] = 'Enter a valid test code in test mode. Keep this field empty in production mode.';
+        }
+        if (!$partner && $mode === 'production' && ($pixelEnabled || $capiEnabled)
+            && !self::destinationAllowed($mode, $dataset, $code)) {
+            $errors['dataset_id'] = 'The Website production destination must be pinned in the production deployment.';
+        }
+        if ($partner && $mode === 'production' && ($pixelEnabled || $capiEnabled) && self::environment() !== 'production') {
+            $errors['dataset_id'] = 'Partner Hub visitor tracking requires the production deployment.';
+        }
+        if (($token !== '' && !self::accessTokenLooksValid($token)) ||
+            ($capiEnabled && $mode !== 'disabled' && $token === '' && self::accessTokenState($channel) !== self::TOKEN_STATE_CONFIGURED)) {
+            $errors['capi_access_token'] = 'Enter a valid Conversions API token for this portal.';
+        }
+        if ($errors !== []) {
+            return ['ok' => false, 'message' => 'Fix the highlighted fields.', 'errors' => $errors];
+        }
+
+        $values = [
+            self::KEY_TRACKING_MODE => $mode,
+            self::KEY_PIXEL_ENABLED => $pixelEnabled ? '1' : '0',
+            self::KEY_CAPI_ENABLED => $capiEnabled ? '1' : '0',
+            self::KEY_TEST_EVENT_CODE => $code ?? '',
+        ];
+        if (!$partner) {
+            $values += [self::KEY_PIXEL_ID => $pixel, self::KEY_DATASET_ID => $dataset];
+        }
+        $changed = array_map(static fn(string $key): string => $partner ? 'partner_settings.' . $key : $key, array_keys($values));
+        $tokenKey = self::credentialKey($channel);
+        Database::transaction(static function (PDO $pdo) use ($partner, $channel, $values, $token, $tokenKey): void {
+            if ($partner) {
+                $stmt = $pdo->prepare('INSERT INTO partner_settings (setting_key, setting_value) VALUES (?, ?)
+                    ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)');
+                foreach ($values as $key => $value) {
+                    $stmt->execute([$key, $value]);
+                }
+            } else {
+                foreach ($values as $key => $value) {
+                    AppSettings::set($key, $value);
+                }
+            }
+            if ($token !== '') {
+                AppSettings::set($tokenKey, $token, true);
+                AppSettings::set(self::connectionTestKey($channel), null);
+            }
+        });
+        if ($token !== '') {
+            $changed[] = $tokenKey;
+        }
+        return ['ok' => true, 'message' => 'Tracking settings saved.', 'changed' => $changed];
+    }
+
+    public static function connectionTestKey(string $channel): string
+    {
+        return 'meta.connection_test.' . $channel;
+    }
+
+    public static function removeChannelToken(string $channel, array $post): array
+    {
+        if (self::unexpectedFields($post, ['channel', 'confirm_clear']) !== [] || ($post['confirm_clear'] ?? null) !== '1') {
+            return ['ok' => false, 'message' => 'Token removal was not confirmed.'];
+        }
+        $partner = $channel === self::PARTNER;
+        if ($partner && !MetaCapi::partnerTableReady()) {
+            return ['ok' => false, 'message' => 'Partner Hub tracking is unavailable.'];
+        }
+        $key = self::credentialKey($channel);
+        Database::transaction(static function (PDO $pdo) use ($channel, $key, $partner): void {
+            if ($partner) {
+                $pdo->exec("UPDATE partner_settings SET setting_value = '0' WHERE setting_key = 'meta.capi_enabled'");
+            } else {
+                AppSettings::set(self::KEY_CAPI_ENABLED, '0');
+            }
+            AppSettings::set($key, null);
+            AppSettings::set(self::connectionTestKey($channel), null);
+        });
+        return ['ok' => true, 'message' => 'Access token removed and Conversions API disabled.', 'changed' => [$key]];
+    }
+
+    public static function testConnection(string $channel, array $post): array
+    {
+        $partner = $channel === self::PARTNER;
+        if (self::unexpectedFields($post, ['channel', 'connection_test_code']) !== []
+            || !is_string($post['connection_test_code'] ?? null)) {
+            return ['ok' => false, 'message' => 'Invalid test request.'];
+        }
+        $settings = $partner ? self::partnerFormState() : self::adminFormState();
+        $requested = trim($post['connection_test_code']);
+        $code = self::normalizeTestEventCode($requested !== '' ? $requested : $settings['test_event_code']);
+        if ($code === null) {
+            return ['ok' => false, 'message' => 'Enter the Test Event Code from the channel’s dataset in Meta Events Manager.'];
+        }
+        $dataset = $partner ? MetaPartnerEvents::DATASET_ID : self::WEBSITE_DATASET_ID;
+        if (self::environment() !== 'production' && !$partner) {
+            $dataset = self::effectiveDatasetId();
+            $allowed = self::mode() === 'test' && self::destinationAllowed('test', $dataset, $code);
+        } else {
+            $allowed = self::environment() === 'production' && ($partner || self::destinationAllowed('production', $dataset, null));
+        }
+        $token = $allowed ? self::credential($channel)['value'] : null;
+        if ($token === null) {
+            return ['ok' => false, 'message' => 'Testing requires an approved destination and a saved token for this portal.'];
+        }
+        $event = [
+            'event_name' => 'VeggieTokriConnectionTest',
+            'event_time' => time(),
+            'event_id' => 'vt-test-' . bin2hex(random_bytes(16)),
+            'action_source' => 'system_generated',
+            'user_data' => ['em' => [hash('sha256', 'meta-test@example.invalid')]],
+        ];
+        [$accepted, , $error] = MetaCapi::sendEvent($dataset, $token, $code, $event);
+        AppSettings::set(self::connectionTestKey($channel), json_encode([
+            'dataset' => $dataset, 'at' => date('c'), 'accepted' => $accepted, 'error' => $error,
+        ], JSON_THROW_ON_ERROR));
+        return ['ok' => $accepted, 'message' => $accepted
+            ? 'Meta accepted the synthetic connection test. Check Test Events for this dataset.' : $error];
     }
 
     /**
@@ -345,6 +520,7 @@ final class MetaAdsSettings
             AppSettings::set(self::KEY_TEST_EVENT_CODE, $code);
             if ($tokenRaw !== '') {
                 AppSettings::set(self::KEY_CAPI_ACCESS_TOKEN, $tokenRaw, true);
+                AppSettings::set(self::connectionTestKey(self::WEBSITE), null);
             }
         });
         if ($tokenRaw !== '') {
@@ -376,6 +552,7 @@ final class MetaAdsSettings
         Database::transaction(static function (): void {
             AppSettings::set(self::KEY_CAPI_ENABLED, '0');
             AppSettings::set(self::KEY_CAPI_ACCESS_TOKEN, null);
+            AppSettings::set(self::connectionTestKey(self::WEBSITE), null);
         });
 
         return ['ok' => true, 'message' => 'Access token removed.', 'changed' => [

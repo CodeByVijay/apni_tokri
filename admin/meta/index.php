@@ -14,7 +14,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = isset($_POST['meta_action']) && is_string($_POST['meta_action'])
         ? $_POST['meta_action']
         : '';
-    $redirectTo = MetaAdsSettings::sectionUrl($metaSection);
+    $channel = $_POST['channel'] ?? null;
+    $channelAction = in_array($action, ['save_channel', 'test_connection', 'remove_channel_token'], true);
+    $redirectTo = $channelAction ? url_base() . '/admin/meta/index.php?page=pixel-capi' : MetaAdsSettings::sectionUrl($metaSection);
 
     if (!$useDb) {
         admin_flash_persistence_blocked('Meta Ads settings saved (demo).');
@@ -29,7 +31,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             try {
                 AppSettings::resetCache();
-                $result = match ($action) {
+                $result = $channelAction && !in_array($channel, [MetaAdsSettings::WEBSITE, MetaAdsSettings::PARTNER], true)
+                    ? ['ok' => false, 'message' => 'Choose a valid tracking portal.'] : match ($action) {
+                    'save_channel' => MetaAdsSettings::saveChannel($channel, $_POST),
+                    'test_connection' => MetaAdsSettings::testConnection($channel, $_POST),
+                    'remove_channel_token' => MetaAdsSettings::removeChannelToken($channel, $_POST),
                     'save_pixel' => MetaAdsSettings::savePixelFromPost($_POST),
                     'save_capi' => MetaAdsSettings::saveCapiFromPost($_POST),
                     'clear_token' => MetaAdsSettings::clearAccessToken($_POST),
@@ -55,7 +61,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         admin_flash_set((string) ($result['message'] ?? 'Could not save Meta Ads settings.'), 'error');
         $_SESSION['meta_form_errors'] = is_array($result['errors'] ?? null) ? $result['errors'] : [];
-        $fields = ['tracking_mode', 'pixel_enabled', 'pixel_id', 'capi_enabled', 'dataset_id', 'test_event_code'];
+        $_SESSION['meta_form_channel'] = $channelAction && is_string($channel) ? $channel : MetaAdsSettings::WEBSITE;
+        $fields = ['tracking_mode', 'pixel_enabled', 'capi_enabled'];
         $_SESSION['meta_form_post'] = [];
         foreach ($fields as $field) {
             if (isset($_POST[$field]) && is_string($_POST[$field])) {
@@ -69,10 +76,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $metaErrors = is_array($_SESSION['meta_form_errors'] ?? null) ? $_SESSION['meta_form_errors'] : [];
 $metaPosted = is_array($_SESSION['meta_form_post'] ?? null) ? $_SESSION['meta_form_post'] : [];
-unset($_SESSION['meta_form_errors'], $_SESSION['meta_form_post']);
+$metaErrorChannel = $_SESSION['meta_form_channel'] ?? MetaAdsSettings::WEBSITE;
+unset($_SESSION['meta_form_errors'], $_SESSION['meta_form_post'], $_SESSION['meta_form_channel']);
 
 $metaForm = MetaAdsSettings::adminFormState();
-if ($metaPosted !== []) {
+if ($metaPosted !== [] && $metaErrorChannel === MetaAdsSettings::WEBSITE) {
     $metaForm = array_merge($metaForm, array_intersect_key($metaPosted, $metaForm));
 }
 $metaStatus = MetaAdsSettings::statusSummary();
@@ -203,11 +211,11 @@ $marketingReady = class_exists('MetaMarketingSettings') && MetaMarketingSettings
                 <div class="vt-mod-header-actions">
                     <span class="vt-badge <?= !empty($metaStatus['pixel_ready']) ? 'vt-badge--good' : 'vt-badge--warn' ?>">
                         <span class="vt-status-dot" aria-hidden="true"></span>
-                        Pixel: <?= !empty($metaStatus['pixel_ready']) ? 'Ready' : 'Setup' ?>
+                        Website Pixel · <?= !empty($metaStatus['pixel_ready']) ? 'Ready' : 'Setup' ?>
                     </span>
                     <span class="vt-badge <?= !empty($metaStatus['capi_ready']) ? 'vt-badge--good' : 'vt-badge--warn' ?>">
                         <span class="vt-status-dot" aria-hidden="true"></span>
-                        CAPI: <?= !empty($metaStatus['capi_ready']) ? 'Ready' : 'Setup' ?>
+                        Website CAPI · <?= !empty($metaStatus['capi_ready']) ? 'Ready' : 'Setup' ?>
                     </span>
                 </div>
             </header>

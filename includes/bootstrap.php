@@ -240,6 +240,7 @@ require_once APNI_TOKRI_ROOT . '/includes/settings/branding_app_stores.php';
 require_once APNI_TOKRI_ROOT . '/includes/settings/business.php';
 require_once APNI_TOKRI_ROOT . '/includes/settings/order_number.php';
 require_once APNI_TOKRI_ROOT . '/includes/settings/marketing.php';
+require_once APNI_TOKRI_ROOT . '/includes/meta/partner.php';
 require_once APNI_TOKRI_ROOT . '/includes/settings/meta_ads.php';
 require_once APNI_TOKRI_ROOT . '/includes/meta/consent.php';
 require_once APNI_TOKRI_ROOT . '/includes/meta/website_attribution.php';

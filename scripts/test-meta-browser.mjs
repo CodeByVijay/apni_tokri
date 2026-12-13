@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const consentSource = readFileSync(new URL('../assets/js/meta-consent.js', import.meta.url), 'utf8');
@@ -26,7 +26,7 @@ function browser(config = {}, initialCookie = '') {
         dispatchEvent(event) { (handlers[event.type] || []).forEach(callback => callback(event)); },
     };
     const window = {
-        __AT_META__: { configured: true, pixelId: '123456789', currency: 'INR', ...config },
+        __AT_META__: { configured: true, pixelId: '1681995776719108', currency: 'INR', ...config },
         AT_BASE: '',
         fbq(...args) { events.push(args); },
         addEventListener() {},
@@ -48,6 +48,7 @@ function browser(config = {}, initialCookie = '') {
     vm.runInContext(eventSource, context);
     return {
         window, scripts, requests, events,
+        dispatch(name, detail) { document.dispatchEvent({ type: name, detail }); },
         reloads: () => reloads,
         choose(action) {
             document.dispatchEvent({ type: 'click', target: {
@@ -77,12 +78,22 @@ guest.selectVariant();
 assert.equal(guest.events.at(-1)[1], 'ViewContent');
 assert.equal(guest.events.at(-1)[2].content_ids[0], 'v12');
 assert.equal(guest.events.at(-1)[2].value, 34.5);
+guest.dispatch('at:meta:event', { name: 'AddToCart', params: { content_ids: ['v12'] } });
+assert.equal(guest.events.at(-1)[1], 'AddToCart');
 guest.choose('reject');
 assert.deepEqual(guest.events.at(-1), ['consent', 'revoke']);
 assert.equal(guest.window['ga-disable-G-TEST'], true);
 guest.choose('accept');
 assert.deepEqual(guest.events.at(-1), ['consent', 'grant']);
 assert.equal(guest.events.filter(event => event[1] === 'PageView').length, 1);
+
+const checkout = browser({ consent: { version: 2 }, events: [
+    { name: 'InitiateCheckout', params: { content_ids: ['v12'] } },
+    { name: 'Purchase', params: { value: 34.5 }, options: { eventID: 'vtpo_fixture' } },
+] }, stored(true, false));
+assert.deepEqual(checkout.events.find(event => event[0] === 'init'), ['init', '1681995776719108']);
+assert.deepEqual(checkout.events.filter(event => event[0] === 'track').map(event => event[1]), ['PageView', 'InitiateCheckout', 'Purchase']);
+assert.equal(checkout.events.at(-1)[3].eventID, 'vtpo_fixture');
 
 const account = browser({ consent: { version: 2, account: true, accountAccepted: false } }, stored(true, true));
 assert.deepEqual(account.events, []);
@@ -103,4 +114,28 @@ assert.ok(google.scripts[0].includes('GTM-TEST'));
 google.choose('reject');
 assert.equal(google.reloads(), 1);
 
-console.log('PASS mocked DOM marketing consent, re-grant, variant selection, direct GA4 and GTM gates');
+console.log('PASS Website browser funnel, marketing consent, deduplication ID and Google tag gates');
+
+const partnerScript = new URL('../../veggie_tokri_partner_hub/assets/js/meta-tracking.js', import.meta.url);
+if (existsSync(partnerScript)) {
+    const source = readFileSync(partnerScript, 'utf8');
+    const id = '1881998369507184';
+    function partner(origin, pageView, registration) {
+        const events = [];
+        vm.runInNewContext(source, {
+            location: { origin },
+            document: { currentScript: { dataset: { metaPixel: id, metaView: pageView, metaRegistration: registration } } },
+            window: { fbq(...args) { events.push(args); } },
+        });
+        return events;
+    }
+    const origin = 'https://partner.veggietokri.com';
+    assert.deepEqual(partner('https://veggietokri.com', '1', 'vtph_fixture'), []);
+    const visit = partner(origin, '1', '');
+    assert.deepEqual(visit.find(event => event[0] === 'init'), ['init', id]);
+    assert.deepEqual(visit.at(-1), ['trackSingle', id, 'PageView']);
+    const registration = partner(origin, '0', 'vtph_fixture');
+    assert.equal(registration.at(-1)[2], 'CompleteRegistration');
+    assert.equal(registration.at(-1)[4].eventID, 'vtph_fixture');
+    console.log('PASS Partner Hub PageView, CompleteRegistration, event ID and cross-host isolation');
+}

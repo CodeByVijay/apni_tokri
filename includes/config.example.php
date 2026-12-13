@@ -13,7 +13,7 @@ declare(strict_types=1);
 return [
     'meta_tracking' => [
         // Deployment-owned allowlist. Never copy the production deployment config to staging.
-        'production_dataset_id' => '',
+        'production_dataset_id' => '1681995776719108', // Website production deployment only.
         'test_dataset_id' => '',
     ],
     'ai_support' => [

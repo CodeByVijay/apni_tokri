@@ -62,7 +62,7 @@ if (!empty($stats['table'])) {
     <section class="vt-card vt-animate-in">
         <div class="vt-card-head">
             <div>
-                <h2 class="vt-card-title">Channel &amp; Destination Configuration</h2>
+                <h2 class="vt-card-title">Website Destination Configuration</h2>
                 <p class="vt-card-sub">Current environment, intended dataset destination, and worker status.</p>
             </div>
         </div>
@@ -82,11 +82,11 @@ if (!empty($stats['table'])) {
         <?php if ($useDb): ?>
             <form method="post" action="<?= Security::escape(MetaAdsSettings::sectionUrl('status')) ?>"
                   style="margin-top:14px;"
-                  onsubmit="return confirm('Disable both Meta Pixel and Conversions API immediately?');">
+                  onsubmit="return confirm('Disable Website Pixel and Conversions API immediately?');">
                 <?= Csrf::field() ?>
                 <input type="hidden" name="section" value="status">
                 <input type="hidden" name="meta_action" value="disable_tracking">
-                <button type="submit" class="vt-btn vt-btn--danger vt-btn--sm">Emergency Disable Meta Tracking</button>
+                <button type="submit" class="vt-btn vt-btn--danger vt-btn--sm">Disable Website Tracking</button>
             </form>
         <?php endif; ?>
     </section>
@@ -94,7 +94,7 @@ if (!empty($stats['table'])) {
     <section class="vt-card vt-animate-in">
         <div class="vt-card-head">
             <div>
-                <h2 class="vt-card-title">Conversions API Outbox &amp; Health</h2>
+                <h2 class="vt-card-title">Website Conversions API Outbox</h2>
                 <p class="vt-card-sub">Live queue counts from the Phase 1 CAPI outbox table.</p>
             </div>
         </div>

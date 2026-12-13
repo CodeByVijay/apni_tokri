@@ -98,7 +98,7 @@ if ($child !== '') {
     $path = $argv[2];
     $config['encryption']['master_key_path'] = $path;
     $config['app']['base_url'] = 'https://tracking.example.test';
-    $config['meta_tracking'] = ['production_dataset_id' => '123456789', 'test_dataset_id' => '987654321'];
+    $config['meta_tracking'] = ['production_dataset_id' => MetaAdsSettings::WEBSITE_DATASET_ID, 'test_dataset_id' => '987654321'];
     trackingEnvironment('staging');
     if ($child === '--worker') {
         PaymentHttp::$testHandler = static function () use ($path): array {
@@ -182,24 +182,24 @@ register_shutdown_function(static function () use ($key, $invoices): void {
 $config['encryption']['master_key_path'] = $key;
 $config['storage']['invoices_path'] = $invoices;
 $config['app']['base_url'] = 'https://tracking.example.test';
-$config['meta_tracking'] = ['production_dataset_id' => '123456789', 'test_dataset_id' => '987654321'];
+$config['meta_tracking'] = ['production_dataset_id' => MetaAdsSettings::WEBSITE_DATASET_ID, 'test_dataset_id' => '987654321'];
 
 trackingEnvironment('development');
 trackingCheck(MetaCapi::tableReady(), 'clean-install tracking schema');
 trackingCheck(MetaAdsSettings::mode() === 'disabled', 'safe default tracking mode');
-trackingCheck(!MetaAdsSettings::destinationAllowed('production', '123456789', null), 'development blocks production');
+trackingCheck(!MetaAdsSettings::destinationAllowed('production', MetaAdsSettings::WEBSITE_DATASET_ID, null), 'development blocks production');
 trackingCheck(!MetaAdsSettings::destinationAllowed('test', '987654321', 'TEST45678'), 'development blocks test delivery');
 trackingEnvironment('staging');
-trackingCheck(!MetaAdsSettings::destinationAllowed('production', '123456789', null), 'staging blocks production');
-trackingCheck(!MetaAdsSettings::destinationAllowed('test', '123456789', 'TEST45678'), 'test code cannot select production dataset');
+trackingCheck(!MetaAdsSettings::destinationAllowed('production', MetaAdsSettings::WEBSITE_DATASET_ID, null), 'staging blocks production');
+trackingCheck(!MetaAdsSettings::destinationAllowed('test', MetaAdsSettings::WEBSITE_DATASET_ID, 'TEST45678'), 'test code cannot select production dataset');
 trackingCheck(!MetaAdsSettings::destinationAllowed('test', '987654321', null), 'test mode requires test code');
 trackingEnvironment('testing');
 trackingCheck(MetaAdsSettings::destinationAllowed('test', '987654321', 'TEST45678'), 'explicit testing environment accepts pinned test dataset');
 trackingEnvironment('production', 'development');
-trackingCheck(!MetaAdsSettings::destinationAllowed('production', '123456789', null), 'production mode requires the production database role');
+trackingCheck(!MetaAdsSettings::destinationAllowed('production', MetaAdsSettings::WEBSITE_DATASET_ID, null), 'production mode requires the production database role');
 trackingEnvironment('production');
 trackingCheck(!MetaAdsSettings::destinationAllowed('test', '987654321', 'TEST45678'), 'production blocks test delivery');
-trackingCheck(!MetaAdsSettings::destinationAllowed('production', '123456789', 'TEST45678'), 'production requires no test code');
+trackingCheck(!MetaAdsSettings::destinationAllowed('production', MetaAdsSettings::WEBSITE_DATASET_ID, 'TEST45678'), 'production requires no test code');
 trackingEnvironment('staging');
 
 $pdo->exec("INSERT INTO customers (mobile, name, email, is_active) VALUES ('9700012345', 'Meta test', 'fixture@example.test', 1)");
@@ -298,7 +298,7 @@ AppSettings::set(MetaAdsSettings::KEY_TEST_EVENT_CODE, 'TEST45678');
 
 $fixture = trackingFixture('cashfree', 'sandbox');
 trackingComplete($fixture);
-AppSettings::set(MetaAdsSettings::KEY_DATASET_ID, '123456789');
+AppSettings::set(MetaAdsSettings::KEY_DATASET_ID, MetaAdsSettings::WEBSITE_DATASET_ID);
 trackingCheck(MetaCapi::processDue()['quarantined'] === 1 && count($transportCalls) === $before, 'dataset swap cannot redirect an existing event');
 AppSettings::set(MetaAdsSettings::KEY_DATASET_ID, '987654321');
 
@@ -373,9 +373,9 @@ AppSettings::set('cashfree.app_id', 'syntheticAppId');
 AppSettings::set('cashfree.secret_key', 'syntheticCashfreeKey', true);
 AppSettings::set(MetaAdsSettings::KEY_TRACKING_MODE, 'production');
 AppSettings::set(MetaAdsSettings::KEY_TEST_EVENT_CODE, null);
-AppSettings::set(MetaAdsSettings::KEY_DATASET_ID, '123456789');
+AppSettings::set(MetaAdsSettings::KEY_DATASET_ID, MetaAdsSettings::WEBSITE_DATASET_ID);
 AppSettings::set(MetaAdsSettings::KEY_PIXEL_ENABLED, '1');
-AppSettings::set(MetaAdsSettings::KEY_PIXEL_ID, '123456789');
+AppSettings::set(MetaAdsSettings::KEY_PIXEL_ID, MetaAdsSettings::WEBSITE_DATASET_ID);
 $fixture = trackingFixture('cashfree', 'sandbox');
 trackingComplete($fixture);
 trackingCheck(trackingRow($fixture) === null, 'sandbox initiation cannot produce a production Purchase');

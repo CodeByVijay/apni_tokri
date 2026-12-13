@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-/** Durable Purchase outbox. Only the CLI worker can deliver events. */
+/** Durable Meta event outbox. Only the CLI worker delivers queued events. */
 final class MetaCapi
 {
     public const GRAPH_API_VERSION = 'v26.0';
@@ -10,6 +10,7 @@ final class MetaCapi
     private const LEASE_SECONDS = 120;
     private const BROWSER_MINUTES = 30;
     private static ?bool $tableReady = null;
+    private static ?bool $partnerTableReady = null;
 
     public static function tableReady(): bool
     {
@@ -28,6 +29,25 @@ final class MetaCapi
         }
 
         return self::$tableReady = false;
+    }
+
+    public static function partnerTableReady(): bool
+    {
+        if (self::$partnerTableReady === null) {
+            self::$partnerTableReady = false;
+            try {
+                if (self::tableReady()) {
+                    $pdo = Database::pdo();
+                    $pdo->query('SELECT partner_creator_id FROM meta_capi_events LIMIT 0');
+                    $pdo->query('SELECT meta_consent_grant, meta_consent_expires_at FROM partner_creators LIMIT 0');
+                    MetaPartnerEvents::configuration($pdo);
+                    self::$partnerTableReady = true;
+                }
+            } catch (Throwable $e) {
+                // The Website outbox also works before the Partner Hub migration is applied.
+            }
+        }
+        return self::$partnerTableReady;
     }
 
     /** Context exists only for an approved destination and an explicit account grant. */
@@ -349,6 +369,9 @@ final class MetaCapi
             if (!$row) {
                 return 'skipped';
             }
+            if (($row['partner_creator_id'] ?? null) !== null) {
+                return self::processPartner($pdo, $row);
+            }
             if (!MetaAdsSettings::destinationAllowed((string) $row['tracking_mode'], $row['dataset_id'], $row['test_event_code'])
                 || $row['tracking_environment'] !== MetaAdsSettings::environment()) {
                 return self::finish($pdo, $row, 'quarantined', 'Event destination could not be verified for this environment.');
@@ -382,27 +405,62 @@ final class MetaCapi
                 || (int) ($event['event_time'] ?? 0) <= time() - 7 * 86400) {
                 return self::finish($pdo, $row, 'failed', 'Event payload is unavailable or outside the delivery window.');
             }
-            try {
-                $body = ['data' => [$event]];
-                if ($row['test_event_code'] !== null) {
-                    $body['test_event_code'] = $row['test_event_code'];
-                }
-                $response = PaymentHttp::request('POST',
-                    'https://graph.facebook.com/' . self::GRAPH_API_VERSION . '/' . $row['dataset_id'] . '/events',
-                    $body, ['Authorization: Bearer ' . $access], null, null, self::HTTP_TIMEOUT);
-                [$accepted, $retryable, $message] = self::classifyResponse($response);
-            } catch (Throwable $e) {
-                [$accepted, $retryable, $message] = [false, true, 'Transport failure or timeout.'];
-            }
-            if ($accepted) {
-                return self::finish($pdo, $row, 'sent', null);
-            }
-            $delay = $retryable ? min(3600, 60 * (2 ** min(6, (int) $row['attempts']))) : null;
-            if ($retryable && $message === 'Meta rate limit reached.') {
-                $delay = max(300, (int) $delay);
-            }
-            return self::finish($pdo, $row, 'failed', $message, $delay);
+            return self::deliver($pdo, $row, $access, $event);
         });
+    }
+
+    private static function processPartner(PDO $pdo, array $row): string
+    {
+        if (!self::partnerTableReady() || $row['dataset_id'] !== MetaPartnerEvents::DATASET_ID
+            || $row['tracking_mode'] !== 'production' || $row['tracking_environment'] !== 'production'
+            || MetaAdsSettings::environment() !== 'production' || $row['test_event_code'] !== null) {
+            return self::finish($pdo, $row, 'quarantined', 'Partner event destination could not be verified.');
+        }
+        if (!MetaPartnerEvents::grantIsCurrent($pdo, (int) $row['partner_creator_id'], (string) $row['consent_grant_id'], true)) {
+            return self::finish($pdo, $row, 'suppressed', 'Marketing consent is unavailable or withdrawn.');
+        }
+        $event = json_decode((string) $row['payload_json'], true);
+        if (!is_array($event) || !MetaPartnerEvents::validEvent($row, $event) || ($event['event_id'] ?? null) !== $row['event_id']
+            || (int) ($event['event_time'] ?? 0) <= time() - 47 * 3600) {
+            return self::finish($pdo, $row, 'failed', 'Partner event is invalid or outside the delivery window.');
+        }
+        if (!MetaPartnerEvents::enabled(MetaPartnerEvents::configuration($pdo), MetaAdsSettings::KEY_CAPI_ENABLED)) {
+            return self::finish($pdo, $row, 'pending', null, 300, false);
+        }
+        $access = MetaAdsSettings::credential(MetaAdsSettings::PARTNER)['value'];
+        if ($access === null) {
+            return self::finish($pdo, $row, 'failed', 'The encrypted access token is unavailable.', 300, false);
+        }
+        return self::deliver($pdo, $row, $access, $event);
+    }
+
+    private static function deliver(PDO $pdo, array $row, string $access, array $event): string
+    {
+        [$accepted, $retryable, $message] = self::sendEvent($row['dataset_id'], $access, $row['test_event_code'], $event);
+        if ($accepted) {
+            return self::finish($pdo, $row, 'sent', null);
+        }
+        $delay = $retryable ? min(3600, 60 * (2 ** min(6, (int) $row['attempts']))) : null;
+        if ($retryable && $message === 'Meta rate limit reached.') {
+            $delay = max(300, (int) $delay);
+        }
+        return self::finish($pdo, $row, 'failed', $message, $delay);
+    }
+
+    public static function sendEvent(string $dataset, string $access, ?string $testCode, array $event): array
+    {
+        try {
+            $body = ['data' => [$event]];
+            if ($testCode !== null) {
+                $body['test_event_code'] = $testCode;
+            }
+            $response = PaymentHttp::request('POST',
+                'https://graph.facebook.com/' . self::GRAPH_API_VERSION . '/' . $dataset . '/events',
+                $body, ['Authorization: Bearer ' . $access], null, null, self::HTTP_TIMEOUT);
+            return self::classifyResponse($response);
+        } catch (Throwable $e) {
+            return [false, true, 'Transport failure or timeout.'];
+        }
     }
 
     /** Fixed diagnostic text keeps remote errors, payloads and secrets out of logs and admin. */
@@ -473,37 +531,46 @@ final class MetaCapi
             WHERE meta_checkout_context_at <= UNIX_TIMESTAMP() - 86400 LIMIT 200");
     }
 
-    public static function stats(): array
+    public static function stats(string $channel = MetaAdsSettings::WEBSITE): array
     {
+        $partner = $channel === MetaAdsSettings::PARTNER;
         $out = array_fill_keys(['pending','failed','processing','sent','suppressed','quarantined','browser_only'], 0);
-        $out['table'] = self::tableReady();
+        $out['table'] = $partner ? self::partnerTableReady() : self::tableReady();
         $out['last_worker_at'] = AppSettings::get('meta.worker_last_run', '');
         if (!$out['table']) {
             return $out;
         }
         try {
             $pdo = Database::pdo();
+            // Order references distinguish older Website rows as well as newly migrated rows.
+            $scope = $partner ? 'partner_creator_id IS NOT NULL' : 'order_id IS NOT NULL';
             foreach ($pdo->query("SELECT status, COUNT(*) c FROM meta_capi_events
-                WHERE tracking_mode IS NOT NULL OR status = 'quarantined' GROUP BY status") as $row) {
+                WHERE $scope AND (tracking_mode IS NOT NULL OR status = 'quarantined') GROUP BY status") as $row) {
                 $out[$row['status']] = (int) $row['c'];
             }
             $stmt = $pdo->prepare("SELECT MAX(sent_at) FROM meta_capi_events
-                WHERE dataset_id = ? AND tracking_mode = ? AND tracking_environment = ? AND test_event_code <=> ?");
-            $destination = [MetaAdsSettings::effectiveDatasetId(), MetaAdsSettings::mode(),
+                WHERE $scope AND dataset_id = ? AND tracking_mode = ? AND tracking_environment = ? AND test_event_code <=> ?");
+            $destination = $partner ? [MetaPartnerEvents::DATASET_ID, 'production', MetaAdsSettings::environment(), null]
+                : [MetaAdsSettings::effectiveDatasetId(), MetaAdsSettings::mode(),
                 MetaAdsSettings::environment(), MetaAdsSettings::testEventCode()];
             $stmt->execute($destination);
             $out['last_sent_at'] = $stmt->fetchColumn();
+            $stmt->execute([$partner ? MetaPartnerEvents::DATASET_ID : MetaAdsSettings::WEBSITE_DATASET_ID,
+                'production', 'production', null]);
+            $out['last_production_sent_at'] = $stmt->fetchColumn();
             $stmt = $pdo->prepare("SELECT tracking_failure_at, tracking_failure_reason FROM meta_capi_events
-                WHERE dataset_id = ? AND tracking_mode = ? AND tracking_environment = ? AND test_event_code <=> ?
+                WHERE $scope AND dataset_id = ? AND tracking_mode = ? AND tracking_environment = ? AND test_event_code <=> ?
                   AND tracking_failure_at IS NOT NULL ORDER BY tracking_failure_at DESC LIMIT 1");
             $stmt->execute($destination);
             $last = $stmt->fetch() ?: [];
             $out['last_failure_at'] = $last['tracking_failure_at'] ?? null;
             $out['last_error'] = $last['tracking_failure_reason'] ?? null;
             $out['oldest_pending'] = $pdo->query("SELECT MIN(created_at) FROM meta_capi_events
-                WHERE status IN ('pending','processing') OR (status = 'failed' AND next_attempt_at IS NOT NULL)")->fetchColumn();
-            $out['enqueue_failures'] = (int) $pdo->query("SELECT COUNT(*) FROM admin_audit_logs
-                WHERE action = 'meta.capi.enqueue_failed'")->fetchColumn();
+                WHERE $scope AND (status IN ('pending','processing') OR (status = 'failed' AND next_attempt_at IS NOT NULL))")->fetchColumn();
+            if (!$partner) {
+                $out['enqueue_failures'] = (int) $pdo->query("SELECT COUNT(*) FROM admin_audit_logs
+                    WHERE action = 'meta.capi.enqueue_failed'")->fetchColumn();
+            }
         } catch (Throwable $e) {
             $out['unavailable'] = true;
         }
