@@ -58,11 +58,20 @@
     var modalEl = document.getElementById('at-consent-modal');
     var lastFocus = null;
 
+    function updateSwitchLabel(key, checked) {
+        var lbl = document.querySelector('[data-consent-state="' + key + '"]');
+        if (!lbl) return;
+        lbl.textContent = checked ? 'Enabled' : 'Disabled';
+        lbl.classList.toggle('is-on', !!checked);
+    }
+
     function syncSwitches() {
+        var e = document.getElementById('at-consent-essential');
         var a = document.getElementById('at-consent-analytics');
         var m = document.getElementById('at-consent-marketing');
-        if (a) a.checked = !!(current && current.analytics);
-        if (m) m.checked = !!(current && current.marketing);
+        if (e) { e.checked = true; e.disabled = true; }
+        if (a) { a.checked = !!(current && current.analytics); updateSwitchLabel('analytics', a.checked); }
+        if (m) { m.checked = !!(current && current.marketing); updateSwitchLabel('marketing', m.checked); }
     }
 
     function show(el) {
@@ -189,7 +198,7 @@
         }
         // Minimal focus trap inside the modal.
         if (e.key === 'Tab' && modalEl && !modalEl.hidden) {
-            var focusables = modalEl.querySelectorAll('button, input, a[href], [tabindex]:not([tabindex="-1"])');
+            var focusables = modalEl.querySelectorAll('button:not(:disabled), input:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])');
             if (!focusables.length) return;
             var first = focusables[0];
             var last = focusables[focusables.length - 1];
@@ -205,6 +214,12 @@
 
     document.addEventListener('click', onClick);
     document.addEventListener('keydown', onKeydown);
+    document.addEventListener('change', function (e) {
+        var pref = e.target && e.target.getAttribute ? e.target.getAttribute('data-consent-pref') : null;
+        if (pref === 'analytics' || pref === 'marketing') {
+            updateSwitchLabel(pref, e.target.checked);
+        }
+    });
 
     window.addEventListener('storage', function (event) {
         if (event.key !== syncKey) return;
@@ -216,7 +231,7 @@
     // Public API — footer "Cookie Preferences" link calls ATConsent.open().
     window.ATConsent = {
         open: openModal,
-        state: function () { return current ? { analytics: current.analytics, marketing: current.marketing } : null; },
+        state: function () { return current ? { essential: true, analytics: current.analytics, marketing: current.marketing } : null; },
         marketingAllowed: function () { var state = readCookie(); return !!(state && state.marketing && (!cfg.account || cfg.accountAccepted)); },
         analyticsAllowed: function () { var state = readCookie(); return !!(state && state.analytics); }
     };

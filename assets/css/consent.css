@@ -1,6 +1,7 @@
 /* ==========================================================================
    Veggie Tokri — first-party cookie consent (banner + preferences dialog)
-   Brand: green #245C3A / cream. Self-contained; loaded on all public pages.
+   Brand: #245C3A (green), #133421 (deep green), #E88325 (orange), #FAF6EE (cream).
+   Self-contained; loaded on all public pages.
    ========================================================================== */
 
 .at-consent {
@@ -14,57 +15,85 @@
     pointer-events: none;
 }
 
-/* Mobile: bottom-sheet style card spanning the viewport */
 .at-consent__card {
     pointer-events: auto;
     display: flex;
     flex-direction: column;
     gap: 0.875rem;
-    background: #fff;
-    border: 1px solid var(--at-line, #e8e2d4);
+    background: #ffffff;
+    border: 1px solid #e6dfd0;
+    border-top: 3px solid #245c3a;
     border-radius: 16px;
-    box-shadow: 0 12px 32px rgba(19, 52, 33, 0.16), 0 2px 8px rgba(19, 52, 33, 0.08);
-    padding: 1rem 1rem 0.875rem;
+    box-shadow: 0 16px 38px rgba(19, 52, 33, 0.16), 0 3px 10px rgba(19, 52, 33, 0.07);
+    padding: 1rem 1rem 0.95rem;
     max-width: 100%;
     margin: 0 auto;
+    box-sizing: border-box;
+}
+
+.at-consent__top {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
 }
 
 .at-consent__icon {
-    display: none;
-    width: 40px;
-    height: 40px;
+    display: inline-flex;
+    width: 38px;
+    height: 38px;
     flex-shrink: 0;
-    border-radius: 12px;
-    background: var(--at-green-050, #f0f6f2);
-    color: var(--at-green, #245c3a);
+    border-radius: 11px;
+    background: #eef6f1;
+    color: #245c3a;
+    border: 1px solid #d2e4d8;
     align-items: center;
     justify-content: center;
+    margin-top: 2px;
 }
+
 .at-consent__icon svg {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
+}
+
+.at-consent__body {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.at-consent__kicker {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #e88325;
+    margin-bottom: 0.15rem;
 }
 
 .at-consent__title {
-    font-size: 0.9375rem;
+    font-size: 1rem;
     font-weight: 800;
-    color: var(--at-ink, #1f2b21);
-    margin: 0 0 0.25rem;
+    color: #133421;
+    margin: 0 0 0.3rem;
     line-height: 1.25;
 }
 
 .at-consent__text {
     font-size: 0.8125rem;
     line-height: 1.5;
-    color: var(--at-ink-2, #55614f);
+    color: #4b574d;
     margin: 0;
 }
 
 .at-consent__link {
-    color: var(--at-green, #245c3a);
+    color: #245c3a;
     font-weight: 600;
     text-decoration: underline;
     text-underline-offset: 2px;
+}
+
+.at-consent__link:hover {
+    color: #133421;
 }
 
 .at-consent__actions {
@@ -75,66 +104,104 @@
 }
 
 .at-consent__btn {
-    border: 0;
+    border: 1.5px solid transparent;
     border-radius: 10px;
     font-size: 0.8125rem;
     font-weight: 700;
-    line-height: 1;
-    padding: 0.75rem 1rem;
+    line-height: 1.1;
+    padding: 0.7rem 1rem;
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
-    min-height: 44px;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    min-height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    box-sizing: border-box;
 }
 
 .at-consent__btn--primary {
-    background: var(--at-green, #245c3a);
-    color: #fff;
-    flex: 1 1 auto;
-    min-width: 7.5rem;
+    background: #245c3a;
+    color: #ffffff;
+    flex: 1 1 8.25rem;
 }
-.at-consent__btn--primary:hover { background: var(--at-green-700, #1b4a2e); }
+
+.at-consent__btn--primary:hover {
+    background: #133421;
+}
 
 .at-consent__btn--secondary {
-    background: #fff;
-    color: var(--at-green, #245c3a);
-    border: 1.5px solid var(--at-green, #245c3a);
-    flex: 1 1 auto;
-    min-width: 7.5rem;
+    background: #ffffff;
+    color: #245c3a;
+    border-color: #245c3a;
+    flex: 1 1 8.25rem;
 }
-.at-consent__btn--secondary:hover { background: var(--at-green-050, #f0f6f2); }
+
+.at-consent__btn--secondary:hover {
+    background: #faf6ee;
+    border-color: #133421;
+    color: #133421;
+}
+
+.at-consent__btn--soft {
+    background: #eef6f1;
+    color: #1f5233;
+    border-color: #bdd7c6;
+    flex: 1 1 8.25rem;
+}
+
+.at-consent__btn--soft:hover {
+    background: #dfece4;
+    border-color: #245c3a;
+}
 
 .at-consent__btn--link {
     background: transparent;
-    color: var(--at-ink-2, #55614f);
-    padding-left: 0.25rem;
-    padding-right: 0.25rem;
+    color: #4b574d;
+    padding: 0.5rem 0.35rem;
     text-decoration: underline;
     text-underline-offset: 3px;
     font-weight: 600;
     min-width: 0;
+    min-height: 36px;
 }
-.at-consent__btn--link:hover { color: var(--at-green, #245c3a); }
 
-/* Desktop: compact floating card, bottom-left */
+.at-consent__btn--link:hover {
+    color: #245c3a;
+}
+
+.at-consent .at-focusable:focus-visible,
+.at-consent-modal .at-focusable:focus-visible {
+    outline: 2px solid #e88325;
+    outline-offset: 2px;
+}
+
+/* Tablet & Desktop: compact floating card, bottom-left */
 @media (min-width: 768px) {
     .at-consent {
         right: auto;
-        max-width: 26.5rem;
-        padding: 0 0 1.5rem 1.5rem;
+        max-width: 27.5rem;
+        padding: 0 0 1.25rem 1.25rem;
     }
     .at-consent__card {
-        flex-direction: row;
-        flex-wrap: wrap;
-        align-items: flex-start;
-        gap: 0.75rem 1rem;
-        padding: 1.25rem;
+        padding: 1.15rem 1.25rem;
+        gap: 0.875rem;
     }
-    .at-consent__icon { display: inline-flex; }
-    .at-consent__body { flex: 1 1 12rem; min-width: 0; }
-    .at-consent__actions { flex: 1 1 100%; }
+    .at-consent__actions {
+        justify-content: flex-start;
+    }
+    .at-consent__btn--link {
+        margin-left: auto;
+    }
 }
 
-/* Footer "Cookie Preferences" entry — a button styled like the other links */
+@media (min-width: 1280px) {
+    .at-consent {
+        padding: 0 0 1.5rem 1.5rem;
+    }
+}
+
+/* Footer "Cookie Preferences" entry */
 .at-footer__consent-link {
     display: inline;
     border: 0;
@@ -159,53 +226,97 @@
     inset: 0;
     z-index: 9990;
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: center;
+    padding: 0.75rem;
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+}
+
+.at-consent-modal[hidden],
+.at-consent[hidden] {
+    display: none !important;
 }
 
 .at-consent-modal__backdrop {
     position: absolute;
     inset: 0;
-    background: rgba(19, 52, 33, 0.45);
-    backdrop-filter: blur(2px);
+    background: rgba(19, 52, 33, 0.52);
+    backdrop-filter: blur(3px);
 }
 
 .at-consent-modal__dialog {
     position: relative;
-    background: #fff;
+    background: #ffffff;
+    border: 1px solid #e6dfd0;
     width: 100%;
-    max-height: calc(100dvh - 2rem);
+    max-width: 33rem;
+    max-height: calc(100dvh - 1.5rem - env(safe-area-inset-bottom, 0px));
     overflow-y: auto;
-    border-radius: 16px 16px 0 0;
-    padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
-    box-shadow: 0 -8px 40px rgba(19, 52, 33, 0.22);
+    border-radius: 18px;
+    padding: 1.25rem;
+    box-shadow: 0 22px 48px rgba(19, 52, 33, 0.24), 0 4px 14px rgba(19, 52, 33, 0.1);
+    box-sizing: border-box;
 }
 
 @media (min-width: 768px) {
     .at-consent-modal {
-        align-items: center;
-        padding: 2rem;
+        padding: 1.5rem;
     }
     .at-consent-modal__dialog {
-        max-width: 30rem;
-        border-radius: 18px;
-        padding: 1.75rem;
+        padding: 1.5rem 1.75rem;
     }
 }
 
 .at-consent-modal__head {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 1rem;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.625rem;
+}
+
+.at-consent-modal__brand-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.at-consent-modal__shield {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: #eef6f1;
+    color: #245c3a;
+    border: 1px solid #d2e4d8;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.at-consent-modal__shield svg {
+    width: 21px;
+    height: 21px;
+}
+
+.at-consent-modal__brand {
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #e88325;
+    line-height: 1.2;
 }
 
 .at-consent-modal__title {
-    font-size: 1.125rem;
+    font-size: 1.1875rem;
     font-weight: 800;
-    color: var(--at-ink, #1f2b21);
-    margin: 0;
+    color: #133421;
+    margin: 0.1rem 0 0;
+    line-height: 1.25;
 }
 
 .at-consent-modal__close {
@@ -214,60 +325,112 @@
     justify-content: center;
     width: 36px;
     height: 36px;
-    border: 0;
+    flex-shrink: 0;
+    border: 1px solid #e6dfd0;
     border-radius: 10px;
-    background: var(--at-green-050, #f0f6f2);
-    color: var(--at-ink-2, #55614f);
+    background: #faf6ee;
+    color: #4b574d;
     cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
-.at-consent-modal__close:hover { background: var(--at-green-100, #dfece4); }
+
+.at-consent-modal__close:hover {
+    background: #eef6f1;
+    color: #133421;
+}
 
 .at-consent-modal__intro {
     font-size: 0.8125rem;
     line-height: 1.5;
-    color: var(--at-ink-2, #55614f);
+    color: #4b574d;
     margin: 0 0 1rem;
+}
+
+.at-consent-cats {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
 }
 
 .at-consent-cat {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
-    padding: 0.875rem 0;
-    border-top: 1px solid var(--at-line, #e8e2d4);
+    gap: 0.875rem;
+    padding: 0.875rem 1rem;
+    border: 1px solid #e6dfd0;
+    border-radius: 12px;
+    background: #faf6ee;
+}
+
+.at-consent-cat--essential {
+    background: #f3f8f5;
+    border-color: #cfe0d5;
 }
 
 .at-consent-cat__info {
     display: flex;
     flex-direction: column;
-    gap: 0.125rem;
+    gap: 0.2rem;
     min-width: 0;
+    flex: 1 1 auto;
+}
+
+.at-consent-cat__head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
 }
 
 .at-consent-cat__name {
     font-size: 0.875rem;
     font-weight: 700;
-    color: var(--at-ink, #1f2b21);
+    color: #133421;
     cursor: pointer;
 }
 
+.at-consent-cat--essential .at-consent-cat__name {
+    cursor: default;
+}
+
 .at-consent-cat__desc {
-    font-size: 0.75rem;
+    font-size: 0.775rem;
     line-height: 1.45;
-    color: var(--at-ink-2, #55614f);
+    color: #4b574d;
 }
 
 .at-consent-cat__locked {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
     flex-shrink: 0;
     font-size: 0.6875rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: var(--at-green, #245c3a);
-    background: var(--at-green-050, #f0f6f2);
+    color: #245c3a;
+    background: #e1efe6;
     border-radius: 999px;
-    padding: 0.3rem 0.65rem;
+    padding: 0.18rem 0.55rem;
+}
+
+.at-consent-cat__control {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.25rem;
+    flex-shrink: 0;
+}
+
+.at-consent-cat__state {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: #6b756d;
+}
+
+.at-consent-cat__state.is-on {
+    color: #245c3a;
 }
 
 /* Toggle switch */
@@ -277,23 +440,26 @@
     flex-shrink: 0;
     cursor: pointer;
 }
+
 .at-switch input {
     position: absolute;
     opacity: 0;
-    width: 44px;
+    width: 46px;
     height: 26px;
     margin: 0;
     cursor: pointer;
 }
+
 .at-switch__track {
-    width: 44px;
+    width: 46px;
     height: 26px;
     border-radius: 999px;
-    background: #cdd6cc;
-    transition: background 0.15s ease;
+    background: #c8d1ca;
+    transition: background-color 0.15s ease;
     position: relative;
     pointer-events: none;
 }
+
 .at-switch__track::after {
     content: '';
     position: absolute;
@@ -302,24 +468,71 @@
     width: 20px;
     height: 20px;
     border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
     transition: transform 0.15s ease;
 }
-.at-switch input:checked + .at-switch__track { background: var(--at-green, #245c3a); }
-.at-switch input:checked + .at-switch__track::after { transform: translateX(18px); }
+
+.at-switch input:checked + .at-switch__track {
+    background: #245c3a;
+}
+
+.at-switch input:checked + .at-switch__track::after {
+    transform: translateX(20px);
+}
+
 .at-switch input:focus-visible + .at-switch__track {
-    outline: 2px solid var(--at-green, #245c3a);
+    outline: 2px solid #e88325;
     outline-offset: 2px;
+}
+
+.at-switch--locked {
+    cursor: not-allowed;
+    pointer-events: none;
+    opacity: 0.92;
+}
+
+.at-switch--locked input {
+    cursor: not-allowed;
+}
+
+.at-consent-modal__status {
+    margin: 0.75rem 0 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #b42318;
+    min-height: 0;
+}
+
+.at-consent-modal__status:empty {
+    display: none;
 }
 
 .at-consent-modal__actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
-    margin-top: 1.25rem;
+    margin-top: 1.15rem;
+    padding-top: 1rem;
+    border-top: 1px solid #e6dfd0;
 }
-.at-consent-modal__actions .at-consent__btn { flex: 1 1 8rem; }
+
+@media (max-width: 575.98px) {
+    .at-consent-modal__actions {
+        flex-direction: column;
+    }
+    .at-consent-modal__actions .at-consent__btn {
+        width: 100%;
+        flex: none;
+    }
+    .at-consent__actions .at-consent__btn--primary,
+    .at-consent__actions .at-consent__btn--secondary {
+        flex: 1 1 calc(50% - 0.25rem);
+    }
+    .at-consent__actions .at-consent__btn--link {
+        width: 100%;
+    }
+}
 
 /* Reveal animation — subtle, respects reduced-motion */
 .at-consent__card,
@@ -328,6 +541,7 @@
     opacity: 0;
     transition: transform 0.22s ease, opacity 0.22s ease;
 }
+
 .at-consent.is-visible .at-consent__card,
 .at-consent-modal.is-visible .at-consent-modal__dialog {
     transform: translateY(0);
