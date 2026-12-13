@@ -87,5 +87,19 @@
         }
       });
     });
+
+    root.querySelectorAll('[data-pc-card]').forEach(function (card) {
+      var channel = card.getAttribute('data-pc-card');
+      var modeSel = document.getElementById(channel + '-tracking-mode');
+      if (!modeSel) return;
+      function syncMode() {
+        var isTest = modeSel.value === 'test';
+        card.querySelectorAll('[data-pc-test-section]').forEach(function (sec) {
+          sec.hidden = !isTest;
+        });
+      }
+      modeSel.addEventListener('change', syncMode);
+      syncMode();
+    });
   });
 })();

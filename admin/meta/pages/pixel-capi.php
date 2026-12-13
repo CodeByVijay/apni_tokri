@@ -103,9 +103,10 @@ foreach ($channels as $chKey => $chCard) {
         $liveReceipt = $stats['last_production_sent_at'] ?? null;
         $savedDataset = trim((string) ($form['dataset_id'] ?? ''));
         $isProduction = MetaAdsSettings::environment() === 'production';
+        $isTestMode = ($mode === 'test');
         $summary = $channelSummaries[$channel];
         ?>
-        <section class="vt-card vt-pc-card<?= $partner ? ' vt-pc-card--partner' : '' ?> vt-animate-in" aria-labelledby="meta-<?= $channel ?>-title">
+        <section class="vt-card vt-pc-card<?= $partner ? ' vt-pc-card--partner' : '' ?> vt-animate-in" data-pc-card="<?= $channel ?>" aria-labelledby="meta-<?= $channel ?>-title">
             <!-- Card Header -->
             <div class="vt-pc-card-head">
                 <div class="vt-pc-card-identity">
@@ -248,8 +249,8 @@ foreach ($channels as $chKey => $chCard) {
                         </div>
                     </div>
 
-                    <!-- Section C: Test Configuration -->
-                    <div class="vt-pc-section">
+                    <!-- Section C: Test Configuration (Test Mode only) -->
+                    <div class="vt-pc-section" data-pc-test-section<?= $isTestMode ? '' : ' hidden' ?>>
                         <h4 class="vt-pc-section-title">Test Configuration</h4>
                         <div class="vt-field">
                             <label class="vt-label" for="<?= $channel ?>-test-code">Test Event Code</label>
@@ -258,15 +259,16 @@ foreach ($channels as $chKey => $chCard) {
                             <?php if (isset($errors['test_event_code'])): ?><p class="vt-field-error"><?= Security::escape($errors['test_event_code']) ?></p><?php endif; ?>
                             <small class="vt-help">Required in test mode. Leave blank in production mode.</small>
                         </div>
-                        <div class="vt-pc-save-row">
-                            <button type="submit" class="vt-btn vt-btn--primary">Save <?= $partner ? 'Partner Hub' : 'Website' ?> settings</button>
-                        </div>
+                    </div>
+
+                    <div class="vt-pc-save-row">
+                        <button type="submit" class="vt-btn vt-btn--primary">Save <?= $partner ? 'Partner Hub' : 'Website' ?> settings</button>
                     </div>
                 </fieldset>
             </form>
 
-            <!-- Dedicated Bottom Section: Connection Test -->
-            <div class="vt-pc-test-box">
+            <!-- Dedicated Bottom Section: Connection Test (Test Mode only) -->
+            <div class="vt-pc-test-box" data-pc-test-section<?= $isTestMode ? '' : ' hidden' ?>>
                 <div class="vt-pc-section-head">
                     <div>
                         <h4 class="vt-pc-section-title">Connection Test</h4>
@@ -301,18 +303,18 @@ foreach ($channels as $chKey => $chCard) {
                         </div>
                     </fieldset>
                 </form>
-
-                <?php if ($card['available'] && $tokenState !== MetaAdsSettings::TOKEN_STATE_NOT_SET): ?>
-                    <form method="post" action="<?= Security::escape($actionUrl) ?>" class="vt-pc-remove-form"
-                          onsubmit="return confirm('Remove the saved token and disable CAPI for this portal?');">
-                        <?= Csrf::field() ?>
-                        <input type="hidden" name="meta_action" value="remove_channel_token">
-                        <input type="hidden" name="channel" value="<?= $channel ?>">
-                        <input type="hidden" name="confirm_clear" value="1">
-                        <button type="submit" class="vt-btn vt-btn--danger vt-btn--sm">Remove saved token</button>
-                    </form>
-                <?php endif; ?>
             </div>
+
+            <?php if ($card['available'] && $tokenState !== MetaAdsSettings::TOKEN_STATE_NOT_SET): ?>
+                <form method="post" action="<?= Security::escape($actionUrl) ?>" class="vt-pc-remove-form"
+                      onsubmit="return confirm('Remove the saved token and disable CAPI for this portal?');">
+                    <?= Csrf::field() ?>
+                    <input type="hidden" name="meta_action" value="remove_channel_token">
+                    <input type="hidden" name="channel" value="<?= $channel ?>">
+                    <input type="hidden" name="confirm_clear" value="1">
+                    <button type="submit" class="vt-btn vt-btn--danger vt-btn--sm">Remove saved token</button>
+                </form>
+            <?php endif; ?>
         </section>
     <?php endforeach; ?>
 </div>

@@ -689,6 +689,10 @@
   height: 36px;
 }
 
+.meta-marketing [data-pc-test-section][hidden] {
+  display: none !important;
+}
+
 .meta-marketing .vt-pc-remove-form {
   padding-top: 8px;
   border-top: 1px dashed var(--vt-line-strong);
