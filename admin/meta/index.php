@@ -149,7 +149,7 @@ $marketingReady = class_exists('MetaMarketingSettings') && MetaMarketingSettings
                     <img src="<?= Security::escape($brandLogo) ?>" alt="<?= Security::escape($brandName) ?>" class="vt-rail-logo">
                     <div class="vt-rail-brand-text">
                         <span class="vt-rail-title"><?= Security::escape($brandName) ?></span>
-                        <span style="display:block;font-size:10.5px;color:rgba(255,255,255,0.68);white-space:nowrap;">Marketing Intelligence</span>
+                        <span class="vt-rail-subtitle">Marketing Intelligence</span>
                     </div>
                 </div>
                 <button type="button" class="vt-rail-toggle" id="vt-rail-toggle" aria-expanded="true" aria-label="Collapse module navigation" title="Collapse / expand sidebar">
@@ -195,16 +195,18 @@ $marketingReady = class_exists('MetaMarketingSettings') && MetaMarketingSettings
                     <button type="button" class="vt-mobile-rail-btn" id="vt-mobile-rail-btn" aria-expanded="false" aria-controls="vt-mod-rail" aria-label="Open module menu">
                         <?= vt_meta_mod_icon('menu') ?>
                     </button>
-                    <div>
+                    <div class="vt-mod-title-wrap">
                         <h2 class="vt-mod-title"><?= Security::escape($activeTitle === 'Overview Dashboard' ? 'Marketing Overview' : $activeTitle) ?></h2>
                         <p class="vt-mod-sub">Veggie Tokri Marketing Intelligence &amp; Tracking Workspace</p>
                     </div>
                 </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <div class="vt-mod-header-actions">
                     <span class="vt-badge <?= !empty($metaStatus['pixel_ready']) ? 'vt-badge--good' : 'vt-badge--warn' ?>">
+                        <span class="vt-status-dot" aria-hidden="true"></span>
                         Pixel: <?= !empty($metaStatus['pixel_ready']) ? 'Ready' : 'Setup' ?>
                     </span>
                     <span class="vt-badge <?= !empty($metaStatus['capi_ready']) ? 'vt-badge--good' : 'vt-badge--warn' ?>">
+                        <span class="vt-status-dot" aria-hidden="true"></span>
                         CAPI: <?= !empty($metaStatus['capi_ready']) ? 'Ready' : 'Setup' ?>
                     </span>
                 </div>

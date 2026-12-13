@@ -7,7 +7,7 @@
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     var rect = canvas.getBoundingClientRect();
     var w = Math.max(240, Math.floor(rect.width || (canvas.parentElement ? canvas.parentElement.clientWidth : 400)));
-    var h = heightPx || 220;
+    var h = heightPx || 230;
     canvas.width = w * dpr;
     canvas.height = h * dpr;
     canvas.style.height = h + 'px';
@@ -17,7 +17,7 @@
   }
 
   function renderBarChart(canvas, labels, values, seriesLabel, tooltipEl, legendEl, heightPx) {
-    var box = setupCanvas(canvas, heightPx || 220);
+    var box = setupCanvas(canvas, heightPx || 230);
     var ctx = box.ctx, w = box.w, h = box.h;
     ctx.clearRect(0, 0, w, h);
     if (!labels.length) return;
@@ -26,7 +26,7 @@
       legendEl.innerHTML = '<span class="vt-legend-item"><span class="vt-legend-swatch" style="background:' + PALETTE[0] + '"></span>' + seriesLabel + '</span>';
     }
 
-    var padL = 46, padR = 14, padT = 14, padB = 34;
+    var padL = 54, padR = 14, padT = 14, padB = 34;
     var plotW = w - padL - padR;
     var plotH = h - padT - padB;
     var observed = values.filter(function (value) { return Number.isFinite(value); });
@@ -87,7 +87,7 @@
   }
 
   function renderDoughnutChart(canvas, labels, values, legendEl, heightPx) {
-    var box = setupCanvas(canvas, heightPx || 220);
+    var box = setupCanvas(canvas, heightPx || 230);
     var ctx = box.ctx, w = box.w, h = box.h;
     ctx.clearRect(0, 0, w, h);
     var total = values.reduce(function (a, b) { return a + b; }, 0);

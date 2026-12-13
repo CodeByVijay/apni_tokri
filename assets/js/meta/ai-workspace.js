@@ -118,9 +118,12 @@
         ['AI Tokens (7d)', usage.state === 'restricted' ? 'Restricted' : fmtNum(usageTotals.total_tokens), usage.state === 'restricted' ? 'Settings permission required' : ((usageTotals.requests_total || 0) + ' requests')]
       ];
       grid.innerHTML = cards.map(function (c) {
-        return '<article class="vt-kpi-card"><div class="vt-kpi-top"><span class="vt-kpi-name">' + esc(c[0]) + '</span></div>' +
-          '<div class="vt-kpi-val">' + esc(c[1]) + '</div>' +
-          '<div style="font-size:11.5px;color:var(--vt-muted);">' + esc(c[2]) + '</div></article>';
+        return '<article class="vt-kpi-card">' +
+          '<div class="vt-kpi-top"><h4 class="vt-kpi-name">' + esc(c[0]) + '</h4></div>' +
+          '<div class="vt-kpi-val-row"><div class="vt-kpi-val-group">' +
+            '<div class="vt-kpi-val">' + esc(c[1]) + '</div>' +
+            '<div class="vt-kpi-delta">' + esc(c[2]) + '</div>' +
+          '</div></div></article>';
       }).join('');
     }).catch(function (err) {
       if (statusBadge) {
@@ -140,20 +143,41 @@
     var providerCapabilities = providerForm.querySelectorAll('[data-provider-capability]');
     var modelForm = document.getElementById('vt-ai-model-form');
 
+    function revealEditor(el, focusId) {
+      if (!el) return;
+      el.hidden = false;
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setTimeout(function () {
+        var target = focusId ? document.getElementById(focusId) : null;
+        if (target && !target.disabled) target.focus({ preventScroll: true });
+      }, 220);
+    }
+
     function pollJob(jobId, label) {
       var box = document.getElementById('vt-ai-prov-job-status');
-      if (box) { box.hidden = false; box.className = 'vt-alert vt-alert--info'; box.textContent = label + ' queued (Job #' + jobId + ')…'; }
+      if (box) {
+        box.hidden = false;
+        box.className = 'vt-alert vt-alert--info';
+        box.textContent = label + ' queued (Job #' + jobId + ') — waiting for worker…';
+        box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
       var stopAt = Date.now() + 5 * 60 * 1000;
       function poll() {
         jsonGet(aiUrl, { report: 'job', id: jobId }).then(function (j) {
           if (['completed', 'failed', 'cancelled'].includes(j.status)) {
             var detail = j.error_message || '';
             if (j.kind === 'discover' && j.status === 'completed' && j.result) {
-              detail = (j.result.models || []).length + ' found, ' + (j.result.imported_count ?? 0) + ' newly registered.';
+              var totalFound = (j.result.models || []).length;
+              var newlyImported = j.result.imported_count ?? 0;
+              var alreadyConfigured = Math.max(0, totalFound - newlyImported);
+              detail = totalFound + ' discovered (' + newlyImported + ' newly registered, ' + alreadyConfigured + ' already configured).';
               if (j.result.truncated) detail += ' The provider list was truncated.';
             }
             showBanner('vt-ai-prov-job-status', label + ' ' + j.status + (detail ? ': ' + detail : ''), j.status === 'completed' ? 'good' : 'warn');
             return load();
+          }
+          if (box) {
+            box.textContent = label + ' in progress (' + j.status + ', Job #' + jobId + ')…';
           }
           if (Date.now() < stopAt) {
             setTimeout(poll, 3000);
@@ -196,17 +220,17 @@
       tbody.innerHTML = providers.length ? providers.map(function (p) {
         var config = p.config || {};
         return '<tr>' +
-          '<td><strong>' + esc(p.name) + '</strong><br><small style="color:var(--vt-muted);">ID #' + esc(p.id) + '</small></td>' +
-          '<td><code>' + esc(p.protocol) + '</code><br><small>' + esc(config.base_url) + esc(config.endpoint) + '</small></td>' +
+          '<td><strong>' + esc(p.name) + '</strong><span class="vt-table-sub">ID #' + esc(p.id) + '</span></td>' +
+          '<td><code>' + esc(p.protocol) + '</code><span class="vt-table-sub">' + esc(config.base_url) + esc(config.endpoint) + '</span></td>' +
           '<td>' + (p.key_configured ? badgeHtml('Key Stored', 'good') : badgeHtml('No Key', 'warn')) + '</td>' +
-          '<td>' + (p.active ? badgeHtml('Active', 'good') : badgeHtml('Inactive', 'neutral')) + ' · Prio ' + esc(config.fallback_priority) + '</td>' +
+          '<td>' + (p.active ? badgeHtml('Active', 'good') : badgeHtml('Inactive', 'neutral')) + '<span class="vt-table-sub">Priority ' + esc(config.fallback_priority) + '</span></td>' +
           '<td>' + (p.last_verification ? badgeHtml('Verified', 'good') : badgeHtml('Unverified', 'neutral')) + '</td>' +
-          '<td style="display:flex;gap:4px;flex-wrap:wrap;">' +
+          '<td><div class="vt-table-actions">' +
             '<button type="button" class="vt-btn vt-btn--secondary vt-btn--sm" data-prov-edit="' + esc(p.id) + '">Edit</button>' +
             '<button type="button" class="vt-btn vt-btn--secondary vt-btn--sm" data-prov-discover="' + esc(p.id) + '">Discover</button>' +
             (p.key_configured ? '<button type="button" class="vt-btn vt-btn--secondary vt-btn--sm" data-prov-rmkey="' + esc(p.id) + '">Remove Key</button>' : '') +
-            '<button type="button" class="vt-btn vt-btn--secondary vt-btn--sm" data-prov-del="' + esc(p.id) + '">Delete</button>' +
-          '</td>' +
+            '<button type="button" class="vt-btn vt-btn--danger vt-btn--sm" data-prov-del="' + esc(p.id) + '">Delete</button>' +
+          '</div></td>' +
         '</tr>';
       }).join('') : '<tr><td colspan="6">No AI providers configured yet. Click "+ Add Provider" to connect Anthropic or an OpenAI-compatible API.</td></tr>';
 
@@ -217,7 +241,7 @@
           var config = p.config || {};
           providerForm.reset();
           providerDetails.open = false;
-          document.getElementById('vt-ai-prov-editor-title').textContent = 'Edit Provider #' + p.id;
+          document.getElementById('vt-ai-prov-editor-title').textContent = 'Editing Provider: ' + p.name;
           document.getElementById('prov-id').value = p.id;
           document.getElementById('prov-name').value = p.name;
           document.getElementById('prov-protocol').value = p.protocol;
@@ -232,7 +256,7 @@
           providerCapabilities.forEach(function (field) {
             field.checked = config.capabilities?.[field.dataset.providerCapability] === true;
           });
-          document.getElementById('vt-ai-prov-editor').hidden = false;
+          revealEditor(document.getElementById('vt-ai-prov-editor'), 'prov-name');
         });
       });
       tbody.querySelectorAll('[data-prov-discover]').forEach(function (b) {
@@ -278,19 +302,19 @@
           ? 'Not set'
           : esc(config.price_currency) + ' ' + esc(config.input_price_per_million ?? 'Not set') + ' / ' + esc(config.output_price_per_million ?? 'Not set');
         return '<tr>' +
-          '<td><strong>' + esc(m.name) + '</strong><br><small><code>' + esc(m.identifier) + '</code></small></td>' +
+          '<td><strong>' + esc(m.name) + '</strong><span class="vt-table-sub"><code>' + esc(m.identifier) + '</code></span></td>' +
           '<td>' + esc(pMap[m.provider_id] || ('#' + m.provider_id)) + '</td>' +
-          '<td>' + (needsLimits ? 'Not set' : fmtNum(config.context_window) + ' / ' + fmtNum(config.max_output_tokens)) + '</td>' +
+          '<td>' + (needsLimits ? badgeHtml('Limits Needed', 'warn') : fmtNum(config.context_window) + ' / ' + fmtNum(config.max_output_tokens)) + '</td>' +
           '<td>' + price + '</td>' +
-          '<td>' + ver + (m.active ? '' : ' ' + badgeHtml('Inactive', 'neutral')) + '</td>' +
-          '<td style="display:flex;gap:4px;flex-wrap:wrap;">' +
-            (needsLimits
-              ? '<button type="button" class="vt-btn vt-btn--secondary vt-btn--sm" data-mod-configure="' + esc(m.id) + '">Configure</button>'
-              : '<button type="button" class="vt-btn vt-btn--secondary vt-btn--sm" data-mod-verify="' + esc(m.id) + '">Verify</button>') +
-            '<button type="button" class="vt-btn vt-btn--secondary vt-btn--sm" data-mod-del="' + esc(m.id) + '">Delete</button>' +
-          '</td>' +
+          '<td>' + ver + '</td>' +
+          '<td>' + (m.active ? badgeHtml('Active', 'good') : badgeHtml('Inactive', 'neutral')) + '</td>' +
+          '<td><div class="vt-table-actions">' +
+            '<button type="button" class="vt-btn vt-btn--secondary vt-btn--sm" data-mod-configure="' + esc(m.id) + '">Configure</button>' +
+            (needsLimits ? '' : '<button type="button" class="vt-btn vt-btn--secondary vt-btn--sm" data-mod-verify="' + esc(m.id) + '">Verify</button>') +
+            '<button type="button" class="vt-btn vt-btn--danger vt-btn--sm" data-mod-del="' + esc(m.id) + '">Delete</button>' +
+          '</div></td>' +
         '</tr>';
-      }).join('') : '<tr><td colspan="6">No models configured yet.</td></tr>';
+      }).join('') : '<tr><td colspan="7">No models configured yet.</td></tr>';
 
       tbody.querySelectorAll('[data-mod-configure]').forEach(function (b) {
         b.addEventListener('click', function () {
@@ -328,8 +352,9 @@
 
       tbody.innerHTML = keys.map(function (fk) {
         var f = features[fk] || {};
+        var label = fk.replace(/_/g, ' ').replace(/\b\w/g, function (ch) { return ch.toUpperCase(); });
         return '<tr data-feat-row="' + esc(fk) + '">' +
-          '<td><strong>' + esc(fk.replace(/_/g, ' ')) + '</strong></td>' +
+          '<td><strong>' + esc(label) + '</strong></td>' +
           '<td><select class="vt-select vt-select--inline" data-f-en><option value="1"' + (f.enabled ? ' selected' : '') + '>Enabled</option><option value="0"' + (!f.enabled ? ' selected' : '') + '>Disabled</option></select></td>' +
           '<td><select class="vt-select vt-select--inline" data-f-mod>' + mOpts + '</select></td>' +
           '<td><select class="vt-select vt-select--inline" data-f-fb><option value="1"' + (f.allow_fallback_business_data ? ' selected' : '') + '>Allowed</option><option value="0"' + (!f.allow_fallback_business_data ? ' selected' : '') + '>Blocked</option></select></td>' +
@@ -410,10 +435,11 @@
       providerForm.reset();
       providerDetails.open = false;
       document.getElementById('prov-id').value = '';
-      document.getElementById('vt-ai-prov-editor').hidden = false;
       document.getElementById('vt-ai-prov-editor-title').textContent = 'Add Provider';
+      revealEditor(document.getElementById('vt-ai-prov-editor'), 'prov-name');
     });
     document.getElementById('vt-ai-prov-cancel')?.addEventListener('click', function () { document.getElementById('vt-ai-prov-editor').hidden = true; });
+    document.getElementById('vt-ai-prov-cancel-footer')?.addEventListener('click', function () { document.getElementById('vt-ai-prov-editor').hidden = true; });
     document.getElementById('vt-ai-prov-save')?.addEventListener('click', function () {
       if (providerDetails.querySelector(':invalid')) providerDetails.open = true;
       if (!providerForm.reportValidity()) return;
@@ -455,7 +481,7 @@
     function openModelEditor(model) {
       modelForm.reset();
       document.getElementById('mod-id').value = model?.id ?? '';
-      document.getElementById('vt-ai-model-editor-title').textContent = model ? 'Configure Model' : 'Add Model';
+      document.getElementById('vt-ai-model-editor-title').textContent = model ? ('Configuring Model: ' + (model.name || model.identifier)) : 'Add Model';
       document.getElementById('mod-provider').disabled = Boolean(model);
       if (model) {
         var config = model.config || {};
@@ -470,11 +496,12 @@
         document.getElementById('mod-currency').value = config.price_currency ?? '';
         document.getElementById('mod-active').value = model.active ? '1' : '0';
       }
-      document.getElementById('vt-ai-model-editor').hidden = false;
+      revealEditor(document.getElementById('vt-ai-model-editor'), model ? 'mod-name' : 'mod-identifier');
     }
 
     document.getElementById('vt-ai-model-new-btn')?.addEventListener('click', function () { openModelEditor(); });
     document.getElementById('vt-ai-model-cancel')?.addEventListener('click', function () { document.getElementById('vt-ai-model-editor').hidden = true; });
+    document.getElementById('vt-ai-model-cancel-footer')?.addEventListener('click', function () { document.getElementById('vt-ai-model-editor').hidden = true; });
     document.getElementById('vt-ai-model-save')?.addEventListener('click', function () {
       if (!modelForm.reportValidity()) return;
       var payload = {

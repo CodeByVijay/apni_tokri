@@ -22,30 +22,32 @@ body:has(.meta-marketing) .at-admin-content {
   --vt-green-deep: #133421;
   --vt-green-100: #dfece4;
   --vt-green-50: #f2f7f4;
-  --vt-yellow: #f5a623;
+  --vt-yellow: #e88325;
+  --vt-orange: #e88325;
+  --vt-orange-soft: #fff2e4;
   --vt-yellow-100: #fdebc8;
-  --vt-cream: #fff8e9;
-  --vt-paper: #fffdf8;
+  --vt-cream: #faf6ee;
+  --vt-paper: #fdfbf7;
   --vt-surface: #ffffff;
-  --vt-ink: #292d29;
-  --vt-ink-2: #4a514b;
-  --vt-muted: #66705f;
-  --vt-line: #e8e2d1;
-  --vt-line-strong: #d4ccb6;
-  --vt-success: #1f7a3f;
-  --vt-success-bg: #e5f4ea;
+  --vt-ink: #1e2420;
+  --vt-ink-2: #424b44;
+  --vt-muted: #636d65;
+  --vt-line: #e6dfd0;
+  --vt-line-strong: #d0c6b0;
+  --vt-success: #1b6e38;
+  --vt-success-bg: #e4f4ea;
   --vt-danger: #b42318;
   --vt-danger-bg: #fdecea;
-  --vt-warn: #9a5b00;
-  --vt-warn-bg: #fff3d6;
+  --vt-warn: #9a5200;
+  --vt-warn-bg: #fff2db;
   --vt-info: #1d4e89;
   --vt-info-bg: #e7f0fb;
-  --vt-ai: #1f5c52;
-  --vt-ai-bg: #eef7f5;
+  --vt-ai: #1a584e;
+  --vt-ai-bg: #edf7f4;
   --vt-radius-sm: 8px;
   --vt-radius: 12px;
-  --vt-shadow-xs: 0 1px 2px rgba(41, 45, 41, 0.05);
-  --vt-shadow-sm: 0 2px 8px -2px rgba(19, 52, 33, 0.08);
+  --vt-shadow-xs: 0 1px 2px rgba(24, 38, 29, 0.04);
+  --vt-shadow-sm: 0 4px 12px -2px rgba(19, 52, 33, 0.08);
   --vt-rail-w: 256px;
   --vt-rail-collapsed-w: 68px;
 
@@ -53,6 +55,7 @@ body:has(.meta-marketing) .at-admin-content {
   background: var(--vt-cream);
   font-size: 14px;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
   min-height: calc(100vh - 64px);
 }
 
@@ -101,12 +104,25 @@ body:has(.meta-marketing) .at-admin-content {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 60px;
 }
 
 .meta-marketing .vt-rail-title {
-  font-size: 13px;
+  display: block;
+  font-size: 13.5px;
   font-weight: 700;
   color: #fff;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meta-marketing .vt-rail-subtitle {
+  display: block;
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.68);
+  line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -116,7 +132,7 @@ body:has(.meta-marketing) .at-admin-content {
   width: 30px;
   height: 30px;
   border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
   display: inline-flex;
@@ -124,10 +140,11 @@ body:has(.meta-marketing) .at-admin-content {
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
+  transition: background-color 0.15s ease;
 }
 
 .meta-marketing .vt-rail-toggle:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .meta-marketing.is-rail-collapsed .vt-rail-brand-text,
@@ -137,9 +154,23 @@ body:has(.meta-marketing) .at-admin-content {
   display: none;
 }
 
+.meta-marketing.is-rail-collapsed .vt-nav-group {
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.meta-marketing.is-rail-collapsed .vt-nav-group:last-child {
+  border-bottom: 0;
+}
+
+.meta-marketing.is-rail-collapsed .vt-nav-group.is-collapsed .vt-nav-items {
+  display: block;
+}
+
 .meta-marketing.is-rail-collapsed .vt-rail-head {
   flex-direction: column;
-  padding: 10px 8px;
+  padding: 12px 8px;
   gap: 8px;
 }
 
@@ -195,23 +226,33 @@ body:has(.meta-marketing) .at-admin-content {
 }
 
 .meta-marketing .vt-nav-group {
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .meta-marketing .vt-nav-group-btn {
   width: 100%;
   background: transparent;
   border: 0;
-  color: rgba(255, 255, 255, 0.62);
+  color: rgba(255, 255, 255, 0.58);
   font-size: 10.5px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  padding: 8px 8px 4px;
+  padding: 8px 10px 5px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   cursor: pointer;
+  transition: color 0.14s ease;
+}
+
+.meta-marketing .vt-nav-group-btn svg {
+  transition: transform 0.16s ease;
+  opacity: 0.7;
+}
+
+.meta-marketing .vt-nav-group.is-collapsed .vt-nav-group-btn svg {
+  transform: rotate(-90deg);
 }
 
 .meta-marketing .vt-nav-group-btn:hover {
@@ -225,11 +266,12 @@ body:has(.meta-marketing) .at-admin-content {
 .meta-marketing .vt-nav-link {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   padding: 8px 10px;
   border-radius: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
+  line-height: 1.3;
   color: rgba(255, 255, 255, 0.86);
   margin-bottom: 2px;
   text-decoration: none;
@@ -242,9 +284,10 @@ body:has(.meta-marketing) .at-admin-content {
 }
 
 .meta-marketing .vt-nav-link.is-active {
-  background: var(--vt-yellow);
-  color: var(--vt-green-deep);
+  background: var(--vt-orange);
+  color: #ffffff;
   font-weight: 700;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
 }
 
 .meta-marketing .vt-nav-icon {
@@ -298,21 +341,21 @@ body:has(.meta-marketing) .at-admin-content {
 .meta-marketing .vt-mod-main {
   flex: 1;
   min-width: 0;
-  padding: 20px 24px 36px;
+  padding: 20px 24px 40px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
 }
 
 .meta-marketing .vt-mod-header {
-  background: linear-gradient(135deg, #ffffff 0%, var(--vt-green-50) 100%);
+  background: var(--vt-surface);
   border: 1px solid var(--vt-line);
   border-radius: var(--vt-radius);
-  padding: 14px 18px;
+  padding: 14px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   flex-wrap: wrap;
   box-shadow: var(--vt-shadow-xs);
 }
@@ -320,8 +363,27 @@ body:has(.meta-marketing) .at-admin-content {
 .meta-marketing .vt-mod-header-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
+}
+
+.meta-marketing .vt-mod-title-wrap {
+  min-width: 0;
+}
+
+.meta-marketing .vt-mod-header-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.meta-marketing .vt-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentColor;
+  flex-shrink: 0;
 }
 
 .meta-marketing .vt-mobile-rail-btn {

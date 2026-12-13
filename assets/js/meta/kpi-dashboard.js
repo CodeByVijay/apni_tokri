@@ -153,7 +153,7 @@
           ['New Customers', 'Returning Customers'],
           [Number(nVal), Number(rVal)],
           custCard.querySelector('[data-chart-legend]'),
-          220
+          230
         );
       }
     }
@@ -184,7 +184,7 @@
           seriesLabel,
           card.querySelector('.vt-chart-tooltip'),
           card.querySelector('[data-chart-legend]'),
-          220
+          230
         );
       }
     }

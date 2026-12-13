@@ -3,42 +3,81 @@
   background: var(--vt-surface);
   border: 1px solid var(--vt-line);
   border-radius: var(--vt-radius);
-  padding: 12px 16px;
+  padding: 14px 18px;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
   box-shadow: var(--vt-shadow-xs);
 }
 
 .meta-marketing .vt-filter-group {
   display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+}
+
+.meta-marketing .vt-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.meta-marketing .vt-filter-field--action {
+  padding-top: 18px;
+}
+
+.meta-marketing .vt-filter-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vt-muted);
+}
+
+.meta-marketing .vt-filter-actions {
+  display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .meta-marketing .vt-select--inline,
 .meta-marketing .vt-input--inline {
   width: auto;
-  min-width: 130px;
+  min-width: 145px;
+  height: 36px;
+}
+
+.meta-marketing .vt-chart-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.meta-marketing .vt-chart-card .vt-card-head {
+  min-height: 44px;
+  align-items: center;
 }
 
 .meta-marketing .vt-chart-stage {
   position: relative;
-  min-height: 220px;
+  min-height: 230px;
+  flex: 1 1 auto;
 }
 
 .meta-marketing .vt-chart-canvas {
   width: 100%;
-  height: 220px;
+  height: 230px;
   display: block;
 }
 
 .meta-marketing .vt-chart-state {
   display: none;
-  min-height: 220px;
+  min-height: 230px;
   border: 1px dashed var(--vt-line-strong);
   border-radius: var(--vt-radius-sm);
   background: var(--vt-paper);
@@ -46,10 +85,27 @@
   justify-content: center;
   flex-direction: column;
   text-align: center;
-  padding: 20px;
+  padding: 24px 20px;
   gap: 6px;
   color: var(--vt-muted);
-  font-size: 13px;
+  font-size: 12.5px;
+}
+
+.meta-marketing .vt-chart-state strong {
+  color: var(--vt-ink-2);
+  font-size: 13.5px;
+}
+
+.meta-marketing .vt-chart-empty-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--vt-green-50);
+  color: var(--vt-green);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
 }
 
 .meta-marketing .vt-chart-card[data-state="loading"] .vt-chart-canvas,
@@ -186,6 +242,23 @@
   .meta-marketing .vt-funnel-row {
     grid-template-columns: 1fr;
     gap: 4px;
+  }
+  .meta-marketing .vt-filter-bar,
+  .meta-marketing .vt-filter-group {
+    align-items: stretch;
+  }
+  .meta-marketing .vt-filter-field {
+    width: 100%;
+  }
+  .meta-marketing .vt-filter-field--action {
+    padding-top: 4px;
+  }
+  .meta-marketing .vt-filter-actions {
+    width: 100%;
+  }
+  .meta-marketing .vt-filter-actions .vt-btn,
+  .meta-marketing .vt-filter-field--action .vt-btn {
+    width: 100%;
   }
   .meta-marketing .vt-select--inline,
   .meta-marketing .vt-input--inline {

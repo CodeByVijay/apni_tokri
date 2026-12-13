@@ -30,7 +30,7 @@ if (!defined('APNI_TOKRI_ROOT')) {
         </div>
     </div>
 
-    <form id="vt-ai-know-form" class="vt-kpi-grid" onsubmit="return false;">
+    <form id="vt-ai-know-form" class="vt-form-grid" onsubmit="return false;">
         <div class="vt-field"><label class="vt-label" for="know-name">Business Name</label><input type="text" class="vt-input" id="know-name"></div>
         <div class="vt-field"><label class="vt-label" for="know-city">Target City</label><input type="text" class="vt-input" id="know-city"></div>
         <div class="vt-field"><label class="vt-label" for="know-service-area">Serviceable Delivery Area</label><input type="text" class="vt-input" id="know-service-area"></div>
@@ -40,8 +40,8 @@ if (!defined('APNI_TOKRI_ROOT')) {
         <div class="vt-field"><label class="vt-label" for="know-budget">Planned Test / Monthly Budget (INR)</label><input type="number" step="0.01" min="0" class="vt-input" id="know-budget" placeholder="e.g. 3500"></div>
         <div class="vt-field"><label class="vt-label" for="know-cac">Target CAC (INR)</label><input type="number" step="0.01" min="0" class="vt-input" id="know-cac" placeholder="e.g. 150"></div>
         <div class="vt-field"><label class="vt-label" for="know-profit">Target Profitability (%)</label><input type="number" step="0.01" min="0" class="vt-input" id="know-profit" placeholder="e.g. 15"></div>
-        <div class="vt-field" style="grid-column:1/-1;"><label class="vt-label" for="know-goals">Planned Allocation &amp; Goals</label><textarea class="vt-input" id="know-goals" rows="3"></textarea></div>
-        <div class="vt-field" style="grid-column:1/-1;"><label class="vt-label" for="know-instructions">Additional Strategist Instructions</label><textarea class="vt-input" id="know-instructions" rows="2"></textarea></div>
+        <div class="vt-field vt-form-span-full"><label class="vt-label" for="know-goals">Planned Allocation &amp; Goals</label><textarea class="vt-input" id="know-goals" rows="3"></textarea></div>
+        <div class="vt-field vt-form-span-full"><label class="vt-label" for="know-instructions">Additional Strategist Instructions</label><textarea class="vt-input" id="know-instructions" rows="2"></textarea></div>
     </form>
 </section>
 

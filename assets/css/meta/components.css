@@ -240,3 +240,121 @@
 .meta-marketing .vt-kpi-card--negative {
   border-top: 3px solid #c62828;
 }
+
+/* Form Grids & Inline Editors (AI Providers / Settings) */
+.meta-marketing .vt-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+
+.meta-marketing .vt-form-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.meta-marketing .vt-form-grid .vt-field {
+  margin-bottom: 0;
+}
+
+.meta-marketing .vt-form-span-full {
+  grid-column: 1 / -1;
+}
+
+.meta-marketing .vt-form-actions {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--vt-line);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.meta-marketing .vt-editor-card {
+  border: 2px solid var(--vt-green);
+  background: linear-gradient(180deg, #f6fbf8 0%, #ffffff 72px);
+  box-shadow: 0 8px 24px -6px rgba(27, 74, 46, 0.14);
+  scroll-margin-top: 20px;
+}
+
+.meta-marketing .vt-editor-card .vt-card-head {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--vt-line);
+  margin-bottom: 16px;
+}
+
+.meta-marketing .vt-editor-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--vt-green);
+  background: var(--vt-green-100);
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+}
+
+.meta-marketing .vt-advanced-details {
+  grid-column: 1 / -1;
+  border: 1px solid var(--vt-line);
+  border-radius: var(--vt-radius-sm);
+  background: var(--vt-paper);
+  padding: 10px 14px;
+}
+
+.meta-marketing .vt-advanced-details summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vt-green-deep);
+}
+
+.meta-marketing .vt-advanced-details[open] summary {
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--vt-line);
+}
+
+.meta-marketing .vt-cap-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding-top: 4px;
+}
+
+.meta-marketing .vt-cap-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--vt-ink);
+  cursor: pointer;
+}
+
+.meta-marketing .vt-table-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.meta-marketing .vt-table code {
+  font-size: 12px;
+  background: var(--vt-paper);
+  border: 1px solid var(--vt-line);
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: var(--vt-ink-2);
+}
+
+.meta-marketing .vt-table-sub {
+  display: block;
+  font-size: 12px;
+  color: var(--vt-muted);
+  margin-top: 2px;
+}
