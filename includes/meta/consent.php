@@ -14,12 +14,13 @@ final class MetaConsent
     /**
      * Validated consent state for the current request.
      *
-     * @return array{set: bool, analytics: bool, marketing: bool, recorded_at: int, expired: bool}
+     * @return array{set: bool, essential: bool, analytics: bool, marketing: bool, recorded_at: int, expired: bool}
      */
     public static function state(): array
     {
         $default = [
             'set' => false,
+            'essential' => true,
             'analytics' => false,
             'marketing' => false,
             'recorded_at' => 0,
@@ -57,11 +58,18 @@ final class MetaConsent
 
         return [
             'set' => true,
+            'essential' => true,
             'analytics' => $data['a'],
             'marketing' => $data['m'],
             'recorded_at' => (int) $data['t'],
             'expired' => false,
         ];
+    }
+
+    /** Essential cookies are always enabled regardless of optional consent. */
+    public static function essentialAllowed(): bool
+    {
+        return true;
     }
 
     /** Marketing consent — required before the Meta Pixel may load. */

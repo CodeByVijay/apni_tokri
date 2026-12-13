@@ -38,7 +38,7 @@
             if (d && d.v === VERSION && typeof d.t === 'number'
                 && typeof d.a === 'boolean' && typeof d.m === 'boolean'
                 && (Date.now() / 1000 - d.t) >= 0 && (Date.now() / 1000 - d.t) <= TTL) {
-                return { analytics: d.a, marketing: d.m };
+                return { essential: true, analytics: d.a, marketing: d.m };
             }
         } catch (e) {}
         return null;
@@ -65,11 +65,19 @@
         lbl.classList.toggle('is-on', !!checked);
     }
 
-    function syncSwitches() {
+    function enforceEssential() {
         var e = document.getElementById('at-consent-essential');
+        if (e) {
+            e.checked = true;
+            e.disabled = true;
+            e.setAttribute('aria-disabled', 'true');
+        }
+    }
+
+    function syncSwitches() {
+        enforceEssential();
         var a = document.getElementById('at-consent-analytics');
         var m = document.getElementById('at-consent-marketing');
-        if (e) { e.checked = true; e.disabled = true; }
         if (a) { a.checked = !!(current && current.analytics); updateSwitchLabel('analytics', a.checked); }
         if (m) { m.checked = !!(current && current.marketing); updateSwitchLabel('marketing', m.checked); }
     }
@@ -111,12 +119,22 @@
 
     function announce(pending) {
         document.dispatchEvent(new CustomEvent('at:consent:change', {
-            detail: { analytics: !!(current && current.analytics), marketing: !!(current && current.marketing), saving: pending }
+            detail: {
+                essential: true,
+                analytics: !!(current && current.analytics),
+                marketing: !!(current && current.marketing),
+                saving: pending
+            }
         }));
     }
 
     function apply(state, pending) {
-        current = state;
+        current = {
+            essential: true,
+            analytics: !!(state && state.analytics),
+            marketing: !!(state && state.marketing)
+        };
+        enforceEssential();
         writeCookie(current);
         try { window.localStorage.setItem(syncKey, String(Date.now())); } catch (err) {}
         announce(pending);
@@ -124,11 +142,17 @@
 
     function save(state) {
         if (saving) return;
+        var normalized = {
+            essential: true,
+            analytics: !!(state && state.analytics),
+            marketing: !!(state && state.marketing)
+        };
+        enforceEssential();
         var status = document.querySelector('#at-consent-save-status');
         if (status) status.textContent = '';
         function complete() {
             cfg.needsAccountDecision = false;
-            apply(state, false);
+            apply(normalized, false);
             hide(bannerEl);
             if (modalEl && !modalEl.hidden) closeModal();
         }
@@ -138,11 +162,12 @@
         }
         saving = true;
         // Withdraw locally immediately; wait for the server before granting account tracking.
-        if (!state.marketing) cfg.accountAccepted = false;
-        if (!state.marketing || !state.analytics) {
+        if (!normalized.marketing) cfg.accountAccepted = false;
+        if (!normalized.marketing || !normalized.analytics) {
             apply({
-                analytics: state.analytics && !!(current && current.analytics),
-                marketing: state.marketing && !!(current && current.marketing)
+                essential: true,
+                analytics: normalized.analytics && !!(current && current.analytics),
+                marketing: normalized.marketing && !!(current && current.marketing)
             }, true);
         }
         var csrf = document.querySelector('meta[name="csrf-token"]');
@@ -155,7 +180,7 @@
                 'Accept': 'application/json',
                 'X-CSRF-Token': csrf ? csrf.content : ''
             },
-            body: 'marketing=' + (state.marketing ? '1' : '0')
+            body: 'marketing=' + (normalized.marketing ? '1' : '0')
         }).then(function (response) {
             if (!response.ok) throw new Error('Consent save failed');
             return response.json();
@@ -170,9 +195,10 @@
     }
 
     function choicesFromModal() {
+        enforceEssential();
         var a = document.getElementById('at-consent-analytics');
         var m = document.getElementById('at-consent-marketing');
-        return { analytics: !!(a && a.checked), marketing: !!(m && m.checked) };
+        return { essential: true, analytics: !!(a && a.checked), marketing: !!(m && m.checked) };
     }
 
     function onClick(e) {
@@ -215,6 +241,10 @@
     document.addEventListener('click', onClick);
     document.addEventListener('keydown', onKeydown);
     document.addEventListener('change', function (e) {
+        if (e.target && e.target.id === 'at-consent-essential') {
+            enforceEssential();
+            return;
+        }
         var pref = e.target && e.target.getAttribute ? e.target.getAttribute('data-consent-pref') : null;
         if (pref === 'analytics' || pref === 'marketing') {
             updateSwitchLabel(pref, e.target.checked);
@@ -232,9 +262,12 @@
     window.ATConsent = {
         open: openModal,
         state: function () { return current ? { essential: true, analytics: current.analytics, marketing: current.marketing } : null; },
+        essentialAllowed: function () { return true; },
         marketingAllowed: function () { var state = readCookie(); return !!(state && state.marketing && (!cfg.account || cfg.accountAccepted)); },
         analyticsAllowed: function () { var state = readCookie(); return !!(state && state.analytics); }
     };
+
+    enforceEssential();
 
     // First visit (or expired/invalid record): show the banner.
     if ((!current || cfg.needsAccountDecision) && bannerEl) {

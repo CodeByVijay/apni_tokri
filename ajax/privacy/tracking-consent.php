@@ -36,4 +36,4 @@ if ($customerId !== null) {
     }
 }
 
-Ajax::success(['account_accepted' => $accountAccepted]);
+Ajax::success(['essential' => true, 'account_accepted' => $accountAccepted]);
