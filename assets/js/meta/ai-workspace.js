@@ -134,6 +134,10 @@
   /* ===================== 2. AI PROVIDERS & ROUTING ===================== */
   function initAiProviders() {
     var cfgData = null;
+    var providerForm = document.getElementById('vt-ai-prov-form');
+    var providerDetails = providerForm.querySelector('details');
+    var providerFields = providerForm.querySelectorAll('[data-provider-config]');
+    var providerCapabilities = providerForm.querySelectorAll('[data-provider-capability]');
 
     function pollJob(jobId, label) {
       var box = document.getElementById('vt-ai-prov-job-status');
@@ -181,11 +185,12 @@
       var tbody = document.getElementById('vt-ai-providers-body');
       if (!tbody) return;
       tbody.innerHTML = providers.length ? providers.map(function (p) {
+        var config = p.config || {};
         return '<tr>' +
           '<td><strong>' + esc(p.name) + '</strong><br><small style="color:var(--vt-muted);">ID #' + esc(p.id) + '</small></td>' +
-          '<td><code>' + esc(p.protocol) + '</code><br><small>' + esc(p.base_url) + esc(p.endpoint) + '</small></td>' +
+          '<td><code>' + esc(p.protocol) + '</code><br><small>' + esc(config.base_url) + esc(config.endpoint) + '</small></td>' +
           '<td>' + (p.key_configured ? badgeHtml('Key Stored', 'good') : badgeHtml('No Key', 'warn')) + '</td>' +
-          '<td>' + (p.active ? badgeHtml('Active', 'good') : badgeHtml('Inactive', 'neutral')) + ' · Prio ' + esc(p.fallback_priority) + '</td>' +
+          '<td>' + (p.active ? badgeHtml('Active', 'good') : badgeHtml('Inactive', 'neutral')) + ' · Prio ' + esc(config.fallback_priority) + '</td>' +
           '<td>' + (p.last_verification ? badgeHtml('Verified', 'good') : badgeHtml('Unverified', 'neutral')) + '</td>' +
           '<td style="display:flex;gap:4px;flex-wrap:wrap;">' +
             '<button type="button" class="vt-btn vt-btn--secondary vt-btn--sm" data-prov-edit="' + esc(p.id) + '">Edit</button>' +
@@ -200,19 +205,25 @@
         b.addEventListener('click', function () {
           var p = (cfgData.providers || []).find(function (x) { return String(x.id) === b.getAttribute('data-prov-edit'); });
           if (!p) return;
-          document.getElementById('vt-ai-prov-editor').hidden = false;
+          var config = p.config || {};
+          providerForm.reset();
+          providerDetails.open = false;
           document.getElementById('vt-ai-prov-editor-title').textContent = 'Edit Provider #' + p.id;
           document.getElementById('prov-id').value = p.id;
-          document.getElementById('prov-name').value = p.name || '';
-          document.getElementById('prov-protocol').value = p.protocol || 'anthropic_messages';
-          document.getElementById('prov-base-url').value = p.base_url || '';
-          document.getElementById('prov-endpoint').value = p.endpoint || '';
-          document.getElementById('prov-api-version').value = p.api_version || '';
-          document.getElementById('prov-auth-style').value = p.auth_style || 'key';
+          document.getElementById('prov-name').value = p.name;
+          document.getElementById('prov-protocol').value = p.protocol;
           document.getElementById('prov-api-key').value = '';
           document.getElementById('prov-active').value = p.active ? '1' : '0';
-          document.getElementById('prov-biz-data').value = p.allow_business_data ? '1' : '0';
-          document.getElementById('prov-priority').value = p.fallback_priority || 10;
+          providerFields.forEach(function (field) {
+            var name = field.dataset.providerConfig;
+            if (!(name in config)) return;
+            var value = config[name];
+            field.value = typeof value === 'boolean' ? (value ? '1' : '0') : (value ?? '');
+          });
+          providerCapabilities.forEach(function (field) {
+            field.checked = config.capabilities?.[field.dataset.providerCapability] === true;
+          });
+          document.getElementById('vt-ai-prov-editor').hidden = false;
         });
       });
       tbody.querySelectorAll('[data-prov-discover]').forEach(function (b) {
@@ -369,24 +380,38 @@
     });
 
     document.getElementById('vt-ai-prov-new-btn')?.addEventListener('click', function () {
+      providerForm.reset();
+      providerDetails.open = false;
+      document.getElementById('prov-id').value = '';
       document.getElementById('vt-ai-prov-editor').hidden = false;
       document.getElementById('vt-ai-prov-editor-title').textContent = 'Add Provider';
-      document.getElementById('prov-id').value = '';
-      document.getElementById('vt-ai-prov-form').reset();
     });
     document.getElementById('vt-ai-prov-cancel')?.addEventListener('click', function () { document.getElementById('vt-ai-prov-editor').hidden = true; });
     document.getElementById('vt-ai-prov-save')?.addEventListener('click', function () {
+      if (providerDetails.querySelector(':invalid')) providerDetails.open = true;
+      if (!providerForm.reportValidity()) return;
       var payload = {
         name: document.getElementById('prov-name').value.trim(),
         protocol: document.getElementById('prov-protocol').value,
-        base_url: document.getElementById('prov-base-url').value.trim(),
-        endpoint: document.getElementById('prov-endpoint').value.trim(),
-        api_version: document.getElementById('prov-api-version').value.trim(),
-        auth_style: document.getElementById('prov-auth-style').value,
         active: document.getElementById('prov-active').value === '1',
-        allow_business_data: document.getElementById('prov-biz-data').value === '1',
-        fallback_priority: Number(document.getElementById('prov-priority').value || 10)
+        capabilities: {}
       };
+      providerFields.forEach(function (field) {
+        var name = field.dataset.providerConfig;
+        var value = field.value.trim();
+        if (field.type === 'number') {
+          payload[name] = value === '' ? null : field.valueAsNumber;
+        } else if (name === 'allow_business_data') {
+          payload[name] = value === '1';
+        } else if (name === 'models_endpoint' || name === 'tokens_endpoint') {
+          payload[name] = value || null;
+        } else {
+          payload[name] = value;
+        }
+      });
+      providerCapabilities.forEach(function (field) {
+        payload.capabilities[field.dataset.providerCapability] = field.checked;
+      });
       var id = document.getElementById('prov-id').value;
       if (id) payload.id = Number(id);
       var key = document.getElementById('prov-api-key').value.trim();
